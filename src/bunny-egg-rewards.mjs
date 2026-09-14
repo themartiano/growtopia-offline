@@ -14,6 +14,8 @@ export const BUNNY_EGG_FIXED_REWARDS = Object.freeze([
 
 // Pinned World::OnBunnyEggBreak selects 510 + 2 * RandomRangeInt(0, 6).
 export const BUNNY_EGG_PASTEL_REWARDS = Object.freeze([510, 512, 514, 516, 518, 520, 522]);
+// The same reference chooses Bowler for roll 0 and Bonnet for roll 1.
+export const BUNNY_EGG_HAT_REWARDS = Object.freeze([8044, 1548]);
 
 export function stageBunnyEggBreak(world,x,y,{itemLookup=world?.itemLookup,positionSamples=[0.5,0.5],rewardSample}={}) {
   const reject=reason=>({accepted:false,changed:false,reason});
@@ -23,10 +25,12 @@ export function stageBunnyEggBreak(world,x,y,{itemLookup=world?.itemLookup,posit
   const count=tile.extra.eggCount;
   if(!Number.isInteger(count)||count<0||count>0xffffffff)return reject("invalid-egg-state");
   let reward=BUNNY_EGG_FIXED_REWARDS.find(row=>count>=row.min&&count<=row.max);
-  if(count>=100&&count<=199) {
+  const randomPool=count>=100&&count<=199 ? {ids:BUNNY_EGG_PASTEL_REWARDS,amount:5,type:17}
+    : count>=400&&count<=499 ? {ids:BUNNY_EGG_HAT_REWARDS,amount:1,type:20} : null;
+  if(randomPool) {
     if(!Number.isFinite(rewardSample)||rewardSample<0||rewardSample>=1)return reject("invalid-egg-reward-entropy");
-    if(!BUNNY_EGG_PASTEL_REWARDS.every(id=>itemLookup?.byID?.get(id)?.type===17&&itemLookup.byID.get(id).maxAmount===200))return reject("egg-reward-catalogue-mismatch");
-    reward={itemID:BUNNY_EGG_PASTEL_REWARDS[Math.floor(rewardSample*7)],amount:5,type:17};
+    if(!randomPool.ids.every(id=>itemLookup?.byID?.get(id)?.type===randomPool.type&&itemLookup.byID.get(id).maxAmount===200))return reject("egg-reward-catalogue-mismatch");
+    reward={itemID:randomPool.ids[Math.floor(rewardSample*randomPool.ids.length)],amount:randomPool.amount,type:randomPool.type};
   }
   if(!reward)return reject("egg-reward-unverified");
   const definition=itemLookup?.byID?.get(reward.itemID);

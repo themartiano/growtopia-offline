@@ -2248,6 +2248,38 @@ async function main() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),pastelSaved.toJSON());
   checks.push("10-percent Bunny Egg chooses a pastel color from reference entropy, credits exactly five blocks by merge and overflow, and preserves the result after restart");
   await stopServer();
+  const hatStore=freshStore(),hatWorld=hatStore.loadWorld("HEADLESS");
+  hatWorld.droppedObjects=hatWorld.droppedObjects.filter(o=>Math.floor((o.y+8)/32)!==0 || ![28,29].includes(Math.floor((o.x+8)/32)));
+  for(const [x,count] of [[28,400],[29,499]])Object.assign(hatWorld.tileAt(x,0),{fg:610,bg:0,flags:0,extra:{kind:"bunny-egg",eggCount:count}});
+  hatStore.saveWorld(hatWorld);
+  const hatOutfit=hatStore.loadPlayerState().clothing;
+  const hatDrops=[];
+  for(const [x,itemID,sample] of [[28,8044,0],[29,1548,0.5]]) {
+    const hatEntropy=join(root,`egg-hat-${itemID}.mjs`);writeFileSync(hatEntropy,`Math.random = () => ${sample};\n`);
+    c=await connect({randomModule:hatEntropy});await c.waitInventory(0);
+    const mark=c.received.length;c.tile(18,x,0);await c.waitTile(mark,x,0);
+    const packet=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-1 && p.readInt32LE(24)===itemID,"Bunny Egg hat reward",mark);
+    assert.equal(packet.readFloatLE(20),1);
+    hatDrops.push(freshStore().loadWorld("HEADLESS").droppedObjects.find(o=>o.itemID===itemID && Math.floor((o.x+8)/32)===x && Math.floor((o.y+8)/32)===0));
+    await stopServer();
+  }
+  c=await connect();await c.waitInventory(0);
+  for(const object of hatDrops) {
+    const x=Math.max(0,object.x),y=Math.max(0,object.y),held=freshStore().loadPlayerState().inventory.get(object.itemID)??0;
+    c.send(TankPacket.from({type:0,state:0,xPos:x,yPos:y}));const mark=c.received.length;
+    c.send(TankPacket.from({type:11,state:0,info:object.uid,xPos:x,yPos:y,xPunch:droppedObjectPickupToken(x,y)}));
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(object.itemID),held+1);
+    assert.deepEqual(freshStore().loadPlayerState().clothing,hatOutfit);
+  }
+  for(const itemID of [8044,1548]) {
+    const mark=c.received.length;c.send(TankPacket.from({type:10,info:itemID}));
+    await c.waitVariant("OnSetClothing",mark,v=>v.slice(1,4).flat().includes(itemID));
+    assert.equal(freshStore().loadPlayerState().clothing.hat,itemID);
+  }
+  const hatPlayer=freshStore().loadPlayerState();await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadPlayerState(),hatPlayer);
+  checks.push("40-percent Bunny Eggs select both hat outcomes from reference entropy, preserve rewards across restart, collect without equipping and support native double-click wear with persistent outfit");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

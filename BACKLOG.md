@@ -22,7 +22,7 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Owned single-egg placement/growth and the persistent counter are implemented.
    Growth now emits the exact native particle instruction, including its client-owned
    sound path. Twelve fixed hatching reward ranges and seven-color pastel selection
-   at 10–19% are implemented. Bulk absorption,
+   at 10–19%, plus Bonnet/Bowler hat selection at 40–49%, are implemented. Bulk absorption,
    random reward pools and Egged effects remain outstanding; current wiki rewards
    conflict with the older server table.
    Unsupported records continue to fail

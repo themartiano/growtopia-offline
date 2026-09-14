@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld, LocalSandboxStore } from "../src/local-sandbox.mjs";
-import { BUNNY_EGG_FIXED_REWARDS, BUNNY_EGG_PASTEL_REWARDS, stageBunnyEggBreak } from "../src/bunny-egg-rewards.mjs";
+import { BUNNY_EGG_FIXED_REWARDS, BUNNY_EGG_PASTEL_REWARDS, BUNNY_EGG_HAT_REWARDS, stageBunnyEggBreak } from "../src/bunny-egg-rewards.mjs";
 import { MAX_DROPPED_OBJECT_UID } from "../src/dropped-objects.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
 function fixture(count){const world=LocalWorld.create("BUNNY",10,10,{itemLookup});Object.assign(world.tileAt(3,0),{fg:610,bg:14,flags:0,extra:{kind:"bunny-egg",eggCount:count}});return world;}
@@ -77,4 +77,21 @@ test("pastel rewards reject absent entropy or incomplete catalogues without remo
   const byID=new Map(itemLookup.byID);byID.delete(522);
   assert.equal(stageBunnyEggBreak(world,3,0,{itemLookup:{byID},rewardSample:0}).reason,"egg-reward-catalogue-mismatch");
   assert.deepEqual(world.toJSON(),before);
+});
+
+
+test("40-percent eggs choose one of two hats at the reference half-probability boundary",()=>{
+  assert.deepEqual(BUNNY_EGG_HAT_REWARDS,[8044,1548]);
+  for(const count of [400,499])for(const [rewardSample,itemID] of [[0,8044],[0.5-Number.EPSILON,8044],[0.5,1548],[1-Number.EPSILON,1548]]) {
+    const world=fixture(count),before=structuredClone(world.toJSON());
+    const result=stageBunnyEggBreak(world,3,0,{rewardSample});
+    assert.equal(result.accepted,true);assert.equal(result.reward.itemID,itemID);assert.equal(result.reward.amount,1);
+    assert.equal(result.objects[0].itemID,itemID);assert.equal(result.objects[0].count,1);
+    assert.deepEqual(world.toJSON(),before);
+  }
+  assert.equal(stageBunnyEggBreak(fixture(399),3,0,{rewardSample:0}).reason,"egg-reward-unverified");
+  assert.equal(stageBunnyEggBreak(fixture(500),3,0,{rewardSample:0}).reason,"egg-reward-unverified");
+  assert.equal(stageBunnyEggBreak(fixture(400),3,0,{rewardSample:1}).reason,"invalid-egg-reward-entropy");
+  const byID=new Map(itemLookup.byID);byID.delete(1548);
+  assert.equal(stageBunnyEggBreak(fixture(400),3,0,{itemLookup:{byID},rewardSample:0}).reason,"egg-reward-catalogue-mismatch");
 });

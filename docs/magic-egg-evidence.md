@@ -158,7 +158,22 @@ catalogue color. Native verification selects Green using deterministic test
 entropy, fills an existing 197 stack to 200, spawns the remaining two, and
 checks persistence after restart.
 
-The 0–99, 350–699 and 1000–1199 ranges still need Egged behavior or random
+## Hat reward selection
+
+Counters 400–499 produce one Easter Bonnet (1548) or Bowler Bunny Hat (8044).
+The [Easter Bonnet](https://growtopia.fandom.com/wiki/Easter_Bonnet) and
+[Bowler Bunny Hat](https://growtopia.fandom.com/wiki/Bowler_Bunny_Hat) pages
+corroborate the quantity and 40–49% range. The pinned community server chooses
+Bowler for `RandomRangeInt(0, 1) == 0`, otherwise Bonnet. The implementation
+follows that equal-choice reference; current online probabilities remain unverified.
+Both catalogue entries are validated before selection. Unit checks cover both
+size and selection boundaries, invalid entropy and a missing unselected hat.
+Native tests hatch both outcomes, restart, collect each without automatically
+equipping it, activate each through the inventory wear packet, and verify the
+saved outfit after another restart. Rendering and physical double-click input
+are not exercised by these headless checks.
+
+The 0–99, 350–399, 500–699 and 1000–1199 ranges still need Egged behavior or random
 pool evidence. The 2023
 [community observations](https://growtopia.fandom.com/f/p/4400000000000056801)
 report Rabbit in a Tutu at 100–104% and Pet Bunny at 110%, explicitly without

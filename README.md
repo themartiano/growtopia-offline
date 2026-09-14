@@ -178,7 +178,8 @@ Magic Egg placement consumes one owned egg and creates a Bunny Egg with the
 exact persistent counter record. Further placements grow it by 0.1% up to
 200%, require solid support and debit inventory atomically. Successful growth
 sends the native particle instruction whose client handler supplies its sound.
-The 10–19% range selects five blocks from the seven pastel colors, and twelve
+The 10–19% range selects five blocks from the seven pastel colors, the 40–49%
+range selects one Easter Bonnet or Bowler Bunny Hat, and twelve
 confirmed size ranges hatch into their fixed rewards, with atomic
 world/drop saves. Unresolved reward ranges retain the egg; bulk absorption
 remains unfinished. See [Magic Egg evidence](docs/magic-egg-evidence.md).
