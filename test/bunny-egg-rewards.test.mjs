@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld, LocalSandboxStore } from "../src/local-sandbox.mjs";
-import { BUNNY_EGG_FIXED_REWARDS, stageBunnyEggBreak } from "../src/bunny-egg-rewards.mjs";
+import { BUNNY_EGG_FIXED_REWARDS, BUNNY_EGG_PASTEL_REWARDS, stageBunnyEggBreak } from "../src/bunny-egg-rewards.mjs";
 import { MAX_DROPPED_OBJECT_UID } from "../src/dropped-objects.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
 function fixture(count){const world=LocalWorld.create("BUNNY",10,10,{itemLookup});Object.assign(world.tileAt(3,0),{fg:610,bg:14,flags:0,extra:{kind:"bunny-egg",eggCount:count}});return world;}
@@ -22,7 +22,7 @@ test("fixed Bunny Egg reward intervals include both bounds and leave unknown int
     assert.deepEqual(world.toJSON(),before);
     assert.equal(stageBunnyEggBreak(result.world,3,0).accepted,false);
   }
-  for(const count of [0,99,100,199,350,699,1000,1199,2001]) {
+  for(const count of [0,99,350,699,1000,1199,2001]) {
     const world=fixture(count),before=structuredClone(world.toJSON());
     assert.equal(stageBunnyEggBreak(world,3,0).reason,"egg-reward-unverified");
     assert.deepEqual(world.toJSON(),before);
@@ -51,4 +51,30 @@ test("egg removal and reward objects survive saving together while failed writes
     const restored=new LocalSandboxStore(dir,{itemLookup}).loadWorld("BUNNY");
     assert.equal(restored.tileAt(3,0).fg,0);assert.equal(restored.droppedObjects[0].itemID,9446);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test("pastel egg rewards select all seven catalogue colors in equal reference intervals",()=>{
+  assert.deepEqual(BUNNY_EGG_PASTEL_REWARDS,[510,512,514,516,518,520,522]);
+  for(const count of [100,199])for(const [index,itemID] of BUNNY_EGG_PASTEL_REWARDS.entries()) {
+    for(const rewardSample of [(index+0.00001)/7,(index+0.99999)/7]) {
+      const world=fixture(count),before=structuredClone(world.toJSON());
+      const result=stageBunnyEggBreak(world,3,0,{rewardSample});
+      assert.equal(result.accepted,true);assert.equal(result.reward.itemID,itemID);assert.equal(result.reward.amount,5);
+      assert.equal(result.objects[0].count,5);assert.deepEqual(world.toJSON(),before);
+    }
+  }
+  assert.equal(stageBunnyEggBreak(fixture(100),3,0,{rewardSample:0}).reward.itemID,510);
+  assert.equal(stageBunnyEggBreak(fixture(199),3,0,{rewardSample:1-Number.EPSILON}).reward.itemID,522);
+});
+
+test("pastel rewards reject absent entropy or incomplete catalogues without removing the egg",()=>{
+  const world=fixture(100),before=structuredClone(world.toJSON());
+  for(const rewardSample of [undefined,null,"0.5",NaN,Infinity,-0.1,1]) {
+    assert.equal(stageBunnyEggBreak(world,3,0,{rewardSample}).reason,"invalid-egg-reward-entropy");
+    assert.deepEqual(world.toJSON(),before);
+  }
+  const byID=new Map(itemLookup.byID);byID.delete(522);
+  assert.equal(stageBunnyEggBreak(world,3,0,{itemLookup:{byID},rewardSample:0}).reason,"egg-reward-catalogue-mismatch");
+  assert.deepEqual(world.toJSON(),before);
 });

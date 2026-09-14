@@ -2894,7 +2894,7 @@ function handleTileChange(session, tank) {
   }
 
   if (tile.fg === BUNNY_EGG_ID && item?.id === 18) {
-    const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()]});
+    const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()],rewardSample:Math.random()});
     if(result.accepted) {
       session.world=sandboxStore.saveWorld(result.world);
       clearLocalBreakProgressAt(session.breakProgress,world.name,x,y);

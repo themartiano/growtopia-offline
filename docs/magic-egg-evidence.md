@@ -138,7 +138,27 @@ repeat breaks and failed save/reload. Native coverage hatches all twelve rows,
 checks item counts and effect packets, rejects replay and compares the saved
 object footer after restart.
 
-The 0–199, 350–699 and 1000–1199 ranges still need Egged behavior or random
+## Pastel reward selection
+
+Counters 100–199 (10–19.9%) now produce five blocks of one pastel color.
+The [Pastel Pink Block reference](https://growtopia.fandom.com/wiki/Pastel_Pink_Block)
+corroborates the quantity, size range and seven-color family. The pinned
+`World::OnBunnyEggBreak` chooses `510 + 2 * RandomRangeInt(0, 6)`, yielding
+Pink, Orange, Yellow, Green, Aqua, Blue or Purple. The implementation follows
+that equal-choice community reference; the current online service's precise
+probabilities have not been captured.
+
+Reward selection takes an explicit finite sample in [0,1), independent of
+position scatter. Every color must exist with the pinned catalogue type and
+stack limit before any selection can succeed. The selected five blocks use
+the same atomic removal/drop transaction as fixed rewards, including merging
+and overflow. Unit checks cover all seven selection intervals at both size
+endpoints, sample extremes, invalid/missing entropy and a missing unselected
+catalogue color. Native verification selects Green using deterministic test
+entropy, fills an existing 197 stack to 200, spawns the remaining two, and
+checks persistence after restart.
+
+The 0–99, 350–699 and 1000–1199 ranges still need Egged behavior or random
 pool evidence. The 2023
 [community observations](https://growtopia.fandom.com/f/p/4400000000000056801)
 report Rabbit in a Tutu at 100–104% and Pet Bunny at 110%, explicitly without

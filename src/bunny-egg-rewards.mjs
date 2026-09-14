@@ -4,7 +4,7 @@ import { stageMergedDroppedObject } from "./dropped-object-merging.mjs";
 import { tileEnvironmentFlags } from "./tile-water.mjs";
 
 // Zero-based counter intervals, inclusive. Sources and remaining random pools:
-// docs/magic-egg-evidence.md. No guessed random distribution is substituted.
+// docs/magic-egg-evidence.md. Unresolved random pools are not substituted.
 export const BUNNY_EGG_FIXED_REWARDS = Object.freeze([
   [200,249,10760,1,17], [250,299,4624,7,7], [300,349,13388,5,7],
   [700,799,8038,1,20], [800,899,2558,1,20], [900,999,1550,1,20],
@@ -12,14 +12,22 @@ export const BUNNY_EGG_FIXED_REWARDS = Object.freeze([
   [1700,1799,9454,1,20], [1800,1999,9442,1,20], [2000,2000,9446,1,20],
 ].map(([min,max,itemID,amount,type])=>Object.freeze({min,max,itemID,amount,type})));
 
-export function stageBunnyEggBreak(world,x,y,{itemLookup=world?.itemLookup,positionSamples=[0.5,0.5]}={}) {
+// Pinned World::OnBunnyEggBreak selects 510 + 2 * RandomRangeInt(0, 6).
+export const BUNNY_EGG_PASTEL_REWARDS = Object.freeze([510, 512, 514, 516, 518, 520, 522]);
+
+export function stageBunnyEggBreak(world,x,y,{itemLookup=world?.itemLookup,positionSamples=[0.5,0.5],rewardSample}={}) {
   const reject=reason=>({accepted:false,changed:false,reason});
   if(!Number.isInteger(x)||!Number.isInteger(y))return reject("invalid-egg-position");
   const tile=world?.tileAt?.(x,y);
   if(tile?.fg!==BUNNY_EGG_ID||tile.extra?.kind!=="bunny-egg")return reject("not-bunny-egg");
   const count=tile.extra.eggCount;
   if(!Number.isInteger(count)||count<0||count>0xffffffff)return reject("invalid-egg-state");
-  const reward=BUNNY_EGG_FIXED_REWARDS.find(row=>count>=row.min&&count<=row.max);
+  let reward=BUNNY_EGG_FIXED_REWARDS.find(row=>count>=row.min&&count<=row.max);
+  if(count>=100&&count<=199) {
+    if(!Number.isFinite(rewardSample)||rewardSample<0||rewardSample>=1)return reject("invalid-egg-reward-entropy");
+    if(!BUNNY_EGG_PASTEL_REWARDS.every(id=>itemLookup?.byID?.get(id)?.type===17&&itemLookup.byID.get(id).maxAmount===200))return reject("egg-reward-catalogue-mismatch");
+    reward={itemID:BUNNY_EGG_PASTEL_REWARDS[Math.floor(rewardSample*7)],amount:5,type:17};
+  }
   if(!reward)return reject("egg-reward-unverified");
   const definition=itemLookup?.byID?.get(reward.itemID);
   if(definition?.type!==reward.type||definition.maxAmount!==200)return reject("egg-reward-catalogue-mismatch");

@@ -2230,6 +2230,24 @@ async function main() {
   assert.deepEqual(eggRewardsMap.subarray(eggRewardsEnd-eggRewardsFooter.length,eggRewardsEnd),eggRewardsFooter);
   checks.push("twelve confirmed Bunny Egg reward ranges remove eggs and spawn exact item quantities with hatch effects, reject replay, preserve backpack contents and survive native map/restart");
   await stopServer();
+  const pastelStore=freshStore(),pastelWorld=pastelStore.loadWorld("HEADLESS");
+  Object.assign(pastelWorld.tileAt(27,0),{fg:610,bg:0,flags:0,extra:{kind:"bunny-egg",eggCount:100}});
+  pastelWorld.droppedObjects=pastelWorld.droppedObjects.filter(o=>Math.floor((o.x+8)/32)!==27 || Math.floor((o.y+8)/32)!==0);
+  const pastelBase=stageCreativeDroppedObject(pastelWorld,itemLookup.byID.get(516),197,{x:27*32+8,y:8});
+  pastelWorld.droppedObjects=pastelBase.droppedObjects;pastelWorld.lastDroppedObjectUID=pastelBase.lastDroppedObjectUID;pastelStore.saveWorld(pastelWorld);
+  const pastelEntropy=join(root,"pastel-egg-entropy.mjs");writeFileSync(pastelEntropy,"Math.random = () => 0.5;\n");
+  c=await connect({randomModule:pastelEntropy});await c.waitInventory(0);
+  const pastelMark=c.received.length;c.tile(18,27,0);await c.waitTile(pastelMark,27,0);
+  const pastelModified=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-3 && p.readInt32LE(12)===pastelBase.object.uid,"pastel reward fills existing stack",pastelMark);
+  assert.equal(pastelModified.readFloatLE(20),200);
+  const pastelSpawn=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-1 && p.readInt32LE(24)===516,"pastel reward overflow",pastelMark);
+  assert.equal(pastelSpawn.readFloatLE(20),2);
+  const pastelSaved=freshStore().loadWorld("HEADLESS");assert.equal(pastelSaved.tileAt(27,0).fg,0);
+  assert.deepEqual(pastelSaved.droppedObjects.filter(o=>o.itemID===516 && Math.floor((o.x+8)/32)===27 && Math.floor((o.y+8)/32)===0).map(o=>o.count),[200,2]);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),pastelSaved.toJSON());
+  checks.push("10-percent Bunny Egg chooses a pastel color from reference entropy, credits exactly five blocks by merge and overflow, and preserves the result after restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
