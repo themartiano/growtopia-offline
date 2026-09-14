@@ -219,6 +219,12 @@ import {
 } from "./loot-transactions.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import {
+  applyPlayerTitlesDialog,
+  buildPlayerTitlesDialog,
+  titledCountryState,
+  titledPlayerName,
+} from "./player-titles.mjs";
+import {
   buildLocalInventoryDropDialog,
   buildLocalInventoryTrashDialog,
   buildLocalInventoryTrashConfirmationDialog,
@@ -362,6 +368,7 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
   "creative_item_browser",
   "sandbox_controls",
   "sandbox_profile",
+  "sandbox_titles",
   "lock_currency",
   "world_reset",
   "local_inventory_info",
@@ -1397,6 +1404,8 @@ function handleSandboxPlayerDashboard(session, fields) {
     session.peer.send(
       Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
     );
+  } else if (button === "dashboard_titles") {
+    showPlayerTitles(session);
   } else if (button === "dashboard_favorites") {
     showFavoriteItems(session);
   } else if (button === "dashboard_help") {
@@ -1943,7 +1952,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
     Variant.from(
       { delay: -1 },
       "OnSpawn",
-      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|\`w${session.displayName}\`\`\ncountry|${session.countryCode}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
+      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titledPlayerName(session.profile, session.titles)}\ncountry|${titledCountryState(session.countryCode, session.titles)}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
     ),
     TankPacket.from({
       type: 9,
@@ -3494,18 +3503,54 @@ function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
             Variant.from(
               { netID: 1 },
               "OnNameChanged",
-              `\`w${session.displayName}\`\``,
+              titledPlayerName(session.profile, session.titles),
             ),
           ]
         : []),
     );
   }
-  if (session.inWorld) sendPlayerAppearance(session);
+  if (session.inWorld) {
+    // Re-evaluate native icon precedence after a renamed legendary avatar.
+    if (nameChanged) session.peer.send(Variant.from({ netID: 1 }, "OnCountryState", titledCountryState(session.countryCode, session.titles)));
+    sendPlayerAppearance(session);
+  }
+}
+
+function showPlayerTitles(session) {
+  session.peer.send(Variant.from("OnDialogRequest", buildPlayerTitlesDialog(session.titles)));
+}
+
+function handlePlayerTitlesDialog(session, fields) {
+  const buttonClicked = cleanDialogButton(fields.buttonClicked);
+  if (buttonClicked === "Cancel" || !buttonClicked) return;
+  if (buttonClicked === "titles_profile") {
+    session.peer.send(Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)));
+    return;
+  }
+  const result = applyPlayerTitlesDialog(session.titles, { ...fields, buttonClicked });
+  if (!result.accepted) {
+    sendConsole(session, "`6Invalid title selection; nothing changed.``");
+    showPlayerTitles(session);
+    return;
+  }
+  // Publish only after the complete selection is durably saved. Name decoration
+  // must precede country state: the client derives the legendary icon from it.
+  session.titles = sandboxStore.saveTitlePreferences(result.titles);
+  session.peer.send(
+    Variant.from({ netID: 1 }, "OnNameChanged", titledPlayerName(session.profile, session.titles)),
+    Variant.from({ netID: 1 }, "OnCountryState", titledCountryState(session.countryCode, session.titles)),
+  );
+  sendConsole(session, "`2Titles saved and applied.``");
+  showPlayerTitles(session);
 }
 
 function handleSandboxProfileDialog(session, fields) {
   const buttonClicked = cleanDialogButton(fields.buttonClicked);
   if (buttonClicked === "Cancel" || !buttonClicked) return;
+  if (buttonClicked === "profile_titles") {
+    showPlayerTitles(session);
+    return;
+  }
   if (buttonClicked === "profile_back_controls") {
     session.peer.send(
       Variant.from(
@@ -3646,6 +3691,8 @@ function handleCreativeDialog(session, fields) {
     handleSandboxControlsDialog(session, fields);
   } else if (fields.dialog_name === "sandbox_profile") {
     handleSandboxProfileDialog(session, fields);
+  } else if (fields.dialog_name === "sandbox_titles") {
+    handlePlayerTitlesDialog(session, fields);
   } else if (fields.dialog_name === "lock_currency") {
     handleLockCurrencyDialog(session, fields);
   } else if (fields.dialog_name === "world_reset") {
@@ -3995,6 +4042,7 @@ server.on("connect", (netID) => {
   const transmutationLinks = sandboxStore.loadTransmutationLinks();
   const wardrobePresets = sandboxStore.loadWardrobePresets();
   const animationPreferences = sandboxStore.loadAnimationPreferences();
+  const titles = sandboxStore.loadTitlePreferences();
   sandboxStore.saveFavoriteItemIDs(favoriteItemIDs);
   // Persist schema migration plus inventory/clothing repairs immediately;
   // otherwise a malformed or schema-1 player file would be re-repaired on
@@ -4022,6 +4070,7 @@ server.on("connect", (netID) => {
     transmutationLinks,
     wardrobePresets,
     animationPreferences,
+    titles,
     controls,
     respawn: loadedPlayer.respawn,
     itemBrowser: { query: "", page: 0 },

@@ -298,8 +298,17 @@ Passing headless tests alone does not establish rendering or audio fidelity.
     temporary effects. Headless ENet tests now verify saved profile and camera
     zoom after restart, native name/skin packets, invalid input, Cancel/close,
     and feedback-sound suppression. Profile/controls Cancel previously applied
-    edited values; only explicit Save/Apply/reset can now change them. Title
-    ownership, title selection/display, richer player info, and the remaining
-    native game settings still require verified local implementations. Rendered
+    edited values; only explicit Save/Apply/reset can now change them. Seven
+    title/badge selections now persist and update native name/country state:
+    Legendary, Level 125, Dr., Mentor, Grow4Good, Content Creator and TikTok
+    Creator. The native country parser is binary-pinned, including its `donor`
+    Grow4Good token, reset of old flags, and name-derived Legendary icon.
+    Tests cover individual/combined choices, cancel/clear, rename and restart.
+    Titles are available creatively; earning/ownership progression, temporary
+    suppression, newer titles (Thanksgiving, Old Timer, Party Animal, Grow Royal,
+    Award-Winning, Pet Battle League, Royal Winter), richer player info, and the
+    remaining native game settings still require verified implementations. The
+    `euphoriaTitle` country flag is recognized but its gameplay meaning remains
+    unresolved; it is not mislabeled as one of those newer titles. Rendered
     dialogs, title effects, skin appearance and audio playback remain unverified
     until the user explicitly requests a GUI check.

@@ -486,7 +486,18 @@ Interactive local items currently include:
   equipment can still override it without changing movement, Xenonite, or
   temporary effects. Profile and controls dialogs require Save or Apply;
   Cancel and closing a dialog discard edited fields. Titles and the remaining
-  native profile/settings options still need implementation and verification.
+  native profile/settings options are tracked separately below.
+- Titles are available from the self-Wrench dashboard and Profile. Seven local
+  selections now persist in `data/title-preferences.json`: Legendary, Level 125,
+  Dr., Mentor, Grow4Good, Content Creator Badge and TikTok Creator Badge. Save
+  updates the avatar immediately; Cancel/close discard edits and Hide All clears
+  them. The raw profile name remains separate, so renaming does not strip or
+  duplicate titles. The native client receives the exact name suffix and country
+  flags and owns icon precedence, colors and animation. These selections are
+  unlocked for the offline sandbox; earning titles through quests, surgery,
+  mentorship or event rankings remains unfinished. Newer title families and
+  temporary title suppression also remain unfinished. See the
+  [title protocol audit](docs/player-titles.md) for evidence and limits.
 - Audited mechanical tiles: Gateways render with wrench-toggleable public
   collision, SwitcherROOs toggle on punch, Dice and Roshambo persist a bounded
   random result with a three-second roll cooldown, and Checkpoints persist the
@@ -681,6 +692,10 @@ Profile tests exercise Save, Cancel, close, invalid values, immediate native
 name/skin packets, and the normal skin picker. Controls tests verify Cancel,
 Apply, camera zoom and suppression of sound instructions. Restart checks saved
 name, level, base skin and camera zoom beneath a temporary skin override.
+Title tests exercise all seven individual selections and their combination,
+Cancel/close, Clear, malformed input, profile navigation, rename, and exact
+name/country state after restart. Private binary assertions pin the native
+callback, recognized flags, removal of old flags and Legendary icon suffix.
 Recycling is still missing. The suite also
 extinguishes 100 fires, checks the single box reward and rejects repeat
 punch credit, then restarts and continues at 101 without renewing the milestone.

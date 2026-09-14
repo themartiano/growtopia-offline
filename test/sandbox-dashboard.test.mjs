@@ -32,6 +32,7 @@ test("the self-Wrench dashboard exposes only useful local sandbox actions", () =
     "dashboard_items",
     "dashboard_controls",
     "dashboard_profile",
+    "dashboard_titles",
     "dashboard_favorites",
     "dashboard_help",
     "dashboard_repair_door",

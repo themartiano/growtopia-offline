@@ -242,6 +242,67 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
   checks.push("profile Save publishes name and skin packets; Cancel/close/invalid input preserve state; native skin picker persists valid unsigned colors");
 
+  let titleMark = c.received.length;
+  c.send(TextPacket.from(2, "action|wrench\nnetid|1"));
+  const dashboard = variantValues(await c.waitVariant("OnDialogRequest", titleMark, (values) => values[1].includes("end_dialog|sandbox_player_dashboard")))[1];
+  assert.match(dashboard, /dashboard_titles/);
+  c.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|dashboard_titles"));
+  const titleDialog = variantValues(await c.waitVariant("OnDialogRequest", titleMark, (values) => values[1].includes("end_dialog|sandbox_titles")))[1];
+  const titleKeys = ["legendary", "maxLevel", "doctor", "mentor", "grow4good", "contentCreator", "tiktokCreator"];
+  for (const key of titleKeys) assert.ok(titleDialog.includes(`add_checkbox|title_${key}|`));
+  const titleResponse = (selected, button = "Save") => TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_titles\nbuttonClicked|${button}\n${titleKeys.map((key) => `title_${key}|${selected.includes(key) ? 1 : 0}`).join("\n")}`);
+  async function selectTitles(selected, expectedName, expectedCountry) {
+    const start = c.received.length;
+    c.send(titleResponse(selected));
+    const namePacket = await c.waitVariant("OnNameChanged", start, (values) => values[1] === expectedName);
+    const countryPacket = await c.waitVariant("OnCountryState", start, (values) => values[1] === expectedCountry);
+    assert.equal(namePacket.readInt32LE(8), 1);
+    assert.equal(countryPacket.readInt32LE(8), 1);
+    assert.ok(c.received.indexOf(namePacket) < c.received.indexOf(countryPacket), "name must reach the client before its derived flag icon");
+    assert.deepEqual(freshStore().loadTitlePreferences(), Object.fromEntries(titleKeys.map((key) => [key, selected.includes(key)])));
+    assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+    return start;
+  }
+  for (const [key, name, country] of [
+    ["legendary", "`wHeadless Scientist of Legend``", "pt"],
+    ["maxLevel", "`wHeadless Scientist``", "pt|maxLevel"],
+    ["doctor", "`4Dr. Headless Scientist``", "pt|doctor"],
+    ["mentor", "`wHeadless Scientist``", "pt|master"],
+    ["grow4good", "`wHeadless Scientist``", "pt|donor"],
+    ["contentCreator", "`wHeadless Scientist``", "pt|ccBadge"],
+    ["tiktokCreator", "`wHeadless Scientist``", "pt|ttBadge"],
+  ]) await selectTitles([key], name, country);
+  const allTitleCountry = "pt|maxLevel|doctor|master|donor|ccBadge|ttBadge";
+  await selectTitles(titleKeys, "`4Dr. Headless Scientist of Legend``", allTitleCountry);
+  const allTitlesSaved = freshStore().loadTitlePreferences();
+  for (const button of ["Cancel", "", "titles_profile"]) {
+    c.send(titleResponse([], button));
+    await syncActions();
+    assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  }
+  titleMark = c.received.length;
+  c.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_titles\nbuttonClicked|Save\ntitle_legendary|0"));
+  await c.waitVariant("OnConsoleMessage", titleMark, (values) => values[1].includes("Invalid title selection"));
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  titleMark = c.received.length;
+  c.send(titleResponse([], "titles_clear"));
+  await c.waitVariant("OnCountryState", titleMark, (values) => values[1] === "pt");
+  assert.equal(Object.values(freshStore().loadTitlePreferences()).some(Boolean), false);
+  titleMark = c.received.length;
+  c.send(profileResponse("profile_titles", { profile_name: "Navigation Does Not Save" }));
+  await c.waitVariant("OnDialogRequest", titleMark, (values) => values[1].includes("end_dialog|sandbox_titles"));
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  await selectTitles(titleKeys, "`4Dr. Headless Scientist of Legend``", allTitleCountry);
+  titleMark = c.received.length;
+  c.send(profileResponse("Save", { profile_name: "Titled Scientist", profile_skin: String(savedProfile.skinColor) }));
+  await c.waitVariant("SetHasGrowID", titleMark, (values) => values[2] === "Titled Scientist");
+  await c.waitVariant("OnNameChanged", titleMark, (values) => values[1] === "`4Dr. Titled Scientist of Legend``");
+  await c.waitVariant("OnCountryState", titleMark, (values) => values[1] === allTitleCountry);
+  savedProfile.displayName = "Titled Scientist";
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  checks.push("wrench/profile title selector saves seven native title/badge states; individual/combined flags, Clear, Cancel, close, malformed submission and rename preserve raw account identity");
+
   async function controlsDialog() {
     const start = c.received.length;
     c.chat("/controls");
@@ -784,7 +845,9 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
   assert.equal(freshStore().loadPlayerState().controls.cameraZoom, 4500);
   const restoredSpawn = variantValues(await c.waitVariant("OnSpawn"))[1];
-  assert.match(restoredSpawn, /Headless Scientist/);
+  assert.match(restoredSpawn, /name\|`4Dr\. Titled Scientist of Legend``\n/);
+  assert.ok(restoredSpawn.includes(`country|${allTitleCountry}\n`));
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
   assert.match(restoredSpawn, /(?:^|\n)level\|73(?:\n|$)/);
   checks.push("restart restores profile name, level, base skin color and camera setting while temporary skin retains its override");
   assert.equal(c.received.some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);

@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { isFireCount } from "./firefighting-progress.mjs";
+import { createTitlePreferences, isExactTitlePreferences } from "./player-titles.mjs";
 import { isGemBalance } from "./gems.mjs";
 import { createLocalEventState, isExactLocalEventState } from "./local-events.mjs";
 import { temporaryEffectsFromJSON, temporaryEffectsToJSON } from "./temporary-effects.mjs";
@@ -953,6 +954,23 @@ export class LocalSandboxStore {
       throw new Error("Unsupported local animation-preferences save schema");
     }
     return createAnimationPreferences(preferences);
+  }
+
+  loadTitlePreferences() {
+    const path = join(this.baseDirectory, "title-preferences.json");
+    if (!existsSync(path)) return createTitlePreferences();
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    if (!exactObjectKeys(value, ["schema", "titles"]) || value.schema !== 1 || !isExactTitlePreferences(value.titles)) {
+      throw new Error("Unsupported local title-preferences save schema");
+    }
+    return createTitlePreferences(value.titles);
+  }
+
+  saveTitlePreferences(titles) {
+    if (!isExactTitlePreferences(titles)) throw new Error("Invalid local title preferences");
+    const saved = createTitlePreferences(titles);
+    atomicWriteJSON(join(this.baseDirectory, "title-preferences.json"), { schema: 1, titles: saved });
+    return saved;
   }
 
   saveAnimationPreferences(source = {}) {

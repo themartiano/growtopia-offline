@@ -129,7 +129,7 @@ test("server uses one country code for avatar spawn and every placement path", (
     "utf8",
   );
   assert.match(serverSource, /const LOCAL_AVATAR_COUNTRY = "pt"/u);
-  assert.match(serverSource, /country\|\$\{session\.countryCode\}/u);
+  assert.match(serverSource, /country\|\$\{titledCountryState\(session\.countryCode, session\.titles\)\}/u);
   assert.match(serverSource, /countryCode: LOCAL_AVATAR_COUNTRY/u);
   assert.equal(
     [...serverSource.matchAll(/placementCountry: session\.countryCode/gu)].length,
