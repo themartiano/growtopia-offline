@@ -377,6 +377,42 @@ async function main() {
   assert.ok(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra.placedAtMs > buffaloBefore.placedAtMs);
   checks.push("full reward stack rejects harvest without losing charge; retry succeeds after freeing capacity");
 
+  let hoseMark = c.received.length;
+  c.chat("/item 3066 1");
+  await c.waitInventory(hoseMark);
+  for (const id of [2, 14, 822]) {
+    hoseMark = c.received.length;
+    c.tile(id, 9, 2);
+    await c.waitTile(hoseMark, 9, 2);
+  }
+  hoseMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 3066 }));
+  const hoseState = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20 && packet[5] === 57, "Fire Hose character state", hoseMark);
+  assert.equal(hoseState.readFloatLE(32), 500);
+  const beforeHose = structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
+  for (const instantBreak of [false, true]) {
+    if (instantBreak) {
+      hoseMark = c.received.length;
+      c.chat("/controls");
+      const dialog = variantValues(await c.waitVariant("OnDialogRequest", hoseMark, (values) => values[1].includes("sandbox_controls")))[1];
+      const fields = dialog.split("\n").map((line) => line.split("|")).filter((parts) => parts[0] === "add_text_input" || parts[0] === "add_checkbox").map((parts) => `${parts[1]}|${parts[1] === "control_instant_break" ? "1" : parts[3]}`);
+      hoseMark = c.received.length;
+      c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_controls\nbuttonClicked|Apply\n${fields.join("\n")}`));
+      await c.waitVariant("OnConsoleMessage", hoseMark, (values) => values[1].includes("Sandbox controls saved"));
+    }
+    assert.equal(freshStore().loadPlayerState().controls.instantBreak, instantBreak);
+    for (let hit = 0; hit < 12; hit++) {
+      hoseMark = c.received.length;
+      c.tile(18, 9, 2);
+      const tile = await c.waitTile(hoseMark, 9, 2);
+      assert.equal(tile.readUInt16LE(60), 2);
+      assert.equal(tile.readUInt16LE(62), 14);
+      assert.equal(tile.readUInt16LE(66), 0x400);
+    }
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeHose);
+  }
+  checks.push("Fire Hose keeps blocks, backgrounds, water, and loot unchanged under repeated punches with normal and instant break");
+
   mark = c.received.length;
   c.chat("/item 196 1");
   await c.waitInventory(mark);
@@ -418,6 +454,23 @@ async function main() {
   c.tile(3204);
   assert.equal((await c.waitTile(mark))[74], 2);
   checks.push("server restart restores rewards, season, decorations and temporary skin without renewing expiry");
+  assert.equal(freshStore().loadPlayerState().clothing.hand, 3066);
+  assert.equal(freshStore().loadPlayerState().controls.instantBreak, true);
+  hoseMark = c.received.length;
+  c.tile(18, 9, 2);
+  assert.equal((await c.waitTile(hoseMark, 9, 2)).readUInt16LE(60), 2);
+  hoseMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 3066 }));
+  await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20 && packet[5] === 0, "unequipped Fire Hose state", hoseMark);
+  for (const expectedBackground of [14, 0]) {
+    hoseMark = c.received.length;
+    c.tile(18, 9, 2);
+    const removed = await c.waitTile(hoseMark, 9, 2);
+    assert.equal(removed.readUInt16LE(60), 0);
+    assert.equal(removed.readUInt16LE(62), expectedBackground);
+    assert.equal(removed.readUInt16LE(66), 0x400);
+  }
+  checks.push("Fire Hose survives restart and unequipping restores foreground/background breaking without draining water");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

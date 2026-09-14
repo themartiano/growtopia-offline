@@ -113,6 +113,7 @@ import {
 } from "./strong-tiles.mjs";
 import {
   DIGGERS_SPADE_POWER,
+  FIRE_HOSE_POWER,
   POSEIDONS_DIGGER_TRIDENT_POWER,
 } from "./wearable-effects.mjs";
 import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
@@ -199,6 +200,7 @@ export function isWorldGrowSprayItem(item) {
 export function localRequiredBreakHits(item, profile = {}) {
   const durability = localBlockDurability(item);
   const damage = localPunchBlockDamage(profile, item);
+  if (damage <= 0) return Infinity;
   return Math.max(
     1,
     Math.min(100, Math.ceil(durability / damage)),
@@ -215,6 +217,9 @@ export function localBlockDurability(item) {
 
 export function localPunchBlockDamage(profile = {}, item = null) {
   const powers = Array.isArray(profile?.powers) ? profile.powers : [];
+  // The catalogue explicitly states that Fire Hose does no block damage.
+  // This takes precedence over creative/temporary damage bonuses and tools.
+  if (powers.includes(FIRE_HOSE_POWER)) return 0;
   if (
     DIGGERS_SPADE_FAST_ITEM_IDS.has(item?.id) &&
     powers.includes(DIGGERS_SPADE_POWER)
@@ -259,8 +264,16 @@ export function applyLocalBreakHit(
   const retainsDamage = validPrevious && restoreMs > 0 &&
     current >= previousHitAtMs && current - previousHitAtMs < restoreMs;
   const recovered = previous != null && !retainsDamage;
+  const punchDamage = localPunchBlockDamage(profile, item);
+  if (punchDamage <= 0) {
+    return {
+      breaks: false,
+      progress: retainsDamage ? { damage: previousDamage, lastHitAtMs: previousHitAtMs } : null,
+      recovered,
+    };
+  }
   const damage = (retainsDamage ? previousDamage : 0) +
-    localPunchBlockDamage(profile, item);
+    punchDamage;
   const breaks = damage >= localBlockDurability(item);
   return {
     breaks,

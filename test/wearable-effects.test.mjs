@@ -12,6 +12,8 @@ import {
   CHARACTER_STATE,
   CLOTHING_SLOTS,
   HAZMAT_BOOTS_ITEM_ID,
+  FIRE_HOSE_ITEM_ID,
+  FIRE_HOSE_POWER,
   RING_OF_RANGE_ITEM_ID,
   RING_OF_RANGE_OWNED_DELTA,
   RING_OF_RANGE_UNOWNED_DELTA,
@@ -146,6 +148,18 @@ test("unknown wearables are cosmetic while seeded wings and shoes grant powers",
   assert.deepEqual(result.cosmeticItemIDs, [15_000]);
 });
 
+test("Fire Hose retains its non-damaging capability when Xenonite blocks strong punch", () => {
+  const hose = wearableByID.get(FIRE_HOSE_ITEM_ID);
+  assert.equal(hose.name, "Fire Hose");
+  assert.equal(hose.bodyPart, 5);
+  assert.match(hose.description, /does no damage to blocks at all/u);
+  const profile = resolveWearableEffects({ equipped: { hand: hose.id }, xenonite: { flags: XENONITE_FLAGS.BLOCK_STRONG_PUNCH } });
+  assert.equal(profile.punchID, 57);
+  assert.ok(profile.powers.includes(FIRE_HOSE_POWER));
+  assert.ok(!profile.powers.includes("strongPunch"));
+  assert.ok(!resolveWearableEffects({ equipped: {} }).powers.includes(FIRE_HOSE_POWER));
+});
+
 test("Asbestos and exact Hazmat Boots halve only Lava-family damage", () => {
   const hazmat = wearableByID.get(HAZMAT_BOOTS_ITEM_ID);
   assert.equal(hazmat.name, "Hazmat Boots");
@@ -194,6 +208,7 @@ test("covers the audited wing list and punch/build-range wearables", () => {
   assert.equal(result.punchID, 57);
   assert.deepEqual(result.powers, [
     "doubleJump",
+    "fireHose",
     "longBuild",
     "strongPunch",
   ]);

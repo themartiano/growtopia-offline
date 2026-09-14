@@ -180,6 +180,12 @@ complete. Items are ordered by expected sandbox value.
    a second movement harvester that could duplicate native requests. Other tools or
    wearables do not receive invented break modifiers until their target
    families and damage rules have catalogue, binary, or capture support.
+   Fire Hose now enforces its description's zero ordinary block damage even
+   with temporary/creative damage bonuses or instant break. Existing crack
+   timers are not extended. Native tests cover repeated punches, saved
+   equipment/restart, and restoration of breaking after unequipping. Its
+   existing jet/push presentation remains; the full fire lifecycle and
+   extinguishing rewards still need implementation.
    Chicken Plow/Doom Plow remain client-smoke pending: the exact movement packet
    already carries the selected item and the client is expected to emit the
    automatic type-3 seed placements. The server already accepts those placements;

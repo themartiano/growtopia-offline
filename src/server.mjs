@@ -136,6 +136,7 @@ import {
   clothingVariantGroups,
   createClothingSlots,
   decodeXenonitePolicy,
+  FIRE_HOSE_POWER,
   resolveWearableEffects,
   serializeCharacterStatePacket,
   toggleWearable,
@@ -2574,6 +2575,13 @@ function handleTileChange(session, tank) {
     console.log(
       `[offline-lab] ${world.name} classic chest ${x},${y} action=${result.reason}`,
     );
+    return;
+  }
+
+  if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
+    // Interactive punch actions above still work. The hose cannot perform
+    // foreground/background damage, including through creative instant break.
+    sendTileUpdate(session, x, y);
     return;
   }
 

@@ -32,6 +32,31 @@ test("non-instant block hits use sixth-durability and local Punch Damage", () =>
   assert.equal(localRequiredBreakHits(null), 1);
 });
 
+test("Fire Hose cannot damage blocks even with damage bonuses and does not refresh existing cracks", () => {
+  const profile = { powers: ["fireHose", "diggersSpade", "poseidonsDiggerTrident"], blockDamage: 10_000 };
+  for (const id of [2, 14, 10, 850, 1536]) {
+    const block = { id, breakDamage: 18, restoreTime: 4 };
+    assert.equal(localRequiredBreakHits(block, profile), Infinity);
+    let progress = null;
+    for (let hit = 0; hit < 100; hit++) {
+      const result = applyLocalBreakHit(progress, block, profile, { nowMs: 1000 + hit });
+      assert.equal(result.breaks, false);
+      assert.equal(result.progress, null);
+      progress = result.progress;
+    }
+  }
+  const block = { id: 2, breakDamage: 18, restoreTime: 4 };
+  const cracked = { damage: 12, lastHitAtMs: 1000 };
+  assert.deepEqual(applyLocalBreakHit(cracked, block, profile, { nowMs: 3000 }), {
+    breaks: false, progress: cracked, recovered: false,
+  });
+  assert.deepEqual(applyLocalBreakHit(cracked, block, profile, { nowMs: 5000 }), {
+    breaks: false, progress: null, recovered: true,
+  });
+  assert.deepEqual(cracked, { damage: 12, lastHitAtMs: 1000 });
+  assert.equal(applyLocalBreakHit(cracked, block, {}, { nowMs: 3000 }).breaks, true);
+});
+
 test("Digger's Spade one-hits only its description-audited dirt targets", () => {
   const profile = { powers: ["diggersSpade"] };
   assert.equal(localRequiredBreakHits({ id: 2, breakDamage: 42 }, profile), 1);

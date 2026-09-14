@@ -23,6 +23,8 @@ export const HAZMAT_BOOTS_ITEM_ID = 4646;
 export const RING_OF_RANGE_ITEM_ID = 11094;
 export const RING_OF_RANGE_UNOWNED_DELTA = 1;
 export const RING_OF_RANGE_OWNED_DELTA = 3;
+export const FIRE_HOSE_ITEM_ID = 3066;
+export const FIRE_HOSE_POWER = "fireHose";
 
 export const CLOTHING_SLOTS = Object.freeze([
   "hat",
@@ -175,7 +177,7 @@ const DIAMOND_DEVIL_HORNS_EFFECT = gameplayEffect({
 const FIRE_HOSE_EFFECT = gameplayEffect({
   punchID: 57,
   punchPowerDelta: 300,
-  powers: ["strongPunch"],
+  powers: ["strongPunch", FIRE_HOSE_POWER],
 });
 
 const FOCUSED_EYES_EFFECT = gameplayEffect({
@@ -296,7 +298,7 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     [290, NINJA_MASK_EFFECT],
     [1782, DRAGON_OF_LEGEND_EFFECT],
     [1904, ONE_RING_EFFECT],
-    [3066, FIRE_HOSE_EFFECT],
+    [FIRE_HOSE_ITEM_ID, FIRE_HOSE_EFFECT],
     [1204, FOCUSED_EYES_EFFECT],
     [3716, GHOST_HUNTER_EFFECT],
     // The pinned description names Dirt and Cave Background explicitly. The

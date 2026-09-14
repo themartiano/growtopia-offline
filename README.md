@@ -294,6 +294,13 @@ Interactive local items currently include:
   Lava-family damage reduction without stacking below 50%. Xenonite supplies
   the local Long Punch policy. Clothing High Jump
   uses an explicitly experimental gravity target.
+- Fire Hose retains its existing water-jet appearance and player knockback,
+  but does no ordinary foreground/background damage, as its description
+  specifies. The restriction overrides damage bonuses and creative instant
+  break, does not refresh existing crack timers, survives restart through the
+  equipped hand slot, and ends when unequipped. Non-damaging interactive punch
+  actions retain their existing behavior. Fire creation, extinguishing rewards,
+  and the full fire lifecycle remain unfinished.
 - Five description-audited consumables now have locally timed powers:
   Blueberry turns the avatar blue for exactly one hour, then restores the skin
   from the current profile/clothing; it never overwrites either saved appearance.
@@ -602,6 +609,8 @@ Door Mover checks cover ownership/space rejection, the changed map records,
 world reload, duplicate rejection, and the relocated entry after restart.
 Water Bucket tests fill/scoop cycles, empty wet records, building and breaking
 in water, preservation through Door Mover, and the native water-speed field.
+Fire Hose checks repeated non-damaging punches with normal and instant break,
+restoration of the equipped hose after restart, and breaking after unequipping.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission
