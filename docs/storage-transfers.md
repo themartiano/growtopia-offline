@@ -6,7 +6,22 @@ Vase (10584). Xtreme boxes and Dynasty Vase explicitly exclude untradeable
 items; Untrade-a-Box explicitly supports them. The server checks ownership both
 when opening storage and when submitting a transfer. Only deposits apply the
 untradeable restriction, so previously saved contents remain recoverable.
-The ordinary Fist/Wrench and equipped-item protections remain in place.
+Fist and Wrench remain protected. Worn items can be deposited: partial-stack
+deposits retain the outfit, and depositing the final copy clears only slots
+referencing that item. Withdrawals restore backpack items without equipping
+them. The storage dialog explains this before submission.
+
+Storage deposits use the same last-copy equipment rule as native Drop/Trash.
+The historical GTPS3 reference at commit
+`ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e` has its storage `do_add` handler in
+`Source.cpp` call `modify_inventory`; that helper in `World.h` unequips clothing
+when the count reaches zero. This agrees with the general removal rule in
+[GTopia GamePlayer::ModifyInventoryItem](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Player/GamePlayer.cpp#L1042).
+These are public server references, not a rendered official-client test.
+Inventory, clothing and storage contents commit together before appearance and
+character-power packets are sent. Rejected, cancelled or interrupted transfers
+do not change live equipment. Storage feedback identifies the deposit rather
+than reporting a Phone Booth swap; no new storage sound is inferred.
 
 The Untrade-a-Box description also prohibits destroying the World Lock while
 any Untrade-a-Box is in the world. Every supported world-lock variant now
@@ -45,12 +60,21 @@ and restart persistence. Further tests cover all supported world-lock variants,
 multiple boxes, area locks, replacement/clear/fill bypasses, and stale undo
 contents. Native ENet checks exercise lock protection before and after restart,
 rejected storage replacement and stale undo, and successful lock removal after
-the final box is gone. Neither test path launches the game GUI or audio.
+the final box is gone. Equipped deposits are tested for partial/final removal,
+untradeable rejection and Untrade-a-Box acceptance, power changes, every journal
+write boundary, restart, and unequipped withdrawal. Neither test path launches
+the game GUI or audio.
 
 This does not establish complete storage parity. Contents still use the local
 sidecar and the proven empty native tile record. Actual level-dependent
-capacities, upgrades, nonempty native records, fish weight rules, equipped
-storage removal, and world trading remain unresolved. Unsupported Guild Lock
+capacities, upgrades, nonempty native records, fish weight rules, and world
+trading remain unresolved. Unsupported Guild Lock
 records are outside the current world-lock implementation. The current shared
 20-stack/200-per-stack limits are local limits, not verified native capacities. Rendered UI and audio
 playback remain unverified.
+
+The same historical GTPS3 storage handler rejects fish and tradeable deposits
+into Untrade-a-Box. Those narrower eligibility rules need corroboration before
+being treated as the target client's behavior; the current Untrade-a-Box still
+admits ordinary safe inventory items. Existing sidecar contents must remain
+recoverable when eligibility rules are corrected.

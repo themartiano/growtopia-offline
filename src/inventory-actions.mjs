@@ -43,6 +43,15 @@ export function isUntradeableInventoryItem(item) {
   return Boolean((item?.flags ?? 0) & 0x8000);
 }
 
+export function clothingAfterItemRemoval(clothing, itemID, remaining) {
+  const afterClothing = createClothingSlots(clothing);
+  const unequippedSlots = remaining === 0
+    ? CLOTHING_SLOTS.filter((slot) => afterClothing[slot] === itemID)
+    : [];
+  for (const slot of unequippedSlots) afterClothing[slot] = 0;
+  return { clothing: afterClothing, clothingChanged: unequippedSlots.length > 0 };
+}
+
 export function stageLocalInventoryTrash(
   inventory,
   itemID,
@@ -78,11 +87,6 @@ export function stageLocalInventoryTrash(
   const remaining = current - amount;
   if (remaining === 0) afterInventory.delete(itemID);
   else afterInventory.set(itemID, remaining);
-  const afterClothing = clothing === null ? null : createClothingSlots(clothing);
-  const unequippedSlots = afterClothing && remaining === 0
-    ? CLOTHING_SLOTS.filter((slot) => afterClothing[slot] === itemID)
-    : [];
-  for (const slot of unequippedSlots) afterClothing[slot] = 0;
   return {
     accepted: true,
     changed: true,
@@ -90,7 +94,7 @@ export function stageLocalInventoryTrash(
     inventory: afterInventory,
     removed: amount,
     remaining,
-    ...(afterClothing ? { clothing: afterClothing, clothingChanged: unequippedSlots.length > 0 } : {}),
+    ...(clothing === null ? {} : clothingAfterItemRemoval(clothing, itemID, remaining)),
   };
 }
 

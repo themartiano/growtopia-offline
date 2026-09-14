@@ -31,3 +31,10 @@ objects, all journal write boundaries, failed Trash writes, native packet
 updates, restart and later collection. The original game GUI and audio are
 not launched by these tests, so rendered clothing transitions and sound
 playback remain unverified.
+
+Storage deposits now reuse the same last-copy clothing helper. Their journal
+commits clothing, inventory and box contents together; partial deposits retain
+powers, and final deposits remove them after the save. The transfer dialog
+explains this consequence. Withdrawals do not automatically equip the returned
+item. See [storage transfers](storage-transfers.md) for storage-specific rules
+and evidence.

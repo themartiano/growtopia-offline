@@ -1,4 +1,4 @@
-import { isUntradeableInventoryItem } from "./inventory-actions.mjs";
+import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
   BULLETIN_ITEM_IDS,
   clearMannequinSlot,
@@ -452,6 +452,7 @@ export function buildStorageDialog(
     `add_smalltext|${storage.contents.length}/${MAX_LOCAL_STORAGE_STACKS} local stacks used. Contents persist in this world save.|`,
     "add_text_input|storage_item_id|Item ID||5|",
     `add_text_input|storage_amount|Amount|1|${String(MAX_LOCAL_STORAGE_AMOUNT).length}|`,
+    "add_smalltext|Depositing the last copy of a worn item also unequips it.|",
     "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
     "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
     "add_smalltext|Only the World Lock owner can use this storage.|",
@@ -964,6 +965,7 @@ export function applyStorageDialogReturn(
     maximumInventoryEntries = 250,
     protectedItemIDs = new Set([18, 32]),
     playerUserID = LOCAL_OWNER_USER_ID,
+    playerClothing = null,
   } = {},
 ) {
   const { tile, x, y } = dialogTile(world, fields);
@@ -1115,11 +1117,15 @@ export function applyStorageDialogReturn(
       storage.contents.splice(entryIndex, 1);
     }
   }
+  const equipment = action === "storage_deposit" && playerClothing !== null
+    ? clothingAfterItemRemoval(playerClothing, itemID, inventory.get(itemID) ?? 0)
+    : null;
   tile.extra = sanitizeStorageExtra(storage);
   return {
     changed: true,
     accepted: true,
     inventoryChanged: true,
+    ...(equipment ? { playerClothing: equipment.clothing, clothingChanged: equipment.clothingChanged } : {}),
     reason: action === "storage_deposit"
       ? "storage-deposited"
       : "storage-withdrawn",

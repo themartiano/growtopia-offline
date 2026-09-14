@@ -1620,6 +1620,44 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().gems, 218);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(39, 3).extra.contents, []);
   checks.push("storage enforces World Lock ownership and untradeable deposit rules, refreshes dialog counts after transfers, rejects stale quantities and expired dialogs, and conserves inventory/contents across restart");
+  const profileBeforeStorageClothes = freshStore().loadPlayerState().profile;
+  await equipRemovalFixture(156, 2);
+  for (const remaining of [1, 0]) {
+    assert.match(await openStorage(38), /last copy of a worn item also unequips/);
+    storageMark = c.received.length;
+    c.send(storageResponse(38, "deposit", 156, 1));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(156) ?? 0, remaining);
+    assert.equal(freshStore().loadPlayerState().clothing.back, remaining ? 156 : 0);
+    if (!remaining) {
+      await c.waitVariant("OnSetClothing", storageMark, (values) => !values.slice(1, 4).flat().includes(156));
+      await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20 && (packet.readUInt32LE(24) & 2) === 0, "double jump removed after last-copy storage deposit", storageMark);
+      await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("last copy was unequipped"));
+    }
+  }
+  await equipRemovalFixture(736, 1);
+  await openStorage(38);
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "deposit", 736, 1));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-untradeable-item"));
+  assert.equal(freshStore().loadPlayerState().clothing.back, 736);
+  await openStorage(39);
+  storageMark = c.received.length;
+  c.send(storageResponse(39, "deposit", 736, 1));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(736), false);
+  await c.waitVariant("OnSetClothing", storageMark, (values) => !values.slice(1, 4).flat().includes(736));
+  await stopServer();
+  c = await connect();
+  assert.equal(freshStore().loadPlayerState().clothing.back, 0);
+  for (const [x, id, count] of [[38, 156, 2], [39, 736, 1]]) {
+    await openStorage(x);
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "withdraw", id, count));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(id), count);
+    assert.equal(freshStore().loadPlayerState().clothing.back, 0);
+  }
+  assert.deepEqual(freshStore().loadPlayerState().profile, profileBeforeStorageClothes);
+  assert.equal(freshStore().loadPlayerState().gems, 218);
+  checks.push("storage of worn clothing keeps partial stacks equipped, unequips last copies with native appearance/power updates, preserves rejected untradeables, commits Untrade-a-Box equipment removal across restart, and does not auto-equip withdrawals");
   const protectedLock = worldLockTile(freshStore().loadWorld("HEADLESS"));
   assert.ok(protectedLock);
   const beforeProtectedWorld = freshStore().loadWorld("HEADLESS").toJSON();

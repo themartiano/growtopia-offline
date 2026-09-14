@@ -631,7 +631,9 @@ Interactive local items currently include:
   untradeable deposits. Changes are staged before saving and recover together
   after an interrupted write. Untrade-a-Box prevents World Lock removal until
   every box is gone; creative replacement and undo cannot erase or duplicate
-  stored items. See [storage transfers](docs/storage-transfers.md)
+  stored items. Depositing the last copy of worn clothing unequips it and
+  updates its powers; partial deposits retain equipment, and withdrawals do
+  not auto-equip it. See [storage transfers](docs/storage-transfers.md)
   for checks and remaining native behavior gaps.
 - Audio Gear and Audio Rack use their exact discriminator-56 notes/u32 record.
   Wrench one to enter up to five validated three-character notes and the raw

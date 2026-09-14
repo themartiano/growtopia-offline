@@ -3342,11 +3342,7 @@ function handleInteractiveDialog(session, fields) {
     playerX: session.x,
     playerY: session.y,
     requireStanding: fields.dialog_name === "phone_booth_swap",
-    protectedItemIDs: new Set([
-      18,
-      32,
-      ...Object.values(session.clothing).filter((itemID) => itemID > 0),
-    ]),
+    protectedItemIDs: new Set([18, 32]),
   });
   if (!result.accepted) {
     if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
@@ -3401,8 +3397,12 @@ function handleInteractiveDialog(session, fields) {
   if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
   if (result.clothingChanged) {
     sendPlayerAppearance(session);
-    playFeedbackSound(session, "change_clothes.wav");
-    sendConsole(session, "`2Phone Booth outfit swapped locally.``");
+    if (fields.dialog_name === "phone_booth_swap") {
+      playFeedbackSound(session, "change_clothes.wav");
+      sendConsole(session, "`2Phone Booth outfit swapped locally.``");
+    } else if (fields.dialog_name === "storage_edit") {
+      sendConsole(session, "`2The deposited item's last copy was unequipped.``");
+    }
   }
   if (
     fields.dialog_name === "storage_edit" &&
