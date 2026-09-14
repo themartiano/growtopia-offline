@@ -22,6 +22,15 @@ result are saved together before the client receives an update.
 | Cloverleaf | 4 | Lucky Clover | No |
 | Mutated Cell | 200 | Mutated Seed | No |
 | Party Tunes | 100 | Party Boombox | No |
+| Silk Thread - Red | 100 | Silk Bolt - Red | No |
+| Silk Thread - Green | 100 | Silk Bolt - Green | No |
+| Silk Thread - Blue | 100 | Silk Bolt - Blue | No |
+| Silk Thread - Black | 100 | Silk Bolt - Black | No |
+| Silk Thread - White | 100 | Silk Bolt - White | No |
+| Silk Thread - Grey | 100 | Silk Bolt - Grey | No |
+| Silk Thread - Yellow | 100 | Silk Bolt - Yellow | No |
+| Silk Thread - Purple | 100 | Silk Bolt - Purple | No |
+| Silk Thread - Aqua | 100 | Silk Bolt - Aqua | No |
 
 The pinned [GTopia consumable definitions](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Configs/consumable_data.txt)
 provide the first nine ingredient/result IDs, batch quantities and four `EQUIP`
@@ -55,7 +64,7 @@ free the backpack slot needed for the result. The existing activation debounce
 prevents an immediate duplicate request from producing a second batch.
 
 Unit tests cover every recipe, capacity boundaries, invalid target definitions,
-immutable staging and failed saves. Silent ENet integration exercises all sixteen
+immutable staging and failed saves. Silent ENet integration exercises all twenty-five
 through their real activation packets, checks inventory/appearance and verifies
 restart persistence. Original game rendering and crafting sound/effect cues
 remain unverified; these tests never launch a game window or audio engine.
@@ -69,6 +78,15 @@ on 2026-09-14. The pinned catalogue independently states four leaves and
 resulting Lucky Clover, plant the Mutated Seed, or place the Party Boombox.
 Those subsequent actions retain their own behavior paths and coverage gaps.
 No event date gate is imposed on crafting already-owned ingredients.
+
+
+All nine Silk Thread colors consume 100 threads into one matching-color bolt,
+as stated by the pinned catalogue and the
+[Silkworms update reference](https://growtopia.fandom.com/wiki/Silkworms%21_%28update%29)
+(checked 2026-09-14). Colors cannot substitute for each other. Silk Bolt - Floral
+has no corresponding thread recipe and is excluded. This implements inventory
+conversion; Silkworm care/harvesting and Sewing Machine recipes remain separate
+behaviors. Crafting a bolt does not consume it in a Sewing Machine.
 
 
 ## Radioactive Bits and required equipment

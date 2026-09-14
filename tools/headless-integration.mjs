@@ -1313,7 +1313,7 @@ async function main() {
   assert.match(craftedInfo, /Back: Vampire Cape/);
   assert.match(craftedInfo, /Gems: 50/);
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
-  checks.push("sixteen inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
+  checks.push("twenty-five inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   const gemStore = freshStore();
   const gemWorld = gemStore.loadWorld("HEADLESS");

@@ -38,6 +38,15 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   [2412, 4, 528, 8, false], // Cloverleaf -> Lucky Clover
   [4490, 200, 4455, 19, false], // Mutated Cell -> Mutated Seed
   [2290, 100, 2282, 12, false], // Party Tunes -> Party Boombox
+  [3318, 100, 3336, 8, false], // Silk Thread - Red -> matching Silk Bolt
+  [3320, 100, 3338, 8, false], // Silk Thread - Green -> matching Silk Bolt
+  [3322, 100, 3340, 8, false], // Silk Thread - Blue -> matching Silk Bolt
+  [3324, 100, 3342, 8, false], // Silk Thread - Black -> matching Silk Bolt
+  [3326, 100, 3344, 8, false], // Silk Thread - White -> matching Silk Bolt
+  [3328, 100, 3346, 8, false], // Silk Thread - Grey -> matching Silk Bolt
+  [3330, 100, 3348, 8, false], // Silk Thread - Yellow -> matching Silk Bolt
+  [3332, 100, 3350, 8, false], // Silk Thread - Purple -> matching Silk Bolt
+  [3334, 100, 3352, 8, false], // Silk Thread - Aqua -> matching Silk Bolt
 ].map(([sourceID, sourceAmount, targetID, targetType, equip]) =>
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 

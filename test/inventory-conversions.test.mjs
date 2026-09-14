@@ -14,7 +14,7 @@ const lookup = buildItemLookup(items);
 const item = (id) => lookup.byID.get(id);
 const convert = (inventory, id, options) => stageInventoryConversion(inventory, item(id), lookup, options);
 
-test("sixteen evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
+test("twenty-five evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
   assert.deepEqual(INVENTORY_CRAFT_RECIPES.map(({ sourceID, sourceAmount, targetID }) => [item(sourceID).name, sourceAmount, item(targetID).name]), [
     ["Dragon Bone", 20, "Skeletal Dragon Claw"],
     ["Lock of Black Fur", 25, "Black Cat Leash"],
@@ -32,6 +32,15 @@ test("sixteen evidenced crafting recipes consume one batch and produce the corre
     ["Cloverleaf", 4, "Lucky Clover"],
     ["Mutated Cell", 200, "Mutated Seed"],
     ["Party Tunes", 100, "Party Boombox"],
+    ["Silk Thread - Red", 100, "Silk Bolt - Red"],
+    ["Silk Thread - Green", 100, "Silk Bolt - Green"],
+    ["Silk Thread - Blue", 100, "Silk Bolt - Blue"],
+    ["Silk Thread - Black", 100, "Silk Bolt - Black"],
+    ["Silk Thread - White", 100, "Silk Bolt - White"],
+    ["Silk Thread - Grey", 100, "Silk Bolt - Grey"],
+    ["Silk Thread - Yellow", 100, "Silk Bolt - Yellow"],
+    ["Silk Thread - Purple", 100, "Silk Bolt - Purple"],
+    ["Silk Thread - Aqua", 100, "Silk Bolt - Aqua"],
   ]);
   for (const { sourceID, sourceAmount, targetID, targetType, equip } of INVENTORY_CRAFT_RECIPES) {
     assert.equal(item(sourceID).type, 8);
@@ -60,6 +69,21 @@ test("sixteen evidenced crafting recipes consume one batch and produce the corre
   for (const [id, expression] of [[2000, /twenty/], [1212, /25/], [1234, /four/], [2410, /200/], [4426, /200/], [3110, /25/], [1152, /10/], [1510, /ten/]]) {
     assert.match(item(id).description, expression);
   }
+});
+
+test("silk conversion keeps colors independent and leaves a full matching bolt unchanged", () => {
+  const inventory=new Map([[3318,99],[3320,200],[3336,17],[3338,200]]);
+  const before=new Map(inventory);
+  assert.equal(convert(inventory,3318).reason,"insufficient-source","green threads cannot complete a red batch");
+  assert.equal(convert(inventory,3320).reason,"target-stack-full","space in the red bolt does not accept green output");
+  assert.deepEqual(inventory,before);
+  inventory.set(3338,199);
+  const green=convert(inventory,3320);
+  assert.equal(green.inventory.get(3320),100);
+  assert.equal(green.inventory.get(3338),200);
+  assert.equal(green.inventory.get(3318),99);
+  assert.equal(green.inventory.get(3336),17);
+  assert.equal(green.inventory.has(4804),false,"ordinary threads cannot craft Floral bolts");
 });
 
 test("crafting validates target family and equip slot before consuming ingredients", () => {
