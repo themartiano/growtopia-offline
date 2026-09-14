@@ -47,9 +47,35 @@ ENet tests cover moving and turning after opening the dialog, blocked and
 crowded rejection, unchanged saves, outgoing sound instructions, successful
 twentieth-stack creation, and collecting the result back into inventory.
 
+## Merging and overflow
+
+Native inventory Drop now implements the ordinary-stack merge pass from
+`World::DropObjectOnTile`. It finds matching item IDs by sprite **center**
+(`x + 8`, `y + 8`) inside the destination tile, which is distinct from the
+origin-based 20-object admission check. Existing non-stacking objects are
+excluded. Candidates follow the offline world's persistent UID order.
+
+The pass fills its current base stack up to the catalogue capacity, subtracts
+the transferred units from the next object, and advances the base when full.
+Surviving objects keep their UID and position. Zero-count objects are removed;
+only a leftover new stack increments the UID counter, appearing at tile origin
+plus `(8, 8)` as in the reference. A complete merge needs no free world-object
+slot or UID. An overflowing result that cannot allocate either rejects the
+whole transaction without changing its source stacks or inventory.
+
+The server journals inventory and all object after-images together, then emits
+native subtype-14 delete, modify (`netID = -3`, UID at packet offset 12), and
+optional spawn packets. It does not send a second sound command for merging;
+the native client owns object-update feedback. Tests exercise complete merges,
+compaction of several existing stacks, capacity/UID limits, overflow coordinates,
+object identities, crash recovery, native packet fields, replay and restart
+pickup. Rendered animation and sound playback have not been tested.
+
 This is a pinned community compatibility model, not a current online capture.
-Reference object merging, Magic Egg absorption, and object decay remain
-unimplemented. Persisted object coordinates must remain inside the world;
+Fish counts encode weight and remain separate until their stacking semantics
+are verified. Persisted non-stacking flag support, merging for other spawning
+actions, Magic Egg absorption, and object decay remain unimplemented.
+Persisted object coordinates must remain inside the world;
 the reference's sprite-origin conversion can place an object outside the
 world near the top/left edge, and the existing transaction validator rejects
 such a spawn. Visual placement and actual sound playback remain unverified.

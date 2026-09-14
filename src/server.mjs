@@ -1623,10 +1623,9 @@ function handleLocalInventoryDialog(session, fields) {
     adoptDroppedObjectState(session.world, staged);
     session.inventory = staged.inventory;
     sendInventory(session.peer, session);
-    sendPacketToWorld(
-      session.worldName,
-      buildDroppedObjectSpawnPacket(staged.object),
-    );
+    for (const object of staged.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
+    for (const object of staged.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
+    if (staged.object) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.object));
     sendConsole(
       session,
       `\`2Dropped ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.\`\``,

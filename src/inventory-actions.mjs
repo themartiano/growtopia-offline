@@ -1,4 +1,4 @@
-import { stageCreativeDroppedObject } from "./dropped-objects.mjs";
+import { stageMergedDroppedObject } from "./dropped-object-merging.mjs";
 
 function dialogText(value, maximum = 160) {
   return String(value ?? "")
@@ -112,7 +112,7 @@ export function stageLocalInventoryDrop(
   });
   if (!removal.accepted) return removal;
 
-  const objectStage = stageCreativeDroppedObject(
+  const objectStage = stageMergedDroppedObject(
     world,
     item,
     amount,
@@ -135,6 +135,8 @@ export function stageLocalInventoryDrop(
     removed: removal.removed,
     remaining: removal.remaining,
     object: objectStage.object,
+    modifiedObjects: objectStage.modifiedObjects,
+    removedObjects: objectStage.removedObjects,
     lastDroppedObjectUID: objectStage.lastDroppedObjectUID,
     droppedObjects: objectStage.droppedObjects,
   };

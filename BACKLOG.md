@@ -106,6 +106,12 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    without mutation, native talk bubbles, optional sound instructions and
    collection after the twentieth stack. See `docs/inventory-drop-placement.md`
    for reference details and the remaining edge-coordinate limitation.
+   Ordinary native Drop now compacts same-item objects by sprite-center tile,
+   preserves surviving IDs/positions, deletes absorbed objects and allocates
+   only a centered overflow stack. The inventory debit and all object changes
+   are journaled together; crash-phase recovery, native modify/delete/spawn
+   packets, replay rejection and restart pickup are tested. Fish weights remain
+   separate; their stacking/pickup semantics still need independent verification.
    Recycling and its UI/reward
    flow remain missing and are part of the required interaction scope.
    The exact client's OnSetBux recycle-label flag is identified, but remains
@@ -124,7 +130,8 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Those probabilities and the visual scatter are explicitly community-derived
    compatibility policy, not a claim about the current online service. Native
    nonempty storage encoding, exact online drop positioning/farmability/gem/
-   maximum-fruit tables, object merging/decay, and remaining random/conditional
+   maximum-fruit tables, merging for other object-producing actions, object
+   decay, and remaining random/conditional
    provider reward pools still need proven behavior. Cow, Chicken, Buffalo,
    Coffee Maker, Well, bare-hand Sheep, and Tea Set now credit their
    conservative single classic output atomically before resetting.

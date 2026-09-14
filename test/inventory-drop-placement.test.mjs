@@ -56,7 +56,7 @@ test("twenty stacks fill a tile regardless of type or count; freeing one allows 
   const world = fixture();
   const inventory = new Map([[2, 50]]);
   const item = { id: 2, name: "Dirt", maxAmount: 200 };
-  world.droppedObjects = Array.from({ length: 19 }, (_, index) => ({ uid: index + 1, itemID: index % 2 ? 2 : 112, count: 1, x: 130, y: 76, flags: 0 }));
+  world.droppedObjects = Array.from({ length: 19 }, (_, index) => ({ uid: index + 1, itemID: index % 2 ? 2 : 112, count: index % 2 ? 200 : 1, x: 130, y: 76, flags: 0 }));
   world.droppedObjects.push({ uid: 20, itemID: 2, count: 200, x: 160, y: 76, flags: 0 });
   world.lastDroppedObjectUID = 20;
   const placement = inventoryDropPosition(world, 110, 64, noScatter);

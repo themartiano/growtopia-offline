@@ -14,6 +14,7 @@ import { createCreativeControls } from "../src/creative-controls.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { createStorageExtra } from "../src/storage-extra.mjs";
 import { createClothingSlots } from "../src/wearable-effects.mjs";
+import { stageLocalInventoryDrop } from "../src/inventory-actions.mjs";
 
 const TRANSACTION_ID = "12345678-1234-4123-8123-123456789abc";
 const droppedItemLookup = {
@@ -424,6 +425,44 @@ test("roll-forward recovery preserves storage plus inventory conservation", asyn
           recoveredPlayer.inventory.get(2),
           scenario.afterInventory,
         );
+      } finally {
+        rmSync(directory, { recursive: true, force: true });
+      }
+    });
+  }
+});
+
+test("merged native drops recover modifications, deletions and overflow exactly once at every crash phase", async (t) => {
+  for (const phase of ["journal-published", "world-written", "player-written"]) {
+    await t.test(phase, () => {
+      const directory = mkdtempSync(join(tmpdir(), `growtopia-merge-${phase}-`));
+      try {
+        const store = new LocalSandboxStore(directory, { itemLookup: droppedItemLookup });
+        const world = store.loadWorld("merge");
+        world.droppedObjects = [100, 50, 100].map((count, index) => ({ uid: index + 1, itemID: 2, count, x: 100, y: 70, flags: 0 }));
+        world.lastDroppedObjectUID = 3;
+        store.saveWorld(world);
+        store.savePlayerState(new Map([[2, 200]]));
+        const staged = stageLocalInventoryDrop(world, new Map([[2, 200]]), droppedItemLookup.byID.get(2), 200, { x: 100, y: 70 });
+        assert.equal(staged.accepted, true);
+        assert.deepEqual(staged.removedObjects.map(({ uid }) => uid), [2]);
+        assert.equal(staged.object.uid, 4);
+        const after = cloneWorld(world, droppedItemLookup);
+        after.droppedObjects = staged.droppedObjects;
+        after.lastDroppedObjectUID = staged.lastDroppedObjectUID;
+        const journal = transactionJSON(after, staged.inventory);
+        writeJSON(store.transactionJournalPath(), journal);
+        if (phase !== "journal-published") writeJSON(store.worldPath("MERGE"), journal.world.value);
+        if (phase === "player-written") writeJSON(join(directory, "player.json"), journal.player);
+        const recovery = new LocalSandboxStore(directory, { itemLookup: droppedItemLookup });
+        assert.equal(recovery.recoverPendingTransaction().recovered, true);
+        const restored = recovery.loadWorld("MERGE");
+        assert.deepEqual(restored.droppedObjects, staged.droppedObjects);
+        assert.deepEqual(restored.droppedObjects.map(({ uid, count }) => [uid, count]), [[1, 200], [3, 200], [4, 50]]);
+        assert.equal(restored.lastDroppedObjectUID, 4);
+        assert.equal(recovery.loadPlayerState([]).inventory.has(2), false);
+        assert.equal(restored.droppedObjects.reduce((sum, object) => sum + object.count, 0), 450);
+        assert.deepEqual(recovery.recoverPendingTransaction(), { recovered: false });
       } finally {
         rmSync(directory, { recursive: true, force: true });
       }

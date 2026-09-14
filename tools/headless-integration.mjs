@@ -131,6 +131,13 @@ async function main() {
     world.droppedObjects = dropped.droppedObjects;
     world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
   }
+  const mergeInputs = [];
+  for (const count of [100, 50, 100]) {
+    const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(10), count, { x: 32 * 32 + 8, y: 72 });
+    world.droppedObjects = dropped.droppedObjects;
+    world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
+    mergeInputs.push(dropped.object);
+  }
   const combustionInputs = [];
   for (const recipe of COMBUSTION_RECIPES) {
     const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(recipe.sourceID), recipe.sourceID === 5042 ? 47 : 200, { x: 17 * 32 + 8, y: 72 });
@@ -272,6 +279,44 @@ async function main() {
   c.send(TankPacket.from({ type: 11, state: 0, info: leftDrop.uid, xPos: leftDrop.x, yPos: leftDrop.y, xPunch: droppedObjectPickupToken(leftDrop.x, leftDrop.y) }));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 15);
   checks.push("native Drop follows movement-facing and scatter, rechecks moved confirmations, rejects solid/white-door/out-of-world/full-tile destinations without mutation, sends rejection sound, and allows collection after the twentieth stack");
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 1006, yPos: 64 }));
+  inventoryMark = c.received.length;
+  c.chat("/item 10 200");
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(10), 200);
+  const beforeMergeUID = freshStore().loadWorld("HEADLESS").lastDroppedObjectUID;
+  await inventoryDialog("drop", 10);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 25));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(10), 175);
+  await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === 0 && packet.readInt32LE(24) === mergeInputs[1].uid, "absorbed Rock object deleted", inventoryMark);
+  for (const [input, count] of [[mergeInputs[0], 200], [mergeInputs[2], 75]]) {
+    const update = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -3 && packet.readInt32LE(12) === input.uid, "merged Rock object modified", inventoryMark);
+    assert.equal(update.readInt32LE(24), 10);
+    assert.equal(update.readFloatLE(20), count);
+    assert.equal(update.readFloatLE(28), input.x);
+    assert.equal(update.readFloatLE(32), input.y);
+  }
+  await syncActions();
+  assert.equal(freshStore().loadWorld("HEADLESS").lastDroppedObjectUID, beforeMergeUID);
+  assert.equal(c.received.slice(inventoryMark).some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1), false, "complete merge sends no spawn");
+  await inventoryDialog("drop", 10);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 175));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(10), false);
+  const overflowPacket = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1 && packet.readInt32LE(24) === 10, "Rock overflow spawned", inventoryMark);
+  assert.equal(overflowPacket.readFloatLE(20), 50);
+  assert.equal(overflowPacket.readFloatLE(28), 1032);
+  assert.equal(overflowPacket.readFloatLE(32), 72);
+  const mergedWorld = freshStore().loadWorld("HEADLESS");
+  const mergeOverflow = mergedWorld.droppedObjects.find(({ uid }) => uid === beforeMergeUID + 1);
+  assert.equal(mergeOverflow.count, 50);
+  const mergedSaved = mergedWorld.droppedObjects.filter((object) => object.itemID === 10 && object.x === 1032);
+  assert.deepEqual(mergedSaved.map(({ count }) => count), [200, 200, 50]);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 175));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, mergedWorld.droppedObjects);
+  checks.push("native Drop compacts same-item objects with exact modify/delete packets, conserves inventory, retains surviving IDs and positions, allocates only centered overflow and rejects replay");
   async function playerInfo(dialog = "sandbox_profile", button = "profile_info", extra = "") {
     const start = c.received.length;
     c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${dialog}\nbuttonClicked|${button}\n${extra}`));
@@ -946,6 +991,21 @@ async function main() {
   checks.push("restart restores profile name, level, base skin color and camera setting while temporary skin retains its override");
   assert.equal(c.received.some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, combustionSaved);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects.filter((object) => object.itemID === 10 && object.x === 1032), mergedSaved);
+  const rocksHeld = freshStore().loadPlayerState().inventory.get(10) ?? 0;
+  if (rocksHeld > 150) {
+    await inventoryDialog("trash", 10);
+    inventoryMark = c.received.length;
+    c.send(inventoryResponse("trash", rocksHeld));
+    await c.waitInventory(inventoryMark);
+  }
+  const beforeOverflowPickup = freshStore().loadPlayerState().inventory.get(10) ?? 0;
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: mergeOverflow.x, yPos: mergeOverflow.y }));
+  inventoryMark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: mergeOverflow.uid, xPos: mergeOverflow.x, yPos: mergeOverflow.y, xPunch: droppedObjectPickupToken(mergeOverflow.x, mergeOverflow.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(10), beforeOverflowPickup + 50);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ uid }) => uid === mergeOverflow.uid), false);
+  checks.push("restart preserves merged object IDs/counts/positions and the exact overflow remains collectible");
   assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(17, 2).fg, 3128);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);
