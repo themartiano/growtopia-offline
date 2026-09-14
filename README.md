@@ -225,8 +225,21 @@ Interactive local items currently include:
   water-transition splash effects; their code paths and `audio/splash.wav`
   reference are pinned without launching the client. The server sends the
   existing native swimming-speed field. Creative buckets are retained;
-  survival scoop-yield probability, swimming visuals/controls/playback, and
-  the Pocket Lighter/fire lifecycle remain unverified or unimplemented.
+  survival scoop-yield probability and swimming visuals/controls/playback
+  remain unverified or unimplemented.
+- Pocket Lighter ignites occupied foreground or background tiles, consumes
+  one lighter atomically with the saved fire, and rejects empty, wet, already
+  burning tiles and worlds at the documented 150-fire limit. Empty Highly
+  Combustible Boxes become Combusted Boxes; unknown saved contents are
+  protected until tempering recipes are supported. Fire persists as a tile
+  layer through building, breaking, tree operations, Door Mover, and reload.
+  Water Bucket and equipped Fire Hose extinguish without adding water or
+  damaging blocks. Ignition/extinguishing send native particle IDs 150/149
+  once after durable saves, following the pinned community implementation.
+  These transitions are checked through real ENet requests and interrupted
+  transaction recovery. Reference: [Fire](https://growtopiawiki.com/w/Fire).
+  Spread timing, Firehouse automation, extinguishing rewards, tempering
+  recipes, and visual/audio fidelity remain unfinished.
 - Door Mover relocates the White Door and its bedrock footing in a world owned
   by the local player. Both destination foreground cells must be empty;
   backgrounds remain in place. The complete move is saved before reloading
@@ -311,8 +324,9 @@ Interactive local items currently include:
   specifies. The restriction overrides damage bonuses and creative instant
   break, does not refresh existing crack timers, survives restart through the
   equipped hand slot, and ends when unequipped. Non-damaging interactive punch
-  actions retain their existing behavior. Fire creation, extinguishing rewards,
-  and the full fire lifecycle remain unfinished.
+  actions retain their existing behavior on non-burning tiles. Punching a
+  burning tile extinguishes it first. Extinguishing rewards and the full fire
+  lifecycle remain unfinished.
 - Five description-audited consumables now have locally timed powers:
   Blueberry turns the avatar blue for exactly one hour, then restores the skin
   from the current profile/clothing; it never overwrites either saved appearance.
@@ -627,6 +641,9 @@ Love Potion and Spatula tests cover transformed/facing tile records, consumption
 invalid targets, exhausted stacks, and preservation after restart.
 The Love Potion particle test checks effect ID, position, zero optional fields,
 single emission, rejection, and absence of replay after restart.
+Fire tests cover lighter consumption/rejection, foreground/background ignition,
+empty box combustion, Water Bucket/Fire Hose extinguishing, exact particle
+frames, and persistence without replaying ignition on restart.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission

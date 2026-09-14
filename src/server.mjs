@@ -29,9 +29,10 @@ import { encodeGemBalanceVariant } from "./gems.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
-import { applyWaterBucket, isWaterBucketItem } from "./tile-water.mjs";
+import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
+import { extinguishTile, FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2078,6 +2079,16 @@ function handleTileChange(session, tank) {
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
 
+  if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
+    const afterWorld = cloneWorldAfterImage(world);
+    extinguishTile(afterWorld.tileAt(x, y));
+    session.world = sandboxStore.saveWorld(afterWorld);
+    sendTileUpdate(session, x, y);
+    sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
+    sendConsole(session, "Fire extinguished.");
+    return;
+  }
+
   if (isTargetedTileConsumable(item)) {
     const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup });
     if (result.accepted) {
@@ -2098,8 +2109,16 @@ function handleTileChange(session, tank) {
       // Gurotopia's pinned Love Potion handler selects legacy effect 44 at
       // the tile origin. Publish once, only after the transaction is durable.
       sendPacketToWorld(world.name, encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, x * 32, y * 32));
+    } else if (result.accepted && result.reason === "fire-started") {
+      sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_IGNITION_EFFECT_ID, x * 32, y * 32));
     }
-    sendConsole(session, result.reason === "rock-transformed"
+    sendConsole(session, result.reason === "fire-started" ? "Fire started. One Pocket Lighter was used."
+      : result.reason === "fire-needs-block" ? "There is nothing here to burn."
+        : result.reason === "fire-target-wet" ? "Water prevents this tile from catching fire."
+          : result.reason === "already-burning" ? "This tile is already on fire."
+            : result.reason === "world-fire-limit" ? "This world already has 150 fires."
+              : result.reason === "combustible-contents-unsupported" ? "These box contents cannot be combusted yet; the box was left unchanged."
+      : result.reason === "rock-transformed"
       ? "Rock transformed into Heartstone. One Love Potion was used."
       : result.reason === "tile-turned" ? "Object turned around. The Enchanted Spatula shattered."
         : result.reason === "love-potion-needs-rock" ? "Use Love Potion on a Rock."
@@ -2139,6 +2158,7 @@ function handleTileChange(session, tank) {
     const result = applyWaterBucket(afterWorld.tileAt(x, y), item);
     if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
     sendTileUpdate(session, x, y);
+    if (result.reason === "fire-extinguished") sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
     // The exact client owns bucket-use and water-transition splash effects.
     // Leave those effects to the client instead of adding another splash.
     sendConsole(session, result.reason === "water-added"

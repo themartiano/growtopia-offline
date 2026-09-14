@@ -149,8 +149,18 @@ complete. Items are ordered by expected sandbox value.
    planting/splicing/harvesting, Door Mover, and restart. Native network tile
    records and water-speed state are tested, with private-binary checks for
    the wet branch and client-owned bucket/transition splash effects. Survival
-   scoop-yield probability, swimming controls/rendering/playback, and the
-   Pocket Lighter/fire lifecycle remain open.
+   scoop-yield probability and swimming controls/rendering/playback remain open.
+   Pocket Lighter now atomically consumes one item and ignites occupied dry
+   tiles, rejects repeat/empty/wet targets and the documented 150-fire limit,
+   and converts empty Highly Combustible Boxes to Combusted Boxes. Fire stays
+   at its coordinate through building, breaking, trees, Door Mover and reload.
+   Water Bucket and Fire Hose extinguish with native effect 149; ignition
+   uses effect 150. Native ENet tests check exact frames, one emission,
+   consumption and restart; interrupted-write tests cover journal recovery.
+   Source: https://growtopiawiki.com/w/Fire and Gurotopia commit
+   74603b427823dea5ebe0bc35aa1efdd0311ae80e (tile_change/remove_fire).
+   Spread timing, Firehouse automation, extinguishing progression/rewards,
+   box tempering recipes and visual/audio fidelity remain open.
    Love Potion #8 now converts only foreground Rock into Heartstone, following
    the pinned community handler. Enchanted Spatula flips the exact native
    shared facing bit only when an existing layer is catalogue-flippable.
@@ -197,8 +207,9 @@ complete. Items are ordered by expected sandbox value.
    with temporary/creative damage bonuses or instant break. Existing crack
    timers are not extended. Native tests cover repeated punches, saved
    equipment/restart, and restoration of breaking after unequipping. Its
-   existing jet/push presentation remains; the full fire lifecycle and
-   extinguishing rewards still need implementation.
+   existing jet/push presentation remains, and burning tiles are extinguished
+   before other punch actions. Full fire lifecycle and extinguishing rewards
+   still need implementation.
    Chicken Plow/Doom Plow remain client-smoke pending: the exact movement packet
    already carries the selected item and the client is expected to emit the
    automatic type-3 seed placements. The server already accepts those placements;

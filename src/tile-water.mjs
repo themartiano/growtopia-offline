@@ -3,6 +3,12 @@ export const WATER_BUCKET_ITEM_ID = 822;
 export const TILE_FLAG_IS_WET = 0x0400;
 export const TILE_FLAG_ON_FIRE = 0x1000;
 
+// Wet and burning are mutually exclusive. Prefer water when repairing a
+// contradictory saved tile rather than retaining an impossible fire state.
+export function tileEnvironmentFlags(flags) {
+  return flags & TILE_FLAG_IS_WET ? TILE_FLAG_IS_WET : flags & TILE_FLAG_ON_FIRE;
+}
+
 export function isWaterBucketItem(item) {
   return item?.id === WATER_BUCKET_ITEM_ID && item.type === 8;
 }

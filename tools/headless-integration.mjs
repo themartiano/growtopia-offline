@@ -436,6 +436,53 @@ async function main() {
   checks.push("Love Potion Rock-to-Heartstone conversion and Spatula facing, exact consumption, invalid targets and exhausted supplies");
   checks.push("Love Potion emits exactly one native effect-44 packet after successful transformation and none on rejected targets");
 
+  const isParticle = (packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17;
+  async function fireAction(id, x, expectedFlags, effectID, message) {
+    const start = c.received.length;
+    c.tile(id, x, 2);
+    assert.equal((await c.waitTile(start, x, 2)).readUInt16LE(66), expectedFlags);
+    const effect = await c.waitPacket(isParticle, "fire particle", start);
+    assert.equal(effect.length, 60);
+    assert.equal(effect.readFloatLE(40), effectID);
+    assert.equal(effect.readFloatLE(28), x * 32);
+    assert.equal(effect.readFloatLE(32), 64);
+    for (const offset of [8, 16, 24, 36, 44, 56]) assert.equal(effect.readUInt32LE(offset), 0);
+    await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes(message));
+    assert.equal(c.received.slice(start).filter(isParticle).length, 1);
+  }
+  let fireMark = c.received.length;
+  c.chat("/item 3062 4");
+  await c.waitInventory(fireMark);
+  for (const [x, message] of [[14, "nothing here to burn"], [12, "Water prevents"]]) {
+    fireMark = c.received.length;
+    c.tile(3062, x, 2);
+    await c.waitVariant("OnConsoleMessage", fireMark, (values) => values[1].includes(message));
+    assert.equal(c.received.slice(fireMark).some(isParticle), false);
+    assert.equal(freshStore().loadPlayerState().inventory.get(3062), 4);
+  }
+  for (const [x, id] of [[14, 2], [15, 14], [16, 3090]]) {
+    fireMark = c.received.length;
+    c.chat(`/item ${id} 1`);
+    await c.waitInventory(fireMark);
+    fireMark = c.received.length;
+    c.tile(id, x, 2);
+    await c.waitTile(fireMark, x, 2);
+  }
+  await fireAction(3062, 14, 0x1000, 150, "Fire started");
+  assert.equal(freshStore().loadPlayerState().inventory.get(3062), 3);
+  fireMark = c.received.length;
+  c.tile(3062, 14, 2);
+  await c.waitVariant("OnConsoleMessage", fireMark, (values) => values[1].includes("already on fire"));
+  assert.equal(c.received.slice(fireMark).some(isParticle), false);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3062), 3);
+  await fireAction(822, 14, 0, 149, "Fire extinguished");
+  await fireAction(3062, 14, 0x1000, 150, "Fire started");
+  await fireAction(3062, 15, 0x1000, 150, "Fire started");
+  await fireAction(3062, 16, 0x1000, 150, "Fire started");
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16, 2).fg, 3128);
+  assert.equal(freshStore().loadPlayerState().inventory.has(3062), false);
+  checks.push("Pocket Lighter rejects empty/wet/burning targets, consumes once, ignites background and combusts an empty box; Water Bucket extinguishes without adding water; exact native effects 150/149");
+
   let hoseMark = c.received.length;
   c.chat("/item 3066 1");
   await c.waitInventory(hoseMark);
@@ -448,6 +495,12 @@ async function main() {
   c.send(TankPacket.from({ type: 10, info: 3066 }));
   const hoseState = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20 && packet[5] === 57, "Fire Hose character state", hoseMark);
   assert.equal(hoseState.readFloatLE(32), 500);
+  await fireAction(18, 14, 0, 149, "Fire extinguished");
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14, 2).fg, 2);
+  fireMark = c.received.length;
+  c.tile(18, 14, 2);
+  await c.waitTile(fireMark, 14, 2);
+  assert.equal(c.received.slice(fireMark).some(isParticle), false);
   const beforeHose = structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
   for (const instantBreak of [false, true]) {
     if (instantBreak) {
@@ -519,6 +572,13 @@ async function main() {
   c.tile(3204);
   assert.equal((await c.waitTile(mark))[74], 2);
   checks.push("server restart restores rewards, season, decorations and temporary skin without renewing expiry");
+  assert.equal(freshStore().loadPlayerState().inventory.has(3062), false);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15, 2).flags, 0x1000);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16, 2).flags, 0x1000);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16, 2).fg, 3128);
+  await fireAction(18, 15, 0, 149, "Fire extinguished");
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15, 2).bg, 14);
+  checks.push("Fire Hose extinguishes without block damage or duplicate effects, and saved background fire/combusted boxes survive restart without ignition replay");
   assert.equal(freshStore().loadPlayerState().clothing.hand, 3066);
   assert.equal(freshStore().loadPlayerState().controls.instantBreak, true);
   hoseMark = c.received.length;

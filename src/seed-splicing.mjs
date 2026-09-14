@@ -1,4 +1,4 @@
-import { TILE_FLAG_IS_WET } from "./tile-water.mjs";
+import { tileEnvironmentFlags } from "./tile-water.mjs";
 import {
   createSeedExtra,
   TILE_FLAG_WAS_SPLICED,
@@ -114,7 +114,7 @@ export function applySeedSplice(
     equippedHandItem,
     Number.isSafeInteger(nowMs) && nowMs >= 0 ? nowMs : null,
   );
-  const preservedFlags = tile.flags & (TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_WET);
+  const preservedFlags = (tile.flags & TILE_FLAG_FLIPPED_X) | tileEnvironmentFlags(tile.flags);
   tile.fg = resultSeedID;
   tile.flags = preservedFlags | TILE_FLAG_WAS_SPLICED;
   tile.extra = createSeedExtra({
