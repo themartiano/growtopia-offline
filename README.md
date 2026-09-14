@@ -192,6 +192,7 @@ shows “Awwww!” and sends `/love`. Empty targets and an active Guardian Pinea
 preserve the item. See [player consumable evidence](docs/player-consumable-evidence.md).
 An active Guardian also blocks other type-8 consumables through inventory
 activation and tile-targeted use, including Blueberry and Love Potion.
+Shared placement rejects a second Guardian Pineapple in the same world.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

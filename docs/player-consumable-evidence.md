@@ -20,6 +20,14 @@ Guardian Pineapple's ON bit now survives world normalization and reload, and
 punching it toggles that bit. The native test first loads it active, checks the
 blocked use, then punches it off and restarts before the successful use.
 Guardian removal and complete jammer interactions still need a separate audit.
+Shared placement now rejects a second Guardian elsewhere in the same world,
+before changing the target or inventory. Both the current Guardian item page
+and the pinned `TileChangeRequest.cpp` uniqueness check (lines 577–590) establish
+this restriction. Re-selecting the existing tile is not treated as a duplicate.
+Unit tests verify rejection preserves an occupied target and that removing the
+old Guardian permits another placement. Native tests verify the rejection message,
+unchanged inventory/world and restart persistence. Legacy duplicate saves and
+undo restoration still need a dedicated migration/restoration policy.
 
 On success, the inventory debit is saved before sending the inventory refresh,
 `OnTalkBubble` for avatar 1 and the native `OnAction` `/love` instruction.

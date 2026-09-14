@@ -4,8 +4,24 @@ import { readFileSync } from "node:fs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld } from "../src/local-sandbox.mjs";
 import { guardianBlocksConsumable, stageCuddlyBunny } from "../src/player-consumables.mjs";
-import { sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
+import { applyBasicTileAction, sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
+
+test("shared Guardian placement admits one per world and preserves both tiles on duplicates",()=>{
+  const world=LocalWorld.create("GUARD",10,10,{itemLookup}),item=itemLookup.byID.get(3616);
+  const first=world.tileAt(2,0),second=world.tileAt(3,0);
+  Object.assign(first,{fg:0,bg:0,flags:0});delete first.extra;
+  Object.assign(second,{fg:10,bg:14,flags:0});delete second.extra;
+  assert.equal(applyBasicTileAction(first,item,{world}).changed,true);
+  first.flags|=0x40;
+  const before=structuredClone(world.toJSON());
+  assert.equal(applyBasicTileAction(second,item,{world}).reason,"guardian-pineapple-exists");
+  assert.deepEqual(world.toJSON(),before);
+  assert.equal(applyBasicTileAction(first,item,{world}).changed,false);
+  assert.deepEqual(world.toJSON(),before,"placing onto the same Guardian preserves its active state");
+  first.fg=0;first.flags=0;
+  assert.equal(applyBasicTileAction(second,item,{world}).changed,true,"placement becomes available after the old Guardian is removed");
+});
 
 test("Guardian blocks every catalogue consumable type and leaves other item types usable",()=>{
   const world=LocalWorld.create("GUARD",10,10,{itemLookup});

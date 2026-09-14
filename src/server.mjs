@@ -3209,7 +3209,9 @@ function handleTileChange(session, tank) {
   }
   if (!result.supported && item) {
     const explanation =
-      result.reason === "world-lock-exists"
+      result.reason === "guardian-pineapple-exists"
+        ? "This world already has a Guardian Pineapple somewhere on it, installing two would be dangerous!"
+        : result.reason === "world-lock-exists"
         ? "This local world already has a World Lock."
         : result.reason === "untrade-a-box-lock-protected"
           ? "Remove every Untrade-a-Box before removing the World Lock."

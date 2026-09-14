@@ -763,6 +763,12 @@ export function applyBasicTileAction(
   }
 
   if ([BUNNY_EGG_ID, MAGIC_EGG_ID].includes(item.id)) return { changed: false, supported: false, reason: "magic-egg-needs-owned-placement" };
+  if (isGuardianPineapple(item)) {
+    if (tile.fg === item.id) return { changed: false, supported: true, reason: "already-placed" };
+    if (world?.tiles?.some(candidate => candidate !== tile && candidate.fg === item.id)) {
+      return { changed: false, supported: false, reason: "guardian-pineapple-exists" };
+    }
+  }
 
   const affectedTileIndices = new Set();
 

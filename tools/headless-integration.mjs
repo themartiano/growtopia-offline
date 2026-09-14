@@ -2374,6 +2374,19 @@ async function main() {
   await c.waitVariant("OnPlayPositioned",guardianMark,v=>v[1]==="audio/eat.wav");
   checks.push("Guardian Pineapple blocks inventory and tile consumable actions without changing items, effects or world, while deactivation restores Blueberry and Love Potion use");
   await stopServer();
+  c=await connect();await c.waitInventory(0);
+  const uniqueGuardianWorld=freshStore().loadWorld("HEADLESS").toJSON();
+  let uniqueMark=c.received.length;c.chat("/item 3616 2");await c.waitInventory(uniqueMark);
+  const uniqueGuardianPlayer=freshStore().loadPlayerState();
+  uniqueMark=c.received.length;c.tile(3616,35,0);
+  await c.waitVariant("OnConsoleMessage",uniqueMark,v=>v[1].includes("already has a Guardian Pineapple"));
+  await c.waitTile(uniqueMark,35,0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),uniqueGuardianWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),uniqueGuardianPlayer);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),uniqueGuardianWorld);
+  checks.push("a second Guardian Pineapple is rejected before changing its target or inventory, and the original world survives restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
