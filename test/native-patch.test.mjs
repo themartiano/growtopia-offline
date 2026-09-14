@@ -213,6 +213,24 @@ function branchTarget(instructionAddress, instruction) {
   return instructionAddress + displacement * 4;
 }
 
+test("pinned client Looming Shadows timing and Cowl branch remain byte-exact", {skip: !existsSync(EXECUTABLE)}, () => {
+  const arm64=arm64Slice(readFileSync(EXECUTABLE));
+  assert.equal(createHash("sha256").update(arm64).digest("hex"),EXPECTED_ARM64_SHA256);
+  for(const [offset,hex] of [
+    [0x9b7b38,"c88e82521f00086ba1020054"], // item 5238, conditional branch
+    [0x9b7c04,"1f6c1771cc0d0054"], // reject remaining >1499
+    [0x9b7c14,"1fa40f714b0d0054"], // reject remaining <1001
+    [0x9b7c1c,"685a4579498e82521f01096b410900544b000014"], // hair 5234 bypasses deadly path
+    [0x9b7db8,"01778152615d0394"], // set 3000 timer
+    [0xa8f360,"0800130b88a200b9"], // deadline = current clock + duration
+    [0xa92760,"6002004b0200001400008052"], // remaining time, saturating at zero
+  ]) {
+    const bytes=Buffer.from(hex,"hex");
+    assert.deepEqual(arm64.subarray(offset,offset+bytes.length),bytes,offset.toString(16));
+  }
+  assert.equal(branchTarget(0x9b7d8c,arm64.readUInt32LE(0x9b7d8c)),0x9af280);
+});
+
 test(
   "the exact app still contains every fail-closed native patch site",
   { skip: !existsSync(EXECUTABLE) },
