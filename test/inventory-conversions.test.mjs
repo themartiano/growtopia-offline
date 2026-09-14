@@ -6,13 +6,44 @@ import test from "node:test";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { LOCK_CURRENCY_ACTION, stageLockCurrency } from "../src/lock-behavior.mjs";
-import { HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { PUMPKIN_CANDY_REQUIREMENTS, HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { clothingSlotForItem, createClothingSlots } from "../src/wearable-effects.mjs";
 
 const { items } = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
 const lookup = buildItemLookup(items);
 const item = (id) => lookup.byID.get(id);
 const convert = (inventory, id, options) => stageInventoryConversion(inventory, item(id), lookup, options);
+
+test("Demented Cowl consumes only Pumpkin Candy and requires all twelve retained backpack items", () => {
+  assert.deepEqual(PUMPKIN_CANDY_REQUIREMENTS.map(({itemID})=>item(itemID).name),[
+    "Killer Doctor's Cap","Killer Doctor's Face Mask","Killer Doctor's Pants","Killer Doctor's Smock",
+    "Fish Monster Mask","Demon Clown Mask","Looming Shadows","Hanging Bats","Plastic Ghost",
+    "Totally Harmless Doll","Iron Maiden","Neon Voodoo Mask - Pure White",
+  ]);
+  const inventory=new Map([[5256,100],...PUMPKIN_CANDY_REQUIREMENTS.map(({itemID})=>[itemID,1])]);
+  const before=new Map(inventory);
+  const result=convert(inventory,5256,{maximumEntries:inventory.size});
+  assert.equal(result.changed,true);assert.equal(result.inventory.get(5234),1);
+  assert.equal(result.inventory.has(5256),false);
+  assert.equal(result.clothing,undefined);
+  for(const {itemID} of PUMPKIN_CANDY_REQUIREMENTS) {
+    assert.equal(result.inventory.get(itemID),1);
+    for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {
+      const missing=new Map(inventory);
+      if(count===undefined) missing.delete(itemID);else missing.set(itemID,count);
+      const rejected=convert(missing,5256);
+      assert.equal(rejected.reason,"missing-required-items");assert.equal(rejected.missingItemID,itemID);
+      assert.equal(missing.get(5256),100);assert.equal(missing.has(5234),false);
+    }
+  }
+  assert.deepEqual(inventory,before);
+  inventory.set(5256,99);assert.equal(convert(inventory,5256).reason,"insufficient-source");
+  inventory.set(5256,101);assert.equal(convert(inventory,5256,{maximumEntries:inventory.size}).reason,"inventory-full");
+  inventory.set(5234,200);assert.equal(convert(inventory,5256).reason,"target-stack-full");
+  const mismatched={byID:new Map(lookup.byID)};
+  mismatched.byID.set(5246,{...item(5246),type:17});
+  assert.equal(stageInventoryConversion(before,item(5256),mismatched).reason,"conversion-catalogue-mismatch");
+});
 
 test("twenty-eight evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
   assert.deepEqual(INVENTORY_CRAFT_RECIPES.map(({ sourceID, sourceAmount, targetID }) => [item(sourceID).name, sourceAmount, item(targetID).name]), [

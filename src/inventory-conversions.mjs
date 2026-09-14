@@ -54,13 +54,17 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 
 const conversions = new Map();
+export const PUMPKIN_CANDY_REQUIREMENTS = Object.freeze([
+  [5216,20], [5218,20], [5220,20], [5214,20], [5232,20], [5222,20],
+  [5238,17], [5240,17], [5244,31], [5246,11], [5236,31], [5224,20],
+].map(([itemID,type]) => Object.freeze({itemID,type})));
 export const HAZMAT_CRAFTING_OUTFIT = Object.freeze({ hair: 4652, shirt: 4650, pants: 4648, shoes: 4646 });
 export const RADIOACTIVE_BIT_RECIPES = Object.freeze([
   [5632, 50], [5634, 25], [5636, 10],
 ].map(([sourceID, sourceAmount]) => Object.freeze({ sourceID, sourceAmount, targetID: 5526 })));
 
-function add(sourceID, sourceAmount, targetID, targetAmount, type, targetType = type, equip = false, requiredClothing = null) {
-  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type, targetType, equip, requiredClothing }));
+function add(sourceID, sourceAmount, targetID, targetAmount, type, targetType = type, equip = false, requiredClothing = null, requiredItems = []) {
+  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type, targetType, equip, requiredClothing, requiredItems: Object.freeze(requiredItems) }));
 }
 for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
   add(small, 100, large, 1, 37);
@@ -69,6 +73,7 @@ for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
 for (const [bucket, balloon] of WAR_BALLOON_BUCKET_PAIRS) add(bucket, 1, balloon, 100, 8);
 for (const recipe of INVENTORY_CRAFT_RECIPES) add(recipe.sourceID, recipe.sourceAmount, recipe.targetID, 1, 8, recipe.targetType, recipe.equip);
 for (const recipe of RADIOACTIVE_BIT_RECIPES) add(recipe.sourceID, recipe.sourceAmount, recipe.targetID, 1, 8, 8, false, HAZMAT_CRAFTING_OUTFIT);
+add(5256, 100, 5234, 1, 8, 20, false, null, PUMPKIN_CANDY_REQUIREMENTS);
 
 export function inventoryConversionSpec(item) {
   const spec = conversions.get(item?.id);
@@ -93,6 +98,14 @@ export function stageInventoryConversion(inventory, item, itemLookup, { maximumE
     if (!Number.isInteger(amount) || amount < (inventory.has(id) ? 1 : 0) || amount > 200) return unchanged("invalid-inventory");
   }
   if (sourceCount < spec.sourceAmount) return unchanged("insufficient-source");
+  for (const required of spec.requiredItems) {
+    const definition = itemLookup.byID.get(required.itemID);
+    if (definition?.type !== required.type || definition.maxAmount !== 200) return unchanged("conversion-catalogue-mismatch");
+    const held = inventory.get(required.itemID);
+    if (!Number.isInteger(held) || held < 1 || held > 200) {
+      return {...unchanged("missing-required-items"), missingItemID: required.itemID};
+    }
+  }
   for (const [requiredSlot, requiredID] of Object.entries(spec.requiredClothing ?? {})) {
     if (clothingSlotForItem(itemLookup.byID.get(requiredID)) !== requiredSlot) return unchanged("conversion-catalogue-mismatch");
     const owned = inventory.get(requiredID);

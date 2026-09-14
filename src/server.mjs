@@ -3961,6 +3961,8 @@ function handleItemActivation(session, tank) {
         ? `You need ${converted.sourceAmount} ${item.name} for this conversion.`
         : converted.reason === "missing-required-clothing"
           ? "Wear the Hazmat Helmet, Hazmat Suit, Hazmat Pants, and Hazmat Boots to combine radioactive bits."
+        : converted.reason === "missing-required-items"
+          ? `Keep all twelve required items in your backpack to craft Demented Cowl. Missing: ${itemLookup.byID.get(converted.missingItemID)?.name}.`
         : converted.reason === "target-stack-full" || converted.reason === "inventory-full"
           ? "The complete conversion does not fit in your backpack. Your items were left unchanged."
           : "This conversion could not be validated. Your items were left unchanged.";

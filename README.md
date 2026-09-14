@@ -371,6 +371,9 @@ Interactive local items currently include:
   equipment unchanged; crafting an already equipped item keeps it equipped.
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
+- Pumpkin Candy creates a Demented Cowl from 100 candy only while the complete
+  twelve-item collection is carried. The collection and outfit remain unchanged;
+  only the candy is consumed. [Requirements and remaining gaps](docs/pumpkin-candy.md).
 - Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
   Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck,
   Shark-Tooth Necklace, Amber Necklace, Cobra Statuette, Pick Blade, Iron Buckle,
