@@ -28,8 +28,21 @@ immunity branch; this behavior needs to be included when designing server
 synchronization. Tests pin the actual instructions and slice hash, without
 launching the client.
 
-Unfinished: exact contact geometry, multiplayer/shared timer synchronization,
-the immunity branch's timer adjustment, server-authoritative stationary contact,
-and rendered/audio verification. The server currently accepts client respawn
-actions but does not independently reproduce this timed hazard. This evidence
-does not claim that the block is fully implemented.
+The local server now reproduces this countdown per session/world, checks the
+existing 20×30 avatar rectangle on movement and every 25 ms while stationary,
+and respawns during the danger window. Cowl immunity requires an owned item
+in the hair slot and includes the <=1020 remaining-time adjustment to 1500.
+Leaving contact is safe; removed tiles and expired timers are discarded.
+World entry/exit resets transient timers, matching their absence from world
+saves. The ordinary death cooldown prevents repeated death packets.
+
+Unit tests cover the precise countdown boundaries, rearming, invalid positions,
+leaving contact, removal, Cowl ownership/slot and immunity timer adjustment.
+Native tests stand on Shadows without further movement packets, verify death,
+equip the Cowl through inventory activation, verify survival, then unequip it
+and verify renewed danger.
+
+Unfinished: exact official contact geometry, agreement between the client's
+local animation clock and server contact time, multiplayer/shared timer
+synchronization, and rendered/audio verification. This is a tested local
+reproduction of the pinned timer rules, not proof of frame-exact client parity.

@@ -2082,6 +2082,25 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(),candySaved);
   checks.push("Pumpkin Candy requires the complete twelve-item backpack collection, consumes only 100 candy, rejects duplicate activation and preserves the cowl and collection through restart");
   await stopServer();
+  const shadowStore=freshStore(), shadowWorld=shadowStore.loadWorld("HEADLESS");
+  for(let y=3;y<=5;y++) for(let x=30;x<=32;x++) {Object.assign(shadowWorld.tileAt(x,y),{fg:0,bg:0,flags:0});delete shadowWorld.tileAt(x,y).extra;}
+  shadowWorld.tileAt(31,4).fg=5238;shadowStore.saveWorld(shadowWorld);
+  c=await connect();await c.waitInventory(0);
+  let shadowMark=c.received.length;
+  c.send(TankPacket.from({type:0,state:0,xPos:31*32,yPos:4*32}));
+  await c.waitVariant("OnKilled",shadowMark);
+  await c.waitVariant("OnSetPos",shadowMark);
+  shadowMark=c.received.length;c.send(TankPacket.from({type:10,info:5234}));
+  await c.waitVariant("OnSetClothing",shadowMark,values=>values.slice(1,4).flat().includes(5234));
+  shadowMark=c.received.length;
+  c.send(TankPacket.from({type:0,state:0,xPos:31*32,yPos:4*32}));
+  await delay(3200);await syncActions();
+  assert.equal(c.received.slice(shadowMark).some(packet=>variantValues(packet)?.[0]==="OnKilled"),false);
+  shadowMark=c.received.length;c.send(TankPacket.from({type:10,info:5234}));
+  await c.waitVariant("OnSetClothing",shadowMark,values=>!values.slice(1,4).flat().includes(5234));
+  await c.waitVariant("OnKilled",shadowMark);
+  checks.push("Looming Shadows kills a stationary avatar during its delayed danger phase, owned equipped Cowl prevents death, and unequipping restores danger");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

@@ -32,9 +32,10 @@ last candy stack can free the result slot. Unit tests cover every prerequisite.
 Native tests cover missing collection, successful crafting, repeated activation,
 preserved clothing/collection, and restart persistence.
 
-Growganoth acquisition, the cowl's Looming Shadows immunity, and exact crafting
-messages, sounds and particles remain separate gaps. Headless checks do not
+Growganoth acquisition and exact crafting messages, sounds and particles remain
+separate gaps. Headless checks do not
 verify visual or audible output.
 
 [Pinned client timing evidence](looming-shadows-evidence.md) now identifies
-the Shadows danger window and Cowl branch; server synchronization remains work.
+the Shadows danger window and Cowl branch. Local timed contact and immunity
+are implemented; exact synchronization with client animation remains unverified.

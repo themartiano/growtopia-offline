@@ -207,6 +207,7 @@ import {
   tryStartDeathCooldown,
 } from "./hazards.mjs";
 import { stageIcyHeartPickup } from "./icy-heart-pickup.mjs";
+import { advanceLoomingShadows } from "./looming-shadows.mjs";
 import { createPatchedClientTicketGate } from "./capability-ticket.mjs";
 import {
   LOCAL_CONTACT_MAX_HEALTH,
@@ -486,6 +487,23 @@ const server = new Client({
 });
 
 const sessions = new Map();
+if (!PROBE_ONLY) setInterval(() => {
+  for (const session of sessions.values()) checkLoomingShadows(session);
+}, 25).unref();
+
+function checkLoomingShadows(session) {
+  if (!session.inWorld || !session.world) return false;
+  const nowMs=Date.now();
+  const result=advanceLoomingShadows(session.world,session.loomingShadowTimers,session.x,session.y,session.clothing,session.inventory,nowMs);
+  session.loomingShadowTimers=result.timers;
+  if (!result.hazard) return false;
+  const cooldown=tryStartDeathCooldown(session.deathCooldownUntil,{nowMs});
+  if (cooldown.accepted) {
+    session.deathCooldownUntil=cooldown.cooldownUntil;
+    respawnSession(session,{cause:result.hazard.itemName});
+  }
+  return true;
+}
 
 function packetName(type) {
   return ["unknown", "hello", "generic-text", "action", "game", "error", "track", "client-log-request", "client-log-response"][type] ?? `type-${type}`;
@@ -561,6 +579,7 @@ function showWorldMenu(peer) {
 }
 
 function leaveWorld(session) {
+  session.loomingShadowTimers=new Map();
   session.spotlightTileIndex = null;
   session.inWorld = false;
   session.world = null;
@@ -1959,6 +1978,7 @@ function handleChatInput(session, text) {
 
 function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const session = sessions.get(peer.data.netID);
+  if (session) session.loomingShadowTimers=new Map();
   // Spotlight target NetIDs are runtime-only in the exact client. Never carry
   // one across a world load, even when re-entering the same saved world.
   session.spotlightTileIndex = null;
@@ -4525,6 +4545,7 @@ server.on("raw", (netID, channelID, data) => {
           `\`6Local ${contactName} contact: ${contact.currentHealth}/${LOCAL_CONTACT_MAX_HEALTH} health${contact.recovered ? " (recovered before this hit)" : ""}.\`\``,
         );
       }
+      if (checkLoomingShadows(session)) return;
       const heartPickup = stageIcyHeartPickup(session.world, session.inventory, session.x, session.y, {
         itemLookup, maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
       });
