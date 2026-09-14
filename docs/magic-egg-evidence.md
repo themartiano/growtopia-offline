@@ -1,8 +1,9 @@
 # Magic Egg and Bunny Egg evidence
 
 The private v5.55 ARM64 client establishes the Bunny Egg's wire record. This
-is interoperability evidence, not an implemented growth/reward system or a
-rendered-game verification. The client was read without launching it.
+is interoperability evidence used by the local placement/growth implementation;
+it does not establish reward or rendered-game fidelity. The client was read
+without launching it.
 
 The universal binary SHA-256 is
 `f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4`;
@@ -45,8 +46,35 @@ Bouncy Boxed Boiled Egg for a range overlapping older bunny rewards and lists
 multiple rewards at 100–119% without probabilities. Copying the old complete
 reward table would therefore silently implement a different version.
 
-Remaining work: integrate the verified extra with world persistence and
-placement; implement owned inventory debit and atomic single/bulk absorption;
-resolve current reward pools and burst probabilities; handle breaking,
-splicing order, particles, sounds, Egged effects and seasonal spawning. Do not
-claim the client codec proves these server behaviors or render fidelity.
+## Local implementation
+
+Native Magic Egg placement on an empty tile consumes one owned egg and creates
+Bunny Egg 610 with counter zero. Further single placements consume one each
+and increment the counter through 2000 (200%). Missing inventory and full eggs
+leave both world and inventory unchanged. World/player changes share the
+existing recoverable transaction and publish only after saving. Magic Egg is
+excluded from generic creative seed placement, which previously created an
+ordinary timed seed instead of the required Bunny Egg.
+
+The pinned
+[CanPlantTreeHere](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldTileManager.cpp#L383)
+requires a tile below that passes `TileInfo::IsCollidable`. The implementation
+uses the displayed foreground/background collision type, including switched
+collision types 4 and 9 and excluding types 0 and 5. Placing additional eggs
+also checks this support, matching the reference call order. Existing paint
+is cleared during growth as in the reference. No seasonal gate is imposed on
+already-owned eggs.
+
+The extra persists its counter and emits the exact five-byte frame in tile
+updates and maps. Unit checks include the codec, full-world normalization,
+zero-based counts, bounds, ownership, source immutability, support rejection,
+and a failed world/player journal write. Native checks exercise inventory
+packets, discriminator/count bytes, restart, and the 1999-to-2000 boundary.
+Until rewards are implemented, punching, wrenching or replacing a Bunny Egg
+preserves its accumulated size and reports the limitation.
+
+Remaining work: bulk drop absorption, current reward pools and burst
+probabilities, breaking rewards, full splicing fidelity, particles, sounds,
+Egged effects and seasonal spawning. Generic splicing remains a separate
+creative path. The headless tests do not verify visual size, animation or
+sound playback.

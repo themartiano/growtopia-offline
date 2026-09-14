@@ -2163,6 +2163,38 @@ async function main() {
   assert.deepEqual(mergedLootMap.subarray(mergedLootEnd-mergedLootFooter.length,mergedLootEnd),mergedLootFooter);
   checks.push("tree and block loot merge into existing stacks, send native modify/delete packets, retain non-stacking objects, allocate no unnecessary UIDs and persist the complete world across restart");
   await stopServer();
+  const eggStore=freshStore(), eggWorld=eggStore.loadWorld("HEADLESS");
+  Object.assign(eggWorld.tileAt(14,0),{fg:0,bg:0,flags:0});delete eggWorld.tileAt(14,0).extra;
+  Object.assign(eggWorld.tileAt(14,1),{fg:2,bg:0,flags:0});delete eggWorld.tileAt(14,1).extra;
+  eggStore.saveWorld(eggWorld);
+  c=await connect();await c.waitInventory(0);
+  let eggMark=c.received.length;c.chat("/item 611 2");await c.waitInventory(eggMark);
+  for(const [count,held] of [[0,1],[1,undefined]]) {
+    eggMark=c.received.length;c.tile(611,14,0);
+    assert.equal(inventoryEntries(await c.waitInventory(eggMark)).get(611),held);
+    const update=await c.waitTile(eggMark,14,0);
+    assert.equal(update.readUInt16LE(60),610);assert.equal(update[68],15);assert.equal(update.readUInt32LE(69),count);
+  }
+  eggMark=c.received.length;c.tile(611,14,0);
+  await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("need a Magic Egg"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
+  eggMark=c.received.length;c.tile(18,14,0);
+  await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("egg and its size are preserved"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).fg,610);
+  await stopServer();
+  const fullEggStore=freshStore(), fullEggWorld=fullEggStore.loadWorld("HEADLESS");
+  fullEggWorld.tileAt(14,0).extra.eggCount=1999;fullEggStore.saveWorld(fullEggWorld);
+  c=await connect();await c.waitInventory(0);
+  eggMark=c.received.length;c.chat("/item 611 2");await c.waitInventory(eggMark);
+  eggMark=c.received.length;c.tile(611,14,0);assert.equal(inventoryEntries(await c.waitInventory(eggMark)).get(611),1);
+  const fullEggUpdate=await c.waitTile(eggMark,14,0);assert.equal(fullEggUpdate.readUInt32LE(69),2000);
+  eggMark=c.received.length;c.tile(611,14,0);await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("can't get any bigger"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(611),1);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,2000);
+  checks.push("owned Magic Eggs plant a native Bunny Egg, grow its zero-based count, consume exactly one egg, survive restart, reject missing inventory/200-percent overflow and preserve unsupported break rewards");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

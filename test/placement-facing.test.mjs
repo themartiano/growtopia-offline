@@ -70,7 +70,8 @@ function countsByType(items) {
 }
 
 test("pins the universal facing catalogue census to already-supported paths", () => {
-  assert.equal(supportedForegrounds.length, 10_274);
+  // Magic Egg uses owned placement into Bunny Egg, never an ordinary seed tile.
+  assert.equal(supportedForegrounds.length, 10_273);
   assert.equal(flippableForegrounds.length, 605);
   assert.equal(supportedBackgrounds.length, 326);
   assert.equal(flippableBackgrounds.length, 43);

@@ -1,3 +1,5 @@
+import { stageMagicEggPlacement } from "./magic-egg.mjs";
+import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
 import { stageWearableActivation } from "./wearable-activation.mjs";
 import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
@@ -2222,6 +2224,31 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
     extinguishFireForSession(session, x, y);
+    return;
+  }
+
+  if (item?.id === MAGIC_EGG_ID && (tile.fg === 0 || tile.fg === BUNNY_EGG_ID)) {
+    const result = stageMagicEggPlacement(world, session.inventory, x, y, { itemLookup });
+    if (result.accepted) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+    }
+    sendTileUpdate(session, x, y);
+    sendConsole(session, result.accepted ? `Bunny Egg: ${(result.eggCount / 10).toFixed(1)}% grown.`
+      : result.reason === "egg-full" ? "That egg can't get any bigger!"
+        : result.reason === "egg-not-owned" ? "You need a Magic Egg in your backpack."
+          : result.reason === "egg-needs-support" ? "Can't plant here! The egg needs a solid supporting tile."
+            : "The egg could not be changed.");
+    return;
+  }
+  if (tile.fg === BUNNY_EGG_ID && [18, 32].includes(item?.id)) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, "Bunny Egg rewards are not implemented yet; the egg and its size are preserved.");
     return;
   }
 

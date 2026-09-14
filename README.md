@@ -174,6 +174,11 @@ Other species can be carried independently. Dropping or trashing the held fish
 allows the next catch to be collected, including after a restart. Fish Info
 shows one fish and its weight in pounds. Creative `/drop` still creates
 independent copies.
+Magic Egg placement consumes one owned egg and creates a Bunny Egg with the
+exact persistent counter record. Further placements grow it by 0.1% up to
+200%, require solid support and debit inventory atomically. Breaking rewards
+and bulk absorption remain unfinished; accumulated eggs are preserved until
+those behaviors are implemented. See [Magic Egg evidence](docs/magic-egg-evidence.md).
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

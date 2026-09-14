@@ -19,7 +19,8 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    changed/post-v5.33 result IDs remain excluded rather than being guessed.
 2. **Remaining TileExtra families.** Bunny Egg type 51 now has byte-pinned
    discriminator-15/u32-counter evidence in [Magic Egg evidence](docs/magic-egg-evidence.md).
-   Growth, bulk absorption and rewards remain outstanding; current wiki rewards
+   Owned single-egg placement/growth and the persistent counter are implemented.
+   Bulk absorption, rewards and effects remain outstanding; current wiki rewards
    conflict with the older server table.
    Unsupported records continue to fail
    closed so one wrong variable-length record cannot desynchronize the rest of

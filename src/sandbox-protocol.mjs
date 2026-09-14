@@ -1,3 +1,4 @@
+import { BUNNY_EGG_ID, MAGIC_EGG_ID, isBunnyEggItem } from "./magic-egg-extra.mjs";
 import { isForgeItem, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { findItem } from "./item-catalog.mjs";
 import { TILE_FLAG_GLUED, TILE_PAINT_MASK } from "./tile-finishes.mjs";
@@ -724,6 +725,7 @@ export function parseCreativeItemRequest(argumentsText, itemLookup) {
 }
 
 export function foregroundRemovalBlockReason(world, tile) {
+  if (tile.fg === BUNNY_EGG_ID) return "bunny-egg-reward-unsupported";
   if (storageTileHasProtectedContents(tile)) return "storage-not-empty";
   if (
     WORLD_LOCK_STYLE_ITEM_IDS.has(tile.fg) &&
@@ -758,6 +760,8 @@ export function applyBasicTileAction(
       reason: "internal-data-bedrock",
     };
   }
+
+  if ([BUNNY_EGG_ID, MAGIC_EGG_ID].includes(item.id)) return { changed: false, supported: false, reason: "magic-egg-needs-owned-placement" };
 
   const affectedTileIndices = new Set();
 
@@ -1209,6 +1213,7 @@ export function sanitizeBasicWorld(
     const isForge = isForgeItem(item);
     const isStormCloud = isStormCloudItem(item);
     const isGivingTree = isGivingTreeItem(item);
+    const isBunnyEgg = isBunnyEggItem(item);
     if (isWorldLockStyle && !isDuplicateWorldLock) foundWorldLock = true;
     if (isXenonite) foundXenonite = true;
 
@@ -1245,7 +1250,8 @@ export function sanitizeBasicWorld(
       !isCountryFlag &&
       !isForge &&
       !isStormCloud &&
-      !isGivingTree
+      !isGivingTree &&
+      !isBunnyEgg
     ) {
       tile.fg = 0;
       tile.flags &= ~(TILE_FLAG_GLUED | TILE_PAINT_MASK);
@@ -1274,7 +1280,8 @@ export function sanitizeBasicWorld(
       isCountryFlag ||
       isForge ||
       isStormCloud ||
-      isGivingTree
+      isGivingTree ||
+      isBunnyEgg
     ) {
       let normalized = isSeed
         ? sanitizeSeedExtra(tile.extra, { nowMs })
