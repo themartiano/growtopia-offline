@@ -56,3 +56,36 @@ immutable staging and failed saves. Silent ENet integration exercises all thirte
 through their real activation packets, checks inventory/appearance and verifies
 restart persistence. Original game rendering and crafting sound/effect cues
 remain unverified; these tests never launch a game window or audio engine.
+
+
+## Radioactive Bits and required equipment
+
+Inventory activation also combines these batches into one Uranium Glowing Lure:
+
+| Ingredient | Amount | Required outfit |
+| --- | ---: | --- |
+| Tiny Radioactive Bit | 50 | Full Hazmat outfit |
+| Small Radioactive Bit | 25 | Full Hazmat outfit |
+| Large Radioactive Bit | 10 | Full Hazmat outfit |
+
+The community references for [Tiny](https://growtopia.fandom.com/wiki/Tiny_Radioactive_Bit),
+[Small](https://growtopia.fandom.com/wiki/Small_Radioactive_Bit), and
+[Large](https://growtopia.fandom.com/wiki/Large_Radioactive_Bit) specify these
+quantities and the four equipped pieces. The pinned catalogue identifies
+Hazmat Helmet (4652, hair), Hazmat Suit (4650, shirt), Hazmat Pants (4648, pants),
+and Hazmat Boots (4646, shoes). Helmet belongs to the hair slot in this
+catalogue, even though its name might suggest the hat slot.
+
+The server checks both ownership and the equipped slot of every piece at the
+moment of activation. Carrying the suit, wearing only part of it, or stale
+clothing referring to an unowned item cannot satisfy the requirement. A rejected
+request leaves all ingredients and equipment unchanged and explains which
+outfit is required. A successful conversion consumes exactly one batch, retains
+the outfit, checks complete output capacity, and saves before publishing.
+
+Unit coverage checks all three batches, every missing or unowned piece, full
+output/backpack rejection, freed ingredient slots and unchanged input state.
+The headless integration test equips and removes every Hazmat piece through
+native activation packets, rejects each incomplete outfit, crafts all three
+recipes and checks output/outfit persistence after restart. Radioactive fishing
+itself and client crafting effects/sounds are not established by these checks.

@@ -17,7 +17,7 @@ import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
 import { droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
 import { stageOrdinaryFistBreak } from "../src/loot-transactions.mjs";
-import { INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { clothingSlotForItem } from "../src/wearable-effects.mjs";
 import { findDoorArrival } from "../src/interactive-tiles.mjs";
 
@@ -1872,6 +1872,63 @@ async function main() {
   assert.equal(transformedPlayer.gems, activationPlayer.gems);
   assert.deepEqual(transformedPlayer.profile, activationPlayer.profile);
   checks.push("inventory double-click activation equips Diamond Horn forms, cycles their whole stacks on explicit unequip, retains equipment when the transformed stack cannot fit, and persists merged output across restart");
+  await stopServer();
+  const radioactiveStore = freshStore(), radioactivePlayer = radioactiveStore.loadPlayerState();
+  radioactivePlayer.inventory.delete(5526);
+  for (const {sourceID, sourceAmount} of RADIOACTIVE_BIT_RECIPES) radioactivePlayer.inventory.set(sourceID, sourceAmount);
+  for (const [slot, id] of Object.entries(HAZMAT_CRAFTING_OUTFIT)) {
+    radioactivePlayer.inventory.set(id, 1);
+    radioactivePlayer.clothing[slot] = 0;
+  }
+  radioactiveStore.savePlayerState(radioactivePlayer.inventory, radioactivePlayer.clothing, radioactivePlayer.controls, radioactivePlayer.respawn, radioactivePlayer.profile, radioactivePlayer.gems);
+  c = await connect();
+  const assertRadioactiveRejection = async () => {
+    const before = freshStore().loadPlayerState();
+    for (const {sourceID} of RADIOACTIVE_BIT_RECIPES) {
+      const mark = c.received.length;
+      c.send(TankPacket.from({type: 10, info: sourceID}));
+      await c.waitVariant("OnConsoleMessage", mark, values => values[1].includes("Wear the Hazmat Helmet"));
+      assert.deepEqual(freshStore().loadPlayerState(), before);
+    }
+  };
+  await assertRadioactiveRejection();
+  for (const id of Object.values(HAZMAT_CRAFTING_OUTFIT)) {
+    const mark = c.received.length;
+    c.send(TankPacket.from({type: 10, info: id}));
+    await c.waitVariant("OnSetClothing", mark, values => values.slice(1, 4).flat().includes(id));
+  }
+  // Every single missing piece must prevent the conversion, even with all four
+  // still in the backpack. Restore each piece through normal activation.
+  for (const [slot, id] of Object.entries(HAZMAT_CRAFTING_OUTFIT)) {
+    let mark = c.received.length;
+    c.send(TankPacket.from({type: 10, info: id}));
+    await c.waitInventory(mark);
+    assert.equal(freshStore().loadPlayerState().clothing[slot], 0);
+    await assertRadioactiveRejection();
+    mark = c.received.length;
+    c.send(TankPacket.from({type: 10, info: id}));
+    await c.waitVariant("OnSetClothing", mark, values => values.slice(1, 4).flat().includes(id));
+  }
+  let radioactiveCount = 0;
+  for (const {sourceID} of RADIOACTIVE_BIT_RECIPES) {
+    const mark = c.received.length;
+    c.send(TankPacket.from({type: 10, info: sourceID}));
+    const inventory = inventoryEntries(await c.waitInventory(mark));
+    assert.equal(inventory.has(sourceID), false);
+    assert.equal(inventory.get(5526), ++radioactiveCount);
+  }
+  const radioactiveSaved = freshStore().loadPlayerState();
+  for (const [slot, id] of Object.entries(HAZMAT_CRAFTING_OUTFIT)) {
+    assert.equal(radioactiveSaved.clothing[slot], id);
+    assert.equal(radioactiveSaved.inventory.get(id), 1);
+  }
+  assert.equal(radioactiveSaved.gems, radioactivePlayer.gems);
+  assert.deepEqual(radioactiveSaved.profile, radioactivePlayer.profile);
+  await stopServer();
+  c = await connect();
+  assert.equal(inventoryEntries(await c.waitInventory(0)).get(5526), 3);
+  assert.deepEqual(freshStore().loadPlayerState(), radioactiveSaved);
+  checks.push("all three radioactive-bit batches require the complete worn Hazmat outfit, reject each missing piece without consuming items, retain all equipment, and persist their lure output across restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

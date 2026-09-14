@@ -369,6 +369,12 @@ Interactive local items currently include:
   equipment unchanged; crafting an already equipped item keeps it equipped.
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
+- Tiny, Small, and Large Radioactive Bits combine into Uranium Glowing Lures
+  in batches of 50, 25, and 10. All four Hazmat pieces must be owned and worn
+  in their catalogue slots. Missing equipment or insufficient space leaves
+  the complete action unchanged; successful crafting retains the outfit.
+  [Recipe requirements and verification](docs/inventory-crafting.md#radioactive-bits-and-required-equipment)
+  are documented separately from radioactive fishing and client audio/visuals.
 - Xenonite Crystal. Wrench it to force or block Double Jump, High Jump, Heat
   Resist, Strong Punch, Long Punch, Speedy, Long Build, and temporary powerups.
   Movement/punch/build policies are sent to the client, and temporary-powerup

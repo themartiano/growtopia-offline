@@ -39,8 +39,13 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 
 const conversions = new Map();
-function add(sourceID, sourceAmount, targetID, targetAmount, type, targetType = type, equip = false) {
-  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type, targetType, equip }));
+export const HAZMAT_CRAFTING_OUTFIT = Object.freeze({ hair: 4652, shirt: 4650, pants: 4648, shoes: 4646 });
+export const RADIOACTIVE_BIT_RECIPES = Object.freeze([
+  [5632, 50], [5634, 25], [5636, 10],
+].map(([sourceID, sourceAmount]) => Object.freeze({ sourceID, sourceAmount, targetID: 5526 })));
+
+function add(sourceID, sourceAmount, targetID, targetAmount, type, targetType = type, equip = false, requiredClothing = null) {
+  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type, targetType, equip, requiredClothing }));
 }
 for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
   add(small, 100, large, 1, 37);
@@ -48,6 +53,7 @@ for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
 }
 for (const [bucket, balloon] of WAR_BALLOON_BUCKET_PAIRS) add(bucket, 1, balloon, 100, 8);
 for (const recipe of INVENTORY_CRAFT_RECIPES) add(recipe.sourceID, recipe.sourceAmount, recipe.targetID, 1, 8, recipe.targetType, recipe.equip);
+for (const recipe of RADIOACTIVE_BIT_RECIPES) add(recipe.sourceID, recipe.sourceAmount, recipe.targetID, 1, 8, 8, false, HAZMAT_CRAFTING_OUTFIT);
 
 export function inventoryConversionSpec(item) {
   const spec = conversions.get(item?.id);
@@ -72,6 +78,11 @@ export function stageInventoryConversion(inventory, item, itemLookup, { maximumE
     if (!Number.isInteger(amount) || amount < (inventory.has(id) ? 1 : 0) || amount > 200) return unchanged("invalid-inventory");
   }
   if (sourceCount < spec.sourceAmount) return unchanged("insufficient-source");
+  for (const [requiredSlot, requiredID] of Object.entries(spec.requiredClothing ?? {})) {
+    if (clothingSlotForItem(itemLookup.byID.get(requiredID)) !== requiredSlot) return unchanged("conversion-catalogue-mismatch");
+    const owned = inventory.get(requiredID);
+    if (clothing?.[requiredSlot] !== requiredID || !Number.isInteger(owned) || owned < 1 || owned > 200) return unchanged("missing-required-clothing");
+  }
   if (targetCount + spec.targetAmount > target.maxAmount) return unchanged("target-stack-full");
   const remaining = sourceCount - spec.sourceAmount;
   const afterSize = inventory.size - (remaining === 0 ? 1 : 0) + (inventory.has(spec.targetID) ? 0 : 1);

@@ -6,7 +6,7 @@ import test from "node:test";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { LOCK_CURRENCY_ACTION, stageLockCurrency } from "../src/lock-behavior.mjs";
-import { INVENTORY_CRAFT_RECIPES, inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { clothingSlotForItem, createClothingSlots } from "../src/wearable-effects.mjs";
 
 const { items } = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
@@ -216,4 +216,42 @@ test("all lock conversions stage independently and remain unchanged on a failed 
       assert.equal(store.loadPlayerState().gems, 57);
     }
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test("radioactive bits require every owned Hazmat piece in its actual catalogue slot", () => {
+  assert.deepEqual(RADIOACTIVE_BIT_RECIPES.map(({sourceID, sourceAmount}) => [item(sourceID).name, sourceAmount]), [
+    ["Tiny Radioactive Bit", 50], ["Small Radioactive Bit", 25], ["Large Radioactive Bit", 10],
+  ]);
+  assert.equal(item(5526).name, "Uranium Glowing Lure");
+  const clothing = createClothingSlots({ ...HAZMAT_CRAFTING_OUTFIT, hand: 98 });
+  for (const {sourceID, sourceAmount} of RADIOACTIVE_BIT_RECIPES) {
+    const inventory = new Map([...Object.values(HAZMAT_CRAFTING_OUTFIT).map(id => [id, 1]), [sourceID, 200], [98, 1]]);
+    const before = new Map(inventory);
+    for (const [slot, id] of Object.entries(HAZMAT_CRAFTING_OUTFIT)) {
+      assert.equal(clothingSlotForItem(item(id)), slot);
+      assert.equal(convert(inventory, sourceID, { clothing: {...clothing, [slot]: 0} }).reason, "missing-required-clothing");
+      const unowned = new Map(inventory);
+      unowned.delete(id);
+      assert.equal(convert(unowned, sourceID, {clothing}).reason, "missing-required-clothing");
+    }
+    assert.equal(convert(inventory, sourceID).reason, "missing-required-clothing", "carrying the full suit is insufficient");
+    const crafted = convert(inventory, sourceID, {clothing});
+    assert.equal(crafted.changed, true);
+    assert.equal(crafted.inventory.get(sourceID), 200 - sourceAmount);
+    assert.equal(crafted.inventory.get(5526), 1);
+    assert.equal(crafted.clothing, undefined);
+    for (const id of Object.values(HAZMAT_CRAFTING_OUTFIT)) assert.equal(crafted.inventory.get(id), 1);
+    assert.deepEqual(inventory, before);
+    const overflow = new Map([...inventory, [5526, 200]]);
+    assert.equal(convert(overflow, sourceID, {clothing}).reason, "target-stack-full");
+    assert.equal(convert(inventory, sourceID, {clothing, maximumEntries: inventory.size}).reason, "inventory-full");
+    const exact = new Map(inventory); exact.set(sourceID, sourceAmount);
+    const freed = convert(exact, sourceID, {clothing, maximumEntries: exact.size});
+    assert.equal(freed.inventory.has(sourceID), false);
+    assert.equal(freed.inventory.get(5526), 1);
+    exact.set(sourceID, sourceAmount - 1);
+    assert.equal(convert(exact, sourceID, {clothing}).reason, "insufficient-source");
+  }
+  assert.deepEqual(clothing, createClothingSlots({...HAZMAT_CRAFTING_OUTFIT, hand: 98}));
 });
