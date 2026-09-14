@@ -17,7 +17,7 @@ function fixture() {
   applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
   applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
   world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
-  return {world, inventory:new Map([[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+  return {world, inventory:new Map([[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
 }
 const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,...options});
 test("Forge codec preserves framing and uses the native one-degree-per-second countdown", () => {
@@ -131,6 +131,7 @@ test("smithing recipes match named catalogue results and the Icy Axe consumes on
     ["Tempered Steel Fragment",100,"Sword Blade"], ["Demonic Skull",100,"Death Metal Block"],
     ["Celestial Dust",100,"Celestial Blade"], ["Tempered Steel Spike",100,"Spiked Collar"],
     ["Tempered Axe Fragment",100,"Icy Axe Blade"],
+    ["Embers",100,"Flaming Feathers"], ["Tempered Party Tunes",100,"80's Tape Deck"],
   ]);
   const f=fixture(), before=structuredClone(f.world.toJSON());
   for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {

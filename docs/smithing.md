@@ -14,6 +14,8 @@ Smithing Tools (3180) in the backpack.
 | Celestial Dust | 100 | Celestial Blade |
 | Tempered Steel Spike | 100 | Spiked Collar |
 | Tempered Axe Fragment, plus Icy Heart Of Winter | 100 fragments + 1 heart | Icy Axe Blade |
+| Embers | 100 | Flaming Feathers |
+| Tempered Party Tunes | 100 | 80's Tape Deck |
 
 Each successful smith consumes one batch (including any additional ingredient)
 and one Crystal Smithing Tools,
@@ -67,12 +69,12 @@ and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
 audio; they verify packet data, gameplay state, and persistence.
 
 
-Tests exercise all five recipes and extra-ingredient catalogue/quantity checks.
+Tests exercise all seven recipes and extra-ingredient catalogue/quantity checks.
 A missing heart or full result preserves the heart, fragments, tools, and Forge
 state. Consuming the final heart can free the slot for an Icy Axe Blade even
 when the fragment and tool stacks remain. Native packet tests attempt smithing
 without a heart, grant one, craft the blade, and verify consumed materials,
-outfit and results after restart. They also cover the other four smithing
+outfit and results after restart. They also cover the other six smithing
 recipes, fuel heating, and Undo protection.
 
 Further recipe evidence checked on 2026-09-14:
@@ -82,5 +84,7 @@ Flaming Feathers; it must not be treated as an inventory-only conversion.
 likewise specifies forging 100 Tempered Party Tunes into an 80's Tape Deck.
 [Lunar New Year 2022](https://growtopia.fandom.com/wiki/Lunar_New_Year/2022)
 specifies 100 Lucky Golden Ingots into a Lucky Golden Crest during Lunar New
-Year only. These recipes remain unimplemented; the last needs an event guard
-in addition to normal smithing requirements.
+Year only. The first two are implemented with the full smithing requirements. Lucky
+Golden Crest remains unimplemented pending an event guard and Lunar New Year
+scheduling. Unit and native tests cover both new recipes, consume one tool and
+100 ingredients each, reset forge heat, and preserve the results across restart.

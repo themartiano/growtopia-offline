@@ -12,6 +12,8 @@ export const SMITHING_RECIPES = Object.freeze([
   [5282, 100, 5284, 37], // Celestial Dust -> Celestial Blade
   [4178, 100, 4180, 20], // Tempered Steel Spike -> Spiked Collar
   [3242, 100, 3244, 37, [[3210, 1, 37]]], // Tempered Axe Fragment + Icy Heart -> Icy Axe Blade
+  [6330, 100, 6332, 37], // Embers -> Flaming Feathers
+  [3302, 100, 3304, 37], // Tempered Party Tunes -> 80's Tape Deck
 ].map(([sourceID, sourceAmount, targetID, targetType, additional = []]) => Object.freeze({
   sourceID, sourceAmount, targetID, targetType,
   additionalIngredients: Object.freeze(additional.map(([itemID, amount, type]) => Object.freeze({itemID, amount, type}))),
