@@ -15,3 +15,10 @@ export function encodeItemRecoveryEffect(itemID, x, y, netID = 1) {
   packet.writeInt32LE(1, 52);
   return packet;
 }
+
+// Display deposits use the matching outbound item effect (subtype 19, mode 4).
+export function encodeItemDepositEffect(itemID, x, y, netID = 1) {
+  const packet = encodeItemRecoveryEffect(itemID, x, y, netID);
+  packet[7] = 4;
+  return packet;
+}

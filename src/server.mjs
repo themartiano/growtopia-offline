@@ -54,7 +54,8 @@ import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
-import { encodeItemRecoveryEffect } from "./item-recovery-effect.mjs";
+import { displayBlockMessage, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
+import { encodeItemDepositEffect, encodeItemRecoveryEffect } from "./item-recovery-effect.mjs";
 import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
@@ -124,7 +125,6 @@ import {
   worldLockTile,
 } from "./lock-behavior.mjs";
 import {
-  applyDisplayBlockSelection,
   applyBasicTileAction,
   applyTimedTilePunch,
   applyLocalBreakHit,
@@ -618,6 +618,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === "displayblock_edit" ? { displaySnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra) } : {}),
     ...(["mannequin_edit", "mannequin_put"].includes(match[1]) ? {
       mannequinSnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra),
     } : {}),
@@ -2326,6 +2327,38 @@ function handleTileChange(session, tank) {
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
 
+  if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
+    const result = stageInteractiveDialogReturn(world, {
+      dialog_name: "displayblock_put", tilex: String(x), tiley: String(y), put: String(item.id),
+    }, { itemLookup, inventory: session.inventory, playerClothing: session.clothing,
+      maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES });
+    if (result.changed) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: result.playerClothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      session.clothing = result.playerClothing;
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendInventory(session.peer, session);
+      if (result.clothingChanged) sendPlayerAppearance(session);
+      playFeedbackSound(session, "blorb.wav");
+      sendPacketToWorld(world.name, encodeItemDepositEffect(result.transferredItemID, x * 32 + 16, y * 32 + 16));
+    }
+    sendTileUpdate(session, x, y);
+    sendConsole(session, displayBlockMessage(result.reason));
+    return;
+  }
+  if (isDisplayBlockTile(tile) && item?.id === 18 && tile.extra?.displayedItemID) {
+    const result = planDisplayBlockTransfer(world, tile, session.inventory, { itemLookup });
+    if (!result.accepted) {
+      sendTileUpdate(session, x, y);
+      sendConsole(session, displayBlockMessage(result.reason));
+      return;
+    }
+  }
+
   if (guardianBlocksConsumable(world, item)) {
     sendTileUpdate(session, x, y);
     sendConsole(session, "Can't use consumables here!");
@@ -3022,24 +3055,6 @@ function handleTileChange(session, tank) {
     session.breakProgress.delete(key);
   }
 
-  if (isDisplayBlockTile(tile) && item?.id !== 18 && item?.id !== 32) {
-    const result = applyDisplayBlockSelection(tile, item);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    if (!result.supported) {
-      session.peer.send(
-        Variant.from(
-          "OnConsoleMessage",
-          "`6That item cannot be copied onto a local Display Block.``",
-        ),
-      );
-    }
-    console.log(
-      `[offline-lab] ${world.name} display block ${x},${y} action=${result.reason}`,
-    );
-    return;
-  }
-
   if (tile.fg === BUNNY_EGG_ID && item?.id === 18) {
     const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()],rewardSample:Math.random()});
     if(result.accepted) {
@@ -3143,6 +3158,7 @@ function handleTileChange(session, tank) {
         x,
         y,
         itemLookup.byID.get(tile.extra?.displayedItemID)?.name ?? "nothing",
+        { world },
       );
     } else if (isPaintingEaselTile(tile)) {
       const paintingItemID = tile.extra?.displayedItemID ?? 0;
@@ -3220,7 +3236,7 @@ function handleTileChange(session, tank) {
       session.world = committed.world;
       session.inventory = stagedBreak.inventory;
       sendInventory(session.peer, session);
-      sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+      sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
     } else {
       session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
     }
@@ -3625,6 +3641,13 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "displayblock_edit") {
+    if (fields.buttonClicked !== "Pick it up") return;
+    if (context.displaySnapshot !== JSON.stringify(session.world.tileAt(context.x, context.y)?.extra)) {
+      sendConsole(session, "That displayed item changed. Open the block again.");
+      return;
+    }
+  }
   if (fields.dialog_name === TRANSMUTABOOTH_DIALOG_NAME) {
     handleTransmutaboothDialog(session, fields, context);
     return;
@@ -3681,6 +3704,10 @@ function handleInteractiveDialog(session, fields) {
   if (!result.accepted) {
     if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
       sendTileUpdate(session, result.x, result.y);
+    }
+    if (fields.dialog_name === "displayblock_edit") {
+      sendConsole(session, displayBlockMessage(result.reason));
+      return;
     }
     if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name)) {
       sendConsole(session, mannequinTransferMessage(result.reason));
@@ -3741,6 +3768,10 @@ function handleInteractiveDialog(session, fields) {
   if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name) && result.inventoryChanged) {
     playFeedbackSound(session, "change_clothes.wav");
     sendConsole(session, fields.dialog_name === "mannequin_put" ? "Clothing put on the mannequin. Any replaced item was returned to your backpack." : "Clothing returned to your backpack.");
+  }
+  if (fields.dialog_name === "displayblock_edit" && result.inventoryChanged) {
+    sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.transferredItemID, result.x * 32 + 16, result.y * 32 + 16));
+    sendConsole(session, displayBlockMessage(result.reason));
   }
   if (result.clothingChanged) {
     sendPlayerAppearance(session);

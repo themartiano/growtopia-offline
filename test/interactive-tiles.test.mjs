@@ -178,8 +178,8 @@ test("edits Sign text and clears Display Blocks through revalidated dialogs", ()
     dialog_name: "displayblock_edit",
     tilex: "3|",
     tiley: "3|",
-    checkbox_clear: "1",
-  });
+    buttonClicked: "Pick it up",
+  }, { inventory: new Map(), itemLookup: { byID: new Map([[2, { id: 2, type: 0, maxAmount: 200, name: "Dirt", flags: 0 }]]) } });
   assert.equal(cleared.changed, true);
   assert.deepEqual(world.tileAt(3, 3).extra, { displayedItemID: 0 });
 });

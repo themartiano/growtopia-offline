@@ -33,7 +33,10 @@ verification/checkpoint, then work from this order:
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
    Normal item use must consistently consume owned inventory, not only locks.
    Mannequin dressing now transfers owned clothing and returns replaced/cleared
-   items atomically instead of creating visual copies.
+   items atomically instead of creating visual copies. Display Blocks now store
+   one owned item, enforce covering-lock ownership, and return contents through
+   wrench retrieval or destruction with capacity checks and atomic saves. See
+   [display transfers](docs/display-block-transfers.md).
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Owned planting/splicing now checks
    supporting collision below, sharing the Magic Egg rule; see

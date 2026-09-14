@@ -825,7 +825,69 @@ async function runMannequinChecks() {
   checks.push("mannequin Yes/No and bound item confirmation transfer owned clothing, unequip last copies, return replaced/cleared items, reject full backpacks, exhausted supplies, forged/replayed replies and private-lock edits, preserve dressed mannequins on punch, emit clothing feedback and persist across restart");
 }
 
+async function runDisplayBlockChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const hat=[...itemLookup.byID.values()].find(i=>i.type===20&&i.bodyPart===0&&!(i.flags&0x8000)).id;
+  const water=[...itemLookup.byID.values()].find(i=>i.name==="Water Bucket").id;
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(2946),{world});
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[hat,1],[water,2],[242,1]]),gems:321,
+    controls:{...player.controls,instantBreak:true,feedbackSounds:true},clothing:{...Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0])),hat}});
+  let c=await connect();await c.waitInventory(0);
+  let mark=c.received.length;c.tile(hat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Lock this area"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(hat),1);
+  mark=c.received.length;c.tile(242,20,0);await c.waitInventory(mark);
+  mark=c.received.length;c.tile(hat,2,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(hat),false);
+  await c.waitVariant("OnSetClothing",mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/blorb.wav");
+  const effect=await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p[7]===4,"display deposit effect",mark);
+  assert.equal(effect.readInt32LE(48),hat);assert.equal(effect.readFloatLE(28),80);assert.equal(effect.readFloatLE(32),16);
+  assert.equal(freshStore().loadPlayerState().clothing.hat,0);assert.equal(freshStore().loadPlayerState().gems,321);
+  mark=c.received.length;c.tile(water,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Remove the displayed item first"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(water),2);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).flags,0);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.displayedItemID,hat);
+  const reply=(button="Pick it up",x=2)=>TextPacket.from(2,`action|dialog_return\ndialog_name|displayblock_edit\ntilex|${x}\ntiley|0\nbuttonClicked|${button}`);
+  const open=async()=>{const m=c.received.length;c.tile(32,2,0);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("displayblock_edit"));};
+  const sync=async()=>{const m=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Use /event"));};
+  await open();c.send(reply("Leave it"));await sync();assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.displayedItemID,hat);
+  await open();mark=c.received.length;c.send(reply("Pick it up",3));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  await open();mark=c.received.length;c.send(reply());assert.equal(inventoryEntries(await c.waitInventory(mark)).get(hat),1);
+  const recovery=await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p[7]===5,"display recovery effect",mark);assert.equal(recovery.readInt32LE(48),hat);
+  mark=c.received.length;c.send(reply());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  mark=c.received.length;c.tile(hat,2,0);await c.waitInventory(mark);
+  mark=c.received.length;c.chat(`/item ${hat} 200`);await c.waitInventory(mark);
+  await open();mark=c.received.length;c.send(reply());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("room in your backpack"));
+  mark=c.received.length;c.tile(18,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("room in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).fg,2946);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.displayedItemID,hat);
+  mark=c.received.length;c.chat(`/item ${hat} 199`);await c.waitInventory(mark);
+  mark=c.received.length;c.tile(18,2,0);assert.equal(inventoryEntries(await c.waitInventory(mark)).get(hat),200);
+  const broken=await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p[7]===5,"display break recovery",mark);assert.equal(broken.readInt32LE(48),hat);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).fg,0);
+  await stopServer();
+  const privateWorld=freshStore().loadWorld("HEADLESS");
+  applyBasicTileAction(privateWorld.tileAt(2,0),itemLookup.byID.get(2946),{world:privateWorld});
+  privateWorld.tileAt(20,0).extra.ownerUserID=2;privateWorld.tileAt(20,0).extra.accessIDs=[1];privateWorld.tileAt(20,0).flags=0x80;
+  freshStore().saveWorld(privateWorld);c=await connect();await c.waitInventory(0);
+  mark=c.received.length;c.tile(water,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Only the block's owner"));
+  await stopServer();privateWorld.tileAt(2,0).extra.displayedItemID=hat;freshStore().saveWorld(privateWorld);
+  c=await connect();await c.waitInventory(0);
+  mark=c.received.length;c.tile(18,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Only the block's owner"));
+  mark=c.received.length;c.tile(32,2,0);const view=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("displayblock_view")))[1];assert.ok(!view.includes("Pick it up"));
+  mark=c.received.length;c.send(reply());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),privateWorld.toJSON());
+  assert.equal(freshStore().loadPlayerState().inventory.get(hat),200);assert.equal(freshStore().loadPlayerState().inventory.get(water),2);assert.equal(freshStore().loadPlayerState().gems,321);
+  await stopServer();
+  checks.push("Display Blocks require lock ownership and one owned item, unequip last copies, reject replacement and full backpacks, bind/cancel/replay-protect retrieval, return contents on break, keep public/admin visitors read-only, and preserve inventory, gems and contents across restart with deposit/recovery feedback");
+}
+
 async function main() {
+  if (process.argv.includes("--display-only")) {
+    await runDisplayBlockChecks();
+    console.log(JSON.stringify({ passed:true, checks, guiVerified:false, audioPlaybackVerified:false },null,2));
+    return;
+  }
   if (process.argv.includes("--mannequin-only")) {
     await runMannequinChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -3276,6 +3338,7 @@ async function main() {
   await runIgnoreAirChecks();
   await runBuilderChecks();
   await runMannequinChecks();
+  await runDisplayBlockChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

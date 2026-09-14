@@ -1,5 +1,6 @@
 import { ownsLock, hasDirectLockAccess } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
+import { displayBlockPermission, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
 import { mannequinAccess, planMannequinTransfer } from "./mannequin-inventory.mjs";
 import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
@@ -305,18 +306,19 @@ export function buildDisplayBlockDialog(
   x,
   y,
   displayedItemName = "nothing",
+  { world = null, playerUserID = 1 } = {},
 ) {
   if (!isDisplayBlockTile(tile)) return null;
   const display = sanitizeDisplayBlockExtra(tile.extra);
+  const canTake = display.displayedItemID > 0 && (!world || !displayBlockPermission(world, tile, { playerUserID }));
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wDisplay Block\`\`|left|${tile.fg}|`,
     `embed_data|tilex|${x}`,
     `embed_data|tiley|${y}`,
     `add_textbox|Currently displaying: \`w${dialogText(displayedItemName)}\`\`|left|`,
-    "add_smalltext|Use an inventory item on this block to display a creative copy.|",
-    `add_checkbox|checkbox_clear|Clear displayed item|${display.displayedItemID === 0 ? 1 : 0}|`,
-    "end_dialog|displayblock_edit|Cancel|Update|",
+    "add_smalltext|Use an owned item on an empty, locked Display Block to store one copy.|",
+    canTake ? "end_dialog|displayblock_edit|Leave it|Pick it up|" : "end_dialog|displayblock_view|Close||",
   ].join("\n");
 }
 
@@ -761,38 +763,22 @@ export function applySignDialogReturn(world, fields) {
   };
 }
 
-export function applyDisplayBlockDialogReturn(world, fields) {
+export function applyDisplayBlockDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
-  if (!isDisplayBlockTile(tile)) {
-    return {
-      changed: false,
-      accepted: false,
-      reason: "display-block-gone",
-      x,
-      y,
-    };
-  }
-  const clear = optionalCheckbox(fields?.checkbox_clear);
-  if (clear === null) {
-    return {
-      changed: false,
-      accepted: false,
-      reason: "invalid-display-fields",
-      x,
-      y,
-    };
-  }
-  const previous = sanitizeDisplayBlockExtra(tile.extra);
-  tile.extra = sanitizeDisplayBlockExtra({
-    displayedItemID: clear ? 0 : previous.displayedItemID,
+  const reject = reason => ({ accepted: false, changed: false, reason, x, y });
+  if (!isDisplayBlockTile(tile)) return reject("display-block-gone");
+  const depositing = fields.dialog_name === "displayblock_put";
+  if (!depositing && fields.buttonClicked !== "Pick it up") return { accepted: true, changed: false, reason: "display-closed", x, y };
+  const result = planDisplayBlockTransfer(world, tile, options.inventory, {
+    ...options, putItemID: depositing ? Number(fields.put) : null,
   });
-  return {
-    changed: previous.displayedItemID !== tile.extra.displayedItemID,
-    accepted: true,
-    reason: "display-block-updated",
-    x,
-    y,
-  };
+  if (!result.accepted) return { ...result, x, y };
+  if (result.changed) {
+    tile.extra = result.extra;
+    options.inventory.clear();
+    for (const [id, count] of result.inventory) options.inventory.set(id, count);
+  }
+  return { ...result, x, y };
 }
 
 export function applyPaintingEaselDialogReturn(
@@ -1406,8 +1392,8 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
   if (fields?.dialog_name === "sign_edit") {
     return applySignDialogReturn(world, fields);
   }
-  if (fields?.dialog_name === "displayblock_edit") {
-    return applyDisplayBlockDialogReturn(world, fields);
+  if (["displayblock_edit", "displayblock_put"].includes(fields?.dialog_name)) {
+    return applyDisplayBlockDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "painting_easel_edit") {
     return applyPaintingEaselDialogReturn(world, fields, options);

@@ -592,8 +592,11 @@ Interactive local items currently include:
 - The eight pinned type-32 objects (including Treasure Chest, Refrigerator,
   Giant Clam, Cooler, and related props). Punching toggles the official
   open/closed tile state; these are not inventory containers.
-- Display Block. Use an inventory item on it to show a creative copy, or wrench
-  it to clear the displayed item.
+- Display Block stores one owned item in a locked area. Only the covering lock
+  owner can deposit or retrieve it; wrench **Pick it up** or break the block to
+  recover it. Full backpacks preserve the contents and block. Last-copy clothing
+  unequips, and transfers persist atomically with native item feedback. See
+  [Display Block transfers](docs/display-block-transfers.md) for coverage and limits.
 - Painting Easel. Its exact discriminator-35 record includes the selected u32
   item ID and mandatory empty string tail. Wrench it to choose any pinned
   catalogue item by ID (or 0 to clear); the visual choice persists locally.
