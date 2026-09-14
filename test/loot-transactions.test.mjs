@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
-import { LocalWorld } from "../src/local-sandbox.mjs";
+import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import {
   MAX_DROPPED_OBJECTS,
   MAX_DROPPED_OBJECT_UID,
@@ -12,6 +14,7 @@ import {
   applyOrdinarySeedPlacement,
   stageMatureTreeHarvest,
   stageOrdinaryFistBreak,
+  stageProviderHarvest,
 } from "../src/loot-transactions.mjs";
 import {
   TILE_FLAG_WAS_SPLICED,
@@ -43,6 +46,80 @@ const item = (id) => itemLookup.byID.get(id);
 function world(name = "LOOTTX") {
   return LocalWorld.create(name, 10, 10, { itemLookup });
 }
+
+test("provider harvest stages a complete reward without changing live inventory or charge", () => {
+  const target = world("PROVIDERTX");
+  Object.assign(target.tileAt(2, 2), {
+    fg: 3888, bg: 14, parent: 0, flags: 1,
+    extra: { kind: "provider", placedAtMs: 1_000 },
+  });
+  const inventory = new Map([[3890, 198]]);
+  const before = target.toJSON();
+  const nowMs = 1_000 + 259_200_000;
+  const staged = stageProviderHarvest(target, 2, 2, itemLookup, {
+    inventory, nowMs, equippedHandItem: item(3914),
+  });
+  assert.equal(staged.changed, true);
+  assert.equal(staged.inventory.get(3890), 200);
+  assert.equal(staged.afterWorld.tileAt(2, 2).extra.placedAtMs, nowMs);
+  assert.equal(inventory.get(3890), 198);
+  assert.deepEqual(target.toJSON(), before);
+  assert.equal(stageProviderHarvest(staged.afterWorld, 2, 2, itemLookup, {
+    inventory: staged.inventory, nowMs: nowMs + 1,
+  }).reason, "provider-charging");
+  inventory.set(3890, 199);
+  const rejected = stageProviderHarvest(target, 2, 2, itemLookup, {
+    inventory, nowMs, equippedHandItem: item(3914),
+  });
+  assert.equal(rejected.changed, false);
+  assert.equal(rejected.reason, "provider-reward-rejected");
+  assert.equal(inventory.get(3890), 199);
+  assert.deepEqual(target.toJSON(), before);
+});
+
+test("unsupported provider harvests and invalid coordinates preserve their source state", () => {
+  const target = world("PROVIDERNO");
+  Object.assign(target.tileAt(2, 2), {
+    fg: 1008, flags: 0, extra: { kind: "provider", placedAtMs: 1_000 },
+  });
+  const before = target.toJSON();
+  const inventory = new Map();
+  assert.equal(stageProviderHarvest(target, 2, 2, itemLookup, {
+    inventory, nowMs: 100_000_000,
+  }).reason, "provider-reward-unsupported");
+  assert.equal(stageProviderHarvest(target, -1, 2, itemLookup, { inventory }).changed, false);
+  assert.equal(stageProviderHarvest(target, 2, 2, itemLookup, { inventory: [] }).changed, false);
+  assert.deepEqual(target.toJSON(), before);
+  assert.equal(inventory.size, 0);
+});
+
+test("provider journal failure preserves live state and a later commit survives reload", () => {
+  const directory = mkdtempSync(join(tmpdir(), "growtopia-provider-commit-"));
+  try {
+    const store = new LocalSandboxStore(directory, { itemLookup });
+    const target = store.loadWorld("PROVIDERWRITE");
+    Object.assign(target.tileAt(2, 2), {
+      fg: 866, bg: 14, parent: 0, flags: 0,
+      extra: { kind: "provider", placedAtMs: 1_000 },
+    });
+    const inventory = new Map([[868, 1]]);
+    store.saveWorldAndPlayerState(target, { inventory });
+    const nowMs = 1_000 + 86_400_000;
+    const staged = stageProviderHarvest(target, 2, 2, itemLookup, { inventory, nowMs });
+    assert.equal(staged.changed, true);
+    const blockedWrite = `${store.transactionJournalPath()}.tmp`;
+    mkdirSync(blockedWrite);
+    assert.throws(() => store.saveWorldAndPlayerState(staged.afterWorld, { inventory: staged.inventory }));
+    assert.equal(store.loadWorld("PROVIDERWRITE").tileAt(2, 2).extra.placedAtMs, 1_000);
+    assert.equal(inventory.get(868), 1);
+    assert.equal(store.loadPlayerState([]).inventory.get(868), 1);
+    rmSync(blockedWrite, { recursive: true });
+    store.saveWorldAndPlayerState(staged.afterWorld, { inventory: staged.inventory });
+    const restored = new LocalSandboxStore(directory, { itemLookup });
+    assert.equal(restored.loadWorld("PROVIDERWRITE").tileAt(2, 2).extra.placedAtMs, nowMs);
+    assert.equal(restored.loadPlayerState([]).inventory.get(868), 2);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 
 test("ordinary seed placement persists one explicit decision and rejects bad entropy", () => {
   const target = world("SEEDDECISION");

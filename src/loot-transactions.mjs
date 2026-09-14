@@ -1,4 +1,5 @@
 import { LocalWorld } from "./local-sandbox.mjs";
+import { applyProviderReward } from "./provider-rewards.mjs";
 import {
   applyBasicTileAction,
   applyTimedTilePunch,
@@ -38,6 +39,30 @@ function validTileCoordinate(world, x, y) {
     x < world.width &&
     y < world.height,
   );
+}
+
+/** Stage both provider and inventory after-images without touching live state. */
+export function stageProviderHarvest(world, x, y, itemLookup, {
+  inventory,
+  equippedHandItem = null,
+  nowMs = Date.now(),
+  quantitySample = 0,
+  rewardSample = null,
+} = {}) {
+  if (!validTileCoordinate(world, x, y) || !(inventory instanceof Map)) {
+    return { handled: false, changed: false, reason: "invalid-provider-harvest" };
+  }
+  const afterWorld = cloneWorldAfterImage(world, itemLookup);
+  if (!afterWorld) return { handled: true, changed: false, reason: "invalid-provider-world" };
+  const afterInventory = new Map(inventory);
+  const tile = afterWorld.tileAt(x, y);
+  const result = applyProviderReward(tile, itemLookup.byID.get(tile.fg), {
+    nowMs, quantitySample, rewardSample, equippedHandItem,
+    acceptReward: ({ itemID, amount }) => creditCreativeStack(
+      afterInventory, itemLookup.byID.get(itemID), amount,
+    ),
+  });
+  return result.changed ? { ...result, afterWorld, inventory: afterInventory } : result;
 }
 
 export const TILE_DROP_JITTER_PIXELS = 16;

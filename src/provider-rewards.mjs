@@ -5,6 +5,21 @@ const ONE_DAY_SECONDS = 24 * 60 * 60;
 export const SHEEP_PROVIDER_ITEM_ID = 3888;
 export const SHEEP_SHEARS_ITEM_ID = 3914;
 export const SHEEP_SHEARS_BODY_PART = 5;
+export const SCIENCE_STATION_ITEM_ID = 928;
+
+// Pinned Gurotopia 74603b427823dea5ebe0bc35aa1efdd0311ae80e,
+// include/state/tile_change.cpp, case 928. Its successive 1/16, 1/8, 1/6,
+// 1/4 conditional rolls are exactly equivalent to these integer weights.
+// This is an explicit community compatibility policy, not a claim about the
+// current official service's undisclosed probabilities. One sample selects one
+// chemical; capacity failure cannot reroll into a different item.
+export const SCIENCE_STATION_REWARD_POOL = Object.freeze([
+  [918, 64], // Chemical P
+  [920, 120], // Chemical B
+  [924, 140], // Chemical Y
+  [916, 175], // Chemical R
+  [914, 525], // Chemical G
+].map(([itemID, weight]) => Object.freeze({ itemID, weight })));
 
 // This deliberately covers only classic repeatable providers whose output
 // identity, conservative base quantity, and cadence can all be cross-checked.
@@ -15,7 +30,8 @@ export const SHEEP_SHEARS_BODY_PART = 5;
 // Buffalo -> Milk is pinned by its daily milking description and the
 // catalogue's sole Milk item. The pinned Sheep Shears description explicitly
 // says that using the hand-slot tool yields twice as much Wool, so Sheep alone
-// receives that narrow equipped-item modifier. Random/currency pools,
+// receives that narrow equipped-item modifier. Apart from the separately
+// documented Science Station pool below, random/currency pools,
 // finite/input-driven providers, and hatching eggs remain excluded until their
 // state transitions can be modeled as a whole.
 const CLASSIC_PROVIDER_REWARD_SPECS = new Map(
@@ -39,6 +55,14 @@ const CLASSIC_PROVIDER_REWARD_SPECS = new Map(
   ]),
 );
 
+CLASSIC_PROVIDER_REWARD_SPECS.set(SCIENCE_STATION_ITEM_ID, Object.freeze({
+  providerItemID: SCIENCE_STATION_ITEM_ID,
+  rewardPool: SCIENCE_STATION_REWARD_POOL,
+  minimumAmount: 1,
+  maximumAmount: 1,
+  growTimeSeconds: 43_200,
+}));
+
 export const SUPPORTED_PROVIDER_REWARD_ITEM_IDS = new Set(
   CLASSIC_PROVIDER_REWARD_SPECS.keys(),
 );
@@ -46,6 +70,20 @@ export const SUPPORTED_PROVIDER_REWARD_ITEM_IDS = new Set(
 /** Return immutable evidence-pinned reward metadata, or null when unsupported. */
 export function providerRewardSpec(providerItemID) {
   return CLASSIC_PROVIDER_REWARD_SPECS.get(providerItemID) ?? null;
+}
+
+export function providerRewardItemID(spec, rewardSample = null) {
+  if (!spec) return null;
+  if (Number.isInteger(spec.rewardItemID)) return spec.rewardItemID;
+  if (spec.rewardPool !== SCIENCE_STATION_REWARD_POOL ||
+    !Number.isFinite(rewardSample) || rewardSample < 0 || rewardSample >= 1) return null;
+  const selected = Math.floor(rewardSample * 1024);
+  let boundary = 0;
+  for (const { itemID, weight } of SCIENCE_STATION_REWARD_POOL) {
+    boundary += weight;
+    if (selected < boundary) return itemID;
+  }
+  return null;
 }
 
 /**
@@ -103,6 +141,7 @@ export function applyProviderReward(
   {
     nowMs = Date.now(),
     quantitySample = 0,
+    rewardSample = null,
     equippedHandItem = null,
     acceptReward = null,
   } = {},
@@ -155,6 +194,8 @@ export function applyProviderReward(
       rewardItemID: spec.rewardItemID,
     });
   }
+  const rewardItemID = providerRewardItemID(spec, rewardSample);
+  if (rewardItemID === null) return unchanged("provider-reward-selection-invalid");
   const modifierItemID =
     spec.providerItemID === SHEEP_PROVIDER_ITEM_ID &&
       hasEquippedSheepShears(equippedHandItem)
@@ -166,7 +207,7 @@ export function applyProviderReward(
 
   const reward = {
     providerItemID: spec.providerItemID,
-    itemID: spec.rewardItemID,
+    itemID: rewardItemID,
     amount: rewardAmount,
     modifierItemID,
   };

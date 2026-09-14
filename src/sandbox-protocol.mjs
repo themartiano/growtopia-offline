@@ -405,12 +405,11 @@ export function applyTimedTilePunch(
         remainingSeconds: growTime - ageSeconds,
       };
     }
-    tile.extra = createProviderExtra({ nowMs, placedAtMs: nowMs });
     return {
       handled: true,
-      changed: true,
-      supported: true,
-      reason: "provider-collected",
+      changed: false,
+      supported: false,
+      reason: "provider-reward-unsupported",
     };
   }
 

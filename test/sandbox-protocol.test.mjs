@@ -366,7 +366,7 @@ test("places seeds and providers with persistent local timer metadata", () => {
   assert.deepEqual(provider.extra, { kind: "provider", placedAtMs: nowMs });
 });
 
-test("harvests mature seeds and resets only mature provider timers", () => {
+test("harvests mature seeds and preserves providers without a reward implementation", () => {
   const placedAtMs = 1_000;
   const seed = {
     fg: 3,
@@ -415,11 +415,11 @@ test("harvests mature seeds and resets only mature provider timers", () => {
   const collectedAtMs = placedAtMs + 43_200_000;
   assert.equal(
     applyTimedTilePunch(provider, items[17], { nowMs: collectedAtMs }).reason,
-    "provider-collected",
+    "provider-reward-unsupported",
   );
   assert.deepEqual(provider.extra, {
     kind: "provider",
-    placedAtMs: collectedAtMs,
+    placedAtMs,
   });
 });
 

@@ -59,8 +59,8 @@ complete. Items are ordered by expected sandbox value.
    appends six state words and uses a retained per-world pointer. They must not
    be exposed as ordinary creative placements.
 3. **Native container blobs and rewards.** Chests currently animate, seven
-   classic providers credit before resetting, other audited providers reset
-   without invented rewards, and mature trees harvest. The five audited storage
+   classic providers credit before resetting, other audited providers retain
+   their charge until rewards are implemented, and mature trees harvest. The five audited storage
    variants now have persistent local-only deposit/withdraw dialogs. Their
    client-facing record remains the exact empty string, and nonempty/malformed local sidecars are
    break-protected. Native v27 dropped-object framing, persistent object UIDs,
@@ -81,7 +81,11 @@ complete. Items are ordered by expected sandbox value.
    maximum-fruit tables, object merging/decay, and remaining random/conditional
    provider reward pools still need proven behavior. Cow, Chicken, Buffalo,
    Coffee Maker, Well, bare-hand Sheep, and Tea Set now credit their
-   conservative single classic output atomically before resetting. Equipping
+   conservative single classic output atomically before resetting.
+   Science Station now has its 12-hour, one-chemical reward with explicit
+   entropy and the pinned community implementation's weighted pool. All eight
+   implemented provider rewards stage their inventory and world after-images
+   before journaling; failed persistence leaves live state untouched. Equipping
    Sheep Shears in its exact hand slot now applies its description-pinned
    two-Wool reward atomically; other equipped-provider modifiers remain deferred.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree

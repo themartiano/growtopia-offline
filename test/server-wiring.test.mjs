@@ -274,14 +274,15 @@ test("Sheep provider rewards inspect only the equipped hand-slot item", () => {
   const source = serverSource.slice(start, end);
   assert.match(
     source,
-    /applyProviderReward\(tile, tileItem, \{[\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\),[\s\S]*?acceptReward:/u,
+    /stageProviderHarvest\(world, x, y, itemLookup, \{[\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\),/u,
   );
   assert.doesNotMatch(source, /Object\.values\(session\.clothing\)/u);
   assert.match(source, /provider\.modifierItemID/u);
   assert.match(source, /itemLookup\.byID\.get\(provider\.modifierItemID\)/u);
   assert.ok(
-    source.indexOf("saveSessionAndWorld(session, world)") <
-      source.indexOf("sendInventory(session.peer, session)"),
+    source.indexOf("saveWorldAndPlayerState(provider.afterWorld") >= 0 &&
+    source.indexOf("saveWorldAndPlayerState(provider.afterWorld") <
+      source.indexOf("session.inventory = provider.inventory"),
   );
 });
 

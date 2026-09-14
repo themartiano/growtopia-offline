@@ -283,6 +283,13 @@ Interactive local items currently include:
   same complete persisted reward batch goes directly to the backpack instead;
   a durable world/player journal commits both after-images before any client
   update. A full backpack or stack leaves the tree and inventory untouched.
+  Mature Science Stations now produce one Chemical P, B, Y, R, or G after their
+  catalogue's 12-hour charge. Their integer weights (64, 120, 140, 175, 525 out
+  of 1024) exactly reproduce the conditional rolls in the pinned
+  [Gurotopia implementation](https://github.com/gurotopia/Gurotopia/blob/74603b427823dea5ebe0bc35aa1efdd0311ae80e/include/state/tile_change.cpp#L158).
+  These are community-derived compatibility rates. The complete selected
+  reward must fit before the timer resets; a full stack is never replaced with
+  a different chemical in the same harvest attempt.
   Mature Cow, Chicken, Buffalo, Coffee Maker, Well,
   Sheep, and Tea Set providers atomically credit Milk, Egg, Milk, Coffee, Water
   Bucket, Wool, and Tea respectively, then reset; a full backpack leaves their
@@ -296,7 +303,10 @@ Interactive local items currently include:
   multiplier composes with Tea Basket's direct collection. Their online break
   probabilities are not quantified by the catalogue, so creative mode retains
   both items rather than inventing consumption rolls.
-  Other audited providers currently reset without inventing a reward. Grow
+  Providers without an implemented reward retain their charge and report that
+  limitation. Supported provider rewards and timer resets are staged together
+  before the durable world/player journal is written, so a failed save cannot
+  mutate the live backpack or charge. Grow
   Spray Fertilizer and My First Grow Spray advance a target by one hour,
   Deluxe advances it by 24 hours, and Ultra advances it by at most 30 days.
   Deluxe/Ultra World Spray apply the same day/30-day caps to every immature

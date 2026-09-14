@@ -191,10 +191,7 @@ import {
   LOCAL_CONTACT_MAX_HEALTH,
   applyLocalContactDamage,
 } from "./contact-damage.mjs";
-import {
-  applyProviderReward,
-  providerRewardSpec,
-} from "./provider-rewards.mjs";
+import { providerRewardSpec } from "./provider-rewards.mjs";
 import { buildSeedSpliceRecipeLookup } from "./seed-splice-recipes.mjs";
 import { applySeedSplice } from "./seed-splicing.mjs";
 import { RING_OF_NATURE_GROWTH_PERCENT } from "./seed-growth-modifiers.mjs";
@@ -203,6 +200,7 @@ import {
   applyOrdinarySeedPlacement,
   stageMatureTreeHarvest,
   stageOrdinaryFistBreak,
+  stageProviderHarvest,
 } from "./loot-transactions.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import {
@@ -2410,16 +2408,21 @@ function handleTileChange(session, tank) {
     }
 
     if (providerRewardSpec(tileItem?.id)) {
-      const provider = applyProviderReward(tile, tileItem, {
+      const provider = stageProviderHarvest(world, x, y, itemLookup, {
+        inventory: session.inventory,
+        rewardSample: nextLootEntropy(),
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
-        acceptReward: ({ itemID, amount }) => creditCreativeStack(
-          session.inventory,
-          itemLookup.byID.get(itemID),
-          amount,
-        ),
       });
       if (provider.changed) {
-        saveSessionAndWorld(session, world);
+        const committed = sandboxStore.saveWorldAndPlayerState(provider.afterWorld, {
+          inventory: provider.inventory,
+          clothing: session.clothing,
+          controls: session.controls,
+          respawn: session.respawn,
+          profile: session.profile,
+        });
+        session.world = committed.world;
+        session.inventory = provider.inventory;
         sendInventory(session.peer, session);
         playFeedbackSound(session, "object_collect.wav");
       }
@@ -2449,7 +2452,7 @@ function handleTileChange(session, tank) {
         ? `\`6This tree needs ${timed.remainingSeconds}s more local growth time.\`\``
         : timed.reason === "provider-charging"
           ? `\`6This provider needs ${timed.remainingSeconds}s more local charge time.\`\``
-          : "`2Provider collected; its local timer was reset.``";
+          : "`6This provider's reward is not implemented yet. Its charge has been preserved.``";
       session.peer.send(Variant.from("OnConsoleMessage", message));
       console.log(
         `[offline-lab] ${world.name} timed tile ${x},${y} action=${timed.reason}`,

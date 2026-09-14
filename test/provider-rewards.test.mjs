@@ -11,6 +11,8 @@ import {
   SHEEP_SHEARS_BODY_PART,
   SHEEP_SHEARS_ITEM_ID,
   SUPPORTED_PROVIDER_REWARD_ITEM_IDS,
+  SCIENCE_STATION_REWARD_POOL,
+  providerRewardItemID,
 } from "../src/provider-rewards.mjs";
 import { creditCreativeStack } from "../src/sandbox-protocol.mjs";
 import { SAFE_PROVIDER_ITEM_IDS } from "../src/tile-extra.mjs";
@@ -32,7 +34,6 @@ const expectedMappings = [
 ];
 
 const expectedUnsupportedSafeProviders = [
-  928, // Science Station: random chemical pool.
   1008, // ATM Machine: random gem currency, not an inventory item.
   1636, // Awkward Friendly Unicorn: unspecified present pool.
   3044, // Tackle Box: unspecified bait pool.
@@ -63,10 +64,59 @@ function safeInventoryAdmission(inventory) {
     creditCreativeStack(inventory, lookup.byID.get(itemID), amount);
 }
 
+test("Science Station uses the pinned chemical pool with every weighted boundary covered", () => {
+  const provider = lookup.byID.get(928);
+  assert.equal(provider.name, "Science Station");
+  assert.equal(provider.growTime, 43_200);
+  const names = new Map([[918, "Chemical P"], [920, "Chemical B"], [924, "Chemical Y"], [916, "Chemical R"], [914, "Chemical G"]]);
+  const spec = providerRewardSpec(928);
+  const counts = new Map();
+  for (let bucket = 0; bucket < 1024; bucket += 1) {
+    const id = providerRewardItemID(spec, bucket / 1024);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  assert.deepEqual([...counts], SCIENCE_STATION_REWARD_POOL.map(({ itemID, weight }) => [itemID, weight]));
+  for (const [id, name] of names) assert.equal(lookup.byID.get(id).name, name);
+  assert.equal(providerRewardItemID(spec, 1 - Number.EPSILON), 914);
+  for (const sample of [null, NaN, Infinity, -0.1, 1, "0"]) {
+    assert.equal(providerRewardItemID(spec, sample), null);
+  }
+});
+
+test("Science Station credits one chosen chemical and never substitutes a full reward stack", () => {
+  const provider = lookup.byID.get(928);
+  const nowMs = 1_000 + provider.growTime * 1_000;
+  for (const rewardSample of [0, 64 / 1024, 184 / 1024, 324 / 1024, 499 / 1024]) {
+    const rewardItemID = providerRewardItemID(providerRewardSpec(928), rewardSample);
+    const tile = providerTile(928);
+    const inventory = new Map();
+    const collected = applyProviderReward(tile, provider, {
+      nowMs, rewardSample, acceptReward: safeInventoryAdmission(inventory),
+    });
+    assert.equal(collected.changed, true);
+    assert.equal(collected.rewardItemID, rewardItemID);
+    assert.deepEqual([...inventory], [[rewardItemID, 1]]);
+    assert.equal(tile.extra.placedAtMs, nowMs);
+    const fullInventory = new Map([[rewardItemID, 200]]);
+    const fullTile = providerTile(928);
+    const rejected = applyProviderReward(fullTile, provider, {
+      nowMs, rewardSample, acceptReward: safeInventoryAdmission(fullInventory),
+    });
+    assert.equal(rejected.reason, "provider-reward-rejected");
+    assert.deepEqual([...fullInventory], [[rewardItemID, 200]]);
+    assert.equal(fullTile.extra.placedAtMs, 1_000);
+  }
+  const tile = providerTile(928);
+  assert.equal(applyProviderReward(tile, provider, {
+    nowMs, acceptReward: () => { throw new Error("must not run without explicit entropy"); },
+  }).reason, "provider-reward-selection-invalid");
+  assert.equal(tile.extra.placedAtMs, 1_000);
+});
+
 test("classic provider mappings stay pinned to catalogue IDs and cadence", () => {
   assert.deepEqual(
     [...SUPPORTED_PROVIDER_REWARD_ITEM_IDS],
-    expectedMappings.map(([providerItemID]) => providerItemID),
+    [...expectedMappings.map(([providerItemID]) => providerItemID), 928],
   );
   for (const [
     providerItemID,
@@ -364,11 +414,11 @@ test("missing, throwing, and dishonest admission handlers fail without reset", (
 
 test("unsupported, malformed, and rolled-back providers never reset", () => {
   const placedAtMs = 100_000;
-  const unsupported = providerTile(928, placedAtMs);
+  const unsupported = providerTile(1008, placedAtMs);
   const unsupportedBefore = structuredClone(unsupported);
   assert.equal(
-    applyProviderReward(unsupported, lookup.byID.get(928), {
-      nowMs: placedAtMs + 43_200_000,
+    applyProviderReward(unsupported, lookup.byID.get(1008), {
+      nowMs: placedAtMs + 79_200_000,
     }).reason,
     "provider-reward-unsupported",
   );
