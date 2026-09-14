@@ -1078,7 +1078,9 @@ function undoWorldEdit(session) {
   const result = restoreWorldEditSnapshot(session.world, session.worldUndo);
   if (!result.accepted) {
     session.worldUndo = null;
-    const explanation = result.reason === "storage-not-empty"
+    const explanation = result.reason === "guardian-pineapple-exists"
+      ? "That undo would install a second Guardian Pineapple. The world was left unchanged."
+      : result.reason === "storage-not-empty"
       ? "That undo would change stored items. The world and backpack were left unchanged."
       : result.reason === "untrade-a-box-lock-protected"
         ? "Remove every Untrade-a-Box before removing the World Lock."

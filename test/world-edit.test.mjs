@@ -27,6 +27,31 @@ const RING_OF_NATURE = {
 };
 const MAIN_DOOR = { id: 6, name: "Main Door", type: 13 };
 
+test("partial undo cannot restore a second Guardian or mutate other tiles on rejection",()=>{
+  const world=LocalWorld.create("EDIT",10,10);
+  world.tileAt(2,0).fg=3616;world.tileAt(2,0).flags=0x40;
+  const snapshot=createWorldEditSnapshot(world);snapshot.tileIndices=[2,3];
+  world.tileAt(2,0).fg=0;world.tileAt(2,0).flags=0;
+  world.tileAt(3,0).fg=2;world.tileAt(4,0).fg=3616;
+  const before=structuredClone(world.toJSON());
+  assert.equal(restoreWorldEditSnapshot(world,snapshot).reason,"guardian-pineapple-exists");
+  assert.deepEqual(world.toJSON(),before);
+  world.tileAt(4,0).fg=0;
+  assert.equal(restoreWorldEditSnapshot(world,snapshot).accepted,true);
+  assert.equal(world.tileAt(2,0).fg,3616);assert.equal(world.tileAt(2,0).flags & 0x40,0x40);
+});
+
+test("undo preserves legacy duplicate Guardians during unrelated edits without permitting more",()=>{
+  const world=LocalWorld.create("EDIT",10,10);
+  for(const x of [2,3])world.tileAt(x,0).fg=3616;
+  const snapshot=createWorldEditSnapshot(world);snapshot.tileIndices=[4];
+  world.tileAt(4,0).fg=2;
+  assert.equal(restoreWorldEditSnapshot(world,snapshot).accepted,true);
+  snapshot.tiles[4].fg=3616;
+  assert.equal(restoreWorldEditSnapshot(world,snapshot).reason,"guardian-pineapple-exists");
+  assert.equal(world.tiles.filter(tile=>tile.fg===3616).length,2);
+});
+
 test("rectangle command parsers normalize corners and enforce the area limit", () => {
   const world = LocalWorld.create("EDIT", 40, 24);
   assert.deepEqual(parseFillArguments(world, "2 4 6 2 5"), {

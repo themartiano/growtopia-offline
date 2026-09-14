@@ -2387,6 +2387,20 @@ async function main() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),uniqueGuardianWorld);
   checks.push("a second Guardian Pineapple is rejected before changing its target or inventory, and the original world survives restart");
   await stopServer();
+  c=await connect();await c.waitInventory(0);
+  let guardianUndoMark=c.received.length;c.chat("/clear 34 0 34 0");
+  await c.waitVariant("OnConsoleMessage",guardianUndoMark,v=>v[1].includes("Cleared 1 changed tiles"));
+  guardianUndoMark=c.received.length;c.tile(3616,36,0);await c.waitTile(guardianUndoMark,36,0);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(36,0).fg,3616);
+  const guardianUndoWorld=freshStore().loadWorld("HEADLESS").toJSON(),guardianUndoPlayer=freshStore().loadPlayerState();
+  guardianUndoMark=c.received.length;c.chat("/undo");
+  await c.waitVariant("OnConsoleMessage",guardianUndoMark,v=>v[1].includes("undo would install a second Guardian"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),guardianUndoWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),guardianUndoPlayer);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),guardianUndoWorld);
+  checks.push("undo rejects restoring an old Guardian after another was placed elsewhere, preserving the complete world and player across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

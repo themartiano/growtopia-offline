@@ -4,6 +4,7 @@ import { applyBasicTileAction, foregroundRemovalBlockReason } from "./sandbox-pr
 import { repairLockOwnership } from "./lock-behavior.mjs";
 import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
 import { MAIN_DOOR_ITEM_ID } from "./tile-extra.mjs";
+import { GUARDIAN_PINEAPPLE_ITEM_ID } from "./player-consumables.mjs";
 
 export const MAX_RECTANGLE_EDIT_TILES = 200;
 
@@ -103,6 +104,10 @@ export function restoreWorldEditSnapshot(world, snapshot) {
     afterTiles[index] = target.fg === FORGE_ITEM_ID
       ? { ...target, extra: sanitizeForgeExtra(current.fg === FORGE_ITEM_ID ? current.extra : undefined) }
       : target;
+  }
+  const guardianCount = tiles => tiles.filter(tile => tile.fg === GUARDIAN_PINEAPPLE_ITEM_ID).length;
+  if (guardianCount(afterTiles) > Math.max(1, guardianCount(world.tiles))) {
+    return { accepted: false, changedTileIndices: [], reason: "guardian-pineapple-exists" };
   }
   for (const index of restoreIndices) {
     const current = world.tiles[index], target = afterTiles[index];

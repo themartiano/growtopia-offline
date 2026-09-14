@@ -26,8 +26,14 @@ and the pinned `TileChangeRequest.cpp` uniqueness check (lines 577–590) establ
 this restriction. Re-selecting the existing tile is not treated as a duplicate.
 Unit tests verify rejection preserves an occupied target and that removing the
 old Guardian permits another placement. Native tests verify the rejection message,
-unchanged inventory/world and restart persistence. Legacy duplicate saves and
-undo restoration still need a dedicated migration/restoration policy.
+unchanged inventory/world and restart persistence. Undo also validates the full
+restored world before applying any tile or weather changes: removing one Guardian,
+placing another elsewhere, then undoing the removal cannot install a second one.
+Legacy duplicate saves are preserved; unrelated undo operations may retain their
+existing count but cannot increase it. No automatic destructive migration is
+performed. Unit checks cover rejected partial restoration, unchanged neighboring
+tiles, ordinary one-Guardian restoration and legacy duplicates. Native checks
+exercise clear, replacement elsewhere, rejected undo and restart persistence.
 
 On success, the inventory debit is saved before sending the inventory refresh,
 `OnTalkBubble` for avatar 1 and the native `OnAction` `/love` instruction.
