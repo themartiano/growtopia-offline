@@ -50,8 +50,10 @@ pinned GTopia [placement handler](https://github.com/keichira/GTopia/blob/caaddd
 Native checks reject replacement of a labelled Door and Small Lock without
 inventory loss, preserve area coverage, permit background placement, verify
 failure-only sound instructions and survive restart. They can run with
-`npm run test:integration -- --placement-only`. Ordinary seed support, broader
-permissions and specialized placement rules still need further work.
+`npm run test:integration -- --placement-only`. Ordinary seeds now require
+supporting collision below for placement and splicing; see
+[seed support coverage](seed-support.md). Broader permissions and specialized
+placement rules still need further work.
 
 ## Returning reusable items on break
 

@@ -374,6 +374,7 @@ test("server handles splices before generic placement and saves before resync", 
 test("owned splicing consumes the last seed in either order without mutating live inputs", () => {
   for (const [targetID, heldID] of [[3, 15], [15, 3]]) {
     const world = LocalWorld.create("SPLICE", 40, 24, { itemLookup });
+    world.tileAt(3,1).fg=2;
     Object.assign(world.tileAt(3, 0), plantedSeed(targetID));
     const inventory = new Map([[heldID, 1]]), before = structuredClone(world.toJSON());
     const options = { itemLookup, recipeLookup, nowMs: NOW_MS };
@@ -398,6 +399,7 @@ test("owned splicing rejects invalid recipes, mature trees and third seeds witho
     [plantedSeed(13, { flags: TILE_FLAG_WAS_SPLICED }), 3, "splice-third-seed"],
   ]) {
     const world = LocalWorld.create("SPLICE", 40, 24, { itemLookup });
+    world.tileAt(3,1).fg=2;
     Object.assign(world.tileAt(3, 0), tile);
     const inventory = new Map([[heldID, 2]]), before = structuredClone(world.toJSON());
     const result = stageOwnedSeedSplice(world, inventory, itemLookup.byID.get(heldID), 3, 0, options);

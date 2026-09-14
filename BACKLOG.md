@@ -17,7 +17,9 @@ verification/checkpoint, then work from this order:
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
    Normal item use must consistently consume owned inventory, not only locks.
    Atomic world/inventory placement now covers ordinary foreground/background
-   blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
+   blocks and seeds, and ordinary splicing. Owned planting/splicing now checks
+   supporting collision below, sharing the Magic Egg rule; see
+   [seed support coverage](docs/seed-support.md). Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
    Continue auditing special item-use handlers. Water now consumes on filling
    and extinguishing, with reference-based scoop recovery and atomic saves.

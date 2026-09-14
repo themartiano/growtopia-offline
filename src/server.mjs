@@ -2607,6 +2607,8 @@ function handleTileChange(session, tank) {
           ? "You need that seed in your backpack before splicing it."
         : splice.reason === "egg-needs-support"
           ? "Can't plant here! The egg needs a solid supporting tile."
+        : splice.reason === "seed-needs-support"
+          ? "Can't plant here! The seed needs a supporting tile below it."
         : splice.reason === "splice-third-seed"
         ? "It would be too dangerous to try to mix three seeds."
         : splice.reason === "splice-tree-mature"
@@ -3294,6 +3296,8 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "item-not-owned"
         ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
+        : result.reason === "seed-needs-support"
+          ? "Can't plant here! The seed needs a supporting tile below it."
         : result.reason === "placement-needs-empty-foreground"
           ? "Break the existing foreground block before placing another one here."
         : result.reason === "guardian-pineapple-exists"

@@ -514,6 +514,10 @@ Interactive local items currently include:
   items). Their placement time is persisted locally;
   each map/tile update converts it to the elapsed-seconds layout consumed by
   the official tree/provider renderer, so offline time survives restarts.
+  Normal seed placement and splicing require a supporting tile beneath the
+  tree, including the current state of conditional-collision blocks. Wooden
+  Platforms support planting; One-Way Blocks do not. Rejected attempts retain
+  the seed and emit no success sound. See [seed support coverage](docs/seed-support.md).
   Placing a seed onto an immature planted seed now performs local splicing for
   the 951 recipes that are identical across archived schema-23/25/26 catalogues
   and whose result plus both ingredients exactly match the pinned v5.33 IDs and

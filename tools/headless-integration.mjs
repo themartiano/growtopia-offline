@@ -416,7 +416,57 @@ async function runWaterBucketChecks() {
   await stopServer();
 }
 
+async function runSeedSupportChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  const cases=[[3,0,0,false],[4,2,0,true],[5,102,0,true],[6,3796,0,false],[7,12,0,false],
+    [8,598,0,true],[9,598,0x40,false]];
+  for(const [x,id,flags] of cases) {
+    if(id)assert.equal(applyBasicTileAction(world.tileAt(x,1),itemLookup.byID.get(id),{world}).changed,true,`support fixture ${id}`);
+    world.tileAt(x,1).flags|=flags;
+  }
+  Object.assign(world.tileAt(15,0),{fg:3,flags:0,extra:{kind:"seed",placedAtMs:Date.now(),fruitCount:3,willSpawnSeed:true}});
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[3,10],[15,1],[2,1]]),
+    clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  let c=await connect();await c.waitInventory(0);let count=10;
+  for(const [x,id,flags,supported] of cases) {
+    const mark=c.received.length;c.tile(3,x,0);
+    if(supported) {
+      assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3),--count);
+      assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(60),3);
+      await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/tile_created.wav");
+    } else {
+      await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("seed needs a supporting tile"));
+      assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(60),0);
+      assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+    }
+    assert.equal(freshStore().loadPlayerState().inventory.get(3),count);
+  }
+  let mark=c.received.length;c.tile(15,15,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("seed needs a supporting tile"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).fg,3);
+  assert.equal(freshStore().loadPlayerState().inventory.get(15),1);
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+  mark=c.received.length;c.tile(2,15,1);await c.waitTile(mark,15,1);
+  mark=c.received.length;c.tile(15,15,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(15),false);
+  assert.equal((await c.waitTile(mark,15,0)).readUInt16LE(60),13);
+  await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/success.wav");
+  const savedWorld=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("ordinary seed planting and splicing require support: Dirt/Wooden Platform and correctly toggled gates permit planting, empty/noncollidable/One-Way targets reject without debit or success sound, restored support enables splicing and all changes persist across restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--seed-support-only")) {
+    await runSeedSupportChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--water-only")) {
     await runWaterBucketChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -2766,6 +2816,7 @@ async function main() {
   const placementStore=freshStore(),placementWorld=placementStore.loadWorld("HEADLESS"),placementInventory=new Map(placementStore.loadPlayerState().inventory);
   for (const id of [2,14,3])placementInventory.delete(id);
   for (const x of [2,3,4,5]) {Object.assign(placementWorld.tileAt(x,1),{fg:0,bg:0,flags:0,parent:0});delete placementWorld.tileAt(x,1).extra;}
+  Object.assign(placementWorld.tileAt(4,2),{fg:2,bg:0,flags:0,parent:0});delete placementWorld.tileAt(4,2).extra;
   placementStore.saveWorldAndPlayerState(placementWorld,{inventory:placementInventory});
   c=await connect();await c.waitInventory(0);
   let placementMark=c.received.length;c.tile(2,2,1);
@@ -2824,6 +2875,7 @@ async function main() {
   await runTileFinishChecks();
   await runDoorMoverChecks();
   await runWaterBucketChecks();
+  await runSeedSupportChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

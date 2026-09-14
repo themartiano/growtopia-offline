@@ -20,6 +20,7 @@ test("ordinary foreground, background and extra-data placement consumes one owne
 
 test("owned seed placement retains its sampled seed-drop decision and consumes the last seed",()=>{
   const world=LocalWorld.create("OWNED",40,24,{itemLookup}),inventory=new Map([[3,1]]);
+  world.tileAt(3,1).fg=2;
   const result=stageOwnedPlacement(world,inventory,itemLookup.byID.get(3),3,0,{applyPlacement:(tile,afterWorld,item)=>applyOrdinarySeedPlacement(tile,item,{world:afterWorld,itemLookup,sample:0,nowMs:1000000})});
   assert.equal(result.changed,true);assert.equal(result.inventory.has(3),false);
   assert.equal(result.world.tileAt(3,0).extra.kind,"seed");
