@@ -17,12 +17,19 @@ export const SMITHING_RECIPES = Object.freeze([
   [3762, 100, 3744, 20], // Shark Tooth -> Shark-Tooth Necklace
   [6838, 100, 6844, 20], // Amber Resin -> Amber Necklace
   [3420, 100, 3422, 37], // Roasted Cobra -> Cobra Statuette
+  [3612, 100, 3614, 8], // Deep Iron Ingot -> Pick Blade (without Buckle Design)
+  [4542, 100, 4544, 37, [[4538, 1, 37]]], // Star Iron Ingot + Bridle Design -> Cosmic Bridle
+  [4334, 100, 4336, 37], // Spare Body Part -> Spare Body
   [11656, 100, 11658, 37, [], "lunarnewyear"], // Lucky Golden Ingot -> Lucky Golden Crest
 ].map(([sourceID, sourceAmount, targetID, targetType, additional = [], requiredEvent = null]) => Object.freeze({
   sourceID, sourceAmount, targetID, targetType, requiredEvent,
   additionalIngredients: Object.freeze(additional.map(([itemID, amount, type]) => Object.freeze({itemID, amount, type}))),
 })));
 const recipes = new Map(SMITHING_RECIPES.map(recipe => [recipe.sourceID, recipe]));
+export const IRON_BUCKLE_RECIPE = Object.freeze({
+  sourceID:3612, sourceAmount:100, targetID:3692, targetType:37, requiredEvent:null,
+  additionalIngredients:Object.freeze([Object.freeze({itemID:3690,amount:1,type:37})]),
+});
 export function isSmithingConsumable(item) {
   return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
 }
@@ -35,7 +42,9 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
   if (!owns(item.id)) return reject("ingredient-not-owned");
   const tile = world?.tileAt(x, y);
   if (!tile) return reject("invalid-target");
-  const recipe = recipes.get(item.id);
+  // Carrying the design selects the buckle, even if its output cannot fit.
+  // Never fall back to a Pick Blade after failing the selected recipe.
+  const recipe = item.id === 3612 && inventory.has(3690) ? IRON_BUCKLE_RECIPE : recipes.get(item.id);
   let forgeX = x, forgeY = y, temperature, updatedAtMs = nowMs;
   if (item.id === NUCLEAR_FUEL_ITEM_ID) {
     if (tile.fg !== FORGE_ITEM_ID) return reject("fuel-needs-forge");

@@ -18,7 +18,7 @@ function fixture() {
   applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
   applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
   world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
-  return {world, inventory:new Map([[3762,100],[6838,100],[3420,100],[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+  return {world, inventory:new Map([[3612,100],[4542,100],[4538,2],[4334,100],[3762,100],[6838,100],[3420,100],[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
 }
 const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,lunarNewYearActive:true,...options});
 test("Lucky Golden Crest requires the active local Lunar New Year window without spending items or heat on rejection", () => {
@@ -35,6 +35,33 @@ test("Lucky Golden Crest requires the active local Lunar New Year window without
   }
   for(const value of [false,undefined,1,"true"]) assert.equal(use(f,11656,3,3,{lunarNewYearActive:value}).reason,"lunar-new-year-required");
   assert.equal(use(f,6330,3,3,{lunarNewYearActive:false}).accepted,true,"ordinary forging has no Lunar New Year requirement");
+});
+test("Buckle Design selects Iron Buckle, consumes one design and never falls back to Pick Blade on failure", () => {
+  const f=fixture();
+  assert.equal(use(f,3612).recipe.targetID,3614);
+  f.inventory.set(3690,2);f.inventory.set(3612,200);
+  const before=new Map(f.inventory), beforeWorld=structuredClone(f.world.toJSON());
+  const result=use(f,3612);
+  assert.equal(result.recipe.targetID,3692);
+  assert.equal(result.inventory.get(3612),100);assert.equal(result.inventory.get(3690),1);
+  assert.equal(result.inventory.get(3692),1);assert.equal(result.inventory.has(3614),false);
+  assert.equal(result.inventory.get(3180),1);
+  assert.deepEqual(f.inventory,before);assert.deepEqual(f.world.toJSON(),beforeWorld);
+  f.inventory.set(3692,200);
+  assert.equal(use(f,3612).reason,"result-stack-full");
+  assert.equal(f.inventory.has(3614),false);assert.equal(f.inventory.get(3690),2);
+  f.inventory.delete(3692);
+  for(const count of [0,-1,1.5,201,NaN,"1"]) {
+    f.inventory.set(3690,count);
+    assert.equal(use(f,3612).reason,"additional-ingredient-required");
+  }
+  f.inventory.set(3690,1);
+  const freed=use(f,3612,3,3,{maximumEntries:f.inventory.size});
+  assert.equal(freed.accepted,true,"the consumed design frees the output slot");
+  assert.equal(freed.inventory.has(3690),false);
+  const mismatched={byID:new Map(lookup.byID)};
+  mismatched.byID.set(3690,{...lookup.byID.get(3690),type:8});
+  assert.equal(use(f,3612,3,3,{itemLookup:mismatched}).reason,"catalogue-mismatch");
 });
 test("Forge codec preserves framing and uses the native one-degree-per-second countdown", () => {
   const f=fixture();
@@ -149,7 +176,9 @@ test("smithing recipes match named catalogue results and the Icy Axe consumes on
     ["Tempered Axe Fragment",100,"Icy Axe Blade"],
     ["Embers",100,"Flaming Feathers"], ["Tempered Party Tunes",100,"80's Tape Deck"],
     ["Shark Tooth",100,"Shark-Tooth Necklace"], ["Amber Resin",100,"Amber Necklace"],
-    ["Roasted Cobra",100,"Cobra Statuette"], ["Lucky Golden Ingot",100,"Lucky Golden Crest"],
+    ["Roasted Cobra",100,"Cobra Statuette"], ["Deep Iron Ingot",100,"Pick Blade"],
+    ["Star Iron Ingot",100,"Cosmic Bridle"], ["Spare Body Part",100,"Spare Body"],
+    ["Lucky Golden Ingot",100,"Lucky Golden Crest"],
   ]);
   const f=fixture(), before=structuredClone(f.world.toJSON());
   for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {

@@ -19,6 +19,10 @@ Smithing Tools (3180) in the backpack.
 | Shark Tooth | 100 | Shark-Tooth Necklace |
 | Amber Resin | 100 | Amber Necklace |
 | Roasted Cobra | 100 | Cobra Statuette |
+| Deep Iron Ingot, without Buckle Design | 100 | Pick Blade |
+| Deep Iron Ingot, plus Buckle Design | 100 ingots + 1 design | Iron Buckle |
+| Star Iron Ingot, plus Bridle Design | 100 ingots + 1 design | Cosmic Bridle |
+| Spare Body Part | 100 | Spare Body |
 | Lucky Golden Ingot (Lunar New Year only) | 100 | Lucky Golden Crest |
 
 Each successful smith consumes one batch (including any additional ingredient)
@@ -73,12 +77,12 @@ and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
 audio; they verify packet data, gameplay state, and persistence.
 
 
-Tests exercise all eleven recipes and extra-ingredient catalogue/quantity checks.
+Tests exercise all fourteen base recipes and the Iron Buckle alternative and extra-ingredient catalogue/quantity checks.
 A missing heart or full result preserves the heart, fragments, tools, and Forge
 state. Consuming the final heart can free the slot for an Icy Axe Blade even
 when the fragment and tool stacks remain. Native packet tests attempt smithing
 without a heart, grant one, craft the blade, and verify consumed materials,
-outfit and results after restart. They also cover the other ten smithing
+outfit and results after restart. They also cover the other thirteen base smithing
 recipes, fuel heating, and Undo protection.
 
 Further recipe evidence checked on 2026-09-14:
@@ -109,3 +113,20 @@ official automatic equipment after forging remains unverified. Crafting Amber
 Necklace does not establish its 5% bonus fossil behavior, and forging Roasted
 Cobra is separate from eating it or feeding it to a Silkworm. These additional
 behaviors remain outside this recipe coverage.
+
+Design-dependent recipes checked on 2026-09-14:
+[Deep Iron Ingot](https://growtopia.fandom.com/wiki/Deep_Iron_Ingot) makes a
+Pick Blade by default. Carrying a Buckle Design instead selects Iron Buckle
+and consumes one design. A blocked buckle result never falls back to a pick
+blade. [Cosmic Bridle](https://growtopia.fandom.com/wiki/Cosmic_Bridle) requires
+100 Star Iron Ingots and consumes one Bridle Design; without the design, the
+craft is rejected. [Spare Body Part](https://growtopia.fandom.com/wiki/Spare_Body_Part)
+requires 100 parts to forge one Spare Body. The local catalogue independently
+corroborates both design requirements.
+
+Tests cover selection with and without the Buckle Design, rejected full output,
+invalid design counts/catalogue data, and the slot freed by consuming a final
+design. Native tests forge both Deep Iron outcomes, reject Cosmic Bridle without
+its design, consume both designs, and verify all four results after restart.
+Epic Quest credit for first forging an Iron Buckle and downstream component
+recipes remain separate gaps.

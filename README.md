@@ -372,9 +372,12 @@ Interactive local items currently include:
   recorded separately; craft-specific visual/audio cues remain unverified.
 - Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
   Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck,
-  Shark-Tooth Necklace, Amber Necklace, Cobra Statuette, and Lucky Golden Crest
+  Shark-Tooth Necklace, Amber Necklace, Cobra Statuette, Pick Blade, Iron Buckle,
+  Cosmic Bridle, Spare Body, and Lucky Golden Crest
   (during local Lunar New Year). The Icy Axe recipe also
-  consumes one Icy Heart Of Winter.
+  consumes one Icy Heart Of Winter. Carrying a Buckle Design selects Iron Buckle
+  instead of Pick Blade; Cosmic Bridle requires a Bridle Design. Both designs
+  are consumed by their recipes.
   Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per
   second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
   smithing ring/apron, and one consumed Crystal Smithing Tools. Heat and
