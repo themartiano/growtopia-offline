@@ -279,3 +279,58 @@ test("Main Door repair is a no-op for an already canonical entrance", () => {
   );
   assert.deepEqual(world.toJSON(), before);
 });
+
+const DISPLAY_INVENTORIES = [
+  [3794, { itemIDs: [2, 0, 0, 0] }, { itemIDs: [0, 0, 0, 0] }],
+  [10190, { itemIDs: [0, 2, 0, 0] }, { itemIDs: [0, 0, 0, 0] }],
+  [10552, { itemIDs: [0, 0, 2, 0] }, { itemIDs: [0, 0, 0, 0] }],
+  [14962, { itemIDs: [0, 0, 0, 242] }, { itemIDs: [0, 0, 0, 0] }],
+  [2946, { displayedItemID: 2 }, { displayedItemID: 0 }],
+  [1420, { label: "Outfit", clothing: [48, 0, 0, 0, 0, 0, 0, 0, 0] }, { label: "Outfit", clothing: Array(9).fill(0) }],
+  [2978, { itemID: 2, stock: 5, price: -10, worldLockCount: 0 }, { itemID: 0, stock: 0, price: 0, worldLockCount: 0 }],
+  [9268, { itemID: 0, stock: 0, price: 0, worldLockCount: 100 }, { itemID: 0, stock: 0, price: 0, worldLockCount: 0 }],
+];
+
+test("construction undo cannot restore withdrawn items or erase later deposits in any display inventory", () => {
+  for (const [fg, full, empty] of DISPLAY_INVENTORIES) for (const direction of ["withdraw", "deposit"]) {
+    const world = LocalWorld.create("EDIT", 40, 24);
+    Object.assign(world.tileAt(3, 0), { fg, extra: structuredClone(direction === "withdraw" ? full : empty) });
+    const snapshot = createWorldEditSnapshot(world); snapshot.tileIndices = [2, 3];
+    world.tileAt(2, 0).fg = 2;
+    world.tileAt(3, 0).extra = structuredClone(direction === "withdraw" ? empty : full);
+    const before = structuredClone(world.toJSON());
+    assert.equal(restoreWorldEditSnapshot(world, snapshot).reason, "stored-inventory-changed", `${fg} ${direction}`);
+    assert.deepEqual(world.toJSON(), before, "rejection preserves the entire rectangle");
+  }
+});
+
+test("construction undo preserves slot swaps, changed stock and collected earnings", () => {
+  for (const [fg, beforeExtra, afterExtra] of [
+    [3794, { itemIDs: [2, 14, 0, 0] }, { itemIDs: [14, 2, 0, 0] }],
+    [2946, { displayedItemID: 2 }, { displayedItemID: 14 }],
+    [1420, { clothing: [48] }, { clothing: [50] }],
+    [2978, { itemID: 2, stock: 10, worldLockCount: 0 }, { itemID: 2, stock: 9, worldLockCount: 1 }],
+    [9268, { itemID: 2, stock: 10, worldLockCount: 100 }, { itemID: 2, stock: 10, worldLockCount: 0 }],
+  ]) {
+    const world = LocalWorld.create("EDIT", 40, 24);
+    Object.assign(world.tileAt(2, 0), { fg, extra: beforeExtra });
+    const snapshot = createWorldEditSnapshot(world); snapshot.tileIndices = [2];
+    world.tileAt(2, 0).extra = afterExtra;
+    assert.equal(restoreWorldEditSnapshot(world, snapshot).reason, "stored-inventory-changed");
+    assert.deepEqual(world.tileAt(2, 0).extra, afterExtra);
+  }
+});
+
+test("unchanged stored contents allow background undo, but restoring a removed full container is rejected", () => {
+  for (const [fg, full] of DISPLAY_INVENTORIES) {
+    const world = LocalWorld.create("EDIT", 40, 24);
+    Object.assign(world.tileAt(2, 0), { fg, extra: structuredClone(full) });
+    const snapshot = createWorldEditSnapshot(world); snapshot.tileIndices = [2];
+    world.tileAt(2, 0).bg = 14;
+    assert.equal(restoreWorldEditSnapshot(world, snapshot).accepted, true);
+    assert.equal(world.tileAt(2, 0).bg, 0); assert.deepEqual(world.tileAt(2, 0).extra, full);
+    Object.assign(world.tileAt(2, 0), { fg: 0, extra: undefined });
+    assert.equal(restoreWorldEditSnapshot(world, snapshot).reason, "stored-inventory-changed");
+    assert.equal(world.tileAt(2, 0).fg, 0);
+  }
+});

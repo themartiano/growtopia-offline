@@ -116,3 +116,15 @@ specialized interaction permissions and access invitation/acceptance UI.
 Profile ownership is still the
 single local avatar. GUI verification is authorized but has not been performed
 for this checkpoint; native packet tests do not prove rendered behavior.
+
+## Undo after stored-item transfers
+
+Building snapshots contain tile state without a matching player inventory.
+Undo now rejects the complete snapshot if it would erase later deposits or
+restore items or earnings already withdrawn from a Display Shelf, Display Block,
+mannequin, or Vending/DigiVend machine. Storage boxes retain their existing
+protection. Slot swaps, stock changes and collected earnings also invalidate
+undo. Unrelated background edits remain reversible when contents match.
+Unit checks cover both transfer directions, changes within occupied containers,
+whole-rectangle rejection and unchanged-content undo. The native shelf scenario
+checks rejected undo after deposit and withdrawal without changing inventory.

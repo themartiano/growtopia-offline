@@ -751,7 +751,10 @@ Interactive local items currently include:
   Hubs and original-client GUI/audio comparison remain; see
   [vending inventory coverage](docs/vending-inventory.md).
 - Display Shelf and its three audited variants use their exact four-item v27
-  record. Wrench one to configure the four displayed item IDs locally.
+  record. Wrench one to select owned items from the backpack, swap displayed
+  items or take them back. Capacity limits, partial retrieval, lock access and
+  filled-shelf protection apply to all variants; see
+  [shelf transfers](docs/display-shelf-transfers.md).
 - The five audited storage-box variants have persistent local contents. Wrench
   one to deposit or withdraw items. Xtreme levels 1/2/3 hold 20/40/90 stacks;
   Untrade-a-Box and Dynasty Vase hold 20. Multiple stacks may contain the same

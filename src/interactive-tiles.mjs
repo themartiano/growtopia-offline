@@ -1,3 +1,4 @@
+import { DISPLAY_SHELF_PICKER_ORDER, planDisplayShelfTransfer } from "./display-shelf-inventory.mjs";
 import { applyVendingUpgrade } from "./vending-upgrade.mjs";
 import { buildVendingBuyerDialog, confirmVendingPurchase } from "./vending-purchases.mjs";
 import { planVendingOwnerAction, vendingOwnerPermission, vendingStanding, vendingStockLimit } from "./vending-inventory.mjs";
@@ -452,26 +453,21 @@ export function buildVendingDialog(
 }
 
 export function buildDisplayShelfDialog(
-  tile,
-  x,
-  y,
-  itemName = "Display Shelf",
-  displayedNames = [],
+  tile, x, y, itemName = "Display Shelf", displayedNames = [],
+  { world = null, playerUserID = 1 } = {},
 ) {
   if (!isDisplayShelfTile(tile)) return null;
   const shelf = sanitizeDisplayShelfExtra(tile.extra);
-  const inputs = shelf.itemIDs.map(
-    (itemID, index) =>
-      `add_text_input|shelf_item_${index + 1}|Slot ${index + 1} (${dialogText(displayedNames[index] ?? "nothing")})|${itemID}|5|`,
-  );
+  const access = tileEditPermission(world, tile, { playerUserID }).accepted;
   return [
     "set_default_color|`o",
-    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
-    `embed_data|tilex|${x}`,
-    `embed_data|tiley|${y}`,
-    ...inputs,
-    "add_smalltext|Enter 0 for an empty slot. Displayed copies do not consume inventory.|",
-    "end_dialog|display_shelf_edit|Cancel|Update|",
+    `add_label_with_icon|big|${dialogText(itemName)}|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`, `embed_data|tiley|${y}`,
+    ...DISPLAY_SHELF_PICKER_ORDER.map((slot, index) => access
+      ? `add_item_picker|replace${slot + 1}|Item ${index + 1}: ${dialogText(displayedNames[slot] ?? "empty")}|Select an item from your backpack|`
+      : `add_label_with_icon|small|Item ${index + 1}: ${dialogText(displayedNames[slot] ?? "empty")}|left|${shelf.itemIDs[slot]}|`),
+    ...(access && shelf.itemIDs.some(id => id > 0) ? ["add_button|remove|Take All Items|noflags|0|0|"] : []),
+    `end_dialog|${access ? "display_shelf_edit" : "display_shelf_view"}|Okay||`,
   ].join("\n");
 }
 
@@ -980,38 +976,15 @@ export function applyVendingDialogReturn(world, fields, options = {}) {
   return { ...result, x, y };
 }
 
-export function applyDisplayShelfDialogReturn(world, fields) {
+export function applyDisplayShelfDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
-  if (!isDisplayShelfTile(tile)) {
-    return {
-      changed: false,
-      accepted: false,
-      reason: "display-shelf-gone",
-      x,
-      y,
-    };
+  const result = planDisplayShelfTransfer(world, tile, fields, options.inventory, options);
+  if (result.accepted && result.changed) {
+    tile.extra = result.extra;
+    options.inventory.clear();
+    for (const [id, count] of result.inventory) options.inventory.set(id, count);
   }
-  const itemIDs = Array.from({ length: 4 }, (_, index) =>
-    uint32DialogField(fields?.[`shelf_item_${index + 1}`], 15_795),
-  );
-  if (itemIDs.some((itemID) => itemID === null)) {
-    return {
-      changed: false,
-      accepted: false,
-      reason: "invalid-display-shelf-fields",
-      x,
-      y,
-    };
-  }
-  const previous = sanitizeDisplayShelfExtra(tile.extra);
-  tile.extra = sanitizeDisplayShelfExtra({ itemIDs });
-  return {
-    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
-    accepted: true,
-    reason: "display-shelf-updated",
-    x,
-    y,
-  };
+  return { ...result, x, y };
 }
 
 export function applyStorageDialogReturn(
@@ -1440,7 +1413,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyVendingDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "display_shelf_edit") {
-    return applyDisplayShelfDialogReturn(world, fields);
+    return applyDisplayShelfDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "storage_edit") {
     return applyStorageDialogReturn(world, fields, options);

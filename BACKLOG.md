@@ -36,7 +36,13 @@ verification/checkpoint, then work from this order:
    items atomically instead of creating visual copies. Display Blocks now store
    one owned item, enforce covering-lock ownership, and return contents through
    wrench retrieval or destruction with capacity checks and atomic saves. See
-   [display transfers](docs/display-block-transfers.md). Vending/DigiVend owner
+   [display transfers](docs/display-block-transfers.md). All four Display Shelves
+   now use owned backpack pickers, return replaced items, stop Take All at the
+   first capacity failure, enforce lock access and protect filled shelves.
+   Completed partial returns save atomically. Building undo now protects shelf
+   contents, Display Blocks, mannequin clothing, and vending stock/earnings
+   against stale snapshots after inventory transfers; see
+   [shelf transfers](docs/display-shelf-transfers.md). Vending/DigiVend owner
    controls now transfer owned stock, retrieve partial stacks, collect WL/DL
    earnings and save signed prices atomically. Raw stock/earnings edits are
    removed, filled machines are protected, and replies are context-bound.

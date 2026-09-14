@@ -7,10 +7,6 @@ import {
   serializeDisplayShelfExtra,
 } from "../src/display-shelf-extra.mjs";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
-import {
-  applyDisplayShelfDialogReturn,
-  buildDisplayShelfDialog,
-} from "../src/interactive-tiles.mjs";
 import { LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 
@@ -40,47 +36,6 @@ test("Display Shelf placement emits a complete 25-byte tile record", () => {
   assert.equal(
     world.serializeTile(1, 1).toString("hex"),
     "d20e0000000001002b00000000000000000000000000000000",
-  );
-});
-
-test("Display Shelf dialog validates and persists four local display slots", () => {
-  const world = LocalWorld.create("SHELFUI", 10, 10);
-  Object.assign(world.tileAt(2, 2), {
-    fg: 3794,
-    extra: createDisplayShelfExtra(),
-  });
-  assert.match(
-    buildDisplayShelfDialog(
-      world.tileAt(2, 2),
-      2,
-      2,
-      "Display Shelf",
-      ["Dirt", "Cave Background"],
-    ),
-    /Slot 1 \(Dirt\)/,
-  );
-  const result = applyDisplayShelfDialogReturn(world, {
-    tilex: "2|",
-    tiley: "2|",
-    shelf_item_1: "2|",
-    shelf_item_2: "14",
-    shelf_item_3: "156",
-    shelf_item_4: "0",
-  });
-  assert.equal(result.accepted, true);
-  assert.deepEqual(world.tileAt(2, 2).extra, {
-    itemIDs: [2, 14, 156, 0],
-  });
-  assert.equal(
-    applyDisplayShelfDialogReturn(world, {
-      tilex: "2|",
-      tiley: "2|",
-      shelf_item_1: "99999",
-      shelf_item_2: "14",
-      shelf_item_3: "156",
-      shelf_item_4: "0",
-    }).accepted,
-    false,
   );
 });
 

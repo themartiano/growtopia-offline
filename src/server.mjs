@@ -1,3 +1,4 @@
+import { displayShelfHasContents, displayShelfMessage, displayShelfSnapshot } from "./display-shelf-inventory.mjs";
 import { requestVendingUpgrade, vendingUpgradeMessage } from "./vending-upgrade.mjs";
 import { quoteVendingPurchase, vendingOfferSnapshot, vendingPurchaseMessage } from "./vending-purchases.mjs";
 import { vendingMessage, vendingSnapshot, vendingStanding } from "./vending-inventory.mjs";
@@ -627,6 +628,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     x,
     y,
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
+    ...(match[1] === "display_shelf_edit" ? { shelfSnapshot: displayShelfSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["vending_edit", "vending_upgrade"].includes(match[1]) ? { vendingSnapshot: vendingSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
@@ -1105,7 +1107,7 @@ function undoWorldEdit(session) {
     session.worldUndo = null;
     const explanation = result.reason === "guardian-pineapple-exists"
       ? "That undo would install a second Guardian Pineapple. The world was left unchanged."
-      : result.reason === "storage-not-empty"
+      : ["storage-not-empty", "stored-inventory-changed"].includes(result.reason)
       ? "That undo would change stored items. The world and backpack were left unchanged."
       : result.reason === "untrade-a-box-lock-protected"
         ? "Remove every Untrade-a-Box before removing the World Lock."
@@ -3033,6 +3035,12 @@ function handleTileChange(session, tank) {
     return;
   }
 
+  if (item?.id === 18 && displayShelfHasContents(tile)) {
+    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+    sendTileUpdate(session, x, y);
+    sendConsole(session, displayShelfMessage("display-shelf-not-empty"));
+    return;
+  }
   if (item?.id === 18 && isVendingTile(tile)) {
     const lock = governingLock(world, tile);
     const reason = lock && !ownsLock(lock) ? "vending-owner-required"
@@ -3161,6 +3169,7 @@ function handleTileChange(session, tank) {
         (tile.extra?.itemIDs ?? []).map(
           (itemID) => itemLookup.byID.get(itemID)?.name ?? "nothing",
         ),
+        { world },
       );
     } else if (isStorageTile(tile)) {
       if (!isLocallyOwnedWorld(session.world)) {
@@ -3674,6 +3683,13 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "display_shelf_edit") {
+    if (["Cancel", "Close", "Okay", "OK"].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (context.shelfSnapshot !== displayShelfSnapshot(session.world.tileAt(context.x, context.y))) {
+      sendConsole(session, "That shelf changed. Open it again.");
+      return;
+    }
+  }
   if (fields.dialog_name === "vending_edit" && cleanDialogButton(fields.buttonClicked) === "upgradedigital") {
     const upgrade = requestVendingUpgrade(session.world, fields, context, { playerGems: session.gems, playerX: session.x, playerY: session.y });
     if (!upgrade.accepted) { sendConsole(session, vendingUpgradeMessage(upgrade.reason) ?? vendingMessage(upgrade.reason)); return; }
@@ -3781,6 +3797,10 @@ function handleInteractiveDialog(session, fields) {
     protectedItemIDs: new Set([18, 32]),
   });
   if (!result.accepted) {
+    if (fields.dialog_name === "display_shelf_edit") {
+      sendConsole(session, displayShelfMessage(result.reason));
+      return;
+    }
     if (fields.dialog_name === "vending_upgrade") {
       sendConsole(session, vendingUpgradeMessage(result.reason) ?? vendingMessage(result.reason));
       return;
@@ -3883,6 +3903,7 @@ function handleInteractiveDialog(session, fields) {
         { world: session.world, inventory: session.inventory }), result.x, result.y);
     }
   }
+  if (fields.dialog_name === "display_shelf_edit") sendConsole(session, displayShelfMessage(result.reason));
   if (fields.dialog_name === "vending_upgrade" && result.changed) {
     sendConsole(session, vendingUpgradeMessage(result.reason));
     sendPacketToWorld(session.worldName, encodeParticleEffectPacket(44, result.x * 32 + 16, result.y * 32 + 16));

@@ -1,10 +1,34 @@
+import { DISPLAY_SHELF_ITEM_IDS } from "./display-shelf-extra.mjs";
+import { VENDING_ITEM_IDS } from "./vending-extra.mjs";
 import { FORGE_ITEM_ID, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import { applyBasicTileAction, foregroundRemovalBlockReason } from "./sandbox-protocol.mjs";
 import { repairLockOwnership } from "./lock-behavior.mjs";
 import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
-import { MAIN_DOOR_ITEM_ID } from "./tile-extra.mjs";
+import { MAIN_DOOR_ITEM_ID, DISPLAY_BLOCK_ITEM_ID, MANNEQUIN_ITEM_IDS } from "./tile-extra.mjs";
 import { GUARDIAN_PINEAPPLE_ITEM_ID } from "./player-consumables.mjs";
+
+// Construction undo has no player after-image. It must never restore or erase
+// items/currency moved by a later gameplay transaction. Ignore cosmetic fields
+// so unrelated background/label edits remain reversible when contents match.
+function storedInventorySnapshot(tile) {
+  let contents = null;
+  if (DISPLAY_SHELF_ITEM_IDS.has(tile?.fg)) {
+    const ids = tile.extra?.itemIDs ?? [];
+    if (ids.some(id => id > 0)) contents = ids;
+  } else if (MANNEQUIN_ITEM_IDS.has(tile?.fg)) {
+    const ids = tile.extra?.clothing ?? [];
+    if (ids.some(id => id > 0)) contents = ids;
+  } else if (tile?.fg === DISPLAY_BLOCK_ITEM_ID) {
+    if (tile.extra?.displayedItemID) contents = tile.extra.displayedItemID;
+  } else if (VENDING_ITEM_IDS.has(tile?.fg)) {
+    if (tile.extra?.stock || tile.extra?.worldLockCount) contents = {
+      itemID: tile.extra.stock ? tile.extra.itemID : 0,
+      stock: tile.extra.stock ?? 0, worldLockCount: tile.extra.worldLockCount ?? 0,
+    };
+  }
+  return contents === null ? null : JSON.stringify({ fg: tile.fg, contents });
+}
 
 export const MAX_RECTANGLE_EDIT_TILES = 200;
 
@@ -93,7 +117,7 @@ export function restoreWorldEditSnapshot(world, snapshot) {
           Number.isInteger(index) && index >= 0 && index < world.tiles.length,
       )
     : world.tiles.map((_, index) => index);
-  // Undo may be older than a later storage transfer. Validate the whole
+  // Undo may be older than a later inventory transfer. Validate the whole
   // after-image first: never erase newly deposited items or restore items
   // that have already been withdrawn into the backpack.
   const afterTiles = world.tiles.slice();
@@ -111,6 +135,9 @@ export function restoreWorldEditSnapshot(world, snapshot) {
   }
   for (const index of restoreIndices) {
     const current = world.tiles[index], target = afterTiles[index];
+    if (storedInventorySnapshot(current) !== storedInventorySnapshot(target)) {
+      return { accepted: false, changedTileIndices: [], reason: "stored-inventory-changed" };
+    }
     const changesForeground = current.fg !== target.fg;
     const changesExtra = JSON.stringify(current.extra) !== JSON.stringify(target.extra);
     if ((changesForeground || changesExtra) &&

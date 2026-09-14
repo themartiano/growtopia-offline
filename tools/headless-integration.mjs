@@ -1184,7 +1184,75 @@ async function runVendingUpgradeChecks() {
   checks.push("DigiVend upgrades require 4000 owned gems and a separate owner confirmation, reject insufficient gems/cancelled/forged/distant/replayed replies, charge once, preserve stock/price/earnings/deadline/inventory, emit gem/tile/particle updates and survive restart");
 }
 
+async function runDisplayShelfChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const hat = [...itemLookup.byID.values()].find(i => i.type === 20 && i.bodyPart === 0 && !(i.flags & 0x8000)).id;
+  for (const shelfID of [3794, 10190, 10552, 14962]) {
+    const store = freshStore(), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup }), player = store.loadPlayerState();
+    applyBasicTileAction(world.tileAt(2, 0), itemLookup.byID.get(shelfID), { world });
+    store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [2, 3], [hat, 1], [242, 1]]), gems: 321,
+      controls: { ...player.controls, instantBreak: true }, clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(slot => [slot, 0])), hat } });
+    let c = await connect(); await c.waitInventory(0);
+    const slots = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra.itemIDs;
+    const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
+    const open = async () => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("display_shelf_edit")))[1]; };
+    const send = (action, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|display_shelf_edit\ntilex|${x}\ntiley|0\n${action}`));
+    const transfer = async action => { await open(); const m = c.received.length; send(action); await c.waitInventory(m); const packet = await c.waitTile(m, 2, 0); assert.equal(packet[68], 43); assert.deepEqual([0, 1, 2, 3].map(i => packet.readUInt32LE(69 + 4 * i)), slots()); return m; };
+    const dialog = await open(); assert.deepEqual([...dialog.matchAll(/add_item_picker\|replace(\d)/g)].map(m => +m[1]), [2, 1, 3, 4]); assert.doesNotMatch(dialog, /add_text_input|Take All/);
+    send(`replace2|${hat}\nbuttonClicked|Cancel|`); await sync(); assert.equal(freshStore().loadPlayerState().inventory.get(hat), 1);
+    let mark = c.received.length; send(`replace2|${hat}`); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await open(); mark = c.received.length; send(`replace2|${hat}`, 3); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    mark = c.received.length; c.chat("/fill 14 2 0 2 0"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Filled 1 changed tiles"));
+    mark = await transfer(`replace2|${hat}`); await c.waitVariant("OnSetClothing", mark);
+    mark = c.received.length; c.chat("/undo"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("would change stored items"));
+    assert.equal(freshStore().loadPlayerState().inventory.has(hat), false); assert.equal(freshStore().loadPlayerState().clothing.hat, 0);
+    assert.deepEqual(slots(), [0, hat, 0, 0]); assert.match(await open(), /Take All Items/);
+    mark = c.received.length; send(`replace1|${hat}`); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("need that item"));
+    await transfer("replace1|2"); await transfer("replace3|242"); await transfer("replace4|2"); assert.deepEqual(slots(), [2, hat, 242, 2]);
+    assert.equal(freshStore().loadPlayerState().inventory.get(2), 1); assert.equal(freshStore().loadPlayerState().inventory.has(242), false);
+    mark = c.received.length; c.tile(18, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Empty the Display Shelf")); assert.deepEqual(slots(), [2, hat, 242, 2]);
+    await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(slots(), [2, hat, 242, 2]);
+    mark = c.received.length; c.chat(`/item ${hat} 200`); await c.waitInventory(mark);
+    mark = await transfer("buttonClicked|remove"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Some displayed items"));
+    assert.deepEqual(slots(), [0, hat, 242, 2]); assert.equal(freshStore().loadPlayerState().inventory.get(2), 2);
+    await open(); mark = c.received.length; send("buttonClicked|remove"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("no room in your backpack")); assert.deepEqual(slots(), [0, hat, 242, 2]);
+    mark = c.received.length; c.chat(`/item ${hat} 199`); await c.waitInventory(mark);
+    const otherBackground = [...itemLookup.byID.values()].find(i => i.type === 18 && i.id !== 14).id;
+    mark = c.received.length; c.chat(`/fill ${otherBackground} 2 0 2 0`); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Filled 1 changed tiles"));
+    await transfer("buttonClicked|remove"); assert.deepEqual(slots(), [0, 0, 0, 0]);
+    mark = c.received.length; c.chat("/undo"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("would change stored items"));
+    assert.deepEqual(slots(), [0, 0, 0, 0]);
+    assert.equal(freshStore().loadPlayerState().inventory.get(hat), 200); assert.equal(freshStore().loadPlayerState().inventory.get(242), 1); assert.equal(freshStore().loadPlayerState().inventory.get(2), 3);
+    await transfer("replace2|2"); await transfer(`replace2|${hat}`); assert.equal(freshStore().loadPlayerState().inventory.get(2), 3); assert.equal(freshStore().loadPlayerState().inventory.get(hat), 199);
+    await transfer("buttonClicked|remove"); assert.equal(freshStore().loadPlayerState().gems, 321);
+    mark = c.received.length; c.tile(18, 2, 0); await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 0 && p.readUInt16LE(60) === 0, "empty shelf removed", mark);
+    const saved = freshStore().loadPlayerState(); await stopServer(); c = await connect(); await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadPlayerState(), saved); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 0).fg, 0); await stopServer();
+  }
+  for (const role of ["private", "public", "admin"]) {
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(2, 0), itemLookup.byID.get(3794), { world });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0); lock.extra.ownerUserID = 2; lock.extra.accessIDs = role === "admin" ? [1] : []; lock.flags = role === "public" ? 0x80 : 0;
+    freshStore().saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [2, 1]]), gems: 321 });
+    const c = await connect(); await c.waitInventory(0); let mark = c.received.length; c.tile(32, 2, 0);
+    const dialog = variantValues(await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("display_shelf_")))[1];
+    if (role === "private") { assert.match(dialog, /display_shelf_view/); assert.doesNotMatch(dialog, /add_item_picker|Take All/); }
+    else assert.match(dialog, /display_shelf_edit/);
+    mark = c.received.length; c.send(TextPacket.from(2, "action|dialog_return\ndialog_name|display_shelf_edit\ntilex|2\ntiley|0\nreplace1|2"));
+    if (role === "private") { await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired")); assert.equal(freshStore().loadPlayerState().inventory.get(2), 1); }
+    else { await c.waitInventory(mark); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra.itemIDs[0], 2); assert.equal(freshStore().loadPlayerState().inventory.has(2), false); }
+    await stopServer();
+  }
+  checks.push("All four Display Shelves use owned backpack pickers in reference order, debit/return/swap exactly one item, unequip last copies, preserve currencies and gems, stop Take All at the first full stack, reject forged/replayed/cancelled/unowned requests, enforce private/public/listed access, reject undo after deposits/withdrawals, protect filled shelves and persist transfers across restart with exact four-slot wire updates");
+}
+
 async function main() {
+  if (process.argv.includes("--display-shelf-only")) {
+    await runDisplayShelfChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--vending-upgrade-only")) {
     await runVendingUpgradeChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3677,6 +3745,7 @@ async function main() {
   await runVendingOwnerChecks();
   await runVendingPurchaseChecks();
   await runVendingUpgradeChecks();
+  await runDisplayShelfChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
