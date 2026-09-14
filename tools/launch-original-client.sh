@@ -7,7 +7,16 @@ readonly resources_path="$app_path/Contents/Resources"
 readonly profile_path="${0:A:h}/client-loopback.sb"
 readonly project_root="${0:A:h:h}"
 readonly override_path="$project_root/runtime/native/libgrowtopia_offline.dylib"
-readonly patch_token_path="$project_root/runtime/offline-patch-token"
+typeset patch_token_path="$project_root/runtime/offline-patch-token"
+if (( $# )); then
+  if [[ $# != 2 || "$1" != "--state-dir" || -z "$2" ]]; then
+    print -u2 "Usage: $0 [--state-dir PATH]"
+    exit 2
+  fi
+  # Match server.mjs --state-dir without replacing the player's normal ticket.
+  patch_token_path="${2:A}/offline-patch-token"
+fi
+readonly patch_token_path
 readonly expected_sha256="f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4"
 
 if [[ ! -x "$executable_path" ]]; then
