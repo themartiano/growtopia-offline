@@ -180,7 +180,20 @@ report Rabbit in a Tutu at 100–104% and Pet Bunny at 110%, explicitly without
 confirming whether this is a range split or random selection. Those observations
 are leads, not an authoritative probability table.
 
+## Owned seed splicing
+
+Applying Magic Egg to an immature planted seed now requires one owned egg and
+stages its debit with the result tree before committing the world/player journal.
+An invalid recipe, mature tree, third seed or missing egg preserves both inputs.
+The pinned `World::OnPlantSeed` splice branch debits one held seed after checking
+the recipe; the current Magic Egg page also specifies that the other seed must
+be planted first. Recipe resolution uses the existing audited sidecar.
+Unit tests cover last-item consumption, rejected attempts and unchanged live
+state. Native tests verify the last egg's debit, result tree, unowned replay
+rejection and persistence after restart. Other seed splicing remains creative.
+Fruit/seed generation and feedback still use the existing local splice behavior;
+this inventory correction does not establish complete splicing fidelity.
+
 Remaining work: bulk drop absorption, unresolved reward pools and burst
-probabilities, full splicing fidelity, Egged effects and seasonal spawning. Visual and audible fidelity still require separate checks. Generic splicing remains a separate
-creative path. The headless tests do not verify visual size, animation or
+probabilities, full splicing fidelity, Egged effects and seasonal spawning. Visual and audible fidelity still require separate checks. The headless tests do not verify visual size, animation or
 sound playback.

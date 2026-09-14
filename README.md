@@ -486,11 +486,13 @@ Interactive local items currently include:
   Placing a seed onto an immature planted seed now performs local splicing for
   the 951 recipes that are identical across archived schema-23/25/26 catalogues
   and whose result plus both ingredients exactly match the pinned v5.33 IDs and
-  types. Ingredient order is irrelevant; the new result tree starts fresh,
+  types. For ordinary seeds ingredient order is irrelevant; Magic Eggs must be
+  applied to the other planted seed. The new result tree starts fresh,
   preserves its background/area-lock parent/facing, and records the official
   `WAS_SPLICED` tile bit across restarts. Mature trees, unknown recipes, and a
-  third seed leave the authoritative tile untouched. Splicing is creative and
-  consumes neither seed. Every ordinary seed placement makes its seed-drop
+  third seed leave the authoritative tile untouched. Magic Egg splicing consumes
+  one owned Magic Egg and saves that debit together with the tree. Other splicing
+  remains creative and consumes neither seed. Every ordinary seed placement makes its seed-drop
   decision once from explicit live entropy and persists that boolean with the
   tree; spliced trees always force it off. `/place` and `/fill` use the same
   one-decision-per-tree rule. Ring of Nature records its 2% reduction as exact

@@ -349,7 +349,7 @@ test("server handles splices before generic placement and saves before resync", 
     new URL("../src/server.mjs", import.meta.url),
     "utf8",
   );
-  const spliceStart = source.indexOf("const splice = applySeedSplice");
+  const spliceStart = source.indexOf("const spliceOptions =");
   const nextHandler = source.indexOf("if (\n    item?.id === 18", spliceStart);
   const spliceBlock = source.slice(spliceStart, nextHandler);
   const genericPlacementStart = source.indexOf(
@@ -364,5 +364,7 @@ test("server handles splices before generic placement and saves before resync", 
       spliceBlock.indexOf("sendTileUpdate"),
   );
   assert.match(spliceBlock, /tree_plant\.wav/);
+  assert.match(spliceBlock, /stageMagicEggSplice/);
+  assert.ok(spliceBlock.indexOf("saveWorldAndPlayerState") < spliceBlock.indexOf("session.inventory = splice.inventory"));
   assert.doesNotMatch(spliceBlock, /removeCreativeStack|removeItem|inventory\.(?:set|delete)/);
 });

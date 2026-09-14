@@ -2280,6 +2280,25 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(),hatPlayer);
   checks.push("40-percent Bunny Eggs select both hat outcomes from reference entropy, preserve rewards across restart, collect without equipping and support native double-click wear with persistent outfit");
   await stopServer();
+  const eggSpliceStore=freshStore(),eggSpliceWorld=eggSpliceStore.loadWorld("HEADLESS");
+  Object.assign(eggSpliceWorld.tileAt(30,0),{fg:437,bg:0,flags:0,extra:{kind:"seed",placedAtMs:Date.now(),fruitCount:3,willSpawnSeed:false}});
+  eggSpliceStore.saveWorld(eggSpliceWorld);
+  c=await connect();await c.waitInventory(0);
+  let eggSpliceMark=c.received.length;c.chat("/item 611 1");await c.waitInventory(eggSpliceMark);
+  eggSpliceMark=c.received.length;c.tile(611,30,0);
+  assert.equal(inventoryEntries(await c.waitInventory(eggSpliceMark)).has(611),false);
+  await c.waitTile(eggSpliceMark,30,0);
+  await c.waitVariant("OnConsoleMessage",eggSpliceMark,v=>v[1].includes("one Magic Egg was consumed"));
+  const eggSpliceSaved=freshStore().loadWorld("HEADLESS").toJSON();
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(30,0).fg,499);
+  eggSpliceMark=c.received.length;c.tile(611,30,0);
+  await c.waitVariant("OnConsoleMessage",eggSpliceMark,v=>v[1].includes("need a Magic Egg"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),eggSpliceSaved);
+  await stopServer();c=await connect();
+  assert.equal(inventoryEntries(await c.waitInventory(0)).has(611),false);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),eggSpliceSaved);
+  checks.push("Magic Egg seed splicing atomically consumes the last owned egg, rejects unowned replay and persists the result tree and debit after restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

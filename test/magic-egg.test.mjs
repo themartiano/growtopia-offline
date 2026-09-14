@@ -6,10 +6,27 @@ import { join } from "node:path";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld, LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction, sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
-import { stageMagicEggPlacement } from "../src/magic-egg.mjs";
+import { stageMagicEggPlacement, stageMagicEggSplice } from "../src/magic-egg.mjs";
+import { buildSeedSpliceRecipeLookup } from "../src/seed-splice-recipes.mjs";
 import { serializeBunnyEggExtra, sanitizeBunnyEggExtra } from "../src/magic-egg-extra.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
 function fixture() {const world=LocalWorld.create("EGG",10,10,{itemLookup});Object.assign(world.tileAt(2,2),{fg:0,flags:0});delete world.tileAt(2,2).extra;Object.assign(world.tileAt(2,3),{fg:2,flags:0});delete world.tileAt(2,3).extra;return world;}
+
+test("Magic Egg splicing consumes one owned egg and stages the tree without mutating live state",()=>{
+  const world=fixture(),inventory=new Map([[611,2]]),nowMs=1000000;
+  Object.assign(world.tileAt(2,2),{fg:437,extra:{kind:"seed",placedAtMs:nowMs,fruitCount:3,willSpawnSeed:false}});
+  const options={itemLookup,recipeLookup:buildSeedSpliceRecipeLookup(itemLookup),nowMs};
+  const before=structuredClone(world.toJSON());
+  const result=stageMagicEggSplice(world,inventory,2,2,options);
+  assert.equal(result.changed,true);assert.equal(result.world.tileAt(2,2).fg,499);assert.equal(result.inventory.get(611),1);
+  assert.deepEqual(world.toJSON(),before);assert.equal(inventory.get(611),2);
+  assert.equal(stageMagicEggSplice(result.world,result.inventory,2,2,options).reason,"splice-third-seed");
+  assert.equal(stageMagicEggSplice(world,new Map(),2,2,options).reason,"egg-not-owned");
+  assert.equal(stageMagicEggSplice(world,inventory,2,2,{...options,recipeLookup:new Map()}).reason,"splice-no-recipe");
+  assert.equal(stageMagicEggSplice(world,inventory,2,2,{...options,nowMs:nowMs+itemLookup.byID.get(437).growTime*1000}).reason,"splice-tree-mature");
+  assert.equal(stageMagicEggSplice(world,new Map([[611,1]]),2,2,options).inventory.has(611),false);
+  assert.deepEqual(world.toJSON(),before);
+});
 
 test("Bunny Egg exact extra survives full world normalization and serialization",()=>{
   for(const count of [0,1,999,2000,0xffffffff]) {

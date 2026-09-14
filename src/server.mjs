@@ -1,5 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
-import { stageMagicEggPlacement } from "./magic-egg.mjs";
+import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
 import { stageWearableActivation } from "./wearable-activation.mjs";
@@ -2474,13 +2474,25 @@ function handleTileChange(session, tank) {
   // A seed placed onto a planted seed is a server-authoritative splice. This
   // must run before generic placement: invalid/mature/third-seed attempts are
   // handled failures and may never overwrite the target tree.
-  const splice = applySeedSplice(tile, item, {
+  const spliceOptions = {
     itemLookup,
     recipeLookup: seedSpliceRecipeLookup,
     equippedHandItem: itemLookup.byID.get(session.clothing.hand),
-  });
+  };
+  const ownedEggSplice = item?.id === MAGIC_EGG_ID && itemLookup.byID.get(tile.fg)?.type === 19;
+  const splice = ownedEggSplice
+    ? stageMagicEggSplice(world, session.inventory, x, y, spliceOptions)
+    : applySeedSplice(tile, item, spliceOptions);
   if (splice.handled) {
-    if (splice.changed) sandboxStore.saveWorld(world);
+    if (splice.changed && ownedEggSplice) {
+      const committed = sandboxStore.saveWorldAndPlayerState(splice.world, {
+        inventory: splice.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile,
+      });
+      session.world = committed.world;
+      session.inventory = splice.inventory;
+      sendInventory(session.peer, session);
+    } else if (splice.changed) sandboxStore.saveWorld(world);
     // Always resend the authoritative tile, including rejected client-side
     // placement predictions. A successful save is complete before this type-5
     // update is emitted.
@@ -2492,10 +2504,12 @@ function handleTileChange(session, tank) {
         : "";
       sendConsole(
         session,
-        `\`2${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} were spliced into ${safeVariantText(splice.resultSeedName, 80)}; creative seeds were not consumed.${growthNote}\`\``,
+        `\`2${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} were spliced into ${safeVariantText(splice.resultSeedName, 80)}; ${ownedEggSplice ? "one Magic Egg was consumed" : "creative seeds were not consumed"}.${growthNote}\`\``,
       );
     } else {
-      const explanation = splice.reason === "splice-third-seed"
+      const explanation = splice.reason === "egg-not-owned"
+        ? "You need a Magic Egg in your backpack."
+        : splice.reason === "splice-third-seed"
         ? "It would be too dangerous to try to mix three seeds."
         : splice.reason === "splice-tree-mature"
           ? "This tree is already too big to splice another seed with."
