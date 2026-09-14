@@ -19,7 +19,9 @@ verification/checkpoint, then work from this order:
    Water edits honor listed access, while public-only access is insufficient
    and firefighting retains its stranger exception. Self-removal now works through
    the lock dialog and `/unaccess`, with ownership and other access preserved.
-   Paint, Varnish and glue now honor owner/listed/public access and area overrides. Continue auditing
+   Paint, Varnish and glue now honor owner/listed/public access and area overrides.
+   World owner/admin name colors now update on entry, travel, lock changes and
+   access removal, with title formatting preserved. Continue auditing
    specialized punch, wrench and consumable paths; access invitations and
    multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,

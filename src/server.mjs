@@ -1769,6 +1769,7 @@ function handleChatInput(session, text) {
     session.interactiveDialogContext = null;
     session.breakProgress.clear();
     sendTileUpdates(session, result.affectedTileIndices);
+    refreshPlayerTitles(session);
     sendConsole(session, `Removed your access from ${result.affectedTileIndices.length} lock(s) in this world. Locks you own are unchanged.`);
     return;
   }
@@ -2061,7 +2062,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
   const map = world.serialize();
   const favorites = reconcileFavoriteItems(session);
-  const titleState = playerTitlePresentation(session);
+  const titleState = playerTitlePresentation(session, { world });
   session.lastTitlePresentation = titleState;
   peer.send(
     TankPacket.from({ type: 4, state: 8, data: () => map }),
@@ -3704,6 +3705,7 @@ function handleInteractiveDialog(session, fields) {
   sendTileUpdates(session, result.affectedTileIndices);
   if (result.reason === "lock-access-removed") {
     session.breakProgress.clear();
+    refreshPlayerTitles(session);
     sendConsole(session, "Removed your access from this lock.");
   }
   if (
@@ -3911,10 +3913,10 @@ function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
   if (session.inWorld) sendPlayerAppearance(session);
 }
 
-function playerTitlePresentation(session) {
+function playerTitlePresentation(session, { world = session.world } = {}) {
   const titles = effectiveTitlePreferences(session.titles, session.temporaryEffects);
   return {
-    name: titledPlayerName(session.profile, titles),
+    name: titledPlayerName(session.profile, titles, { world }),
     country: titledCountryState(session.countryCode, titles),
   };
 }

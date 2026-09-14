@@ -62,3 +62,31 @@ active effect; the existing expiry timer republishes the current choices when
 it ends. A short-lived saved integration fixture exercises that real timer
 without changing the production duration. Surgery itself and Golden Apple's
 use on other players remain unfinished.
+
+## World ownership and access colors
+
+Name presentation now consults the current World Lock: owners use the native
+backtick-2 color, listed admins use backtick-caret, and other players retain
+white. Public access and area-lock ownership do not grant a world role color.
+The raw profile name and account identity remain unchanged. Legendary retains
+its suffix, and the existing Dr. prefix retains its red formatting. Doctor
+Repulsion hides those titles while preserving the applicable world-role color.
+
+The color tokens and title ordering follow the pinned GTopia
+[display-name implementation](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Player/GamePlayer.cpp)
+and its World Lock owner/admin lookup. The
+[World Lock reference](https://growtopiawiki.com/w/World_Lock) corroborates the
+dark-green owner and light-green access-list distinction. Current online
+precedence with additional title families remains unverified.
+
+World entry computes the spawn name from the destination world. Placing or
+removing the World Lock and removing access through the lock dialog or
+`/unaccess` publish updated name presentation after the world save succeeds.
+The existing title/appearance path handles rename and temporary-effect expiry.
+
+Unit tests cover owner/admin/public/area distinctions, invalid identity entries,
+Legendary, Dr., and suppression/expiry. `--name-colors-only` exercises spawn,
+lock recovery/replacement, both access-removal paths, travel and restart through
+ENet. The full suite also verifies Doctor Repulsion returns the owner's name to
+green and restores Dr. after expiry. These assertions cover protocol strings;
+rendered colors, icons and size still require GUI verification.

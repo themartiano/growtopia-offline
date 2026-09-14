@@ -1,5 +1,7 @@
 import { createLocalProfile } from "./player-profile.mjs";
 import { activeTemporaryPowers, TEMPORARY_POWER } from "./temporary-effects.mjs";
+import { LOCAL_OWNER_USER_ID, worldLockTile } from "./lock-behavior.mjs";
+import { ownsLock, hasDirectLockAccess } from "./lock-permissions.mjs";
 
 // v5.55 arm64: OnCountryState -> 0x1009ad868 -> 0x1009c0568.
 // Country tokens set flags at avatar+0x344a..0x344f. Grow4Good's token
@@ -34,10 +36,12 @@ export function effectiveTitlePreferences(source, effects, options = {}) {
   return titles;
 }
 
-export function titledPlayerName(profile, source = {}) {
+export function titledPlayerName(profile, source = {}, { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   const { displayName } = createLocalProfile(profile);
   const titles = createTitlePreferences(source);
-  return `${titles.doctor ? "`4Dr. " : "`w"}${displayName}${titles.legendary ? " of Legend" : ""}\`\``;
+  const lock = worldLockTile(world)?.tile;
+  const color = ownsLock(lock, playerUserID) ? "`2" : hasDirectLockAccess(lock, playerUserID) ? "`^" : "`w";
+  return `${titles.doctor ? "`4Dr. " : color}${displayName}${titles.legendary ? " of Legend" : ""}\`\``;
 }
 
 export function titledCountryState(country, source = {}) {

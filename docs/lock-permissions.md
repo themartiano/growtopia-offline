@@ -44,7 +44,7 @@ owner/listed/public permission, including area-lock precedence; see
 
 This is not complete lock or multiplayer parity. The active avatar remains
 local UID 1. Inviting/accepting access, multiple local profiles, exact online
-dialog layout, admin name colors, permissions on specialized punch/wrench and
+dialog layout, permissions on specialized punch/wrench and
 consumable handlers, VIP/other per-item rules and admin lock-placement options
 remain to implement or verify. Ordinary break permission is now checked before
 damage accumulation. The
@@ -80,3 +80,7 @@ negative-ID protection, no-ops, permission changes, failed-save isolation and
 retry persistence. `npm run test:integration -- --unaccess-only` exercises the
 real ENet dialog and command, duplicate/stale replies, immediate build rejection,
 other-world isolation and restart. It is included in the full integration suite.
+
+World owner/admin name colors now use the World Lock owner/access list on entry
+and update when the lock or access changes; see [name presentation](player-titles.md).
+Public access and area locks do not grant world-role name colors.

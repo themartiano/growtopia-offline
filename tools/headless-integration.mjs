@@ -1,3 +1,4 @@
+import { createTitlePreferences } from "../src/player-titles.mjs";
 import { BUNNY_EGG_FIXED_REWARDS } from "../src/bunny-egg-rewards.mjs";
 import { createWorldLockExtra } from "../src/tile-extra.mjs";
 import { worldLockTile } from "../src/lock-behavior.mjs";
@@ -606,7 +607,63 @@ async function runUnaccessChecks() {
   checks.push("lock dialog and /unaccess remove only the local player's listed access, preserve owners, other entries and other worlds, expire stale/duplicate replies, immediately revoke building and persist after restart");
 }
 
+async function runNameColorChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const mode of ["owner","admin-command","admin-dialog","public","area"]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+    applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(mode==="area"?202:242),{world});
+    store.saveWorld(LocalWorld.create("NAMEPLAIN",40,24,{itemLookup}));
+    const lock=world.tileAt(2,0);
+    Object.assign(lock.extra,{ownerUserID:mode==="owner"||mode==="area"?1:2,accessIDs:mode.startsWith("admin")?[1]:[]});
+    if(mode==="public")lock.flags=0x80;
+    store.saveTitlePreferences(createTitlePreferences({legendary:true}));
+    const player=store.loadPlayerState();
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1]]),
+      controls:{...player.controls,instantBreak:true},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    const originalProfile=store.loadPlayerState().profile;
+    const raw=originalProfile.displayName,name=color=>`${color}${raw} of Legend`+"``";
+    let color=mode==="owner"?"`2":mode.startsWith("admin")?"`^":"`w";
+    let c=await connect();await c.waitInventory(0);
+    assert.ok(variantValues(await c.waitVariant("OnSpawn"))[1].includes(`name|${name(color)}\n`));
+    if(mode.startsWith("admin")) {
+      let mark=c.received.length;
+      if(mode==="admin-dialog") {
+        c.tile(32,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_remove_access"));
+        mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|lock_view\ntilex|2\ntiley|0\nbuttonClicked|lock_remove_access"));
+      } else c.chat("/unaccess");
+      await c.waitVariant("OnNameChanged",mark,v=>v[1]===name("`w"));color="`w";
+    } else if(mode==="owner") {
+      let mark=c.received.length;c.tile(18,2,0);
+      await c.waitVariant("OnNameChanged",mark,v=>v[1]===name("`w"));
+      assert.equal(inventoryEntries(await c.waitInventory(mark)).get(242),1);
+      mark=c.received.length;c.tile(242,2,0);
+      await c.waitVariant("OnNameChanged",mark,v=>v[1]===name("`2"));
+      assert.equal(inventoryEntries(await c.waitInventory(mark)).has(242),false);
+    }
+    if(mode==="owner") {
+      for(const [destination,expectedColor] of [["NAMEPLAIN","`w"],["HEADLESS","`2"]]) {
+        const mark=c.received.length;
+        c.send(TextPacket.from(3,`action|join_request\nname|${destination}`));
+        const spawn=variantValues(await c.waitVariant("OnSpawn",mark))[1];
+        assert.ok(spawn.includes(`name|${name(expectedColor)}\n`),spawn);
+      }
+    }
+    assert.deepEqual(freshStore().loadPlayerState().profile,originalProfile);
+    const saved=freshStore().loadWorld("HEADLESS").toJSON();
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.ok(variantValues(await c.waitVariant("OnSpawn"))[1].includes(`name|${name(color)}\n`));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),saved);
+    await stopServer();
+  }
+  checks.push("world owner/admin native names use dark/light green, public and area locks retain white, Legendary composes without renaming the profile, lock removal/replacement and both unaccess paths update immediately and restart preserves presentation");
+}
+
 async function main() {
+  if (process.argv.includes("--name-colors-only")) {
+    await runNameColorChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--unaccess-only")) {
     await runUnaccessChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -1723,7 +1780,7 @@ async function main() {
     assert.equal(inventoryEntries(await c.waitInventory(appleMark)).has(appleID), false);
     await c.waitVariant("OnPlayPositioned", appleMark, (values) => values[1] === "audio/eat.wav");
     if (appleID === 676) {
-      await c.waitVariant("OnNameChanged", appleMark, (values) => values[1] === "`wTitled Scientist``");
+      await c.waitVariant("OnNameChanged", appleMark, (values) => values[1] === "`2Titled Scientist``");
       await c.waitVariant("OnCountryState", appleMark, (values) => values[1] === suppressedCountry);
     }
     const effects = freshStore().loadTemporaryEffects();
@@ -1743,7 +1800,7 @@ async function main() {
   }
   titleMark = c.received.length;
   c.send(titleResponse(titleKeys));
-  await c.waitVariant("OnNameChanged", titleMark, (values) => values[1] === "`wTitled Scientist``");
+  await c.waitVariant("OnNameChanged", titleMark, (values) => values[1] === "`2Titled Scientist``");
   const suppressedDialog = variantValues(await c.waitVariant("OnDialogRequest", titleMark, (values) => values[1].includes("end_dialog|sandbox_titles")))[1];
   assert.match(suppressedDialog, /Doctor Repulsion is temporarily hiding/);
   assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
@@ -1757,7 +1814,7 @@ async function main() {
   await stopServer();
   c = await connect();
   const suppressedSpawn = variantValues(await c.waitVariant("OnSpawn"))[1];
-  assert.match(suppressedSpawn, /name\|`wTitled Scientist``\n/);
+  assert.match(suppressedSpawn, /name\|`2Titled Scientist``\n/);
   assert.ok(suppressedSpawn.includes(`country|${suppressedCountry}\n`));
   assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), appleEffectsJSON);
   assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
@@ -1771,7 +1828,7 @@ async function main() {
   expiring.effects.find((effect) => effect.power === "doctorRepulsion").expiresAt = Date.now() + 4000;
   writeFileSync(join(dataDirectory, "temporary-effects.json"), JSON.stringify(expiring));
   c = await connect();
-  assert.match(variantValues(await c.waitVariant("OnSpawn"))[1], /name\|`wTitled Scientist``\n/);
+  assert.match(variantValues(await c.waitVariant("OnSpawn"))[1], /name\|`2Titled Scientist``\n/);
   await c.waitVariant("OnNameChanged", 0, (values) => values[1] === "`4Dr. Titled Scientist of Legend``");
   await c.waitVariant("OnCountryState", 0, (values) => values[1] === allTitleCountry);
   assert.equal(freshStore().loadTemporaryEffects().has("doctorRepulsion"), false);
@@ -3033,6 +3090,7 @@ async function main() {
   await runSeedSupportChecks();
   await runLockPermissionChecks();
   await runUnaccessChecks();
+  await runNameColorChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

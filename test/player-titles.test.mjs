@@ -110,3 +110,28 @@ test("private v5.55 client pins country callback, title tokens, reset semantics 
   assert.equal(arm.subarray(0x135fc94, 0x135fc97).toString("ascii"), "lg\0");
   assert.equal(arm.subarray(0x135fe7e, 0x135fe82).toString("ascii"), "g4g\0");
 });
+
+test("world lock ownership and listed access color names without granting public or area-lock titles",()=>{
+  const profile={displayName:"Ada Lab"};
+  const lock={fg:242,flags:0,extra:{ownerUserID:2,accessIDs:[1,-120]}};
+  const world={tiles:[lock]};
+  assert.equal(titledPlayerName(profile,{}, {world}),"`^Ada Lab``");
+  assert.equal(titledPlayerName(profile,{}, {world,playerUserID:2}),"`2Ada Lab``");
+  for(const playerUserID of [3,0,-120,NaN])
+    assert.equal(titledPlayerName(profile,{}, {world,playerUserID}),"`wAda Lab``");
+  lock.flags=0x80;lock.extra.accessIDs=[];
+  assert.equal(titledPlayerName(profile,{}, {world}),"`wAda Lab``");
+  lock.fg=202;lock.extra.ownerUserID=1;
+  assert.equal(titledPlayerName(profile,{}, {world}),"`wAda Lab``");
+  assert.equal(profile.displayName,"Ada Lab");
+});
+
+test("world colors compose with Legendary, Dr. and temporary title suppression",()=>{
+  const profile={displayName:"Ada Lab"},world={tiles:[{fg:242,extra:{ownerUserID:1,accessIDs:[]}}]};
+  const selected=createTitlePreferences({doctor:true,legendary:true});
+  assert.equal(titledPlayerName(profile,{legendary:true},{world}),"`2Ada Lab of Legend``");
+  assert.equal(titledPlayerName(profile,selected,{world}),"`4Dr. Ada Lab of Legend``");
+  const effect=activateTemporaryEffect(new Map(),{id:676,type:8},{nowMs:1000});
+  assert.equal(titledPlayerName(profile,effectiveTitlePreferences(selected,effect.effects,{nowMs:1001}),{world}),"`2Ada Lab``");
+  assert.equal(titledPlayerName(profile,effectiveTitlePreferences(selected,effect.effects,{nowMs:effect.expiresAt}),{world}),"`4Dr. Ada Lab of Legend``");
+});
