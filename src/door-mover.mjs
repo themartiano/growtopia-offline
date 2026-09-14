@@ -1,0 +1,44 @@
+import { LocalWorld } from "./local-sandbox.mjs";
+import { LOCAL_OWNER_USER_ID, repairLockOwnership, worldLockTile } from "./lock-behavior.mjs";
+import { MAIN_DOOR_ITEM_ID, MAIN_DOOR_ITEM_IDS, createDoorExtra } from "./tile-extra.mjs";
+import { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile } from "./strong-tiles.mjs";
+
+export const DOOR_MOVER_ITEM_ID = 1404;
+
+export function isDoorMoverItem(item) {
+  return item?.id === DOOR_MOVER_ITEM_ID && item.type === 8;
+}
+
+// Catalogue description supplies ownership and two empty foreground cells.
+// Moving the door plus its footing and reloading the world follows Gurotopia
+// 74603b427823dea5ebe0bc35aa1efdd0311ae80e's door_mover / tile_change handlers.
+// Unusual, missing, or duplicate entrances are rejected instead of guessing
+// which saved blocks to erase. The input world remains untouched until saved.
+export function stageDoorMove(world, item, x, y, { itemLookup } = {}) {
+  const reject = (reason) => ({ accepted: false, reason });
+  if (!isDoorMoverItem(item)) return reject("not-door-mover");
+  if (worldLockTile(world)?.tile.extra?.ownerUserID !== LOCAL_OWNER_USER_ID) return reject("world-lock-required");
+  const target = world.tileAt(x, y);
+  const footing = world.tileAt(x, y + 1);
+  if (!target || !footing) return reject("door-position-out-of-bounds");
+  if (target.fg !== 0 || footing.fg !== 0) return reject("door-needs-two-empty-cells");
+  const entrances = world.tiles.flatMap((tile, index) => MAIN_DOOR_ITEM_IDS.has(tile.fg) ? [index] : []);
+  if (entrances.length !== 1 || world.tiles[entrances[0]].fg !== MAIN_DOOR_ITEM_ID) return reject("door-source-unsupported");
+  const sourceIndex = entrances[0];
+  const oldX = sourceIndex % world.width;
+  const oldY = Math.floor(sourceIndex / world.width);
+  const sourceFooting = world.tileAt(oldX, oldY + 1);
+  if (sourceFooting?.fg !== BEDROCK_ITEM_ID || isPermanentBedrockBoundaryTile(world, sourceFooting)) return reject("door-footing-unsupported");
+
+  const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup: itemLookup ?? world.itemLookup });
+  for (const [tileX, tileY, fg] of [[oldX, oldY, 0], [oldX, oldY + 1, 0], [x, y, MAIN_DOOR_ITEM_ID], [x, y + 1, BEDROCK_ITEM_ID]]) {
+    const tile = afterWorld.tileAt(tileX, tileY);
+    tile.fg = fg;
+    tile.flags = 0;
+    tile.parent = 0;
+    delete tile.extra;
+    if (fg === MAIN_DOOR_ITEM_ID) tile.extra = createDoorExtra({ mainDoor: true });
+  }
+  repairLockOwnership(afterWorld);
+  return { accepted: true, reason: "door-moved", world: afterWorld, arrival: { x, y } };
+}

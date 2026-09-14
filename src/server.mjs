@@ -28,6 +28,7 @@ import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
+import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2072,6 +2073,30 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (isDoorMoverItem(item)) {
+    if (!(session.inventory.get(item.id) > 0)) return;
+    const result = stageDoorMove(world, item, x, y, { itemLookup });
+    if (result.accepted) {
+      sandboxStore.saveWorld(result.world);
+      // Reload only after the full four-cell change is durable. Every local
+      // peer receives the same map and relocated entry point.
+      for (const candidate of sessions.values()) {
+        if (candidate.inWorld && candidate.worldName === world.name) {
+          enterWorld(candidate.peer, world.name, { arrival: result.arrival });
+        }
+      }
+      sendConsole(session, "White Door moved; creative Door Mover retained.");
+    } else {
+      sendTileUpdate(session, x, y);
+      sendConsole(session, result.reason === "world-lock-required"
+        ? "Place your World Lock here before using a Door Mover."
+        : result.reason === "door-needs-two-empty-cells" || result.reason === "door-position-out-of-bounds"
+          ? "Door Mover needs two empty foreground spaces vertically."
+          : "Door Mover needs one White Door with its bedrock footing; this entrance was left unchanged.");
+    }
+    return;
+  }
 
   if (isTileFinishItem(item)) {
     if (!(session.inventory.get(item.id) > 0)) return;

@@ -13,6 +13,7 @@ import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { droppedObjectPickupToken } from "../src/dropped-objects.mjs";
 import { TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { findDoorArrival } from "../src/interactive-tiles.mjs";
 
 const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
 const items = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items;
@@ -244,6 +245,52 @@ async function main() {
   }
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
   checks.push("Block Glue toggling, all seven paint colors, varnish, Paintbrush requirement and exact tile flags");
+  const oldEntry = findDoorArrival(freshStore().loadWorld("HEADLESS"));
+  let doorMark = c.received.length;
+  c.chat("/item 1404 1");
+  await c.waitInventory(doorMark);
+  doorMark = c.received.length;
+  c.tile(1404, 10, 10);
+  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("Place your World Lock"));
+  assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), oldEntry);
+  doorMark = c.received.length;
+  c.chat("/item 242 1");
+  await c.waitInventory(doorMark);
+  doorMark = c.received.length;
+  c.tile(242, 7, 2);
+  await c.waitTile(doorMark, 7, 2);
+  doorMark = c.received.length;
+  c.tile(1404, 6, 1); // Painted block below the otherwise empty target.
+  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("two empty foreground"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
+  doorMark = c.received.length;
+  c.tile(1404, 10, 10);
+  const movedMap = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 4, "relocated world map", doorMark);
+  await c.waitVariant("OnSpawn", doorMark, (values) => values[1].includes("posXY|320|320\n"));
+  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("White Door moved"));
+  const movedWorld = freshStore().loadWorld("HEADLESS");
+  // Provider timers can tick between packet emission and this disk read.
+  // Validate the map envelope and the four changed tile records directly.
+  const expectedMap = movedWorld.serialize();
+  assert.equal(movedMap.readUInt32LE(56), expectedMap.length);
+  let mapOffset = 25 + Buffer.byteLength(movedWorld.name);
+  assert.equal(movedMap.subarray(60, 60 + mapOffset).equals(expectedMap.subarray(0, mapOffset)), true);
+  const movedIndices = new Set([oldEntry.x + oldEntry.y * movedWorld.width, oldEntry.x + (oldEntry.y + 1) * movedWorld.width, 10 + 10 * movedWorld.width, 10 + 11 * movedWorld.width]);
+  for (let index = 0; index < movedWorld.tiles.length; index++) {
+    const encoded = movedWorld.serializeTile(index % movedWorld.width, Math.floor(index / movedWorld.width));
+    if (movedIndices.has(index)) assert.equal(movedMap.subarray(60 + mapOffset, 60 + mapOffset + encoded.length).equals(encoded), true);
+    mapOffset += encoded.length;
+  }
+  assert.equal(movedWorld.tileAt(oldEntry.x, oldEntry.y).fg, 0);
+  assert.equal(movedWorld.tileAt(oldEntry.x, oldEntry.y + 1).fg, 0);
+  assert.equal(movedWorld.tileAt(10, 11).fg, 8);
+  assert.deepEqual(findDoorArrival(movedWorld), { x: 10, y: 10, source: "main-door" });
+  assert.equal(freshStore().loadPlayerState().inventory.get(1404), 1);
+  doorMark = c.received.length;
+  c.tile(1404, 10, 10);
+  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("two empty foreground"));
+  assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), { x: 10, y: 10, source: "main-door" });
+  checks.push("Door Mover ownership/space rejection, relocated door and footing, complete native map reload and entry position");
   let mark = c.received.length;
   c.chat("/item 3200 1");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);
@@ -319,6 +366,8 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  await c.waitVariant("OnSpawn", 0, (values) => values[1].includes("posXY|320|320\n"));
+  assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), { x: 10, y: 10, source: "main-door" });
   assert.equal(variantValues(await c.waitVariant("OnSetBux"))[1], 50);
   assert.equal(freshStore().loadPlayerState().gems, 50);
   for (const [small, large] of TOKEN_CURRENCY_PAIRS) {

@@ -206,6 +206,14 @@ inspection and stops startup instead of guessing at either state.
 
 Interactive local items currently include:
 
+- Door Mover relocates the White Door and its bedrock footing in a world owned
+  by the local player. Both destination foreground cells must be empty;
+  backgrounds remain in place. The complete move is saved before reloading
+  connected peers at the new entrance, which also becomes the entry after a
+  restart. Creative Door Movers are retained. Missing/duplicate/alternate
+  entrances, changed footings, and permanent boundary footings are rejected
+  without erasing blocks. Movement follows the pinned catalogue and community
+  implementation; the transition's visual/audio fidelity remains unverified.
 - Block Glue toggles the native adjacency flag on foreground blocks. Seven
   Paint Bucket colors set the client's paint channels while a Paintbrush is
   equipped in the hand slot; Varnish clears just those channels. Paint channels
@@ -581,9 +589,11 @@ instructions. It also checks all six token conversion round trips, three
 bucket openings, and all four lock conversions through native activation and
 Diamond Lock dialog responses. Glue toggling, every paint color, Varnish, and
 the Paintbrush requirement run through native tile requests and replies too.
+Door Mover checks cover ownership/space rejection, the changed map records,
+world reload, duplicate rejection, and the relocated entry after restart.
 It then restarts the server and checks persisted rewards, season, decorations,
-paint/glue flags, and effect expiry. Test
-processes and temporary saves are removed afterward. This requires permission
+paint/glue flags, and effect expiry. Test processes and temporary saves are
+removed afterward. This requires permission
 to bind loopback sockets, but opens no game window and plays no sound. Passing
 proves these server/network paths; it does not verify rendering or playback.
 

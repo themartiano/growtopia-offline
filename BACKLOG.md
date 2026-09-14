@@ -138,6 +138,12 @@ complete. Items are ordered by expected sandbox value.
    preserve other tile state and stage world saves before publishing updates.
    Real network/restart and failure tests pass; application particles/sounds,
    visual color blending/edge refresh, and Paintball Power Popper remain open.
+   Door Mover now moves the White Door and footing after checking local world
+   ownership and two empty foreground cells, saves before reloading peers,
+   and restores the relocated entry after restart. Missing/duplicate/alternate
+   entrances or changed/permanent footings fail without overwriting blocks.
+   The map and spawn paths are network-tested; transition visuals/audio and
+   alternate entrance behavior remain unverified.
 7. **Remaining tool and wearable modifiers.** Normal breaking now uses
    pinned item durability/Restore values and retains the client's progressive
    crack stages. Digger's Spade implements its description-audited one-hit Dirt
