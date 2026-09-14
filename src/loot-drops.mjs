@@ -1,3 +1,4 @@
+import { droppedObjectChanges, stageMergedDroppedObject } from "./dropped-object-merging.mjs";
 import {
   isSafeDroppedObjectItem,
   MAX_DROPPED_OBJECTS,
@@ -377,15 +378,15 @@ function invalidBatch(reason, details = {}) {
  * Stage aggregate rewards as one immutable, all-or-nothing object after-image.
  *
  * Counts larger than a catalogue stack are split into client-safe objects.
- * Every precondition is checked before the first call to
- * `stageCreativeDroppedObject`; an unexpected downstream rejection exposes no
- * partial state. Existing world state and reward records are never mutated.
+ * Merge mode checks capacity against the evolving after-image so complete
+ * merges need neither a free object slot nor a new UID. A downstream rejection
+ * exposes no partial state. Existing world state and reward records are never mutated.
  */
 export function stageDroppedObjectBatch(
   world,
   rewards,
   itemLookup,
-  { x, y } = {},
+  { x, y, merge = false } = {},
 ) {
   if (!(itemLookup?.byID instanceof Map)) {
     return invalidBatch("invalid-catalogue");
@@ -435,11 +436,11 @@ export function stageDroppedObjectBatch(
   }
 
   const availableObjects = MAX_DROPPED_OBJECTS - normalized.droppedObjects.length;
-  if (requiredObjects > availableObjects) {
+  if (!merge && requiredObjects > availableObjects) {
     return invalidBatch("object-limit", { requiredObjects, availableObjects });
   }
   const availableUIDs = MAX_DROPPED_OBJECT_UID - normalized.lastDroppedObjectUID;
-  if (requiredObjects > availableUIDs) {
+  if (!merge && requiredObjects > availableUIDs) {
     return invalidBatch("uid-exhausted", { requiredObjects, availableUIDs });
   }
   if (
@@ -467,17 +468,17 @@ export function stageDroppedObjectBatch(
     let remaining = batch.amount;
     while (remaining > 0) {
       const count = Math.min(remaining, batch.maximum);
-      const staged = stageCreativeDroppedObject(shadowWorld, batch.item, count, {
+      const staged = (merge ? stageMergedDroppedObject : stageCreativeDroppedObject)(shadowWorld, batch.item, count, {
         x,
         y,
       });
       if (!staged.accepted) {
-        return invalidBatch("object-stage-rejected", {
+        return invalidBatch(merge ? staged.reason : "object-stage-rejected", {
           stageReason: staged.reason,
           stagedObjectCount: stagedObjects.length,
         });
       }
-      stagedObjects.push(staged.object);
+      if (staged.object) stagedObjects.push(staged.object);
       shadowWorld = {
         ...shadowWorld,
         lastDroppedObjectUID: staged.lastDroppedObjectUID,
@@ -487,17 +488,21 @@ export function stageDroppedObjectBatch(
     }
   }
 
+  const changes = merge ? droppedObjectChanges(existingObjects, shadowWorld.droppedObjects) : null;
+  if (changes) stagedObjects.splice(0, stagedObjects.length, ...changes.objects);
+  const changed = changes ? Object.values(changes).some(objects => objects.length > 0) : stagedObjects.length > 0;
   const objects = stagedObjects.length === 0
     ? EMPTY_REWARDS
     : Object.freeze(stagedObjects);
   const droppedObjects = Object.freeze([...shadowWorld.droppedObjects]);
   return Object.freeze({
     accepted: true,
-    changed: stagedObjects.length > 0,
-    reason: stagedObjects.length > 0
+    changed,
+    reason: changed
       ? "object-batch-staged"
       : "empty-object-batch",
     objects,
+    ...(changes ? { modifiedObjects: Object.freeze(changes.modifiedObjects), removedObjects: Object.freeze(changes.removedObjects) } : {}),
     lastDroppedObjectUID: shadowWorld.lastDroppedObjectUID,
     droppedObjects,
   });

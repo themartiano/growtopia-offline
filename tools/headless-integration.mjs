@@ -2130,6 +2130,39 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o=>o.uid===noStackSpawn.object.uid),false);
   checks.push("non-stacking object flags survive saved-world loading, reject merging with an inventory drop, appear in the native map after restart and permit ordinary collection");
   await stopServer();
+  const lootMergeStore=freshStore(), lootMergeWorld=lootMergeStore.loadWorld("HEADLESS");
+  Object.assign(lootMergeWorld.tileAt(12,0),{fg:3,bg:0,flags:0,extra:{kind:"seed",placedAtMs:Date.now()-1_000_000,fruitCount:3,willSpawnSeed:true}});
+  Object.assign(lootMergeWorld.tileAt(13,0),{fg:2,bg:0,flags:0});delete lootMergeWorld.tileAt(13,0).extra;
+  lootMergeWorld.droppedObjects=lootMergeWorld.droppedObjects.filter(o=>Math.floor((o.y+8)/32)!==0 || ![12,13].includes(Math.floor((o.x+8)/32)));
+  const lootMergeInputs=[];
+  for(const [id,count,x,flags] of [[2,190,12,0],[2,5,12,0],[2,20,12,4],[3,199,12,0],[2,199,13,0]]) {
+    const staged=stageCreativeDroppedObject(lootMergeWorld,itemLookup.byID.get(id),count,{x:x*32+8,y:8,flags});
+    lootMergeWorld.droppedObjects=staged.droppedObjects;lootMergeWorld.lastDroppedObjectUID=staged.lastDroppedObjectUID;lootMergeInputs.push(staged.object);
+  }
+  lootMergeStore.saveWorld(lootMergeWorld);
+  const lootMergeEntropy=join(root,"loot-merge-entropy.mjs");writeFileSync(lootMergeEntropy,"Math.random = () => 0;\n");
+  c=await connect({randomModule:lootMergeEntropy});await c.waitInventory(0);
+  let lootMergeMark=c.received.length;c.tile(18,12,0);await c.waitTile(lootMergeMark,12,0);
+  for(const [index,count] of [[0,198],[3,200]]) {
+    const modified=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-3 && p.readInt32LE(12)===lootMergeInputs[index].uid,"merged harvest object",lootMergeMark);
+    assert.equal(modified.readFloatLE(20),count);
+  }
+  await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===0 && p.readInt32LE(24)===lootMergeInputs[1].uid,"absorbed harvest object",lootMergeMark);
+  lootMergeMark=c.received.length;c.tile(18,13,0);await c.waitTile(lootMergeMark,13,0);
+  const blockMergePacket=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-3 && p.readInt32LE(12)===lootMergeInputs[4].uid,"merged block drop",lootMergeMark);
+  assert.equal(blockMergePacket.readFloatLE(20),200);
+  const mergedLootSaved=freshStore().loadWorld("HEADLESS");
+  assert.equal(mergedLootSaved.lastDroppedObjectUID,lootMergeWorld.lastDroppedObjectUID);
+  assert.equal(mergedLootSaved.droppedObjects.find(o=>o.uid===lootMergeInputs[2].uid).count,20);
+  assert.equal(mergedLootSaved.droppedObjects.some(o=>o.uid===lootMergeInputs[1].uid),false);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),mergedLootSaved.toJSON());
+  const mergedLootMap=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===4,"merged loot map");
+  const mergedLootFooter=serializeDroppedObjectFooter(mergedLootSaved.droppedObjects,mergedLootSaved.lastDroppedObjectUID);
+  const mergedLootEnd=60+mergedLootMap.readUInt32LE(56);
+  assert.deepEqual(mergedLootMap.subarray(mergedLootEnd-mergedLootFooter.length,mergedLootEnd),mergedLootFooter);
+  checks.push("tree and block loot merge into existing stacks, send native modify/delete packets, retain non-stacking objects, allocate no unnecessary UIDs and persist the complete world across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

@@ -161,7 +161,8 @@ current destination. Rejections show a talk bubble and honor the feedback-sound
 setting; inventory and world objects stay unchanged. The
 [placement reference and remaining limits](docs/inventory-drop-placement.md)
 document the sprite-coordinate conversion and community-derived behavior.
-Native inventory drops also merge ordinary same-item objects within the
+Native inventory drops, tree harvests and ordinary block-break rewards merge
+ordinary same-item objects within the
 destination tile, filling existing stacks up to the catalogue limit. Surviving
 objects retain their IDs and positions; absorbed objects disappear and only
 overflow creates a new centered object. The inventory debit and all object

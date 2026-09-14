@@ -553,3 +553,24 @@ test("exhaustively pins safe loot coverage for the bundled v22 catalogue", () =>
   assert.equal(safeHarvestPairCount, 7_893);
   assert.deepEqual(unsafeHarvestSeedIDs, [1, 981, 1_627, 5_815, 5_997]);
 });
+
+test("merged rewards can fill existing objects with no free slot or UID", () => {
+  const world = emptyWorld();
+  world.droppedObjects = Array.from({length: MAX_DROPPED_OBJECTS}, (_, index) => ({
+    uid: index + 1, itemID: 2, count: index === 0 ? 199 : 200, x: 64, y: 64, flags: index === 0 ? 0 : 4,
+  }));
+  world.lastDroppedObjectUID = MAX_DROPPED_OBJECT_UID;
+  const before = structuredClone(world);
+  const result = stageDroppedObjectBatch(world, [{itemID:2,amount:1}], itemLookup, {x:64,y:64,merge:true});
+  assert.equal(result.accepted,true);
+  assert.equal(result.changed,true);
+  assert.equal(result.objects.length,0);
+  assert.equal(result.modifiedObjects.length,1);
+  assert.equal(result.modifiedObjects[0].count,200);
+  assert.equal(result.lastDroppedObjectUID,MAX_DROPPED_OBJECT_UID);
+  const rejected = stageDroppedObjectBatch(world, [{itemID:2,amount:2}], itemLookup, {x:64,y:64,merge:true});
+  assert.equal(rejected.accepted,false);
+  assert.equal(rejected.reason,"object-limit");
+  assert.equal(rejected.droppedObjects,undefined);
+  assert.deepEqual(world,before);
+});

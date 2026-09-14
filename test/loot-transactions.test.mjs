@@ -827,3 +827,48 @@ test("reward capacity, permanent boundary, and nonempty storage all fail closed"
   assert.equal(protectedStorage.changed, false);
   assert.deepEqual(storage.toJSON(), storageBefore);
 });
+
+test("harvesting compacts existing fruit and seed drops while respecting non-stacking objects", () => {
+  const target=world("TREEMERGE"), nowMs=5_000_000;
+  Object.assign(target.tileAt(2,2), {fg:3,bg:14,parent:0,flags:0,extra:{kind:"seed",placedAtMs:nowMs-item(3).growTime*1000,fruitCount:3,willSpawnSeed:true}});
+  target.droppedObjects=[
+    {uid:1,itemID:2,count:190,x:72,y:72,flags:0},
+    {uid:2,itemID:2,count:5,x:72,y:72,flags:0},
+    {uid:3,itemID:2,count:20,x:72,y:72,flags:4},
+    {uid:4,itemID:3,count:199,x:72,y:72,flags:0},
+  ];
+  target.lastDroppedObjectUID=4;
+  const before=structuredClone(target.toJSON());
+  const result=stageMatureTreeHarvest(target,2,2,itemLookup,{nowMs,positionSamples:[0,0,0,0]});
+  assert.equal(result.accepted,true);
+  assert.deepEqual(result.objects,[]);
+  assert.deepEqual(result.modifiedObjects.map(o=>[o.uid,o.count]),[[1,198],[4,200]]);
+  assert.deepEqual(result.removedObjects.map(o=>o.uid),[2]);
+  assert.equal(result.afterWorld.lastDroppedObjectUID,4);
+  assert.equal(result.afterWorld.droppedObjects.find(o=>o.uid===3).count,20);
+  assert.equal(result.afterWorld.tileAt(2,2).fg,0);
+  assert.deepEqual(target.toJSON(),before);
+  // Fruit can merge, but the following seed cannot allocate an exhausted UID.
+  target.droppedObjects=target.droppedObjects.filter(o=>o.itemID!==3);
+  target.lastDroppedObjectUID=MAX_DROPPED_OBJECT_UID;
+  const blockedBefore=structuredClone(target.toJSON());
+  const blocked=stageMatureTreeHarvest(target,2,2,itemLookup,{nowMs,positionSamples:[0,0,0,0]});
+  assert.equal(blocked.changed,false);
+  assert.equal(blocked.stageReason,"uid-exhausted");
+  assert.equal(blocked.afterWorld,undefined);
+  assert.deepEqual(target.toJSON(),blockedBefore);
+});
+
+test("breaking blocks merges rewards before allocating an object UID", () => {
+  const target=world("BREAKMERGE");
+  target.droppedObjects=[{uid:1,itemID:2,count:199,x:72,y:168,flags:0}];
+  target.lastDroppedObjectUID=MAX_DROPPED_OBJECT_UID;
+  const before=structuredClone(target.toJSON());
+  const result=stageOrdinaryFistBreak(target,2,5,item(18),itemLookup,{sample:0});
+  assert.equal(result.accepted,true);
+  assert.deepEqual(result.objects,[]);
+  assert.deepEqual(result.modifiedObjects.map(o=>[o.uid,o.count]),[[1,200]]);
+  assert.deepEqual(result.removedObjects,[]);
+  assert.equal(result.afterWorld.lastDroppedObjectUID,MAX_DROPPED_OBJECT_UID);
+  assert.deepEqual(target.toJSON(),before);
+});

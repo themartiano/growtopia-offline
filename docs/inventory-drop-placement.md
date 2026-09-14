@@ -107,6 +107,20 @@ This does not establish which additional gameplay reward generators should
 set this flag or verify rendered feedback. Partial pickup retains the existing
 reference behavior of replacing the remainder with a fresh ordinary object.
 
+Tree fruit/seed and ordinary block-break rewards now use the same merge pass.
+The pinned `World.cpp` invokes `DropObjectOnTile(..., true)` for harvested fruit
+and seeds (lines 2748 and 2760) and block/seed break drops (2865 and 2870).
+Loot staging returns the final new, modified and removed object records so
+native subtype-14 packets match the saved world. Complete merges can succeed
+with no free object slot or UID. If a later reward cannot fit, the entire tree
+or block transaction is rejected; earlier staged merges never touch live state.
+Non-stacking objects and fish remain separate. Unit tests exercise compaction,
+capacity/UID exhaustion and rollback after a successful first merge. Native
+tests check harvest and break modify/delete packets, unchanged non-stacking
+objects, no unnecessary new UIDs and a complete map footer after restart.
+Existing reward quantities and scatter policy are unchanged; their remaining
+fidelity limits are separate from merging.
+
 Merging for other spawning actions, Magic Egg absorption, and object decay
 remain unimplemented.
 Persisted sprite origins now admit the eight-pixel border before the top/left

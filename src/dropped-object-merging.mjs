@@ -67,3 +67,17 @@ export function stageMergedDroppedObject(world, item, count, position) {
   }
   return { ...result, accepted: true, changed: true, reason: "objects-merged", modifiedObjects, removedObjects };
 }
+
+// Summarize a fully staged transaction, excluding intermediate object updates.
+export function droppedObjectChanges(before, after) {
+  const oldByID = new Map(before.map(object => [object.uid, object]));
+  const newByID = new Map(after.map(object => [object.uid, object]));
+  return {
+    objects: after.filter(object => !oldByID.has(object.uid)),
+    removedObjects: before.filter(object => !newByID.has(object.uid)),
+    modifiedObjects: after.filter(object => {
+      const old = oldByID.get(object.uid);
+      return old && ["itemID", "count", "x", "y", "flags"].some(key => old[key] !== object[key]);
+    }),
+  };
+}

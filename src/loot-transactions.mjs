@@ -1,3 +1,4 @@
+import { droppedObjectChanges } from "./dropped-object-merging.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { blockGemAmount, stageTileGems, treeGemAmount } from "./gem-loot.mjs";
 import { applyProviderReward } from "./provider-rewards.mjs";
@@ -111,21 +112,20 @@ function stageTileLootObjects(
   if (!validPositionSamples(positionSamples, rewards.length)) {
     return { accepted: false, reason: "invalid-position-entropy", objects: [] };
   }
-  const objects = [];
+  const beforeObjects = afterWorld.droppedObjects;
   for (let index = 0; index < rewards.length; index += 1) {
     const staged = stageDroppedObjectBatch(
       afterWorld,
       [rewards[index]],
       itemLookup,
-      tileObjectPosition(x, y, positionSamples, index),
+      { ...tileObjectPosition(x, y, positionSamples, index), merge: true },
     );
     if (!staged.accepted) {
       return { accepted: false, reason: staged.reason, objects: [] };
     }
     adoptObjectBatch(afterWorld, staged);
-    objects.push(...staged.objects);
   }
-  return { accepted: true, reason: "tile-loot-staged", objects };
+  return { accepted: true, reason: "tile-loot-staged", ...droppedObjectChanges(beforeObjects, afterWorld.droppedObjects) };
 }
 
 function rejected(reason, details = {}) {
@@ -348,8 +348,8 @@ export function stageMatureTreeHarvest(
     reason: "tree-harvest-staged",
     afterWorld,
     objects: [...(staged.objects ?? []), ...gems.objects],
-    modifiedObjects: gems.modifiedObjects,
-    removedObjects: gems.removedObjects,
+    modifiedObjects: [...(staged.modifiedObjects ?? []), ...gems.modifiedObjects],
+    removedObjects: [...(staged.removedObjects ?? []), ...gems.removedObjects],
     gemAmount,
     rewards: loot.rewards,
     fruitItemID: loot.fruitItemID,
@@ -459,8 +459,8 @@ export function stageOrdinaryFistBreak(
     action,
     afterWorld,
     objects: [...staged.objects, ...gems.objects],
-    modifiedObjects: gems.modifiedObjects,
-    removedObjects: gems.removedObjects,
+    modifiedObjects: [...(staged.modifiedObjects ?? []), ...gems.modifiedObjects],
+    removedObjects: [...(staged.removedObjects ?? []), ...gems.removedObjects],
     gemAmount,
     rewards: gemAmount > 0 ? [...loot.rewards, { itemID: 112, amount: gemAmount, source: "block-gems" }] : loot.rewards,
     lootReason: loot.reason,
