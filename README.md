@@ -361,10 +361,10 @@ Interactive local items currently include:
   conversion, and freeing the consumed source slot can make room for the result.
   Token earning/spending, balloon combat, and conversion-specific client visuals
   or sounds beyond the existing lock cue still require implementation or checks.
-- Twenty-seven additional inventory recipes now craft from Dragon Bones, Lock of Black
+- Twenty-eight additional inventory recipes now craft from Dragon Bones, Lock of Black
   Fur, Devil Wing Fragments, Party Confetti, Emerald/Ruby Shards, Comet/Antimatter
   Dust, Cape Tatters, Zorbnik DNA, Blarney Pebbles, Extractium Shards, and Vaccine
-  Drops, Cloverleaves, Mutated Cells, Party Tunes, all nine Silk Thread colors, Wool, and Teeny Wing Fragments.
+  Drops, Cloverleaves, Mutated Cells, Party Tunes, all nine Silk Thread colors, Wood Chips, Wool, and Teeny Wing Fragments.
   Each activation consumes one complete batch and adds one result. Five
   recipes equip their wearable results immediately, with inventory and
   clothing committed in the same save. Capacity failure leaves ingredients and

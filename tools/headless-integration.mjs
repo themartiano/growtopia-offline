@@ -1313,7 +1313,7 @@ async function main() {
   assert.match(craftedInfo, /Back: Teeny Devil Wings/);
   assert.match(craftedInfo, /Gems: 50/);
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
-  checks.push("twenty-seven inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip five crafted wearables and preserve inventory/equipment/profile through restart");
+  checks.push("twenty-eight inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip five crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   const gemStore = freshStore();
   const gemWorld = gemStore.loadWorld("HEADLESS");

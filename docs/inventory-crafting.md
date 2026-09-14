@@ -31,6 +31,7 @@ result are saved together before the client receives an update.
 | Silk Thread - Yellow | 100 | Silk Bolt - Yellow | No |
 | Silk Thread - Purple | 100 | Silk Bolt - Purple | No |
 | Silk Thread - Aqua | 100 | Silk Bolt - Aqua | No |
+| Wood Chips | 200 | Woven Wood Bolt | No |
 | Wool | 100 | Wool Bolt | No |
 | Teeny Wing Fragment | 16 | Teeny Devil Wings | Back |
 
@@ -66,7 +67,7 @@ free the backpack slot needed for the result. The existing activation debounce
 prevents an immediate duplicate request from producing a second batch.
 
 Unit tests cover every recipe, capacity boundaries, invalid target definitions,
-immutable staging and failed saves. Silent ENet integration exercises all twenty-seven
+immutable staging and failed saves. Silent ENet integration exercises all twenty-eight
 through their real activation packets, checks inventory/appearance and verifies
 restart persistence. Original game rendering and crafting sound/effect cues
 remain unverified; these tests never launch a game window or audio engine.
@@ -136,3 +137,11 @@ Map Fragment conversion remains a gap: the
 states that consuming 100 fragments can produce multiple random maps. A fixed
 Treasure Map-only conversion would be incorrect. The reward distribution and
 map progression require further evidence.
+
+[Woven Wood Bolt](https://growtopiawiki.com/w/Woven_Wood_Bolt) documents
+consuming 200 Wood Chips for one bolt (checked 2026-09-14). The pinned catalogue
+confirms the ingredient and result identities; historical GTPS3 conversion
+metadata corroborates the quantity. Unit checks cover the full-stack conversion,
+occupied output and freed backpack slot. Native activation checks cover the
+199-chip rejection, exact 200-chip consumption and persisted result. The Tea
+Basket sewing recipe remains a separate unimplemented behavior.
