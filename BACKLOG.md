@@ -4,6 +4,34 @@ This list tracks the remaining work required for full offline parity, including
 UI interactions, gameplay, item behaviors, effects, sounds and timed events.
 Passing headless tests alone does not establish rendering or audio fidelity.
 
+## Execution order: common gameplay first
+
+Prioritize by how often players use a feature, as requested by the user. The
+technical inventory below is not the implementation order. Finish an active
+verification/checkpoint, then work from this order:
+
+1. **World locks and access:** placement, ownership, public/private settings,
+   access permissions, area-lock boundaries, removal and persistence.
+2. **Everyday building and inventory:** placing/breaking blocks, planting,
+   splicing and harvesting; dropping, collecting, trashing and recycling;
+   stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
+3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,
+   settings, doors/world travel, respawn and the dialogs supporting these flows.
+4. **Common progression and tools:** broadly used consumables, modifiers,
+   storage, trading/economy and other frequently encountered gameplay systems.
+5. **Seasonal systems:** complete Carnival, WinterFest and other timed events,
+   including schedules, core activities and rewards.
+6. **Uncommon and rare content:** specialist machines, individual rare items,
+   niche reward pools, cosmetic variants and their remaining effects.
+
+Audit existing implementations against the actual expected behavior rather than
+treating a passing test as proof of completeness. Research catalogue, packet or
+asset gaps when they block the next common feature; do not let isolated item
+research displace common gameplay. Keep silent/headless verification and track
+visual/audio gaps explicitly.
+
+## Technical gap inventory
+
 1. **Exact v5.55 item catalogue.** The pinned v5.33 Mac catalogue is stable but
    provisional; the v5.55 app has newer resources and 109 media-hash
    disagreements. Acquire or reconstruct a matching private catalogue before
