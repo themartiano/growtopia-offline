@@ -17,7 +17,11 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    whose triples are unchanged in archived v5.36, v5.46, and v5.47 catalogues
    and whose participating IDs all match this pinned catalogue. The six
    changed/post-v5.33 result IDs remain excluded rather than being guessed.
-2. **Remaining TileExtra families.** Unsupported records continue to fail
+2. **Remaining TileExtra families.** Bunny Egg type 51 now has byte-pinned
+   discriminator-15/u32-counter evidence in [Magic Egg evidence](docs/magic-egg-evidence.md).
+   Growth, bulk absorption and rewards remain outstanding; current wiki rewards
+   conflict with the older server table.
+   Unsupported records continue to fail
    closed so one wrong variable-length record cannot desynchronize the rest of
    a world. Add them family-by-family only when their v27 layout is confirmed
    by independent parser fixtures or an exact-client capture. Phone Booth and
