@@ -161,6 +161,13 @@ complete. Items are ordered by expected sandbox value.
    store, accounts, moderation, and live events are intentionally low priority
    for a local single-player sandbox. The pause menu's relabeled `Items` button
    is already the local creative browser and does not emulate store purchases.
+   Carnival/WinterFest now have persistent manual/future/recurring offline
+   schedules, exact boundary handling, restart recovery, item-browser shortcuts,
+   and connected-player transition notices through `/event` and `/events`.
+   The automatic dates are explicit offline policy, not official dates. Event
+   gameplay, Growch, minigames, reward pools, and seasonal music remain missing.
+   GUI/audio smoke tests require a fresh explicit user request: ongoing work
+   must stay silent and in the background.
 12. **Confirmed client actions without a proven response schema.** Wardrobe
     Unequip All and its two exact ten-token preset slots are implemented; the
     separately managed artifact/ancestral slot stays zero until its equip and

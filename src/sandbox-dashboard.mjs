@@ -60,6 +60,7 @@ export function buildSandboxHelpDialog() {
     "add_smalltext|/world <name>   /worlds   /respawn   /repairdoor   /undo|left|",
     "add_smalltext|/place <item> <x> <y>   /fill ...   /clear ...   /drop <item> [amount]|left|",
     "add_smalltext|/profile   /controls   /zoom <100-10000 or reset>   /weather <name, ID, list, or reset>|left|",
+    "add_smalltext|/events   /event <carnival or winterfest> <start, stop, auto, schedule, or items>|left|",
     "add_smalltext|/help or /sandbox reopens this guide. /resetworld opens a backed-up confirmation before regenerating the current world.|left|",
     "add_label_with_icon|small|`wUseful native sandbox UI``|left|32|",
     "add_smalltext|Wardrobe Save/Load keeps two local outfit presets. Options has persistent local death and respawn animations. Wrench a Spotlight to target yourself, or a Transmutabooth to give one owned clothing item's appearance to another same-slot item.|left|",

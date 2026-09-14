@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { createLocalEventState, isExactLocalEventState } from "./local-events.mjs";
 import {
   createDoorExtra,
   MAIN_DOOR_ITEM_ID,
@@ -587,6 +588,20 @@ export class LocalSandboxStore {
 
   transactionJournalPath() {
     return join(this.baseDirectory, WORLD_PLAYER_TRANSACTION_FILENAME);
+  }
+
+  loadLocalEvents() {
+    const path = join(this.baseDirectory, "local-events.json");
+    if (!existsSync(path)) return createLocalEventState();
+    const state = JSON.parse(readFileSync(path, "utf8"));
+    if (!isExactLocalEventState(state)) throw new Error("Invalid local event save");
+    return state;
+  }
+
+  saveLocalEvents(state) {
+    if (!isExactLocalEventState(state)) throw new Error("Invalid local event save");
+    atomicWriteJSON(join(this.baseDirectory, "local-events.json"), state);
+    return structuredClone(state);
   }
 
   worldPath(name) {

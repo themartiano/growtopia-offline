@@ -115,6 +115,9 @@ The local creative commands are:
 /repairdoor                     # canonical Main Door + Bedrock; undoable
 /zoom <100-10000|reset>
 /weather <name|ID|reset|list>
+/events                          # local event timing status
+/event <carnival|winterfest> <start [hours]|stop|auto|items>
+/event <carnival|winterfest> schedule <YYYY-MM-DDTHH:MM:SSZ> [hours]
 /profile                         # persistent local name, level, and skin color
 /controls                        # persistent physics/camera/sound window
 /help                            # in-client sandbox guide and shortcuts
@@ -517,6 +520,23 @@ npm test
 ```
 
 ## Deliberate limits
+
+Local event timing is now available through `/events` and `/event`. A manual
+Carnival run defaults to 72 hours and WinterFest to 14 days; either accepts a
+1–744 hour override. Runs can also be scheduled for a future UTC timestamp.
+The optional `auto` mode uses an explicit offline calendar: Carnival starts on
+the second Friday of each month, and WinterFest on December 15, both at midnight
+UTC. These are reproducible local dates, not official service dates. Events are
+off until enabled. `/event <name> stop` disables both a pending run and recurring
+starts. `/event <name> items` opens the existing creative browser for that name.
+
+`data/local-events.json` stores the two independent schedules through flushed
+atomic writes. Start/end boundaries survive restarts and time spent with the
+server closed; expiration does not restart an event or replay missed runs.
+Connected players receive transition notices. This is the event timing layer:
+Carnival minigames, Growch, seasonal reward pools, and seasonal music are still
+missing. Starting an event currently activates its timing state, not those
+unimplemented systems.
 
 The local server supplies a pinned public v5.33 macOS catalogue as a
 compatibility bridge, not an exact v5.55 database. Growtopia 5.55 subsequently

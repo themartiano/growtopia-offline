@@ -25,6 +25,14 @@ import {
 import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import {
+  LOCAL_EVENT_DEFINITIONS,
+  localEventSnapshot,
+  localEventStatusLines,
+  nextLocalEventBoundary,
+  parseLocalEventCommand,
+  stageLocalEventCommand,
+} from "./local-events.mjs";
+import {
   applyInteractiveDialogReturn,
   applyMannequinClothingSelection,
   buildAudioGearDialog,
@@ -279,6 +287,9 @@ const transmutableClothingItems = itemCatalog.items.filter(
   isTransmutableClothingItem,
 );
 const sandboxStore = new LocalSandboxStore(undefined, { itemLookup });
+let localEvents = sandboxStore.loadLocalEvents();
+let localEventTimer = null;
+let announcedEvents = new Set(localEventSnapshot(localEvents).filter((event) => event.active).map((event) => event.id));
 const patchTicketGate = createPatchedClientTicketGate({
   probeMode: PROBE_ONLY,
   ticketTtlMs: PATCH_TICKET_TTL_MS,
@@ -615,6 +626,50 @@ function saveSessionAndWorld(session, world = session.world) {
 
 function sendConsole(session, message) {
   session.peer.send(Variant.from("OnConsoleMessage", message));
+}
+
+function refreshLocalEvents() {
+  if (localEventTimer) clearTimeout(localEventTimer);
+  const nowMs = Date.now();
+  const snapshot = localEventSnapshot(localEvents, nowMs);
+  const active = new Set(snapshot.filter((event) => event.active).map((event) => event.id));
+  for (const event of snapshot) {
+    if (active.has(event.id) === announcedEvents.has(event.id)) continue;
+    for (const session of sessions.values()) {
+      if (!session.inWorld) continue;
+      sendConsole(session, `\`2Offline ${event.name} ${event.active ? "has started" : "has ended"}. Use /events for details.\`\``);
+    }
+  }
+  announcedEvents = active;
+  const boundary = nextLocalEventBoundary(localEvents, nowMs);
+  // Recheck wall time at least once per minute, including after sleep/clock edits.
+  if (boundary !== null || active.size > 0) {
+    localEventTimer = setTimeout(refreshLocalEvents, Math.max(1, Math.min(60_000, (boundary ?? nowMs + 60_000) - nowMs)));
+    localEventTimer.unref();
+  } else localEventTimer = null;
+}
+
+function handleLocalEventCommand(session, argument) {
+  const command = parseLocalEventCommand(argument);
+  if (!command.accepted) {
+    sendConsole(session, "`6Usage: /event <carnival|winterfest> <status|items|start [hours]|stop|auto|schedule YYYY-MM-DDTHH:MM:SSZ [hours]>``");
+    return;
+  }
+  if (command.action === "items") {
+    showCreativeItemBrowser(session, { query: LOCAL_EVENT_DEFINITIONS[command.id].query, page: 0 });
+    return;
+  }
+  if (command.action !== "status") {
+    const staged = stageLocalEventCommand(localEvents, command);
+    // Publish to sessions only after the flushed atomic replacement succeeds.
+    localEvents = sandboxStore.saveLocalEvents(staged);
+    refreshLocalEvents();
+  }
+  for (const line of localEventStatusLines(localEvents)) sendConsole(session, `\`w${line}\`\``);
+  if (command.action === "auto") {
+    sendConsole(session, "`6Offline calendar: Carnival starts the second Friday each month for 72 hours; WinterFest starts December 15 for 14 days. All dates use UTC.``");
+  }
+  sendConsole(session, "`6Event timing and item browsing are available. Event minigames, NPCs and reward pools are still being implemented.``");
 }
 
 function playFeedbackSound(session, sound) {
@@ -1550,6 +1605,17 @@ function handleChatInput(session, text) {
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
 
+  if (command === "events") {
+    for (const line of localEventStatusLines(localEvents)) sendConsole(session, `\`w${line}\`\``);
+    sendConsole(session, "`6Use /event <carnival|winterfest> start, stop, auto, schedule, or items.``");
+    return;
+  }
+
+  if (command === "event") {
+    handleLocalEventCommand(session, argumentsText);
+    return;
+  }
+
   if (command === "drop") {
     spawnCreativeDroppedObject(session, argumentsText);
     return;
@@ -1883,6 +1949,9 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   sendTransmutationLinks(session);
   sendPlayerAppearance(session);
   sendCameraZoom(session, 700);
+  for (const event of localEventSnapshot(localEvents).filter((event) => event.active)) {
+    sendConsole(session, `\`2Offline ${event.name} is active until ${new Date(event.endMs).toISOString()}. Use /events.\`\``);
+  }
 }
 
 function sendTileUpdate(session, x, y) {
@@ -3990,3 +4059,4 @@ loginServer.on("listening", () => {
 
 loginServer.listen(LOGIN_PORT, HOST);
 server.listen();
+if (!PROBE_ONLY) refreshLocalEvents();
