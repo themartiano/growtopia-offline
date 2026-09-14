@@ -1,3 +1,4 @@
+import { FORGE_ITEM_ID, sanitizeForgeExtra, serializeForgeExtra } from "./forge-extra.mjs";
 import {
   RANDOM_BLOCK_ITEM_IDS,
   sanitizeRandomBlockExtra,
@@ -817,6 +818,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
       value?.countryFlag ?? value?.extra ?? value,
     );
   }
+  if (itemID === FORGE_ITEM_ID) return serializeForgeExtra(value?.extra ?? value, options);
   if (itemID === STORM_CLOUD_ITEM_ID) return serializeStormCloudExtra();
   if (itemID === GIVING_TREE_ITEM_ID) return serializeGivingTreeExtra(value?.extra ?? value, options);
   const dynamic = value?.extra ?? value;
@@ -893,6 +895,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return sanitizeStormCloudExtra(extra);
   }
+  if (foregroundID === FORGE_ITEM_ID) return sanitizeForgeExtra(extra);
   if (foregroundID === GIVING_TREE_ITEM_ID) return sanitizeGivingTreeExtra(extra, options);
   if (itemTypeFrom(options, foregroundID) === 19 && extra?.kind === "seed") {
     return sanitizeSeedExtra(extra, options);
@@ -962,6 +965,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return serializeStormCloudExtra();
   }
+  if (foregroundID === FORGE_ITEM_ID) return serializeForgeExtra(extra, options);
   if (foregroundID === GIVING_TREE_ITEM_ID) return serializeGivingTreeExtra(extra, options);
   if (itemTypeFrom(options, foregroundID) === 19 && extra?.kind === "seed") {
     return serializeSeedExtra(extra, options);
@@ -998,6 +1002,7 @@ export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
     foregroundID === PAINTING_EASEL_ITEM_ID ||
     foregroundID === SPOTLIGHT_ITEM_ID ||
     foregroundID === COUNTRY_FLAG_ITEM_ID ||
+    foregroundID === FORGE_ITEM_ID ||
     foregroundID === STORM_CLOUD_ITEM_ID ||
     foregroundID === GIVING_TREE_ITEM_ID
   ) {

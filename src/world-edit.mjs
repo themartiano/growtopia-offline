@@ -1,3 +1,4 @@
+import { FORGE_ITEM_ID, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import { applyBasicTileAction, foregroundRemovalBlockReason } from "./sandbox-protocol.mjs";
 import { repairLockOwnership } from "./lock-behavior.mjs";
@@ -95,7 +96,14 @@ export function restoreWorldEditSnapshot(world, snapshot) {
   // after-image first: never erase newly deposited items or restore items
   // that have already been withdrawn into the backpack.
   const afterTiles = world.tiles.slice();
-  for (const index of restoreIndices) afterTiles[index] = snapshot.tiles[index];
+  for (const index of restoreIndices) {
+    const target = snapshot.tiles[index], current = world.tiles[index];
+    // Undo restores construction, never fuel already spent on smithing.
+    // A surviving Forge keeps its current heat; a restored Forge starts cold.
+    afterTiles[index] = target.fg === FORGE_ITEM_ID
+      ? { ...target, extra: sanitizeForgeExtra(current.fg === FORGE_ITEM_ID ? current.extra : undefined) }
+      : target;
+  }
   for (const index of restoreIndices) {
     const current = world.tiles[index], target = afterTiles[index];
     const changesForeground = current.fg !== target.fg;
@@ -111,9 +119,9 @@ export function restoreWorldEditSnapshot(world, snapshot) {
   }
   const changedTileIndices = [];
   for (const index of restoreIndices) {
-    if (JSON.stringify(world.tiles[index]) !== JSON.stringify(snapshot.tiles[index])) {
+    if (JSON.stringify(world.tiles[index]) !== JSON.stringify(afterTiles[index])) {
       changedTileIndices.push(index);
-      world.tiles[index] = cloneTiles([snapshot.tiles[index]])[0];
+      world.tiles[index] = cloneTiles([afterTiles[index]])[0];
     }
   }
   if (snapshot.restoreWeather !== false) {

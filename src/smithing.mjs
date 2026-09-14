@@ -1,0 +1,72 @@
+import { LocalWorld } from "./local-sandbox.mjs";
+import { FORGE_ITEM_ID, forgeTemperature, sanitizeForgeExtra } from "./forge-extra.mjs";
+import { clothingSlotForItem } from "./wearable-effects.mjs";
+
+export const ANVIL_ITEM_ID = 3176;
+export const NUCLEAR_FUEL_ITEM_ID = 3196;
+export const SMITHING_TOOLS_ITEM_ID = 3180;
+export const SMITHING_OUTFIT = Object.freeze({hand: 3174, chest: 3178});
+export const SMITHING_RECIPES = Object.freeze([
+  [3186, 100, 3190, 37], // Tempered Steel Fragment -> Sword Blade
+  [4172, 100, 4174, 17], // Demonic Skull -> Death Metal Block
+].map(([sourceID, sourceAmount, targetID, targetType]) => Object.freeze({sourceID, sourceAmount, targetID, targetType})));
+const recipes = new Map(SMITHING_RECIPES.map(recipe => [recipe.sourceID, recipe]));
+export function isSmithingConsumable(item) {
+  return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
+}
+
+export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = 250, itemLookup = world?.itemLookup} = {}) {
+  const reject = reason => ({accepted: false, reason});
+  if (!isSmithingConsumable(item) || !Number.isSafeInteger(nowMs) || nowMs < 0) return reject("invalid-smithing-request");
+  if (!(inventory instanceof Map) || !Number.isInteger(maximumEntries) || maximumEntries < 1 || inventory.size > maximumEntries) return reject("invalid-inventory");
+  const owns = id => Number.isInteger(inventory.get(id)) && inventory.get(id) > 0 && inventory.get(id) <= 200;
+  if (!owns(item.id)) return reject("ingredient-not-owned");
+  const tile = world?.tileAt(x, y);
+  if (!tile) return reject("invalid-target");
+  const recipe = recipes.get(item.id);
+  let forgeX = x, forgeY = y, temperature, updatedAtMs = nowMs;
+  if (item.id === NUCLEAR_FUEL_ITEM_ID) {
+    if (tile.fg !== FORGE_ITEM_ID) return reject("fuel-needs-forge");
+    temperature = forgeTemperature(tile.extra, nowMs);
+    const previous = sanitizeForgeExtra(tile.extra);
+    if (temperature > 0 && nowMs >= previous.updatedAtMs) {
+      // Retain the fractional second so rapid fueling cannot pause cooling.
+      updatedAtMs = previous.updatedAtMs + Math.floor((nowMs - previous.updatedAtMs) / 1000) * 1000;
+    }
+    if (temperature > 0xffffffff - 100) return reject("forge-temperature-full");
+  } else {
+    if (tile.fg !== ANVIL_ITEM_ID) return reject("ingredient-needs-anvil");
+    if (inventory.get(item.id) < recipe.sourceAmount) return reject("insufficient-ingredients");
+    for (const [slot, id] of Object.entries(SMITHING_OUTFIT)) {
+      if (clothingSlotForItem(itemLookup?.byID.get(id)) !== slot) return reject("catalogue-mismatch");
+      if (clothing?.[slot] !== id || !owns(id)) return reject("smithing-outfit-required");
+    }
+    if (!owns(SMITHING_TOOLS_ITEM_ID)) return reject("smithing-tools-required");
+    // Adjacent cells share an edge; diagonal forges cannot serve this anvil.
+    const adjacent = [[x-1,y],[x+1,y],[x,y-1],[x,y+1]].find(([fx,fy]) => {
+      const candidate = world.tileAt(fx,fy);
+      return candidate?.fg === FORGE_ITEM_ID && forgeTemperature(candidate.extra, nowMs) >= 1000;
+    });
+    if (!adjacent) return reject("hot-adjacent-forge-required");
+    [forgeX, forgeY] = adjacent;
+    const target = itemLookup?.byID.get(recipe.targetID);
+    if (target?.type !== recipe.targetType || target.maxAmount !== 200) return reject("catalogue-mismatch");
+    if (inventory.has(recipe.targetID) && !owns(recipe.targetID)) return reject("invalid-inventory");
+    if ((inventory.get(recipe.targetID) ?? 0) >= 200) return reject("result-stack-full");
+  }
+  if (itemLookup?.byID.get(FORGE_ITEM_ID)?.type !== 66 || itemLookup?.byID.get(SMITHING_TOOLS_ITEM_ID)?.type !== 37) return reject("catalogue-mismatch");
+  const afterInventory = new Map(inventory);
+  const consume = (id, amount) => {
+    const remaining = afterInventory.get(id) - amount;
+    if (remaining) afterInventory.set(id, remaining); else afterInventory.delete(id);
+  };
+  consume(item.id, recipe?.sourceAmount ?? 1);
+  if (recipe) {
+    consume(SMITHING_TOOLS_ITEM_ID, 1);
+    afterInventory.set(recipe.targetID, (afterInventory.get(recipe.targetID) ?? 0) + 1);
+  }
+  if (afterInventory.size > maximumEntries) return reject("backpack-full");
+  const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), {itemLookup});
+  afterWorld.tileAt(forgeX, forgeY).extra = {kind: "forge", temperature: recipe ? 0 : temperature + 100, updatedAtMs};
+  return {accepted: true, reason: recipe ? "item-smithed" : "forge-heated", world: afterWorld, inventory: afterInventory, forgeX, forgeY, temperature: recipe ? 0 : temperature + 100, recipe};
+}

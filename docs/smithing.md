@@ -1,0 +1,51 @@
+# Forge and Anvil smithing
+
+Place a Forge (3194) beside an Anvil (3176). Use Nuclear Fuel (3196) on the
+Forge to add 100 degrees per item. Heat decreases by one degree per whole
+second, including time spent offline. Once an adjacent Forge has at least
+1,000 degrees, use an implemented ingredient on the Anvil while wearing Ring
+Of Smithing (3174, hand) and Blacksmith's Apron (3178, chest), with Crystal
+Smithing Tools (3180) in the backpack.
+
+| Ingredient | Count | Result |
+| --- | ---: | --- |
+| Tempered Steel Fragment | 100 | Sword Blade |
+| Demonic Skull | 100 | Death Metal Block |
+
+Each successful smith consumes one batch and one Crystal Smithing Tools,
+produces one result, and resets the selected Forge's heat to zero. Equipment
+is retained. A missing requirement or full backpack/result stack leaves the
+entire action unchanged. A consumed ingredient/tool stack can free room for
+the result. World heat and inventory share the durable world/player journal;
+client updates follow the completed save. Construction Undo preserves the
+current heat of a surviving Forge and restores a removed Forge cold, so old
+edit snapshots cannot refund fuel or spent smithing heat.
+
+The [Anvil reference](https://growtopia.fandom.com/wiki/Anvil) documents
+required clothing, tools, adjacent Forge and minimum heat. The
+[Forge reference](https://growtopia.fandom.com/wiki/Forge) gives 100 degrees
+per fuel and heat reset on crafting. Recipe references are
+[Tempered Steel Fragment](https://growtopia.fandom.com/wiki/Tempered_Steel_Fragment)
+and [Demonic Skull](https://growtopia.fandom.com/wiki/Demonic_Skull).
+The local catalogue independently specifies the Anvil requirements and item
+identities. The two quantities also agree with GTPS3's historical conversion
+metadata; its inventory-only handler omits the Forge requirements and is not
+used as the gameplay model.
+
+The exact private Mac ARM64 slice has SHA-256
+`8485a620b08f456ca846766e25ce06d8daa5465de2ce27f50a56c194dcdf5e21`.
+Its item constructor jump table at `0x1012be3e2`, indexed by type minus two,
+maps type 66 to `0x100aa3c40`: discriminator 27. The branch through
+`0x100aa4184` initializes the temperature at object offset `0x5c` to zero.
+The codec table at `0x1012be340`, indexed by discriminator minus one, maps 27
+to `0x100aa01f8`; this writes that little-endian u32 with no extra tail.
+The elapsed-seconds updater at `0x100aa3818` selects this discriminator and
+`0x100aa38a0` subtracts elapsed seconds, saturating at zero. The local epoch
+is persistence metadata, not an extra wire field.
+
+The server currently considers all four edge-adjacent cells eligible, with
+left/right/up/down selection order. Official adjacency direction and selection
+priority with multiple hot forges still need direct verification. Other
+smithing recipes, seasonal requirements, exact success/failure presentation,
+and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
+audio; they verify packet data, gameplay state, and persistence.

@@ -1,3 +1,4 @@
+import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
 import { stageWearableActivation } from "./wearable-activation.mjs";
 import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
@@ -2200,6 +2201,35 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
     extinguishFireForSession(session, x, y);
+    return;
+  }
+
+  if (isSmithingConsumable(item)) {
+    const result = stageSmithing(world, session.inventory, session.clothing, item, x, y, {itemLookup});
+    if (result.accepted) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+      if (result.forgeX !== x || result.forgeY !== y) sendTileUpdate(session, result.forgeX, result.forgeY);
+    }
+    sendTileUpdate(session, x, y);
+    const messages = {
+      "forge-heated": `Forge temperature: ${result.temperature} degrees. One Nuclear Fuel used.`,
+      "item-smithed": `Forged ${itemLookup.byID.get(result.recipe?.targetID)?.name}. One Crystal Smithing Tools used; forge cooled.`,
+      "fuel-needs-forge": "Use Nuclear Fuel on a Forge.",
+      "ingredient-needs-anvil": "Use this smithing ingredient on an Anvil.",
+      "insufficient-ingredients": "You need 100 of this ingredient for this smithing recipe.",
+      "smithing-outfit-required": "Wear the Ring Of Smithing and Blacksmith's Apron first.",
+      "smithing-tools-required": "You need Crystal Smithing Tools in your backpack.",
+      "hot-adjacent-forge-required": "The Anvil needs an adjacent Forge heated to at least 1,000 degrees.",
+      "result-stack-full": "The complete smithing result does not fit in your backpack.",
+      "backpack-full": "The complete smithing result does not fit in your backpack.",
+    };
+    sendConsole(session, messages[result.reason] ?? "This smithing action could not be completed; items were left unchanged.");
     return;
   }
 

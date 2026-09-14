@@ -1930,6 +1930,60 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(), radioactiveSaved);
   checks.push("all three radioactive-bit batches require the complete worn Hazmat outfit, reject each missing piece without consuming items, retain all equipment, and persist their lure output across restart");
   await stopServer();
+  const smithStore = freshStore(), smithPlayer = smithStore.loadPlayerState(), smithWorld = smithStore.loadWorld("HEADLESS");
+  for (const [id, count] of [[3174,1],[3178,1],[3180,2],[3186,100],[4172,100],[3194,1],[3176,1],[3196,22]]) smithPlayer.inventory.set(id,count);
+  smithPlayer.inventory.delete(3190); smithPlayer.inventory.delete(4174);
+  smithPlayer.clothing.hand=0; smithPlayer.clothing.chest=0;
+  for (const x of [35,36]) {Object.assign(smithWorld.tileAt(x,4),{fg:0,bg:0,flags:0});delete smithWorld.tileAt(x,4).extra;}
+  smithStore.saveWorldAndPlayerState(smithWorld,smithPlayer);
+  c=await connect();
+  let smithMark=c.received.length;
+  c.tile(3194,36,4);
+  const coldForge=await c.waitTile(smithMark,36,4);
+  assert.equal(coldForge[68],27);assert.equal(coldForge.readUInt32LE(69),0);
+  smithMark=c.received.length;c.tile(3176,35,4);await c.waitTile(smithMark,35,4);
+  smithMark=c.received.length;c.tile(3186,35,4);
+  await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("Wear the Ring Of Smithing"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(3186),100);
+  for(const id of [3174,3178]) {
+    smithMark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
+    await c.waitVariant("OnSetClothing",smithMark,values=>values.slice(1,4).flat().includes(id));
+  }
+  smithMark=c.received.length;c.tile(3186,35,4);
+  await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("at least 1,000"));
+  let fuelRemaining=22;
+  for(const [sourceID,targetID] of [[3186,3190],[4172,4174]]) {
+    for(let i=0;i<11;i++) {
+      smithMark=c.received.length;c.tile(3196,36,4);
+      assert.equal(inventoryEntries(await c.waitInventory(smithMark)).get(3196)??0,--fuelRemaining);
+      const heated=await c.waitTile(smithMark,36,4);assert.equal(heated[68],27);
+      assert.ok(heated.readUInt32LE(69)>0);
+    }
+    if (sourceID===3186) {
+      smithMark=c.received.length;c.chat("/fill 14 36 4 36 4");
+      await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("Filled 1 changed tiles"));
+    }
+    smithMark=c.received.length;c.tile(sourceID,35,4);
+    const forged=inventoryEntries(await c.waitInventory(smithMark));
+    assert.equal(forged.has(sourceID),false);assert.equal(forged.get(targetID),1);
+    const resetForge=await c.waitTile(smithMark,36,4);assert.equal(resetForge.readUInt32LE(69),0);
+    await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("One Crystal Smithing Tools used"));
+    if (sourceID===3186) {
+      smithMark=c.received.length;c.chat("/undo");
+      assert.equal((await c.waitTile(smithMark,36,4)).readUInt32LE(69),0,"Undo must not refund spent forge heat");
+      assert.equal(freshStore().loadWorld("HEADLESS").tileAt(36,4).bg,0);
+    }
+  }
+  const smithSaved=freshStore().loadPlayerState();
+  assert.equal(smithSaved.inventory.has(3180),false);
+  assert.equal(smithSaved.clothing.hand,3174);assert.equal(smithSaved.clothing.chest,3178);
+  assert.equal(smithSaved.gems,smithPlayer.gems);assert.deepEqual(smithSaved.profile,smithPlayer.profile);
+  await stopServer();c=await connect();
+  await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadPlayerState(),smithSaved);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(36,4).extra.temperature,0);
+  checks.push("native Forge placement emits discriminator 27; fuel heats it, smithing rejects missing outfit/cold forge, both recipes consume 100 ingredients and one tool, reset heat, and persist inventory/outfit across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

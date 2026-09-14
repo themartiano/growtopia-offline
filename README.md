@@ -369,6 +369,11 @@ Interactive local items currently include:
   equipment unchanged; crafting an already equipped item keeps it equipped.
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
+- Forge and Anvil smithing now supports Sword Blade and Death Metal Block.
+  Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per
+  second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
+  smithing ring/apron, and one consumed Crystal Smithing Tools. Heat and
+  ingredients commit together. [Rules and remaining gaps](docs/smithing.md).
 - Tiny, Small, and Large Radioactive Bits combine into Uranium Glowing Lures
   in batches of 50, 25, and 10. All four Hazmat pieces must be owned and worn
   in their catalogue slots. Missing equipment or insufficient space leaves

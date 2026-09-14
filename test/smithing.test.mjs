@@ -1,0 +1,125 @@
+import {createWorldEditSnapshot, restoreWorldEditSnapshot} from "../src/world-edit.mjs";
+import assert from "node:assert/strict";
+import {readFileSync, mkdtempSync, mkdirSync, rmSync} from "node:fs";
+import {tmpdir} from "node:os";
+import {join} from "node:path";
+import test from "node:test";
+import {buildItemLookup, decodeItemCatalog} from "../src/item-catalog.mjs";
+import {LocalWorld, LocalSandboxStore} from "../src/local-sandbox.mjs";
+import {applyBasicTileAction, sanitizeBasicWorld} from "../src/sandbox-protocol.mjs";
+import {serializeTileExtra} from "../src/tile-extra.mjs";
+import {forgeTemperature, sanitizeForgeExtra, serializeForgeExtra} from "../src/forge-extra.mjs";
+import {SMITHING_RECIPES, SMITHING_OUTFIT, stageSmithing} from "../src/smithing.mjs";
+const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
+const now = 1700000000000;
+function fixture() {
+  const world = LocalWorld.create("SMITH",20,20,{itemLookup:lookup});
+  applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
+  applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
+  world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
+  return {world, inventory:new Map([[3186,100],[4172,100],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+}
+const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,...options});
+test("Forge codec preserves framing and uses the native one-degree-per-second countdown", () => {
+  const f=fixture();
+  assert.equal(sanitizeBasicWorld(f.world,lookup),0);
+  assert.deepEqual(serializeForgeExtra(f.world.tileAt(4,3).extra,{nowMs:now+1000}),Buffer.from([27,75,4,0,0]));
+  assert.deepEqual(serializeTileExtra(f.world.tileAt(4,3).extra,3194,{nowMs:now+1000}),Buffer.from([27,75,4,0,0]));
+  assert.equal(forgeTemperature(f.world.tileAt(4,3).extra,now+999),1100);
+  assert.equal(forgeTemperature(f.world.tileAt(4,3).extra,now+1100000),0);
+  assert.equal(forgeTemperature(f.world.tileAt(4,3).extra,now-1000),1100);
+  assert.deepEqual(sanitizeForgeExtra({temperature:NaN,updatedAtMs:now}),{kind:"forge",temperature:0,updatedAtMs:0});
+  const restored=LocalWorld.fromJSON(structuredClone(f.world.toJSON()),{itemLookup:lookup});
+  assert.deepEqual(restored.tileAt(4,3),f.world.tileAt(4,3));
+  assert.equal(restored.serializeTile(4,3).length,13);
+});
+test("fuel consumes exactly one item and heats only a Forge using its cooled temperature", () => {
+  const f=fixture(), before=structuredClone(f.world.toJSON());
+  assert.equal(use(f,3196).reason,"fuel-needs-forge");
+  const result=use(f,3196,4,3,{nowMs:now+2000});
+  assert.equal(result.temperature,1198);
+  assert.equal(result.inventory.get(3196),19);
+  assert.deepEqual(f.world.toJSON(),before);
+  assert.equal(f.inventory.get(3196),20);
+  const partial=use(f,3196,4,3,{nowMs:now+500});
+  const next=use({...f,world:partial.world,inventory:partial.inventory},3196,4,3,{nowMs:now+1100});
+  assert.equal(next.temperature,1299,"rapid fuel use must not reset fractional cooling time");
+  f.inventory.set(3196,1);
+  assert.equal(use(f,3196,4,3).inventory.has(3196),false);
+  f.inventory.delete(3196);
+  assert.equal(use(f,3196,4,3).reason,"ingredient-not-owned");
+});
+test("smithing consumes exact ingredients and one tool, empties only the selected adjacent Forge, and preserves clothing", () => {
+  for(const recipe of SMITHING_RECIPES) {
+    const f=fixture(), before=structuredClone(f.world.toJSON());
+    const result=use(f,recipe.sourceID);
+    assert.equal(result.accepted,true);
+    assert.equal(result.inventory.has(recipe.sourceID),false);
+    assert.equal(result.inventory.get(recipe.targetID),1);
+    assert.equal(result.inventory.get(3180),1);
+    assert.equal(result.world.tileAt(4,3).extra.temperature,0);
+    assert.deepEqual(f.clothing,SMITHING_OUTFIT);
+    assert.deepEqual(f.world.toJSON(),before);
+    assert.equal(use({...f,world:result.world,inventory:result.inventory},recipe.sourceID).accepted,false);
+  }
+});
+test("smithing rejects missing outfit/tools, insufficient quantities, diagonal or cooled forges and full results without mutation", () => {
+  for(const recipe of SMITHING_RECIPES) {
+    const f=fixture();
+    for(const slot of Object.keys(SMITHING_OUTFIT)) {
+      assert.equal(use({...f,clothing:{...f.clothing,[slot]:0}},recipe.sourceID).reason,"smithing-outfit-required");
+    }
+    const noTools=new Map(f.inventory);noTools.delete(3180);
+    assert.equal(use({...f,inventory:noTools},recipe.sourceID).reason,"smithing-tools-required");
+    const few=new Map(f.inventory);few.set(recipe.sourceID,99);
+    assert.equal(use({...f,inventory:few},recipe.sourceID).reason,"insufficient-ingredients");
+    assert.equal(use(f,recipe.sourceID,4,3).reason,"ingredient-needs-anvil");
+    assert.equal(use(f,recipe.sourceID,3,3,{nowMs:now+101000}).reason,"hot-adjacent-forge-required");
+    const full=new Map([...f.inventory,[recipe.targetID,200]]);
+    assert.equal(use({...f,inventory:full},recipe.sourceID).reason,"result-stack-full");
+    const held=new Map(f.inventory);held.set(recipe.sourceID,101);
+    assert.equal(use({...f,inventory:held},recipe.sourceID,3,3,{maximumEntries:held.size}).reason,"backpack-full");
+    assert.equal(use(f,recipe.sourceID,3,3,{maximumEntries:f.inventory.size}).accepted,true,"last source stack frees result slot");
+    f.world.tileAt(4,4).fg=3194;f.world.tileAt(4,4).extra={...f.world.tileAt(4,3).extra};
+    f.world.tileAt(4,3).extra.temperature=0;
+    assert.equal(use(f,recipe.sourceID).reason,"hot-adjacent-forge-required");
+    assert.equal(f.inventory.get(recipe.sourceID),100);
+    assert.equal(f.inventory.get(3180),2);
+  }
+});
+test("smithing world/player journal recovers both consumed heat and inventory after an interrupted player write", () => {
+  const dir=mkdtempSync(join(tmpdir(),"growtopia-smithing-"));
+  try {
+    const f=fixture(), store=new LocalSandboxStore(dir,{itemLookup:lookup});
+    store.saveWorldAndPlayerState(f.world,{inventory:f.inventory,clothing:f.clothing,profile:{displayName:"Smith"},gems:57});
+    const result=use(f,3186);
+    const blocked=join(dir,"player.json.tmp");mkdirSync(blocked);
+    assert.throws(()=>store.saveWorldAndPlayerState(result.world,{inventory:result.inventory,clothing:f.clothing,profile:{displayName:"Smith"},gems:57}));
+    assert.equal(f.world.tileAt(4,3).extra.temperature,1100);
+    assert.equal(f.inventory.get(3186),100);
+    rmSync(blocked,{recursive:true});
+    const restored=new LocalSandboxStore(dir,{itemLookup:lookup});
+    assert.equal(restored.recoverPendingTransaction().recovered,true);
+    assert.equal(restored.loadWorld("SMITH").tileAt(4,3).extra.temperature,0);
+    assert.equal(restored.loadPlayerState().inventory.has(3186),false);
+    assert.equal(restored.loadPlayerState().inventory.get(3190),1);
+    assert.equal(restored.loadPlayerState().inventory.get(3180),1);
+    assert.equal(restored.loadPlayerState().gems,57);
+  } finally {rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test("Undo restores Forge construction without restoring consumed heat or erasing newly added fuel", () => {
+  const f=fixture(), hotSnapshot=createWorldEditSnapshot(f.world);
+  f.world.tileAt(4,3).extra={kind:"forge",temperature:0,updatedAtMs:now+1000};
+  assert.equal(restoreWorldEditSnapshot(f.world,hotSnapshot).accepted,true);
+  assert.equal(f.world.tileAt(4,3).extra.temperature,0);
+  f.world.tileAt(4,3).extra={kind:"forge",temperature:1200,updatedAtMs:now+2000};
+  assert.equal(restoreWorldEditSnapshot(f.world,hotSnapshot).accepted,true);
+  assert.equal(f.world.tileAt(4,3).extra.temperature,1200);
+  f.world.tileAt(4,3).fg=0;delete f.world.tileAt(4,3).extra;
+  assert.equal(restoreWorldEditSnapshot(f.world,hotSnapshot).accepted,true);
+  assert.equal(f.world.tileAt(4,3).fg,3194);
+  assert.equal(f.world.tileAt(4,3).extra.temperature,0);
+  assert.equal(hotSnapshot.tiles[3*f.world.width+4].extra.temperature,1100);
+});

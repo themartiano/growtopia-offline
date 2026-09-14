@@ -1,3 +1,4 @@
+import { isForgeItem, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { findItem } from "./item-catalog.mjs";
 import { TILE_FLAG_GLUED, TILE_PAINT_MASK } from "./tile-finishes.mjs";
 import { TILE_FLAG_IS_WET, TILE_FLAG_ON_FIRE, tileEnvironmentFlags } from "./tile-water.mjs";
@@ -1055,6 +1056,7 @@ export function applyBasicTileAction(
     );
   }
 
+  if (isForgeItem(item)) return replaceForeground(item.id, sanitizeForgeExtra(), "forge");
   if (isStormCloudItem(item)) {
     return replaceForeground(
       item.id,
@@ -1204,6 +1206,7 @@ export function sanitizeBasicWorld(
     const isPaintingEasel = isPaintingEaselItem(item);
     const isSpotlight = isSpotlightItem(item);
     const isCountryFlag = isCountryFlagItem(item);
+    const isForge = isForgeItem(item);
     const isStormCloud = isStormCloudItem(item);
     const isGivingTree = isGivingTreeItem(item);
     if (isWorldLockStyle && !isDuplicateWorldLock) foundWorldLock = true;
@@ -1240,6 +1243,7 @@ export function sanitizeBasicWorld(
       !isPaintingEasel &&
       !isSpotlight &&
       !isCountryFlag &&
+      !isForge &&
       !isStormCloud &&
       !isGivingTree
     ) {
@@ -1268,6 +1272,7 @@ export function sanitizeBasicWorld(
       isPaintingEasel ||
       isSpotlight ||
       isCountryFlag ||
+      isForge ||
       isStormCloud ||
       isGivingTree
     ) {
