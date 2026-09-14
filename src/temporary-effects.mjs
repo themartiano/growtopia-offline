@@ -6,6 +6,7 @@ export const TEMPORARY_POWER = Object.freeze({
   PUNCH_DAMAGE: "punchDamage",
   SPIKE_JUICE_IMMUNITY: "spikeJuiceImmunity",
   BLUE_SKIN: "blueSkin",
+  DOCTOR_REPULSION: "doctorRepulsion",
 });
 
 // Catalogue ID 196 specifies blue skin for one hour. GTopia's pinned
@@ -23,10 +24,20 @@ export const TEMPORARY_EFFECTS_BY_ITEM_ID = Object.freeze({
     power: TEMPORARY_POWER.BLUE_SKIN,
     durationMs: 60 * 60 * 1000,
   }),
+  676: Object.freeze({
+    itemID: 676,
+    power: TEMPORARY_POWER.DOCTOR_REPULSION,
+    durationMs: 24 * 60 * 60 * 1000,
+  }),
   1662: Object.freeze({
     itemID: 1662,
     power: TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY,
     durationMs: 5 * 1000,
+  }),
+  2002: Object.freeze({
+    itemID: 2002,
+    power: TEMPORARY_POWER.DOCTOR_REPULSION,
+    durationMs: 24 * 60 * 60 * 1000,
   }),
   5984: Object.freeze({
     itemID: 5984,
@@ -177,4 +188,17 @@ export function activateTemporaryEffect(
     expiresAt,
     effects,
   };
+}
+
+export function stageTemporaryConsumable(inventory, effects, item, options = {}) {
+  const held = inventory instanceof Map ? inventory.get(item?.id) : null;
+  if (!Number.isInteger(held) || held < 1 || held > 200) {
+    return { accepted: false, changed: false, reason: "item-not-held" };
+  }
+  const activated = activateTemporaryEffect(effects, item, options);
+  if (!activated.accepted) return activated;
+  const afterInventory = new Map(inventory);
+  if (held === 1) afterInventory.delete(item.id);
+  else afterInventory.set(item.id, held - 1);
+  return { ...activated, inventory: afterInventory, remaining: held - 1 };
 }

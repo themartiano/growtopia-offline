@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -14,6 +14,7 @@ import {
   activeTemporaryPowers,
   nextTemporaryEffectExpiry,
   pruneTemporaryEffects,
+  stageTemporaryConsumable,
   temporaryEffectForItem,
   temporaryEffectsFromJSON,
   temporaryEffectsToJSON,
@@ -27,12 +28,14 @@ const byID = new Map(catalogue.items.map((item) => [item.id, item]));
 test("the strict consumable allowlist is pinned by catalogue descriptions", () => {
   assert.deepEqual(Object.keys(TEMPORARY_EFFECTS_BY_ITEM_ID).map(Number), [
     196,
+    676,
     1662,
+    2002,
     5984,
     12152,
     12156,
   ]);
-  for (const itemID of [196, 1662, 5984, 12152, 12156]) {
+  for (const itemID of [196, 676, 1662, 2002, 5984, 12152, 12156]) {
     assert.equal(byID.get(itemID)?.type, TEMPORARY_EFFECT_ITEM_TYPE);
     assert.ok(temporaryEffectForItem(byID.get(itemID)));
   }
@@ -41,6 +44,88 @@ test("the strict consumable allowlist is pinned by catalogue descriptions", () =
   assert.match(byID.get(12156).description, /punch damage/i);
   assert.match(byID.get(1662).description, /immune to Lava and Death Spikes for 5 seconds/i);
   assert.equal(temporaryEffectForItem(byID.get(5986)), null);
+});
+
+test("both apples share one 24-hour Doctor Repulsion effect and consume one held item", () => {
+  assert.match(byID.get(676).description, /doctors away for up to 24 hours/);
+  const inventory = new Map([[676, 2], [2002, 1], [196, 5]]);
+  const effects = activateTemporaryEffect(new Map(), byID.get(196), { nowMs: 1000 }).effects;
+  const apple = stageTemporaryConsumable(inventory, effects, byID.get(676), { nowMs: 2000 });
+  assert.equal(apple.inventory.get(676), 1);
+  assert.equal(apple.durationMs, 86_400_000);
+  assert.equal(apple.expiresAt, 86_402_000);
+  const golden = stageTemporaryConsumable(apple.inventory, apple.effects, byID.get(2002), { nowMs: 3000 });
+  assert.equal(golden.inventory.has(2002), false);
+  assert.equal(golden.effects.get("doctorRepulsion").itemID, 2002);
+  assert.equal(golden.effects.get("doctorRepulsion").expiresAt, 86_403_000);
+  assert.equal(golden.effects.size, 2);
+  assert.deepEqual(golden.effects.get("blueSkin"), effects.get("blueSkin"));
+  assert.equal(stageTemporaryConsumable(golden.inventory, golden.effects, byID.get(2002)).accepted, false);
+  assert.equal(inventory.get(676), 2);
+  assert.equal(inventory.get(2002), 1);
+  assert.equal(effects.has("doctorRepulsion"), false);
+  for (const itemID of Object.keys(TEMPORARY_EFFECTS_BY_ITEM_ID).map(Number)) {
+    const staged = stageTemporaryConsumable(new Map([[itemID, 1]]), new Map(), byID.get(itemID), { nowMs: 1000 });
+    assert.equal(staged.accepted, true);
+    assert.equal(staged.inventory.has(itemID), false);
+  }
+});
+
+test("consumable journal recovers item removal and original effect deadlines together at every write boundary", () => {
+  for (const phase of ["journal", "world", "player", "effects"]) {
+    const directory = mkdtempSync(join(tmpdir(), "growtopia-consumable-"));
+    try {
+      const store = new LocalSandboxStore(directory);
+      const world = store.loadWorld("APPLE");
+      store.saveWorld(world);
+      store.savePlayerState(new Map([[676, 1], [98, 5]]), {}, {}, null, { displayName: "Apple Scientist" }, 123, 101);
+      const before = store.loadPlayerState();
+      const initial = activateTemporaryEffect(new Map(), byID.get(196), { nowMs: 1000 }).effects;
+      store.saveTemporaryEffects(initial);
+      const staged = stageTemporaryConsumable(before.inventory, initial, byID.get(676), { nowMs: 2000 });
+      const target = phase === "journal" ? store.transactionJournalPath() : phase === "world" ? store.worldPath(world.name) : join(directory, phase === "player" ? "player.json" : "temporary-effects.json");
+      mkdirSync(`${target}.tmp`);
+      assert.throws(() => store.saveWorldAndPlayerState(world, { ...before, inventory: staged.inventory, temporaryEffects: staged.effects }));
+      assert.equal(before.inventory.get(676), 1);
+      assert.equal(initial.has("doctorRepulsion"), false);
+      rmSync(`${target}.tmp`, { recursive: true });
+      const recovered = new LocalSandboxStore(directory);
+      assert.equal(recovered.recoverPendingTransaction().recovered, phase !== "journal");
+      const player = recovered.loadPlayerState();
+      assert.equal(player.inventory.has(676), phase === "journal");
+      assert.equal(player.inventory.get(98), 5);
+      assert.equal(player.gems, 123);
+      assert.equal(player.firesExtinguished, 101);
+      assert.deepEqual(player.profile, before.profile);
+      assert.deepEqual(recovered.loadTemporaryEffects({ nowMs: 2001 }), phase === "journal" ? initial : staged.effects);
+      assert.equal(recovered.loadTemporaryEffects({ nowMs: 86_402_000 }).has("doctorRepulsion"), false);
+      assert.equal(existsSync(store.transactionJournalPath()), false);
+      assert.equal(recovered.recoverPendingTransaction().recovered, false);
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  }
+});
+
+test("malformed effect after-images cannot overwrite inventory during recovery", () => {
+  const directory = mkdtempSync(join(tmpdir(), "growtopia-consumable-invalid-"));
+  try {
+    const store = new LocalSandboxStore(directory);
+    const world = store.loadWorld("INVALID");
+    store.saveWorld(world);
+    store.saveInventory(new Map([[676, 1]]));
+    const before = store.loadPlayerState();
+    const staged = stageTemporaryConsumable(before.inventory, new Map(), byID.get(676), { nowMs: 1000 });
+    const blocker = `${store.worldPath(world.name)}.tmp`;
+    mkdirSync(blocker);
+    assert.throws(() => store.saveWorldAndPlayerState(world, { ...before, inventory: staged.inventory, temporaryEffects: staged.effects }));
+    rmSync(blocker, { recursive: true });
+    const path = store.transactionJournalPath();
+    const journal = JSON.parse(readFileSync(path, "utf8"));
+    journal.temporaryEffects.effects[0].power = "unknown";
+    writeFileSync(path, JSON.stringify(journal));
+    assert.throws(() => new LocalSandboxStore(directory).recoverPendingTransaction(), /effect/i);
+    assert.equal(store.loadPlayerState().inventory.get(676), 1);
+    assert.equal(existsSync(join(directory, "temporary-effects.json")), false);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
 test("Blueberry lasts exactly one catalogue-described hour and refreshes from use time", () => {

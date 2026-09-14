@@ -46,5 +46,19 @@ corroborates the visible title names and identifies additional title families.
 Headless ENet integration tests exercise every selection, combined flags,
 clear/cancel/invalid responses, rename and restart. They verify server output,
 not rendered icons, animation, name sizing or colors. No game window or audio
-engine is launched. Quest/surgery/mentorship/event title earning, temporary
-suppression and newer title families remain part of the full offline goal.
+engine is launched. Quest/surgery/mentorship/event title earning and newer title
+families remain part of the full offline goal.
+
+Apple and Golden Apple now share a persistent 24-hour Doctor Repulsion effect.
+The [Apple reference](https://growtopia.fandom.com/wiki/Apple) describes suppression
+of Legendary and Dr. titles; the [Golden Apple reference](https://growtopiawiki.com/w/Golden_Apple)
+identifies the same mod and duration. These gameplay rules are community-derived;
+the native title encoding above is separately verified against the exact client.
+Selected title preferences remain unchanged while their effective presentation
+omits the Dr. prefix, Legendary suffix and `doctor` country flag. All other
+selected flags remain. Consumption, remaining inventory and the original effect
+deadline are journaled together. Restart, rename and title Save cannot bypass an
+active effect; the existing expiry timer republishes the current choices when
+it ends. A short-lived saved integration fixture exercises that real timer
+without changing the production duration. Surgery itself and Golden Apple's
+use on other players remain unfinished.

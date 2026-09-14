@@ -143,7 +143,16 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    expiration deadlines across restarts, including offline elapsed time.
    Chocolate Bunny, Janeway's Coffee,
    Blood Truffle Biscuits, and the exact five-second Spike Juice immunity now
-   use their pinned description-audited powers. Other type-8 consumables remain
+   use their pinned description-audited powers. Apple and Golden Apple now
+   share a 24-hour Doctor Repulsion record and temporarily suppress Dr. and
+   Legendary presentation without changing the selected title preferences.
+   Their duration/title behavior is catalogue- and community-derived, not an
+   exact live-server capture. All seven supported temporary consumables now
+   consume one item and journal inventory/effects together; recovery tests
+   cover each write boundary. Headless tests verify Apple/Golden Apple use,
+   exhausted stacks, title-dialog behavior, restart and automatic expiry.
+   Surgery prevention and Golden Apple's use on other players remain tied to
+   the unfinished surgery/multiplayer systems. Other type-8 consumables remain
    inert until their effects and expiry behavior are mapped conservatively.
    Block Glue and the seven paint colors plus Varnish now have persistent
    native tile flags and targeted use. Paint requires the exact hand-slot
@@ -304,8 +313,9 @@ Passing headless tests alone does not establish rendering or audio fidelity.
     Creator. The native country parser is binary-pinned, including its `donor`
     Grow4Good token, reset of old flags, and name-derived Legendary icon.
     Tests cover individual/combined choices, cancel/clear, rename and restart.
-    Titles are available creatively; earning/ownership progression, temporary
-    suppression, newer titles (Thanksgiving, Old Timer, Party Animal, Grow Royal,
+    Titles are available creatively; Apple/Golden Apple temporary suppression
+    now preserves choices through restart and restores presentation on expiry.
+    Earning/ownership progression, newer titles (Thanksgiving, Old Timer, Party Animal, Grow Royal,
     Award-Winning, Pet Battle League, Royal Winter), richer player info, and the
     remaining native game settings still require verified implementations. The
     `euphoriaTitle` country flag is recognized but its gameplay meaning remains

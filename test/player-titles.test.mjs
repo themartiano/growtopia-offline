@@ -5,7 +5,24 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
-import { applyPlayerTitlesDialog, buildPlayerTitlesDialog, createTitlePreferences, isExactTitlePreferences, PLAYER_TITLES, titledCountryState, titledPlayerName } from "../src/player-titles.mjs";
+import { applyPlayerTitlesDialog, buildPlayerTitlesDialog, createTitlePreferences, effectiveTitlePreferences, isExactTitlePreferences, PLAYER_TITLES, titledCountryState, titledPlayerName } from "../src/player-titles.mjs";
+import { activateTemporaryEffect } from "../src/temporary-effects.mjs";
+
+test("Doctor Repulsion hides Dr. and Legendary until the exact expiry without erasing choices", () => {
+  const chosen = createTitlePreferences({ doctor: true, legendary: true, grow4good: true });
+  const effect = activateTemporaryEffect(new Map(), { id: 676, type: 8 }, { nowMs: 1000 });
+  const hidden = effectiveTitlePreferences(chosen, effect.effects, { nowMs: effect.expiresAt - 1 });
+  assert.equal(hidden.doctor, false);
+  assert.equal(hidden.legendary, false);
+  assert.equal(hidden.grow4good, true);
+  assert.equal(titledPlayerName({ displayName: "Renamed Scientist" }, hidden), "`wRenamed Scientist``");
+  assert.equal(titledCountryState("pt", hidden), "pt|donor");
+  assert.deepEqual(effectiveTitlePreferences(chosen, effect.effects, { nowMs: effect.expiresAt }), chosen);
+  assert.deepEqual(effectiveTitlePreferences(createTitlePreferences(), effect.effects, { nowMs: effect.expiresAt }), createTitlePreferences(), "titles disabled by the player must not be restored");
+  assert.equal(chosen.doctor, true);
+  assert.equal(chosen.legendary, true);
+  assert.match(buildPlayerTitlesDialog(chosen, { suppressed: true }), /temporarily hiding Dr\. and Legendary/);
+});
 
 test("title state decorates display names without rewriting the account name", () => {
   const profile = { displayName: "Ada Lab", level: 73, skinColor: 0x8295c3ff };

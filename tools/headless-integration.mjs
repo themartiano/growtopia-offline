@@ -2,7 +2,7 @@
 // No game client, window, renderer, or audio engine is created.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -833,6 +833,8 @@ async function main() {
   c.send(TankPacket.from({ type: 10, info: 196 }));
   const appearance = variantValues(await c.waitVariant("OnSetClothing", mark));
   assert.ok(appearance.includes(0x0000ffff));
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(196), false);
+  assert.equal(freshStore().loadPlayerState().inventory.has(196), false);
   const sound = await c.waitVariant("OnPlayPositioned", mark, (values) => values[1] === "audio/eat.wav");
   assert.equal(sound.readInt32LE(8), 1);
   const temporary = freshStore().loadTemporaryEffects();
@@ -912,6 +914,68 @@ async function main() {
     assert.equal(removed.readUInt16LE(66), 0x400);
   }
   checks.push("Fire Hose survives restart and unequipping restores foreground/background breaking without draining water");
+
+  const suppressedCountry = "pt|maxLevel|master|donor|ccBadge|ttBadge";
+  for (const appleID of [676, 2002]) {
+    let appleMark = c.received.length;
+    c.chat(`/item ${appleID} 1`);
+    assert.equal(inventoryEntries(await c.waitInventory(appleMark)).get(appleID), 1);
+    appleMark = c.received.length;
+    const earliest = Date.now() + 86_400_000;
+    c.send(TankPacket.from({ type: 10, info: appleID }));
+    assert.equal(inventoryEntries(await c.waitInventory(appleMark)).has(appleID), false);
+    await c.waitVariant("OnPlayPositioned", appleMark, (values) => values[1] === "audio/eat.wav");
+    if (appleID === 676) {
+      await c.waitVariant("OnNameChanged", appleMark, (values) => values[1] === "`wTitled Scientist``");
+      await c.waitVariant("OnCountryState", appleMark, (values) => values[1] === suppressedCountry);
+    }
+    const effects = freshStore().loadTemporaryEffects();
+    assert.equal(effects.get("doctorRepulsion").itemID, appleID);
+    assert.ok(effects.get("doctorRepulsion").expiresAt >= earliest);
+    assert.ok(effects.get("doctorRepulsion").expiresAt <= Date.now() + 86_400_000);
+    assert.equal(effects.get("blueSkin").expiresAt, temporary.get("blueSkin").expiresAt);
+    assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+    assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+    assert.equal(freshStore().loadPlayerState().gems, 50);
+    assert.equal(freshStore().loadPlayerState().firesExtinguished, 101);
+    appleMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: appleID }));
+    await syncActions();
+    assert.deepEqual(freshStore().loadTemporaryEffects(), effects, "exhausted stack cannot refresh the effect");
+    assert.equal(c.received.slice(appleMark).some((packet) => variantValues(packet)[0] === "OnPlayPositioned"), false);
+  }
+  titleMark = c.received.length;
+  c.send(titleResponse(titleKeys));
+  await c.waitVariant("OnNameChanged", titleMark, (values) => values[1] === "`wTitled Scientist``");
+  const suppressedDialog = variantValues(await c.waitVariant("OnDialogRequest", titleMark, (values) => values[1].includes("end_dialog|sandbox_titles")))[1];
+  assert.match(suppressedDialog, /Doctor Repulsion is temporarily hiding/);
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  const appleEffectsJSON = readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8");
+  await stopServer();
+  c = await connect();
+  const suppressedSpawn = variantValues(await c.waitVariant("OnSpawn"))[1];
+  assert.match(suppressedSpawn, /name\|`wTitled Scientist``\n/);
+  assert.ok(suppressedSpawn.includes(`country|${suppressedCountry}\n`));
+  assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), appleEffectsJSON);
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  checks.push("Apple and Golden Apple consume one item and persist the shared 24-hour title suppression; exhausted stacks and title Save cannot bypass it; restart preserves deadlines and selected titles");
+
+  // Exercise the real expiry timer using a short-lived saved fixture. Only the
+  // throwaway server is stopped; production durations remain exactly 24 hours.
+  await stopServer();
+  const expiring = JSON.parse(appleEffectsJSON);
+  expiring.effects.find((effect) => effect.power === "doctorRepulsion").expiresAt = Date.now() + 4000;
+  writeFileSync(join(dataDirectory, "temporary-effects.json"), JSON.stringify(expiring));
+  c = await connect();
+  assert.match(variantValues(await c.waitVariant("OnSpawn"))[1], /name\|`wTitled Scientist``\n/);
+  await c.waitVariant("OnNameChanged", 0, (values) => values[1] === "`4Dr. Titled Scientist of Legend``");
+  await c.waitVariant("OnCountryState", 0, (values) => values[1] === allTitleCountry);
+  assert.equal(freshStore().loadTemporaryEffects().has("doctorRepulsion"), false);
+  assert.equal(freshStore().loadTemporaryEffects().get("blueSkin").expiresAt, temporary.get("blueSkin").expiresAt);
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  assert.equal(freshStore().loadPlayerState().inventory.has(676), false);
+  assert.equal(freshStore().loadPlayerState().inventory.has(2002), false);
+  checks.push("the live expiry timer restores selected Dr./Legendary name and country state while preserving Blueberry, raw profile, and consumed inventory");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

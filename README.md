@@ -353,19 +353,27 @@ Interactive local items currently include:
   actions retain their existing behavior on non-burning tiles. Punching a
   burning tile extinguishes it first and advances the shared firefighting
   milestone counter. Firefighting XP and the full fire lifecycle remain unfinished.
-- Five description-audited consumables now have locally timed powers:
+- Seven audited consumables now have locally timed powers:
   Blueberry turns the avatar blue for exactly one hour, then restores the skin
   from the current profile/clothing; it never overwrites either saved appearance.
   Chocolate Bunny grants High Jump for 30 minutes, Janeway's Coffee grants
   Speedy for 10 minutes, and Blood Truffle Biscuits with Sweet Radish Pie
   grants Punch Damage for 10 minutes. Spike Juice grants its description-exact
   five seconds of immunity to heat and Death Spikes, without masking pain or
-  the other instant-death blocks. Creative stacks are not consumed.
+  the other instant-death blocks. Apple and Golden Apple share a 24-hour Doctor
+  Repulsion effect that temporarily hides Dr. and Legendary titles, preserving
+  their saved selections and all other title/badge flags. Expiry restores the
+  currently selected titles automatically. The title dialog explains the
+  temporary suppression; saving its checkboxes cannot bypass the timer.
+  Each activation consumes one held item. Exhausted stacks cannot refresh an
+  effect or produce another eat sound instruction.
   Xenonite's `Block Use of Powerups` policy suppresses them. The mappings come
   from the pinned catalogue; Bunny, Coffee, and Biscuits durations remain provisional
   because items.dat does not encode their expiry times.
-  Active powers persist in `data/temporary-effects.json` before the client is
-  updated. Reconnecting or restarting retains the original deadline, including
+  Inventory removal and active powers in `data/temporary-effects.json` commit
+  through the same recoverable world/player journal before the client is
+  updated. Its schema-2 form includes effect after-images; older schema-1
+  journals remain recoverable. Reconnecting or restarting retains the original deadline, including
   time spent offline; expired effects are pruned when loaded. Timed color
   takes precedence over a clothing tint while active. Short duration messages
   now show seconds, including Spike Juice's five seconds.
@@ -495,8 +503,8 @@ Interactive local items currently include:
   duplicate titles. The native client receives the exact name suffix and country
   flags and owns icon precedence, colors and animation. These selections are
   unlocked for the offline sandbox; earning titles through quests, surgery,
-  mentorship or event rankings remains unfinished. Newer title families and
-  temporary title suppression also remain unfinished. See the
+  mentorship or event rankings remains unfinished. Newer title families also
+  remain unfinished. Apple/Golden Apple suppression now expires locally. See the
   [title protocol audit](docs/player-titles.md) for evidence and limits.
 - Audited mechanical tiles: Gateways render with wrench-toggleable public
   collision, SwitcherROOs toggle on punch, Dice and Roshambo persist a bounded
@@ -696,6 +704,11 @@ Title tests exercise all seven individual selections and their combination,
 Cancel/close, Clear, malformed input, profile navigation, rename, and exact
 name/country state after restart. Private binary assertions pin the native
 callback, recognized flags, removal of old flags and Legendary icon suffix.
+Consumable recovery tests interrupt every journal/world/player/effect write
+boundary and verify that both item removal and the original expiry survive
+recovery. Native tests consume both apples, reject exhausted stacks, preserve
+suppression across restart, and use a short saved fixture to verify that the
+live expiry timer restores titles without losing the Blueberry effect.
 Recycling is still missing. The suite also
 extinguishes 100 fires, checks the single box reward and rejects repeat
 punch credit, then restarts and continues at 101 without renewing the milestone.

@@ -1,4 +1,5 @@
 import { createLocalProfile } from "./player-profile.mjs";
+import { activeTemporaryPowers, TEMPORARY_POWER } from "./temporary-effects.mjs";
 
 // v5.55 arm64: OnCountryState -> 0x1009ad868 -> 0x1009c0568.
 // Country tokens set flags at avatar+0x344a..0x344f. Grow4Good's token
@@ -24,6 +25,15 @@ export function isExactTitlePreferences(source) {
     PLAYER_TITLES.every(({ key }) => Object.hasOwn(source, key) && typeof source[key] === "boolean"));
 }
 
+export function effectiveTitlePreferences(source, effects, options = {}) {
+  const titles = createTitlePreferences(source);
+  if (activeTemporaryPowers(effects, options).includes(TEMPORARY_POWER.DOCTOR_REPULSION)) {
+    titles.legendary = false;
+    titles.doctor = false;
+  }
+  return titles;
+}
+
 export function titledPlayerName(profile, source = {}) {
   const { displayName } = createLocalProfile(profile);
   const titles = createTitlePreferences(source);
@@ -38,12 +48,13 @@ export function titledCountryState(country, source = {}) {
   return [country, ...PLAYER_TITLES.filter(({ key, token }) => token && titles[key]).map(({ token }) => token)].join("|");
 }
 
-export function buildPlayerTitlesDialog(source = {}) {
+export function buildPlayerTitlesDialog(source = {}, { suppressed = false } = {}) {
   const titles = createTitlePreferences(source);
   return [
     "set_default_color|`o",
     "add_label_with_icon|big|`wTitles``|left|32|",
     "add_textbox|Choose which titles to display. These titles are available in this offline sandbox.|left|",
+    ...(suppressed ? ["add_textbox|Doctor Repulsion is temporarily hiding Dr. and Legendary titles. Your selections will return when the effect expires.|left|"] : []),
     ...PLAYER_TITLES.map(({ key, label }) => `add_checkbox|title_${key}|${label}|${titles[key] ? 1 : 0}|`),
     "add_button|titles_clear|Hide all titles|noflags|0|0|",
     "add_button|titles_profile|Back to profile|noflags|0|0|",

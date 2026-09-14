@@ -162,7 +162,7 @@ import {
 } from "./animation-preferences.mjs";
 import {
   TEMPORARY_POWER,
-  activateTemporaryEffect,
+  stageTemporaryConsumable,
   formatTemporaryEffectDuration,
   nextTemporaryEffectExpiry,
   pruneTemporaryEffects,
@@ -221,6 +221,7 @@ import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import {
   applyPlayerTitlesDialog,
   buildPlayerTitlesDialog,
+  effectiveTitlePreferences,
   titledCountryState,
   titledPlayerName,
 } from "./player-titles.mjs";
@@ -791,6 +792,7 @@ function clearSessionSpotlightForTileIndices(session, indices, options = {}) {
 function sendPlayerAppearance(session) {
   const prunedTemporary = pruneTemporaryEffects(session.temporaryEffects);
   session.temporaryEffects = prunedTemporary.effects;
+  refreshPlayerTitles(session);
   const [first, second, third] = clothingVariantGroups(session.clothing);
   const xenonite = session.world?.tiles.find(isXenoniteTile)?.extra ?? {};
   const resolvedProfile = resolveWearableEffects({
@@ -1946,13 +1948,15 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
   const map = world.serialize();
   const favorites = reconcileFavoriteItems(session);
+  const titleState = playerTitlePresentation(session);
+  session.lastTitlePresentation = titleState;
   peer.send(
     TankPacket.from({ type: 4, state: 8, data: () => map }),
     Variant.from("OnSetCurrentWeather", world.weatherID),
     Variant.from(
       { delay: -1 },
       "OnSpawn",
-      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titledPlayerName(session.profile, session.titles)}\ncountry|${titledCountryState(session.countryCode, session.titles)}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
+      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titleState.name}\ncountry|${titleState.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
     ),
     TankPacket.from({
       type: 9,
@@ -3496,28 +3500,35 @@ function persistLocalProfile(session, profile) {
 
 function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
   if (nameChanged) {
-    session.peer.send(
-      Variant.from("SetHasGrowID", 1, session.displayName, ""),
-      ...(session.inWorld
-        ? [
-            Variant.from(
-              { netID: 1 },
-              "OnNameChanged",
-              titledPlayerName(session.profile, session.titles),
-            ),
-          ]
-        : []),
-    );
+    session.peer.send(Variant.from("SetHasGrowID", 1, session.displayName, ""));
   }
-  if (session.inWorld) {
-    // Re-evaluate native icon precedence after a renamed legendary avatar.
-    if (nameChanged) session.peer.send(Variant.from({ netID: 1 }, "OnCountryState", titledCountryState(session.countryCode, session.titles)));
-    sendPlayerAppearance(session);
-  }
+  if (session.inWorld) sendPlayerAppearance(session);
+}
+
+function playerTitlePresentation(session) {
+  const titles = effectiveTitlePreferences(session.titles, session.temporaryEffects);
+  return {
+    name: titledPlayerName(session.profile, titles),
+    country: titledCountryState(session.countryCode, titles),
+  };
+}
+
+function refreshPlayerTitles(session, { force = false } = {}) {
+  if (!session.inWorld) return;
+  const state = playerTitlePresentation(session);
+  if (!force && state.name === session.lastTitlePresentation?.name && state.country === session.lastTitlePresentation?.country) return;
+  session.peer.send(
+    Variant.from({ netID: 1 }, "OnNameChanged", state.name),
+    Variant.from({ netID: 1 }, "OnCountryState", state.country),
+  );
+  session.lastTitlePresentation = state;
 }
 
 function showPlayerTitles(session) {
-  session.peer.send(Variant.from("OnDialogRequest", buildPlayerTitlesDialog(session.titles)));
+  const active = pruneTemporaryEffects(session.temporaryEffects).effects;
+  session.peer.send(Variant.from("OnDialogRequest", buildPlayerTitlesDialog(session.titles, {
+    suppressed: active.has(TEMPORARY_POWER.DOCTOR_REPULSION),
+  })));
 }
 
 function handlePlayerTitlesDialog(session, fields) {
@@ -3536,10 +3547,7 @@ function handlePlayerTitlesDialog(session, fields) {
   // Publish only after the complete selection is durably saved. Name decoration
   // must precede country state: the client derives the legendary icon from it.
   session.titles = sandboxStore.saveTitlePreferences(result.titles);
-  session.peer.send(
-    Variant.from({ netID: 1 }, "OnNameChanged", titledPlayerName(session.profile, session.titles)),
-    Variant.from({ netID: 1 }, "OnCountryState", titledCountryState(session.countryCode, session.titles)),
-  );
+  refreshPlayerTitles(session, { force: true });
   sendConsole(session, "`2Titles saved and applied.``");
   showPlayerTitles(session);
 }
@@ -3836,14 +3844,25 @@ function handleItemActivation(session, tank) {
       );
       return;
     }
-    const activated = activateTemporaryEffect(session.temporaryEffects, item);
-    sandboxStore.saveTemporaryEffects(activated.effects);
+    const activated = stageTemporaryConsumable(session.inventory, session.temporaryEffects, item);
+    if (!activated.accepted) return;
+    sandboxStore.saveWorldAndPlayerState(session.world, {
+      inventory: activated.inventory,
+      clothing: session.clothing,
+      controls: session.controls,
+      respawn: session.respawn,
+      profile: session.profile,
+      gems: session.gems,
+      temporaryEffects: activated.effects,
+    });
+    session.inventory = activated.inventory;
     session.temporaryEffects = activated.effects;
+    sendInventory(session.peer, session);
     sendPlayerAppearance(session);
     playFeedbackSound(session, "eat.wav");
     sendConsole(
       session,
-      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. Creative stacks are not consumed.\`\``,
+      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. ${activated.remaining} remain.\`\``,
     );
     console.log(
       `[offline-lab] consumable item=${item.id} power=${activated.power} expiresAt=${activated.expiresAt}`,

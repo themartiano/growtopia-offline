@@ -470,9 +470,10 @@ function cloneJSON(value) {
 }
 
 function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
+  const withEffects = value?.schema === 2;
   if (
-    !exactObjectKeys(value, ["schema", "transactionID", "world", "player"]) ||
-    value.schema !== WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION ||
+    !exactObjectKeys(value, ["schema", "transactionID", "world", "player", ...(withEffects ? ["temporaryEffects"] : [])]) ||
+    ![WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION, 2].includes(value.schema) ||
     typeof value.transactionID !== "string" ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
       value.transactionID,
@@ -582,11 +583,20 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
     normalizedPlayerValue.controls.instantBreak = false;
   }
 
+  // Validate even expired rows without pruning their durable deadlines. A
+  // recovered consumable must not get a fresh duration on every restart.
+  let temporaryEffectsValue;
+  if (withEffects) {
+    temporaryEffectsFromJSON(value.temporaryEffects, { nowMs: 0 });
+    temporaryEffectsValue = cloneJSON(value.temporaryEffects);
+  }
+
   return {
     transactionID: value.transactionID,
     worldName,
     worldValue: normalizedWorldValue,
     playerValue: normalizedPlayerValue,
+    ...(withEffects ? { temporaryEffectsValue } : {}),
   };
 }
 
@@ -740,6 +750,9 @@ export class LocalSandboxStore {
       join(this.baseDirectory, "player.json"),
       transaction.playerValue,
     );
+    if (transaction.temporaryEffectsValue) {
+      atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), transaction.temporaryEffectsValue);
+    }
     unlinkSync(path);
     syncDirectory(this.baseDirectory);
     return {
@@ -759,6 +772,7 @@ export class LocalSandboxStore {
       profile = {},
       gems = this.loadPlayerState().gems,
       firesExtinguished = this.loadPlayerState().firesExtinguished,
+      temporaryEffects,
     } = {},
   ) {
     const path = this.transactionJournalPath();
@@ -771,13 +785,14 @@ export class LocalSandboxStore {
       throw new Error("Invalid local world transaction target");
     }
     const journal = {
-      schema: WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION,
+      schema: temporaryEffects === undefined ? WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION : 2,
       transactionID: randomUUID(),
       world: {
         name: world.name,
         value: world.toJSON(),
       },
       player: playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
+      ...(temporaryEffects === undefined ? {} : { temporaryEffects: temporaryEffectsToJSON(temporaryEffects) }),
     };
     const transaction = validateWorldPlayerTransaction(cloneJSON(journal), {
       itemLookup: this.itemLookup,
@@ -791,6 +806,9 @@ export class LocalSandboxStore {
       join(this.baseDirectory, "player.json"),
       transaction.playerValue,
     );
+    if (transaction.temporaryEffectsValue) {
+      atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), transaction.temporaryEffectsValue);
+    }
     unlinkSync(path);
     syncDirectory(this.baseDirectory);
     world.repairedOnLoad = false;
