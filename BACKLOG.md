@@ -157,9 +157,13 @@ complete. Items are ordered by expected sandbox value.
    Both journal one consumed item with the complete tile change, preserve
    unrelated contents/flags, and reject invalid targets without consumption.
    Native requests, restart, and interrupted-write recovery are tested.
-   Application particles/audio remain unverified (the community Love Potion
-   handler requests effect 44, but its generic particle framing has guessed
-   fields). Heartstone's Valentine rewards also remain missing.
+   Love Potion now emits the reference's effect 44 through the exact native
+   subtype-17 dispatcher: protocol >=44 reads the ID as a float at packet+40,
+   position at +28/+32, with optional floats/delay zero. Private-binary tests
+   pin the jump table, handler limit, argument types, and particle callback;
+   network tests check one post-save emission and no rejection/restart replay.
+   Visual/audio fidelity, Spatula application effects, and Heartstone's
+   Valentine rewards remain unverified or missing.
 7. **Remaining tool and wearable modifiers.** Normal breaking now uses
    pinned item durability/Restore values and retains the client's progressive
    crack stages. Digger's Spade implements its description-audited one-hit Dirt

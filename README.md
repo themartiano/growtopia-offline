@@ -212,9 +212,12 @@ Interactive local items currently include:
   including water, glue, and paint. Each successful use consumes one item in
   the same durable world/player transaction; rejected targets consume none.
   The conversion/facing and inventory changes survive restart, and pending
-  transactions recover without consuming a second item. Application particles
-  and sounds remain unverified; Heartstone's Valentine reward pool is still
-  missing.
+  transactions recover without consuming a second item. Love Potion sends
+  the reference implementation's effect 44 through the exact native subtype-17
+  layout, once after a successful save. Rejected uses and world reloads emit
+  no transformation effect. The packet dispatcher, fields, and callback are
+  checked against the private client binary. Visual/audio fidelity, Spatula's
+  application effects, and Heartstone's Valentine reward pool remain open.
 - Water Bucket adds/removes the exact native wet flag, including on empty
   cells. Water persists independently of foreground/background blocks through
   placement, breaking, planting, splicing, harvesting, Door Mover, and reload.
@@ -622,6 +625,8 @@ Fire Hose checks repeated non-damaging punches with normal and instant break,
 restoration of the equipped hose after restart, and breaking after unequipping.
 Love Potion and Spatula tests cover transformed/facing tile records, consumption,
 invalid targets, exhausted stacks, and preservation after restart.
+The Love Potion particle test checks effect ID, position, zero optional fields,
+single emission, rejection, and absence of replay after restart.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission

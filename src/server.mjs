@@ -31,6 +31,7 @@ import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem } from "./tile-water.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
+import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -1156,7 +1157,7 @@ function adoptDroppedObjectState(world, staged) {
   world.droppedObjects = staged.droppedObjects;
 }
 
-function sendDroppedObjectPacketToWorld(worldName, packet) {
+function sendPacketToWorld(worldName, packet) {
   for (const candidate of sessions.values()) {
     if (candidate.inWorld && candidate.worldName === worldName) {
       candidate.peer.send(packet);
@@ -1222,7 +1223,7 @@ function spawnCreativeDroppedObject(session, argumentsText) {
   // to instantiate the object. A failed save therefore cannot create a ghost.
   sandboxStore.saveWorld(afterWorld);
   adoptDroppedObjectState(session.world, staged);
-  sendDroppedObjectPacketToWorld(
+  sendPacketToWorld(
     session.worldName,
     buildDroppedObjectSpawnPacket(staged.object),
   );
@@ -1277,7 +1278,7 @@ function handleDroppedObjectPickup(session, request) {
     session.gems = staged.gems;
     session.peer.send(gemBalancePacket(session.gems));
   } else sendInventory(session.peer, session);
-  sendDroppedObjectPacketToWorld(
+  sendPacketToWorld(
     session.worldName,
     buildDroppedObjectDeletePacket(staged.object.uid),
   );
@@ -1571,7 +1572,7 @@ function handleLocalInventoryDialog(session, fields) {
     adoptDroppedObjectState(session.world, staged);
     session.inventory = staged.inventory;
     sendInventory(session.peer, session);
-    sendDroppedObjectPacketToWorld(
+    sendPacketToWorld(
       session.worldName,
       buildDroppedObjectSpawnPacket(staged.object),
     );
@@ -2093,6 +2094,11 @@ function handleTileChange(session, tank) {
       sendInventory(session.peer, session);
     }
     sendTileUpdate(session, x, y);
+    if (result.accepted && result.reason === "rock-transformed") {
+      // Gurotopia's pinned Love Potion handler selects legacy effect 44 at
+      // the tile origin. Publish once, only after the transaction is durable.
+      sendPacketToWorld(world.name, encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, x * 32, y * 32));
+    }
     sendConsole(session, result.reason === "rock-transformed"
       ? "Rock transformed into Heartstone. One Love Potion was used."
       : result.reason === "tile-turned" ? "Object turned around. The Enchanted Spatula shattered."
@@ -2475,7 +2481,7 @@ function handleTileChange(session, tank) {
             playFeedbackSound(session, "object_collect.wav");
           }
           for (const object of harvest.objects) {
-            sendDroppedObjectPacketToWorld(
+            sendPacketToWorld(
               session.worldName,
               buildDroppedObjectSpawnPacket(object),
             );
@@ -2799,7 +2805,7 @@ function handleTileChange(session, tank) {
     sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     for (const object of stagedBreak.objects) {
-      sendDroppedObjectPacketToWorld(
+      sendPacketToWorld(
         session.worldName,
         buildDroppedObjectSpawnPacket(object),
       );

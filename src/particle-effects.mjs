@@ -1,0 +1,21 @@
+// Exact v5.55 packet dispatcher: subtype 17 -> 0x1007f849c. For protocol
+// versions >= 44 the effect ID comes from payload+0x24 (outer packet+40),
+// not NetID. Position is payload+0x18; payload+0x28/+0x20 are two optional
+// floats, and payload+0x14 is the scheduled delay. Leave all three zero.
+// 0x1007fb798 forwards to OnParticleEffect, whose handler 0x1007f5460
+// accepts the legacy effect family through ID 395. V2 is a different family.
+export const PARTICLE_EFFECT_PACKET_TYPE = 17;
+export const MAX_LEGACY_PARTICLE_EFFECT_ID = 395;
+export const LOVE_POTION_PARTICLE_EFFECT_ID = 44;
+
+export function encodeParticleEffectPacket(effectID, x, y) {
+  if (!Number.isInteger(effectID) || effectID < 0 || effectID > MAX_LEGACY_PARTICLE_EFFECT_ID) throw new Error("Unsupported legacy particle effect");
+  if (![x, y].every((value) => typeof value === "number" && Number.isFinite(value) && Number.isFinite(Math.fround(value)))) throw new Error("Invalid particle position");
+  const data = Buffer.alloc(60);
+  data.writeUInt32LE(4, 0);
+  data[4] = PARTICLE_EFFECT_PACKET_TYPE;
+  data.writeFloatLE(x, 28);
+  data.writeFloatLE(y, 32);
+  data.writeFloatLE(effectID, 40);
+  return data;
+}

@@ -386,6 +386,7 @@ async function main() {
   targetedMark = c.received.length;
   c.tile(3400, 12, 2);
   await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("Use Love Potion on a Rock"));
+  assert.equal(c.received.slice(targetedMark).some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
   assert.equal(freshStore().loadPlayerState().inventory.get(3400), 2);
   for (const id of [10, 14, 822, 1866, 3478]) {
     targetedMark = c.received.length;
@@ -399,9 +400,18 @@ async function main() {
   assert.equal(heartstone.readUInt16LE(60), 392);
   assert.equal(heartstone.readUInt16LE(62), 14);
   assert.equal(heartstone.readUInt16LE(66), 0x2c00);
+  const transformationEffect = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17, "Love Potion particle", targetedMark);
+  assert.equal(transformationEffect.length, 60);
+  assert.equal(transformationEffect.readFloatLE(40), 44);
+  assert.equal(transformationEffect.readFloatLE(28), 384);
+  assert.equal(transformationEffect.readFloatLE(32), 64);
+  for (const offset of [8, 16, 24, 36, 44, 56]) assert.equal(transformationEffect.readUInt32LE(offset), 0);
+  await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("Rock transformed into Heartstone"));
+  assert.equal(c.received.slice(targetedMark).filter((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17).length, 1);
   targetedMark = c.received.length;
   c.tile(3400, 12, 2);
   await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("Use Love Potion on a Rock"));
+  assert.equal(c.received.slice(targetedMark).some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
   assert.equal(freshStore().loadPlayerState().inventory.get(3400), 1);
   targetedMark = c.received.length;
   c.tile(2966, 12, 2);
@@ -424,6 +434,7 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(13, 2).flags, 0x20);
   assert.equal(freshStore().loadPlayerState().gems, 50);
   checks.push("Love Potion Rock-to-Heartstone conversion and Spatula facing, exact consumption, invalid targets and exhausted supplies");
+  checks.push("Love Potion emits exactly one native effect-44 packet after successful transformation and none on rejected targets");
 
   let hoseMark = c.received.length;
   c.chat("/item 3066 1");
@@ -477,6 +488,7 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  assert.equal(c.received.some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).flags, 0x2c00);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(13, 2).flags, 0x20);
