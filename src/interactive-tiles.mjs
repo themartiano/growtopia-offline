@@ -1,3 +1,4 @@
+import { buildVendingBuyerDialog, confirmVendingPurchase } from "./vending-purchases.mjs";
 import { planVendingOwnerAction, vendingOwnerPermission, vendingStanding, vendingStockLimit } from "./vending-inventory.mjs";
 import { governingLock, ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
@@ -433,9 +434,7 @@ export function buildVendingDialog(
     `embed_data|tilex|${x}`, `embed_data|tiley|${y}`,
     `add_textbox|${vending.stock} ${dialogText(displayedItemName)} in the machine.|left|`,
   ];
-  if (!owner) return [...lines,
-    "add_textbox|Purchases are not available yet in this offline version.|left|",
-    "end_dialog|vending_view|Close||"].join("\n");
+  if (!owner) return buildVendingBuyerDialog(world, tile, x, y, { inventory });
   if (!vending.itemID && !vending.stock) lines.push("add_item_picker|stockitem|Put an item in|Choose an item from your backpack!|");
   else {
     if ((inventory.get(vending.itemID) ?? 0) > 0 && vending.stock < vendingStockLimit(tile)) lines.push("add_button|addstocks|Add backpack stock|noflags|0|0|");
@@ -1424,6 +1423,15 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
   }
   if (["mannequin_edit", "mannequin_put"].includes(fields?.dialog_name)) {
     return applyMannequinDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "vending_purchase") {
+    const result = confirmVendingPurchase(world, fields, options.vendingQuote, options);
+    if (result.accepted && result.changed) {
+      world.tileAt(result.x, result.y).extra = result.extra;
+      options.inventory.clear();
+      for (const [id, count] of result.inventory) options.inventory.set(id, count);
+    }
+    return result;
   }
   if (fields?.dialog_name === "vending_edit") {
     return applyVendingDialogReturn(world, fields, options);

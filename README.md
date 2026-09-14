@@ -737,8 +737,11 @@ Interactive local items currently include:
   picker, retrieve stock within backpack limits, collect conserved WL/DL
   earnings and set either signed price mode. Owner-only controls require a
   World-Locked world, bind replies to the machine, and preserve contents across
-  restart or interrupted saves. Filled machines cannot be broken. Purchases,
-  DigiVend upgrades and hubs remain unfinished; see
+  restart or interrupted saves. Filled machines cannot be broken. Buyers now
+  select quantities, confirm complete-bundle quotes and pay with WL/DL/BGL,
+  receiving exact-value change. Sales enforce warm-up, stock, backpack and
+  earnings limits, with cash-register and item-recovery feedback packets.
+  DigiVend upgrades, hubs and original-client GUI/audio comparison remain; see
   [vending inventory coverage](docs/vending-inventory.md).
 - Display Shelf and its three audited variants use their exact four-item v27
   record. Wrench one to configure the four displayed item IDs locally.

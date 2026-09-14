@@ -1092,7 +1092,66 @@ async function runVendingOwnerChecks() {
   checks.push("Vending and DigiVend stock owned stacks, unequip last copies, persist signed prices and warm-up deadlines, reject cancellation/forged/replayed/distant owner edits, retrieve partial stock, pay conserved DL/WL earnings, protect filled machines and reject public/admin stock edits or breaking");
 }
 
+async function runVendingPurchaseChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  for (const id of [2978, 9268]) {
+    const store = freshStore(), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    for (const [x, itemID] of [[2, id], [30, 242]]) applyBasicTileAction(world.tileAt(x, 0), itemLookup.byID.get(itemID), { world });
+    world.tileAt(30, 0).extra.ownerUserID = 2;
+    const deadline = Date.now() + 10000;
+    Object.assign(world.tileAt(2, 0).extra, { itemID: 2, stock: 40, price: -10, worldLockCount: 0, readyAt: deadline });
+    const initialPlayer = store.loadPlayerState();
+    store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [7188, 1]]), gems: 765,
+      controls: { ...initialPlayer.controls, feedbackSounds: true }, clothing: Object.fromEntries(Object.keys(initialPlayer.clothing).map(slot => [slot, 0])) });
+    let c = await connect(); await c.waitInventory(0);
+    const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
+    const move = async (x = 2) => { c.send(TankPacket.from({ type: 0, state: 0, xPos: x * 32, yPos: 0 })); await sync(); };
+    const send = (name, fields, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${name}\ntilex|${x}\ntiley|0\n${fields}`));
+    const open = async (name = "vending_buy") => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes(`end_dialog|${name}|`)))[1]; };
+    const select = async (count = 29) => { const m = c.received.length; send("vending_buy", `buttonClicked|Buy\nbuycount|${count}`); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("vending_purchase")))[1]; };
+    const confirm = (fields = "", x = 2) => send("vending_purchase", `buttonClicked|OK\nbuycount|20\nexpectitem|2\nexpectprice|-10${fields}`, x);
+    const extra = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra;
+    await move(); assert.match(await open("vending_view"), /warming up/);
+    let mark = c.received.length; send("vending_buy", "buttonClicked|Buy\nbuycount|20"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await delay(Math.max(0, deadline - Date.now() + 30));
+    assert.match(await open(), /buycount\|How many would you like to buy\?\|0\|3/);
+    const before = freshStore().loadPlayerState(); const quote = await select(); assert.match(quote, /Give: 2 World Locks/); assert.match(quote, /Get: 20 Dirt/);
+    assert.deepEqual(freshStore().loadPlayerState(), before); assert.equal(extra().stock, 40);
+    send("vending_purchase", "buttonClicked|Cancel|"); await sync(); assert.deepEqual(freshStore().loadPlayerState(), before);
+    mark = c.received.length; confirm(); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await open(); await select(); mark = c.received.length; send("vending_purchase", "buttonClicked|OK\nbuycount|200\nexpectitem|2\nexpectprice|-10"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("confirmation expired"));
+    await open(); await select(); mark = c.received.length; confirm("", 3); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await open(); await select(); await move(4); mark = c.received.length; confirm(); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Get closer"));
+    await move(); await open(); mark = c.received.length; send("vending_buy", "buttonClicked|Buy\nbuycount|9"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("at least one World Lock"));
+    await open(); await select(); mark = c.received.length; confirm();
+    const bought = inventoryEntries(await c.waitInventory(mark)); assert.equal(bought.get(2), 20); assert.equal(bought.get(1796), 99); assert.equal(bought.get(242), 98); assert.equal(bought.has(7188), false);
+    await c.waitVariant("OnPlayPositioned", mark, v => v[1] === "audio/cash_register.wav");
+    const effect = await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 19 && p[7] === 5, "vending purchase item effect", mark);
+    assert.equal(effect.readInt32LE(48), 2); assert.equal(effect.readFloatLE(28), 80); assert.equal(effect.readFloatLE(32), 16);
+    assert.equal(extra().stock, 20); assert.equal(extra().worldLockCount, 2); assert.equal(freshStore().loadPlayerState().gems, 765);
+    mark = c.received.length; confirm(); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await stopServer(); c = await connect(); await c.waitInventory(0); await move(); assert.equal(extra().stock, 20); assert.equal(extra().worldLockCount, 2);
+    await open(); await select(20); mark = c.received.length; confirm(); assert.equal(inventoryEntries(await c.waitInventory(mark)).get(2), 40);
+    assert.deepEqual(extra(), { itemID: 0, price: 0, stock: 0, worldLockCount: 4 }); assert.match(await open("vending_view"), /out of order/);
+    await stopServer(); const owned = freshStore().loadWorld("HEADLESS"); owned.tileAt(30, 0).extra.ownerUserID = 1; freshStore().saveWorld(owned);
+    c = await connect(); await c.waitInventory(0); await move(); await open("vending_edit"); mark = c.received.length; send("vending_edit", "buttonClicked|withdraw");
+    const paid = inventoryEntries(await c.waitInventory(mark)); assert.equal((paid.get(242) ?? 0) + 100 * (paid.get(1796) ?? 0) + 10000 * (paid.get(7188) ?? 0), 10000);
+    assert.equal(paid.get(2), 40); assert.equal(extra().worldLockCount, 0); assert.equal(freshStore().loadPlayerState().gems, 765);
+    await stopServer();
+    const blocked = freshStore().loadWorld("HEADLESS"); blocked.tileAt(30, 0).extra.ownerUserID = 2;
+    Object.assign(blocked.tileAt(2, 0).extra, { itemID: 2, stock: 20, price: 20000, worldLockCount: 990000 }); freshStore().saveWorld(blocked);
+    c = await connect(); await c.waitInventory(0); await move(); await open(); mark = c.received.length; send("vending_buy", "buttonClicked|Buy\nbuycount|1");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("cannot hold the World Locks")); assert.equal(extra().worldLockCount, 990000); await stopServer();
+  }
+  checks.push("Vending/DigiVend enforce real warm-up, zero-default quantities, complete-bundle confirmation, cancellation and forged/distant/replayed reply rejection; BGL payment and exact change, recovery effects/cash-register sound packets, sold-out reset, earnings limits and owner collection conserve stock/currency across restart without changing gems");
+}
+
 async function main() {
+  if (process.argv.includes("--vending-purchases-only")) {
+    await runVendingPurchaseChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--vending-only")) {
     await runVendingOwnerChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3573,6 +3632,7 @@ async function main() {
   await runDoorAccessChecks();
   await runPasswordDoorChecks();
   await runVendingOwnerChecks();
+  await runVendingPurchaseChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

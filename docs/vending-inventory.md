@@ -1,4 +1,4 @@
-# Vending inventory and owner controls
+# Vending inventory, purchases and owner controls
 
 Vending Machine (2978) and DigiVend Machine (9268) now store owned inventory.
 Their old raw-number editor could create arbitrary stock and earnings; ordinary
@@ -50,13 +50,49 @@ World/player after-images use the existing durable transaction journal. Tests
 interrupt journal, world and player writes and verify recovery without losing
 or duplicating stock or currency. Gems remain unchanged.
 
+## Purchases
+
+Visitors now receive a buyer dialog with quantity defaulting to zero. Choosing
+Buy computes a quote without mutating inventory or the world. Confirmation
+shows the actual item quantity and WL cost. For items-per-WL prices, the quoted
+quantity rounds down to complete bundles; less than one bundle is rejected.
+This follows GTPS3. GTOSLatest rounds differently, so official rounding remains
+a fidelity question rather than a conclusion from passing local tests.
+
+The server keeps the quote in the active dialog context. OK must match the
+bound item, quantity and price; world, coordinates, machine type and offer
+identity are rechecked. Changed stock/earnings can still admit a purchase if
+the original offer remains valid and enough stock/capacity remains. A changed
+item, price or restock deadline invalidates the offer. Cancel, stale replies,
+replays, distant submissions and forged confirmation fields do not transact.
+
+Both quote and confirmation check the saved warm-up deadline, stock, price,
+item eligibility, current lock rules, earnings ceiling and backpack capacity.
+World-Locked worlds admit buyers without build access. A public area lock
+blocks purchases; making the world lock public alone does not. Successful sales
+may bring earnings to exactly 1,000,000 WL but never above it. Selling the last
+stock clears the displayed item, price and deadline and leaves earnings intact.
+
+Payment accepts WL, DL and BGL at their existing 100:1 conversion ratios. It
+pays the price's denominations, combining lower locks only when needed and
+splitting higher locks for change. Untouched denominations stay as they were;
+this extends the pinned WL/DL algorithm to BGL. Exact official BGL denomination
+selection has not been independently observed. Both the change and purchased
+items must fit before stock, earnings and inventory are saved together. A
+currency stack consumed by payment can free a slot for the purchased item.
+
+Success emits `audio/cash_register.wav`, a mode-5 item recovery effect, inventory
+and tile updates. Native tests verify those packets and a full purchase/owner
+collection cycle across restart; they do not establish actual playback or GUI
+rendering. Deterministic randomized payment checks also verify value conservation
+and valid stack sizes over 3,000 mixed WL/DL/BGL wallets.
+
 ## Remaining
 
-Purchases are still unavailable and visitor dialogs say so. Next work is buyer
-quantity entry and confirmation, payment/change across WL/DL/BGL, enforcing
-warm-up during purchase, earnings limits and purchase permissions. DigiVend
-upgrades, Vending Hub aggregation, global price estimates and exact GUI/audio
-presentation remain incomplete. Original game stock/earnings left by the old
+DigiVend upgrades, Vending Hub aggregation, global price estimates and exact
+GUI/audio presentation remain incomplete. Modern BGL earnings payout, official
+bundle rounding and edge-case ownership/area permissions still need direct
+comparison with the original game. Stock/earnings left by the old
 editor are preserved; their historical provenance cannot be reconstructed.
 
 ## Evidence and validation
@@ -74,5 +110,9 @@ editor are preserved; their historical provenance cannot be reconstructed.
   [DigiVend Machine](https://growtopiawiki.com/w/DigiVend_Machine), read
   2026-09-14, corroborate owned stack vending, World-Locked worlds, price modes,
   warm-up, machine recovery and the remaining upgrade/hub features.
-- `test/vending-extra.test.mjs`, `test/vending-inventory.test.mjs` and
-  `npm run test:integration -- --vending-only` cover both machine families.
+- Pinned [GTOSLatest Main.cpp](https://github.com/zKaan/GTOSLatest/blob/d2108f6e6c60f69f6e02cf1ae4cff98b375352bf/Main.cpp#L10007)
+  provides a second WL/DL purchase implementation and cash-register feedback;
+  its bundle rounding differs from GTPS3 and it does not establish BGL handling.
+- `test/vending-extra.test.mjs`, `test/vending-inventory.test.mjs`,
+  `test/vending-purchases.test.mjs`, `npm run test:integration -- --vending-only`
+  and `npm run test:integration -- --vending-purchases-only` cover both families.

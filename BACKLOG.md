@@ -40,8 +40,10 @@ verification/checkpoint, then work from this order:
    controls now transfer owned stock, retrieve partial stacks, collect WL/DL
    earnings and save signed prices atomically. Raw stock/earnings edits are
    removed, filled machines are protected, and replies are context-bound.
-   Next: buyer quantity/confirmation, currency payment/change and warm-up
-   enforcement, then DigiVend upgrades and hubs. See
+   Buyer quantity/confirmation now checks live offers, warm-up, stock, capacity
+   and earnings limits; WL/DL/BGL payment and change conserve value atomically.
+   Next: DigiVend upgrades and hubs, plus original-client comparison of buyer
+   presentation, bundle rounding and BGL denomination choices. See
    [vending inventory coverage](docs/vending-inventory.md).
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Owned planting/splicing now checks

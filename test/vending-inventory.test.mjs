@@ -61,7 +61,7 @@ test("vending requires a world lock and its governing owner even for listed/publ
   for (const fields of [{ buttonClicked: "addstocks" }, { buttonClicked: "pullstocks" }, { buttonClicked: "withdraw" }, price(9)]) assert.equal(plan(world, fields, inventory).reason, "vending-owner-required");
   assert.equal(smash(world).reason, "vending-owner-required");
   const dialog = buildVendingDialog(world.tileAt(2, 0), 2, 0, "Vending Machine", "Dirt", { world, inventory });
-  assert.match(dialog, /vending_view/); assert.doesNotMatch(dialog, /add_item_picker|add_text_input|add_button\|withdraw/);
+  assert.match(dialog, /vending_buy/); assert.doesNotMatch(dialog, /add_item_picker|setprice|add_button\|withdraw/);
   applyBasicTileAction(world.tileAt(10, 0), itemLookup.byID.get(202), { world }); world.tileAt(2, 0).parent = 10;
   assert.equal(plan(world, { buttonClicked: "addstocks" }, inventory).accepted, true);
   world.tileAt(10, 0).extra.ownerUserID = 2; lock.extra.ownerUserID = 1;
