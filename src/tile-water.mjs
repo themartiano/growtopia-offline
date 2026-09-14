@@ -15,8 +15,8 @@ export function isWaterBucketItem(item) {
 
 // Water is a tile property even when both block layers are empty. Bucket
 // toggling and extinguishing follow the catalogue plus Gurotopia's pinned
-// 74603b427823dea5ebe0bc35aa1efdd0311ae80e tile_change handler. Creative
-// supplies are retained; this does not invent a survival scoop-yield rate.
+// 74603b427823dea5ebe0bc35aa1efdd0311ae80e tile_change handler. Inventory
+// consumption, scoop recovery and restrictions live in owned-water-bucket.
 export function applyWaterBucket(tile, item) {
   if (!isWaterBucketItem(item)) return { handled: false, changed: false, reason: "not-water-bucket" };
   if (!tile || [tile.fg, tile.bg, tile.flags].some((value) => !Number.isInteger(value) || value < 0 || value > 0xffff)) {

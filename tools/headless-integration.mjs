@@ -359,7 +359,69 @@ async function runDoorMoverChecks() {
   await stopServer();
 }
 
+async function runWaterBucketChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  Object.assign(world.tileAt(4,0),{fg:2,bg:14,flags:0x1000});
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0});
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[822,1]]),firesExtinguished:99,gems:123,
+    clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  let c=await connect();await c.waitInventory(0);
+  const entry=findDoorArrival(world);
+  for(const y of [entry.y,entry.y+1]) {
+    const mark=c.received.length;c.tile(822,entry.x,y);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Water cannot be changed"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(822),1);
+  }
+  let mark=c.received.length;c.tile(822,3,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(822),false);
+  assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0x400);
+  mark=c.received.length;c.tile(822,3,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Water Bucket in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3,0).flags,0x400);
+  mark=c.received.length;c.tile(822,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Water Bucket in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).flags,0x1000);
+  assert.equal(freshStore().loadPlayerState().firesExtinguished,99);
+  mark=c.received.length;c.chat("/item 822 200");await c.waitInventory(mark);
+  mark=c.received.length;c.tile(822,3,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(822),200);
+  assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0);
+  mark=c.received.length;c.tile(822,3,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(822),199);await c.waitTile(mark,3,0);
+  mark=c.received.length;c.tile(822,3,0);
+  const scooped=inventoryEntries(await c.waitInventory(mark)).get(822);
+  assert.ok(scooped===199||scooped===200);
+  assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0);
+  assert.equal(freshStore().loadPlayerState().inventory.get(822),scooped);
+  mark=c.received.length;c.chat("/item 822 1");await c.waitInventory(mark);
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  for(const x of [3,4]) {
+    mark=c.received.length;c.tile(822,x,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(822),1);
+  }
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(822,4,0);
+  const extinguished=inventoryEntries(await c.waitInventory(mark));
+  assert.equal(extinguished.has(822),false);assert.equal(extinguished.get(3090),1);
+  assert.equal((await c.waitTile(mark,4,0)).readUInt16LE(66),0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("You rescued a Highly Combustible Box"));
+  assert.equal(freshStore().loadPlayerState().firesExtinguished,100);
+  mark=c.received.length;c.tile(822,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Water Bucket in your backpack"));
+  assert.equal(freshStore().loadPlayerState().firesExtinguished,100);
+  const savedWorld=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("Water Bucket consumes on fill and fire, rejects missing supply and protected door/bedrock, scoops without consuming held bucket or overflowing 200, obeys Guardian, awards the 100-fire reward with last-bucket debit and preserves all state across restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--water-only")) {
+    await runWaterBucketChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--door-mover-only")) {
     await runDoorMoverChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -975,15 +1037,20 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
   checks.push("Block Glue toggling, all seven paint colors, varnish, Paintbrush requirement and exact tile flags");
   let waterMark = c.received.length;
-  c.chat("/item 822 1");
+  c.chat("/item 822 10");
   await c.waitInventory(waterMark);
+  let waterInventoryCount = 10;
   for (const flags of [0x400, 0, 0x400]) {
     waterMark = c.received.length;
     c.tile(822, 8, 2);
     const waterTile = await c.waitTile(waterMark, 8, 2);
     assert.equal(waterTile.readUInt16LE(60), 0);
     assert.equal(waterTile.readUInt16LE(66), flags);
-    await c.waitVariant("OnConsoleMessage", waterMark, (values) => values[1].includes("Water Bucket retained"));
+    await c.waitVariant("OnConsoleMessage", waterMark, (values) => values[1].includes(flags ? "Water added" : "Water removed"));
+    const count = inventoryEntries(await c.waitInventory(waterMark)).get(822);
+    if (flags) assert.equal(count, waterInventoryCount - 1);
+    else assert.ok(count === waterInventoryCount || count === waterInventoryCount + 1);
+    waterInventoryCount = count;
   }
   waterMark = c.received.length;
   c.tile(2, 8, 2);
@@ -993,7 +1060,7 @@ async function main() {
   const clearedWater = await c.waitTile(waterMark, 8, 2);
   assert.equal(clearedWater.readUInt16LE(60), 0);
   assert.equal(clearedWater.readUInt16LE(66), 0x400);
-  assert.equal(freshStore().loadPlayerState().inventory.get(822), 1);
+  assert.equal(freshStore().loadPlayerState().inventory.get(822), waterInventoryCount);
   waterMark = c.received.length;
   c.tile(822, 10, 10);
   assert.equal((await c.waitTile(waterMark, 10, 10)).readUInt16LE(66), 0x400);
@@ -2756,6 +2823,7 @@ async function main() {
   await runGrowSprayChecks();
   await runTileFinishChecks();
   await runDoorMoverChecks();
+  await runWaterBucketChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

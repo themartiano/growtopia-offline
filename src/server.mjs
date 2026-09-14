@@ -1,3 +1,4 @@
+import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
 import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_DIALOG } from "./grow-sprays.mjs";
@@ -45,7 +46,7 @@ import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-c
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
 import { isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageOwnedDoorMove } from "./door-mover.mjs";
-import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
+import { isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
@@ -2197,11 +2198,17 @@ function activateLocalCheckpoint(session, x, y) {
   return true;
 }
 
-function extinguishFireForSession(session, x, y) {
-  const result = stageFireExtinguish(session.world, session.inventory, sandboxStore.loadPlayerState().firesExtinguished, x, y, { itemLookup, positionSamples: [Math.random(), Math.random()] });
+function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
+  const firesExtinguished = sandboxStore.loadPlayerState().firesExtinguished;
+  const options = { itemLookup, firesExtinguished, positionSamples: [Math.random(), Math.random()] };
+  const result = waterBucket
+    ? stageOwnedWaterBucket(session.world, session.inventory, itemLookup.byID.get(822), x, y, options)
+    : stageFireExtinguish(session.world, session.inventory, firesExtinguished, x, y, options);
   if (!result.accepted) {
     sendTileUpdate(session, x, y);
-    sendConsole(session, "This fire could not be extinguished safely.");
+    sendConsole(session, result.reason === "item-not-owned"
+      ? "You need a Water Bucket in your backpack."
+      : "This fire could not be extinguished safely.");
     return;
   }
   const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
@@ -2214,7 +2221,7 @@ function extinguishFireForSession(session, x, y) {
   });
   session.world = committed.world;
   session.inventory = result.inventory;
-  if (result.reward?.accepted) sendInventory(session.peer, session);
+  if (waterBucket || result.reward?.accepted) sendInventory(session.peer, session);
   if (result.rewardDrop) sendPacketToWorld(session.world.name, buildDroppedObjectSpawnPacket(result.rewardDrop));
   sendTileUpdate(session, x, y);
   sendPacketToWorld(session.world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
@@ -2468,22 +2475,29 @@ function handleTileChange(session, tank) {
   }
 
   if (isWaterBucketItem(item)) {
-    if (!(session.inventory.get(item.id) > 0)) return;
     if (tile.flags & TILE_FLAG_ON_FIRE) {
-      extinguishFireForSession(session, x, y);
+      extinguishFireForSession(session, x, y, { waterBucket: true });
       return;
     }
-    const afterWorld = cloneWorldAfterImage(world);
-    const result = applyWaterBucket(afterWorld.tileAt(x, y), item);
-    if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
+    const result = stageOwnedWaterBucket(world, session.inventory, item, x, y, { itemLookup });
+    if (result.accepted) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+    }
     sendTileUpdate(session, x, y);
-    // The exact client owns bucket-use and water-transition splash effects.
-    // Leave those effects to the client instead of adding another splash.
+    // Existing private-client checks cover bucket/transition splash routing.
     sendConsole(session, result.reason === "water-added"
-      ? "Water added; creative Water Bucket retained."
-      : result.reason === "water-removed" ? "Water removed; creative Water Bucket retained."
-        : result.reason === "fire-extinguished" ? "Fire extinguished."
-          : "This tile could not be changed.");
+      ? "Water added. One Water Bucket was used."
+      : result.reason === "water-removed"
+        ? result.recoveredAmount ? "Water removed. One Water Bucket was recovered." : "Water removed. No Water Bucket was recovered."
+        : result.reason === "item-not-owned" ? "You need a Water Bucket in your backpack."
+          : result.reason === "water-access-required" ? "You do not have access to change water here."
+            : "Water cannot be changed on that tile.");
     return;
   }
 

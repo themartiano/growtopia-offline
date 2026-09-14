@@ -19,8 +19,9 @@ verification/checkpoint, then work from this order:
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
-   Remove remaining free-use behavior from normal
-   water and other special handlers. Door Mover now consumes one device with
+   Continue auditing special item-use handlers. Water now consumes on filling
+   and extinguishing, with reference-based scoop recovery and atomic saves.
+   Door Mover now consumes one device with
    its relocation transaction. Paint/varnish and glue now
    save successful application debits with the tile; glue removal retains the
    required owned bottle. Owned growth sprays
@@ -287,8 +288,13 @@ possible, and track visual/audio gaps explicitly.
    water beneath blocks persist through block placement/removal, tree
    planting/splicing/harvesting, Door Mover, and restart. Native network tile
    records and water-speed state are tested, with private-binary checks for
-   the wet branch and client-owned bucket/transition splash effects. Survival
-   scoop-yield probability and swimming controls/rendering/playback remain open.
+   the wet branch and client-owned bucket/transition splash effects. Filling
+   and fire extinguishing now consume one bucket; scooping retains the held
+   bucket and can recover another without overflowing 200. The recovery roll
+   follows pinned GTopia (inclusive 0–100, return below 75), not a verified
+   current-online probability. See [water bucket coverage](docs/water-bucket.md).
+   Access lists/public permissions and swimming controls/rendering/playback
+   remain open.
    Pocket Lighter now atomically consumes one item and ignites occupied dry
    tiles, rejects repeat/empty/wet targets and the documented 150-fire limit,
    and converts empty Highly Combustible Boxes to Combusted Boxes. Fire stays

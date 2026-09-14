@@ -314,9 +314,11 @@ Interactive local items currently include:
   Paint and glue coexist with water. The private client owns bucket-use and
   water-transition splash effects; their code paths and `audio/splash.wav`
   reference are pinned without launching the client. The server sends the
-  existing native swimming-speed field. Creative buckets are retained;
-  survival scoop-yield probability and swimming visuals/controls/playback
-  remain unverified or unimplemented.
+  existing native swimming-speed field. Filling or extinguishing fire consumes
+  one bucket. Scooping keeps the held bucket and can recover one more, capped
+  at 200; its roll follows the pinned reference server. Water/inventory and
+  firefighting rewards save together. See [water bucket coverage](docs/water-bucket.md)
+  for current-online probability, permissions and visual/audio gaps.
 - Pocket Lighter ignites occupied foreground or background tiles, consumes
   one lighter atomically with the saved fire, and rejects empty, wet, already
   burning tiles and worlds at the documented 150-fire limit. Empty Highly
