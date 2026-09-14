@@ -87,9 +87,41 @@ collection cycle across restart; they do not establish actual playback or GUI
 rendering. Deterministic randomized payment checks also verify value conservation
 and valid stack sizes over 3,000 mixed WL/DL/BGL wallets.
 
+## DigiVend upgrade
+
+An ordinary Vending Machine's owner dialog offers a DigiVend upgrade. The
+server checks lock ownership, proximity and a valid balance of at least 4,000
+gems before displaying a separate confirmation. Confirmation repeats those
+checks and binds the original world, tile type and complete vending contents.
+Client-supplied cost or gem fields cannot change the fixed charge.
+
+Successful confirmation changes only the foreground from 2978 to 9268 and
+subtracts 4,000 gems. Stock, price, earned locks, warm-up deadline, tile finishes,
+inventory and clothing are preserved. Tile and gem after-images are committed
+through the existing transaction journal before publication. Cancel/Close,
+insufficient gems, a changed machine, moving away, nonownership and replayed
+replies make no transaction. Existing DigiVends do not expose another upgrade.
+
+Feedback uses the gem-balance and tile updates plus particle effect 44 from the
+pinned reference. A gem-only upgrade does not resend unchanged inventory. No
+additional sound is invented. The tests also cover exact-cost-to-zero and
+recovery after journal/world/player write failures.
+
+## Original-client GUI check
+
+A temporary-state launch was attempted on 2026-09-14/15. The original client
+passed its pinned binary/bootstrap checks and the temporary server accepted its
+launch capability. UI inspection was blocked: the computer-use tool reported a
+locked Mac with automatic unlock paused after physical input. The exact test
+client and server were stopped, and the original executable still matched its
+pinned SHA-256 afterward. No rendered dialog, animation or audible
+playback was verified. The launcher now accepts `--state-dir` to pair with the
+server's existing isolated-state option without replacing normal server saves
+or its launch ticket; client preferences are still shared with ordinary runs.
+
 ## Remaining
 
-DigiVend upgrades, Vending Hub aggregation, global price estimates and exact
+Vending Hub aggregation, global price estimates and exact
 GUI/audio presentation remain incomplete. Modern BGL earnings payout, official
 bundle rounding and edge-case ownership/area permissions still need direct
 comparison with the original game. Stock/earnings left by the old
@@ -116,3 +148,8 @@ editor are preserved; their historical provenance cannot be reconstructed.
 - `test/vending-extra.test.mjs`, `test/vending-inventory.test.mjs`,
   `test/vending-purchases.test.mjs`, `npm run test:integration -- --vending-only`
   and `npm run test:integration -- --vending-purchases-only` cover both families.
+- `test/vending-upgrade.test.mjs` and
+  `npm run test:integration -- --vending-upgrade-only` cover confirmed gem
+  upgrades. The Wiki documents the 4,000-gem cost and the confirmation added in
+  Player Appreciation Week 2020; the pinned GTPS3 upgrade branch supplies the
+  foreground change and particle effect but does not implement that confirmation.

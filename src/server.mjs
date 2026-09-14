@@ -1,3 +1,4 @@
+import { requestVendingUpgrade, vendingUpgradeMessage } from "./vending-upgrade.mjs";
 import { quoteVendingPurchase, vendingOfferSnapshot, vendingPurchaseMessage } from "./vending-purchases.mjs";
 import { vendingMessage, vendingSnapshot, vendingStanding } from "./vending-inventory.mjs";
 import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorReply } from "./password-doors.mjs";
@@ -382,6 +383,7 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   "vending_edit",
   "vending_buy",
   "vending_purchase",
+  "vending_upgrade",
   "display_shelf_edit",
   "storage_edit",
   "storage_quantity",
@@ -625,7 +627,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     x,
     y,
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
-    ...(match[1] === "vending_edit" ? { vendingSnapshot: vendingSnapshot(session.world?.tileAt(x, y)) } : {}),
+    ...(["vending_edit", "vending_upgrade"].includes(match[1]) ? { vendingSnapshot: vendingSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
       textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
@@ -3672,6 +3674,13 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "vending_edit" && cleanDialogButton(fields.buttonClicked) === "upgradedigital") {
+    const upgrade = requestVendingUpgrade(session.world, fields, context, { playerGems: session.gems, playerX: session.x, playerY: session.y });
+    if (!upgrade.accepted) { sendConsole(session, vendingUpgradeMessage(upgrade.reason) ?? vendingMessage(upgrade.reason)); return; }
+    sendLocalInteractiveDialog(session, upgrade.dialog, context.x, context.y);
+    return;
+  }
+  if (fields.dialog_name === "vending_upgrade" && ["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
   if (fields.dialog_name === "vending_buy") {
     const quoted = quoteVendingPurchase(session.world, fields, context, {
       inventory: session.inventory, itemLookup, maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
@@ -3767,9 +3776,15 @@ function handleInteractiveDialog(session, fields) {
     playerY: session.y,
     requireStanding: ["phone_booth_swap", "vending_edit"].includes(fields.dialog_name),
     vendingQuote: context.vendingQuote,
+    vendingUpgradeContext: context,
+    playerGems: session.gems,
     protectedItemIDs: new Set([18, 32]),
   });
   if (!result.accepted) {
+    if (fields.dialog_name === "vending_upgrade") {
+      sendConsole(session, vendingUpgradeMessage(result.reason) ?? vendingMessage(result.reason));
+      return;
+    }
     if (fields.dialog_name === "vending_purchase") {
       sendConsole(session, vendingPurchaseMessage(result.reason));
       return;
@@ -3801,7 +3816,9 @@ function handleInteractiveDialog(session, fields) {
     );
     return;
   }
-  const playerChanged = result.inventoryChanged || result.clothingChanged;
+  const inventoryOrClothingChanged = result.inventoryChanged || result.clothingChanged;
+  const playerChanged = inventoryOrClothingChanged || result.gemsChanged;
+  const gems = result.gemsChanged ? result.gems : session.gems;
   if (result.changed && playerChanged) {
     const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
       inventory: result.inventory,
@@ -3809,20 +3826,25 @@ function handleInteractiveDialog(session, fields) {
       controls: session.controls,
       respawn: session.respawn,
       profile: session.profile,
+      gems,
     });
     session.world = committed.world;
   } else {
     if (result.changed) session.world = sandboxStore.saveWorld(result.world);
     if (playerChanged) sandboxStore.savePlayerState(
-      result.inventory, result.playerClothing, session.controls, session.respawn, session.profile,
+      result.inventory, result.playerClothing, session.controls, session.respawn, session.profile, gems,
     );
   }
-  if (playerChanged) {
+  if (inventoryOrClothingChanged) {
     session.inventory = result.inventory;
     session.clothing = result.playerClothing;
   }
-  if (playerChanged) {
+  if (inventoryOrClothingChanged) {
     sendInventory(session.peer, session);
+  }
+  if (result.gemsChanged) {
+    session.gems = gems;
+    session.peer.send(gemBalancePacket(gems));
   }
   sendTileUpdate(session, result.x, result.y);
   sendTileUpdates(session, result.affectedTileIndices);
@@ -3860,6 +3882,10 @@ function handleInteractiveDialog(session, fields) {
         itemLookup.byID.get(tile.fg)?.name, itemLookup.byID.get(tile.extra.itemID)?.name,
         { world: session.world, inventory: session.inventory }), result.x, result.y);
     }
+  }
+  if (fields.dialog_name === "vending_upgrade" && result.changed) {
+    sendConsole(session, vendingUpgradeMessage(result.reason));
+    sendPacketToWorld(session.worldName, encodeParticleEffectPacket(44, result.x * 32 + 16, result.y * 32 + 16));
   }
   if (fields.dialog_name === "vending_purchase" && result.changed) {
     sendConsole(session, `Bought ${result.quantity} ${safeVariantText(itemLookup.byID.get(result.itemID)?.name ?? "items", 96)} for ${result.cost} World Locks.`);

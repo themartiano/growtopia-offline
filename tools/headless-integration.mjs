@@ -1146,7 +1146,50 @@ async function runVendingPurchaseChecks() {
   checks.push("Vending/DigiVend enforce real warm-up, zero-default quantities, complete-bundle confirmation, cancellation and forged/distant/replayed reply rejection; BGL payment and exact change, recovery effects/cash-register sound packets, sold-out reset, earnings limits and owner collection conserve stock/currency across restart without changing gems");
 }
 
+async function runVendingUpgradeChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup }), store = freshStore();
+  for (const [x, itemID] of [[2, 2978], [30, 242]]) applyBasicTileAction(world.tileAt(x, 0), itemLookup.byID.get(itemID), { world });
+  Object.assign(world.tileAt(2, 0).extra, { itemID: 2, stock: 5199, price: -100, worldLockCount: 20050, readyAt: Date.now() + 60000 });
+  const originalExtra = structuredClone(world.tileAt(2, 0).extra), initial = store.loadPlayerState();
+  store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [242, 10], [2, 5]]), gems: 3999,
+    controls: initial.controls, clothing: Object.fromEntries(Object.keys(initial.clothing).map(slot => [slot, 0])) });
+  let c = await connect(); await c.waitInventory(0);
+  const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
+  const move = async (x = 2) => { c.send(TankPacket.from({ type: 0, state: 0, xPos: x * 32, yPos: 0 })); await sync(); };
+  const open = async () => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("vending_edit")))[1]; };
+  const send = (name, button, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${name}\ntilex|${x}\ntiley|0\nbuttonClicked|${button}\ngems|999999\ncost|1`));
+  const request = async () => { await open(); const m = c.received.length; send("vending_edit", "upgradedigital"); const dialog = variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("vending_upgrade")))[1]; assert.match(dialog, /4000 gems/); };
+  await move(); assert.match(await open(), /upgradedigital/); let mark = c.received.length; send("vending_edit", "upgradedigital");
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("need 4000 gems")); assert.equal(freshStore().loadPlayerState().gems, 3999);
+  await stopServer(); const funded = freshStore().loadPlayerState(); freshStore().saveWorldAndPlayerState(freshStore().loadWorld("HEADLESS"), { ...funded, gems: 4000 });
+  c = await connect(); await c.waitInventory(0); await move(); const before = freshStore().loadPlayerState();
+  await request(); assert.equal(freshStore().loadPlayerState().gems, 4000); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 0).fg, 2978);
+  send("vending_upgrade", "Cancel|"); await sync(); assert.equal(freshStore().loadPlayerState().gems, 4000);
+  mark = c.received.length; send("vending_upgrade", "Upgrade"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+  await request(); mark = c.received.length; send("vending_upgrade", "Upgrade", 3); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+  await request(); await move(4); mark = c.received.length; send("vending_upgrade", "Upgrade"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Get closer"));
+  await move(); await request(); mark = c.received.length; send("vending_upgrade", "Upgrade");
+  assert.equal(variantValues(await c.waitVariant("OnSetBux", mark))[1], 0);
+  const update = await c.waitTile(mark, 2, 0); assert.equal(update.readUInt16LE(60), 9268);
+  await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 17 && p.readFloatLE(40) === 44, "DigiVend upgrade particles", mark);
+  assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false, "a gem-only upgrade does not resend inventory");
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra, originalExtra);
+  assert.deepEqual(freshStore().loadPlayerState(), { ...before, gems: 0 });
+  mark = c.received.length; send("vending_upgrade", "Upgrade"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+  assert.doesNotMatch(await open(), /upgradedigital/);
+  await stopServer(); c = await connect(); await c.waitInventory(0); await move(); assert.doesNotMatch(await open(), /upgradedigital/);
+  assert.deepEqual(freshStore().loadPlayerState(), { ...before, gems: 0 }); assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra, originalExtra);
+  await stopServer();
+  checks.push("DigiVend upgrades require 4000 owned gems and a separate owner confirmation, reject insufficient gems/cancelled/forged/distant/replayed replies, charge once, preserve stock/price/earnings/deadline/inventory, emit gem/tile/particle updates and survive restart");
+}
+
 async function main() {
+  if (process.argv.includes("--vending-upgrade-only")) {
+    await runVendingUpgradeChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--vending-purchases-only")) {
     await runVendingPurchaseChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3633,6 +3676,7 @@ async function main() {
   await runPasswordDoorChecks();
   await runVendingOwnerChecks();
   await runVendingPurchaseChecks();
+  await runVendingUpgradeChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

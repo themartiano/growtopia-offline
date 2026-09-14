@@ -37,6 +37,12 @@ npm start
 ./tools/launch-original-client.sh
 ```
 
+For GUI tests with separate server saves and a separate launch ticket, start
+`node src/server.mjs --state-dir /tmp/growtopia-gui-test` and then
+`./tools/launch-original-client.sh --state-dir /tmp/growtopia-gui-test`.
+Both processes still use the normal loopback ports. This isolates server data;
+the original client's own preferences remain in its normal location.
+
 Use either the one-command runner or the two-terminal flow, not both at once;
 both bind the same loopback ports (`16999` and `17000`). An `Address already in
 use` error means an earlier local-server process still owns one of those ports.
@@ -741,7 +747,8 @@ Interactive local items currently include:
   select quantities, confirm complete-bundle quotes and pay with WL/DL/BGL,
   receiving exact-value change. Sales enforce warm-up, stock, backpack and
   earnings limits, with cash-register and item-recovery feedback packets.
-  DigiVend upgrades, hubs and original-client GUI/audio comparison remain; see
+  Owners can confirm a 4,000-gem DigiVend upgrade while keeping all contents.
+  Hubs and original-client GUI/audio comparison remain; see
   [vending inventory coverage](docs/vending-inventory.md).
 - Display Shelf and its three audited variants use their exact four-item v27
   record. Wrench one to configure the four displayed item IDs locally.

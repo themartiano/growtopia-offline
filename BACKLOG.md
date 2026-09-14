@@ -42,8 +42,10 @@ verification/checkpoint, then work from this order:
    removed, filled machines are protected, and replies are context-bound.
    Buyer quantity/confirmation now checks live offers, warm-up, stock, capacity
    and earnings limits; WL/DL/BGL payment and change conserve value atomically.
-   Next: DigiVend upgrades and hubs, plus original-client comparison of buyer
-   presentation, bundle rounding and BGL denomination choices. See
+   DigiVend upgrades now use a separate 4,000-gem owner confirmation and
+   preserve stock, price, earnings and warm-up with an atomic gem debit.
+   Next: hubs and original-client comparison of buyer presentation, bundle
+   rounding and BGL denomination choices. See
    [vending inventory coverage](docs/vending-inventory.md).
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Owned planting/splicing now checks

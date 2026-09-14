@@ -1,3 +1,4 @@
+import { applyVendingUpgrade } from "./vending-upgrade.mjs";
 import { buildVendingBuyerDialog, confirmVendingPurchase } from "./vending-purchases.mjs";
 import { planVendingOwnerAction, vendingOwnerPermission, vendingStanding, vendingStockLimit } from "./vending-inventory.mjs";
 import { governingLock, ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
@@ -446,6 +447,7 @@ export function buildVendingDialog(
   }
   lines.push(`add_textbox|Earned: ${vending.worldLockCount} World Locks.|left|`);
   if (vending.worldLockCount) lines.push("add_button|withdraw|Withdraw World Locks|noflags|0|0|");
+  if (tile.fg === 2978) lines.push("add_button|upgradedigital|Upgrade to DigiVend (4000 gems)|noflags|0|0|");
   return [...lines, `end_dialog|vending_edit|Close|${vending.itemID ? "Update" : ""}|`].join("\n");
 }
 
@@ -1424,6 +1426,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
   if (["mannequin_edit", "mannequin_put"].includes(fields?.dialog_name)) {
     return applyMannequinDialogReturn(world, fields, options);
   }
+  if (fields?.dialog_name === "vending_upgrade") return applyVendingUpgrade(world, fields, options.vendingUpgradeContext, options);
   if (fields?.dialog_name === "vending_purchase") {
     const result = confirmVendingPurchase(world, fields, options.vendingQuote, options);
     if (result.accepted && result.changed) {
