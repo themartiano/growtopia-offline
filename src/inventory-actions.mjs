@@ -1,0 +1,181 @@
+import { stageCreativeDroppedObject } from "./dropped-objects.mjs";
+
+function dialogText(value, maximum = 160) {
+  return String(value ?? "")
+    .replace(/[^\x20-\x7e]/g, "?")
+    .replace(/[|\r\n]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maximum);
+}
+
+function validItem(item) {
+  return Boolean(
+    item &&
+    Number.isInteger(item.id) &&
+    item.id >= 0 &&
+    item.id <= 0xffff &&
+    typeof item.name === "string",
+  );
+}
+
+function heldCount(value) {
+  return Number.isInteger(value) && value >= 1 && value <= 200 ? value : null;
+}
+
+export function parseInventoryActionItemID(value) {
+  if (typeof value !== "string") return null;
+  const match = /^(\d{1,5})\|*$/.exec(value);
+  if (!match) return null;
+  const itemID = Number.parseInt(match[1], 10);
+  return itemID >= 0 && itemID <= 0xffff ? itemID : null;
+}
+
+export function parseLocalInventoryAmount(value, maximum) {
+  if (!Number.isInteger(maximum) || maximum < 1 || maximum > 200) return null;
+  if (typeof value !== "string" || !/^\d{1,3}\|*$/.test(value)) return null;
+  const amount = Number.parseInt(value, 10);
+  return amount >= 1 && amount <= maximum ? amount : null;
+}
+
+export function stageLocalInventoryTrash(
+  inventory,
+  itemID,
+  amount,
+  { protectedItemIDs = new Set([18, 32]) } = {},
+) {
+  if (
+    !(inventory instanceof Map) ||
+    !Number.isInteger(itemID) ||
+    !Number.isInteger(amount) ||
+    amount < 1
+  ) {
+    return { accepted: false, changed: false, reason: "invalid-removal" };
+  }
+  const protectedIDs = protectedItemIDs instanceof Set
+    ? protectedItemIDs
+    : new Set(protectedItemIDs ?? []);
+  if (protectedIDs.has(itemID)) {
+    return { accepted: false, changed: false, reason: "protected-item" };
+  }
+  const current = inventory.get(itemID);
+  if (!Number.isInteger(current) || current < 1) {
+    return { accepted: false, changed: false, reason: "item-not-present" };
+  }
+  if (amount > current) {
+    return { accepted: false, changed: false, reason: "amount-exceeds-stack" };
+  }
+  const afterInventory = new Map(inventory);
+  const remaining = current - amount;
+  if (remaining === 0) afterInventory.delete(itemID);
+  else afterInventory.set(itemID, remaining);
+  return {
+    accepted: true,
+    changed: true,
+    reason: "item-amount-removed",
+    inventory: afterInventory,
+    removed: amount,
+    remaining,
+  };
+}
+
+/**
+ * Stage a native inventory-menu Drop as a conserved transfer from backpack to
+ * world. Neither authoritative input is mutated; the caller can durably commit
+ * both returned after-images before exposing either one to the client.
+ *
+ * `/drop` deliberately does not use this helper: that sandbox command creates
+ * a creative copy and leaves the backpack unchanged.
+ */
+export function stageLocalInventoryDrop(
+  world,
+  inventory,
+  item,
+  amount,
+  position,
+  { protectedItemIDs = new Set([18, 32]) } = {},
+) {
+  const removal = stageLocalInventoryTrash(inventory, item?.id, amount, {
+    protectedItemIDs,
+  });
+  if (!removal.accepted) return removal;
+
+  const objectStage = stageCreativeDroppedObject(
+    world,
+    item,
+    amount,
+    position ?? {},
+  );
+  if (!objectStage.accepted) {
+    return {
+      accepted: false,
+      changed: false,
+      reason: objectStage.reason,
+      maximum: objectStage.maximum,
+    };
+  }
+
+  return {
+    accepted: true,
+    changed: true,
+    reason: "inventory-drop-staged",
+    inventory: removal.inventory,
+    removed: removal.removed,
+    remaining: removal.remaining,
+    object: objectStage.object,
+    lastDroppedObjectUID: objectStage.lastDroppedObjectUID,
+    droppedObjects: objectStage.droppedObjects,
+  };
+}
+
+export function buildLocalItemInfoDialog(item, inventoryCount) {
+  const held = heldCount(inventoryCount);
+  if (!validItem(item) || held === null) return null;
+  const description = dialogText(item.description, 900) ||
+    "No description is present in the pinned local catalogue.";
+  const grow = Number.isInteger(item.growTime) && item.growTime > 0
+    ? ` - Grow time: ${item.growTime}s`
+    : "";
+  const rarity = Number.isInteger(item.rarity) && item.rarity > 0
+    ? item.rarity
+    : "none";
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(item.name, 96)}\`\`|left|${item.id}|`,
+    `add_textbox|${description}|left|`,
+    "add_spacer|small|",
+    `add_smalltext|Backpack: ${held} - Item ID: ${item.id}|left|`,
+    `add_smalltext|Type: ${Number.isInteger(item.type) ? item.type : 0} - Material: ${Number.isInteger(item.material) ? item.material : 0} - Rarity: ${rarity}${grow}|left|`,
+    "add_quick_exit|",
+    "end_dialog|local_inventory_info|Close||",
+  ].join("\n");
+}
+
+export function buildLocalInventoryDropDialog(item, inventoryCount) {
+  const held = heldCount(inventoryCount);
+  if (!validItem(item) || held === null) return null;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wDrop ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
+    "add_textbox|Move items from this backpack stack into a persistent local object beside your player. Walking over it picks up the complete stack.|left|",
+    "add_smalltext|Need a free creative copy instead? Use the /drop command.|left|",
+    `add_text_input|inventory_amount|Amount|1|${String(held).length}|`,
+    "add_button|inventory_drop_confirm|`wDrop local object``|noflags|0|0|",
+    "add_quick_exit|",
+    "end_dialog|local_inventory_drop|Cancel||",
+  ].join("\n");
+}
+
+export function buildLocalInventoryTrashDialog(item, inventoryCount) {
+  const held = heldCount(inventoryCount);
+  if (!validItem(item) || held === null) return null;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wRemove ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
+    `add_textbox|Remove some of this creative stack from the local backpack. You currently have ${held}.|left|`,
+    `add_text_input|inventory_amount|Amount|${held}|${String(held).length}|`,
+    "add_button|inventory_trash_confirm|`4Remove from backpack``|noflags|0|0|",
+    "add_quick_exit|",
+    "end_dialog|local_inventory_trash|Cancel||",
+  ].join("\n");
+}

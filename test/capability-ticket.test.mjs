@@ -1,0 +1,190 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  DEFAULT_PATCH_TICKET_TTL_MS,
+  STARTUP_TOKEN_BYTES,
+  createPatchedClientTicketGate,
+} from "../src/capability-ticket.mjs";
+
+function deterministicRandom(fill) {
+  return (size) => {
+    assert.equal(size, STARTUP_TOKEN_BYTES);
+    return Buffer.alloc(size, fill);
+  };
+}
+
+test("startup proof is a freshly generated 32-byte lowercase hex token", () => {
+  const first = createPatchedClientTicketGate({
+    randomBytes: deterministicRandom(0xab),
+  });
+  const second = createPatchedClientTicketGate({
+    randomBytes: deterministicRandom(0xcd),
+  });
+
+  assert.equal(first.startupToken, "ab".repeat(STARTUP_TOKEN_BYTES));
+  assert.match(first.startupToken, /^[0-9a-f]{64}$/);
+  assert.equal(second.startupToken, "cd".repeat(STARTUP_TOKEN_BYTES));
+  assert.notEqual(first.startupToken, second.startupToken);
+});
+
+test("wrong and malformed proofs fail closed without burning the valid proof", () => {
+  let nowMs = 1_000;
+  const gate = createPatchedClientTicketGate({
+    now: () => nowMs,
+    randomBytes: deterministicRandom(0x11),
+  });
+
+  for (const malformed of [
+    null,
+    undefined,
+    123,
+    "11".repeat(31),
+    "11".repeat(33),
+    `${"11".repeat(31)}zz`,
+  ]) {
+    assert.deepEqual(gate.issueTicket(malformed), {
+      accepted: false,
+      reason: "malformed-proof",
+    });
+  }
+  assert.deepEqual(gate.issueTicket("22".repeat(STARTUP_TOKEN_BYTES)), {
+    accepted: false,
+    reason: "invalid-proof",
+  });
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-missing",
+  });
+
+  const issued = gate.issueTicket(gate.startupToken.toUpperCase());
+  assert.deepEqual(issued, {
+    accepted: true,
+    reason: "ticket-issued",
+    issuedAt: nowMs,
+    expiresAt: nowMs + DEFAULT_PATCH_TICKET_TTL_MS,
+  });
+});
+
+test("a valid proof issues one short-lived ticket consumed by one ENet connection", () => {
+  let nowMs = 50_000;
+  const gate = createPatchedClientTicketGate({
+    now: () => nowMs,
+    randomBytes: deterministicRandom(0x42),
+    ticketTtlMs: 250,
+  });
+
+  assert.deepEqual(gate.issueTicket(gate.startupToken), {
+    accepted: true,
+    reason: "ticket-issued",
+    issuedAt: 50_000,
+    expiresAt: 50_250,
+  });
+  assert.deepEqual(gate.issueTicket(gate.startupToken), {
+    accepted: false,
+    reason: "proof-replayed",
+  });
+
+  nowMs = 50_249;
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: true,
+    patchedClient: true,
+    probeBypass: false,
+    reason: "ticket-consumed",
+  });
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-replayed",
+  });
+});
+
+test("tickets expire at the exact deadline and cannot be revived", () => {
+  let nowMs = 7_000;
+  const gate = createPatchedClientTicketGate({
+    now: () => nowMs,
+    randomBytes: deterministicRandom(0x73),
+    ticketTtlMs: 25,
+  });
+
+  assert.equal(gate.issueTicket(gate.startupToken).accepted, true);
+  nowMs = 7_025;
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-expired",
+  });
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-expired",
+  });
+  assert.deepEqual(gate.issueTicket(gate.startupToken), {
+    accepted: false,
+    reason: "proof-replayed",
+  });
+});
+
+test("a new gate has no ticket or proof state from an earlier server run", () => {
+  const previousRun = createPatchedClientTicketGate({
+    now: () => 100,
+    randomBytes: deterministicRandom(0x81),
+  });
+  assert.equal(previousRun.issueTicket(previousRun.startupToken).accepted, true);
+
+  const restarted = createPatchedClientTicketGate({
+    now: () => 100,
+    randomBytes: deterministicRandom(0x82),
+  });
+  assert.deepEqual(restarted.issueTicket(previousRun.startupToken), {
+    accepted: false,
+    reason: "invalid-proof",
+  });
+  assert.deepEqual(restarted.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-missing",
+  });
+});
+
+test("probe mode explicitly bypasses ticket admission without accepting bad proof", () => {
+  const gate = createPatchedClientTicketGate({
+    probeMode: true,
+    randomBytes: deterministicRandom(0x91),
+  });
+
+  assert.deepEqual(gate.issueTicket("not a token"), {
+    accepted: false,
+    reason: "malformed-proof",
+  });
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    assert.deepEqual(gate.consumeNextEnetConnection(), {
+      accepted: true,
+      patchedClient: false,
+      probeBypass: true,
+      reason: "probe-mode-bypass",
+    });
+  }
+});
+
+test("invalid entropy, TTL, and clock dependencies fail closed", () => {
+  assert.throws(
+    () => createPatchedClientTicketGate({ randomBytes: () => Buffer.alloc(31) }),
+    /exactly 32 bytes/,
+  );
+  assert.throws(
+    () => createPatchedClientTicketGate({ ticketTtlMs: 0 }),
+    /positive safe integer/,
+  );
+
+  const gate = createPatchedClientTicketGate({
+    now: () => Number.NaN,
+    randomBytes: deterministicRandom(0xa1),
+  });
+  assert.throws(() => gate.issueTicket(gate.startupToken), /safe integer/);
+  assert.deepEqual(gate.consumeNextEnetConnection(), {
+    accepted: false,
+    patchedClient: false,
+    reason: "ticket-missing",
+  });
+});

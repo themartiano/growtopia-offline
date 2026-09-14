@@ -1,0 +1,8 @@
+(version 1)
+
+; Preserve normal rendering, audio, and bundle access while preventing every
+; non-loopback network operation during protocol experiments.
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "localhost:*"))
+(allow network-inbound (local ip "localhost:*"))

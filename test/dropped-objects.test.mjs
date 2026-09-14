@@ -1,0 +1,362 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { TankPacket } from "growtopia.js";
+
+import {
+  buildDroppedObjectDeletePacket,
+  buildDroppedObjectSpawnPacket,
+  creativeDroppedObjectPosition,
+  DROPPED_OBJECT_FOOTER_BASE_SIZE,
+  DROPPED_OBJECT_RECORD_SIZE,
+  droppedObjectPickupToken,
+  isExactDroppedObjectPickupPacket,
+  isSafeDroppedObjectItem,
+  MAX_DROPPED_OBJECTS,
+  normalizeDroppedObjectState,
+  serializeDroppedObjectFooter,
+  stageCreativeDroppedObject,
+  stageDroppedObjectPickup,
+  validateDroppedObjectPickup,
+} from "../src/dropped-objects.mjs";
+import { creditCreativeStack } from "../src/sandbox-protocol.mjs";
+
+const dirt = Object.freeze({ id: 2, name: "Dirt", maxAmount: 200 });
+const door = Object.freeze({ id: 12, name: "Door", maxAmount: 200 });
+const fist = Object.freeze({ id: 18, name: "Fist", maxAmount: 0 });
+const carriedFlag = Object.freeze({
+  id: 1_626,
+  name: "Carried Game Flag",
+  maxAmount: 1,
+});
+const guildLock = Object.freeze({ id: 5_814, name: "Guild Lock", maxAmount: 1 });
+const itemLookup = {
+  byID: new Map(
+    [dirt, door, fist, carriedFlag, guildLock].map((item) => [item.id, item]),
+  ),
+};
+
+function emptyWorld() {
+  return {
+    width: 40,
+    height: 24,
+    lastDroppedObjectUID: 0,
+    droppedObjects: [],
+  };
+}
+
+test("validates a strictly ordered, client-safe persistent object list", () => {
+  const result = normalizeDroppedObjectState(
+    {
+      lastDroppedObjectUID: 7,
+      droppedObjects: [
+        { uid: 3, itemID: 2, count: 200, x: 64.25, y: 96.5, flags: 0 },
+        { uid: 7, itemID: 12, count: 1, x: 128, y: 160, flags: 0 },
+      ],
+    },
+    { itemLookup, width: 40, height: 24 },
+  );
+  assert.deepEqual(result, {
+    lastDroppedObjectUID: 7,
+    droppedObjects: [
+      { uid: 3, itemID: 2, count: 200, x: 64.25, y: 96.5, flags: 0 },
+      { uid: 7, itemID: 12, count: 1, x: 128, y: 160, flags: 0 },
+    ],
+  });
+});
+
+test("rejects unsafe, duplicate, malformed, and out-of-world object records", () => {
+  const base = {
+    lastDroppedObjectUID: 2,
+    droppedObjects: [
+      { uid: 1, itemID: 2, count: 1, x: 64, y: 96, flags: 0 },
+      { uid: 2, itemID: 12, count: 1, x: 96, y: 96, flags: 0 },
+    ],
+  };
+  const invalidStates = [
+    { ...base, lastDroppedObjectUID: 1 },
+    { ...base, droppedObjects: [base.droppedObjects[0], { ...base.droppedObjects[1], uid: 1 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], itemID: 1_626 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], itemID: 5_814 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], count: 201 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], x: 40 * 32 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], x: 1_279.99999 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], y: Number.NaN }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], flags: 1 }] },
+    { ...base, droppedObjects: [{ ...base.droppedObjects[0], extra: true }] },
+    { ...base, droppedObjects: Array(MAX_DROPPED_OBJECTS + 1).fill(base.droppedObjects[0]) },
+  ];
+  for (const value of invalidStates) {
+    assert.throws(() =>
+      normalizeDroppedObjectState(value, {
+        itemLookup,
+        width: 40,
+        height: 24,
+      }));
+  }
+  assert.equal(isSafeDroppedObjectItem(dirt), true);
+  assert.equal(isSafeDroppedObjectItem(fist), true);
+  assert.equal(isSafeDroppedObjectItem(carriedFlag), false);
+  assert.equal(isSafeDroppedObjectItem(guildLock), false);
+});
+
+test("serializes exact empty and multi-record v27 object footers", () => {
+  const empty = serializeDroppedObjectFooter([], 0);
+  assert.equal(empty.length, DROPPED_OBJECT_FOOTER_BASE_SIZE);
+  assert.deepEqual(empty, Buffer.alloc(36));
+
+  const records = [
+    { uid: 2, itemID: 2, count: 17, x: 64.5, y: 96.25, flags: 0 },
+    { uid: 9, itemID: 12, count: 1, x: 128, y: 160, flags: 0 },
+  ];
+  const footer = serializeDroppedObjectFooter(records, 12);
+  assert.equal(
+    footer.length,
+    DROPPED_OBJECT_FOOTER_BASE_SIZE + 2 * DROPPED_OBJECT_RECORD_SIZE,
+  );
+  assert.deepEqual(footer.subarray(0, 12), Buffer.alloc(12));
+  assert.equal(footer.readUInt32LE(12), 2);
+  assert.equal(footer.readUInt32LE(16), 12);
+  assert.equal(footer.readUInt16LE(20), 2);
+  assert.equal(footer.readFloatLE(22), 64.5);
+  assert.equal(footer.readFloatLE(26), 96.25);
+  assert.equal(footer.readUInt8(30), 17);
+  assert.equal(footer.readUInt8(31), 0);
+  assert.equal(footer.readUInt32LE(32), 2);
+  assert.equal(footer.readUInt16LE(36), 12);
+  assert.equal(footer.readUInt32LE(48), 9);
+  assert.deepEqual(footer.subarray(-16), Buffer.alloc(16));
+});
+
+test("stages creative objects without mutating the world and advances UIDs", () => {
+  const world = emptyWorld();
+  const first = stageCreativeDroppedObject(world, dirt, 12, { x: 96, y: 128 });
+  assert.equal(first.accepted, true);
+  assert.equal(first.object.uid, 1);
+  assert.equal(first.object.itemID, 2);
+  assert.equal(world.lastDroppedObjectUID, 0);
+  assert.deepEqual(world.droppedObjects, []);
+
+  world.lastDroppedObjectUID = first.lastDroppedObjectUID;
+  world.droppedObjects = first.droppedObjects;
+  const second = stageCreativeDroppedObject(world, door, 1, { x: 160, y: 128 });
+  assert.equal(second.object.uid, 2);
+  assert.deepEqual(second.droppedObjects.map((object) => object.uid), [1, 2]);
+
+  assert.equal(
+    stageCreativeDroppedObject(world, dirt, 201, { x: 64, y: 64 }).reason,
+    "invalid-count",
+  );
+  assert.equal(
+    stageCreativeDroppedObject(world, carriedFlag, 1, { x: 64, y: 64 }).reason,
+    "invalid-count",
+  );
+  assert.equal(
+    stageCreativeDroppedObject(world, dirt, 1, { x: -1, y: 64 }).reason,
+    "invalid-position",
+  );
+  assert.equal(
+    stageCreativeDroppedObject(world, dirt, 1, {
+      x: 1_279.99999,
+      y: 64,
+    }).reason,
+    "invalid-position",
+  );
+});
+
+test("builds exact 60-byte subtype-14 spawn and delete packets", () => {
+  const object = { uid: 27, itemID: 12, count: 37, x: 123.5, y: 456.25, flags: 0 };
+  const spawn = buildDroppedObjectSpawnPacket(object);
+  assert.equal(spawn.length, 60);
+  assert.equal(spawn.readUInt32LE(0), 4);
+  assert.equal(spawn.readUInt8(4), 14);
+  assert.equal(spawn.readUInt8(5), 0);
+  assert.equal(spawn.readInt32LE(8), -1);
+  assert.equal(spawn.readUInt32LE(16), 0);
+  assert.equal(spawn.readFloatLE(20), 37);
+  assert.equal(spawn.readInt32LE(24), 12);
+  assert.equal(spawn.readFloatLE(28), 123.5);
+  assert.equal(spawn.readFloatLE(32), 456.25);
+  assert.deepEqual(spawn.subarray(36), Buffer.alloc(24));
+
+  const deletion = buildDroppedObjectDeletePacket(27);
+  assert.equal(deletion.length, 60);
+  assert.equal(deletion.readUInt32LE(0), 4);
+  assert.equal(deletion.readUInt8(4), 14);
+  assert.equal(deletion.readInt32LE(8), 0);
+  assert.equal(deletion.readInt32LE(24), 27);
+});
+
+test("authorizes exact subtype-11 pickup tokens near authoritative movement", () => {
+  const world = {
+    ...emptyWorld(),
+    lastDroppedObjectUID: 4,
+    droppedObjects: [
+      { uid: 4, itemID: 2, count: 5, x: 132, y: 96, flags: 0 },
+    ],
+  };
+  const request = {
+    type: 11,
+    info: 4,
+    xPos: 128.75,
+    yPos: 96.5,
+    xPunch: droppedObjectPickupToken(128.75, 96.5),
+  };
+  const accepted = validateDroppedObjectPickup(world, request, {
+    sessionX: 128,
+    sessionY: 96,
+  });
+  assert.equal(accepted.accepted, true);
+  assert.equal(accepted.index, 0);
+  assert.equal(accepted.object.uid, 4);
+
+  assert.equal(
+    validateDroppedObjectPickup(world, { ...request, xPunch: request.xPunch + 1 }, {
+      sessionX: 128,
+      sessionY: 96,
+    }).reason,
+    "pickup-token-mismatch",
+  );
+  assert.equal(
+    validateDroppedObjectPickup(world, request, { sessionX: 400, sessionY: 400 }).reason,
+    "stale-position",
+  );
+  assert.equal(
+    validateDroppedObjectPickup(
+      world,
+      {
+        ...request,
+        xPos: 300,
+        yPos: 96,
+        xPunch: droppedObjectPickupToken(300, 96),
+      },
+      { sessionX: 300, sessionY: 96 },
+    ).reason,
+    "object-too-far",
+  );
+  assert.equal(
+    validateDroppedObjectPickup(world, { ...request, info: 5 }, {
+      sessionX: 128,
+      sessionY: 96,
+    }).reason,
+    "object-missing",
+  );
+
+  const bridgedWorld = {
+    ...emptyWorld(),
+    lastDroppedObjectUID: 4,
+    droppedObjects: [
+      { uid: 4, itemID: 2, count: 5, x: 292, y: 96, flags: 0 },
+    ],
+  };
+  const bridgedRequest = {
+    ...request,
+    xPos: 196,
+    yPos: 96,
+    xPunch: droppedObjectPickupToken(196, 96),
+  };
+  assert.equal(
+    validateDroppedObjectPickup(bridgedWorld, bridgedRequest, {
+      sessionX: 100,
+      sessionY: 96,
+    }).reason,
+    "object-too-far",
+    "two individually valid 96px hops cannot bridge a 192px pickup",
+  );
+});
+
+test("parses the pinned subtype-11 wire fields and stages a full-stack pickup", () => {
+  const packet = Buffer.alloc(60);
+  packet.writeUInt32LE(4, 0);
+  packet.writeUInt8(11, 4);
+  packet.writeInt32LE(4, 24);
+  packet.writeFloatLE(128.75, 28);
+  packet.writeFloatLE(96.5, 32);
+  packet.writeInt32LE(droppedObjectPickupToken(128.75, 96.5), 48);
+  assert.equal(isExactDroppedObjectPickupPacket(packet), true);
+  assert.equal(
+    isExactDroppedObjectPickupPacket(Buffer.concat([packet, Buffer.from([0])])),
+    true,
+    "the live ENet wrapper appends one zero transport byte",
+  );
+  assert.equal(
+    isExactDroppedObjectPickupPacket(Buffer.concat([packet, Buffer.from([1])])),
+    false,
+  );
+  assert.equal(
+    isExactDroppedObjectPickupPacket(Buffer.concat([packet, Buffer.alloc(2)])),
+    false,
+  );
+  const nonzeroReserved = Buffer.from(packet);
+  nonzeroReserved.writeUInt8(1, 44);
+  assert.equal(isExactDroppedObjectPickupPacket(nonzeroReserved), false);
+  const badToken = Buffer.from(packet);
+  badToken.writeInt32LE(packet.readInt32LE(48) + 1, 48);
+  assert.equal(isExactDroppedObjectPickupPacket(badToken), false);
+  const request = TankPacket.fromBuffer(packet).data;
+  assert.deepEqual(
+    {
+      packetType: request.packetType,
+      type: request.type,
+      info: request.info,
+      xPos: request.xPos,
+      yPos: request.yPos,
+      xPunch: request.xPunch,
+    },
+    {
+      packetType: 4,
+      type: 11,
+      info: 4,
+      xPos: 128.75,
+      yPos: 96.5,
+      xPunch: 228,
+    },
+  );
+
+  const world = {
+    ...emptyWorld(),
+    lastDroppedObjectUID: 4,
+    droppedObjects: [
+      { uid: 4, itemID: 2, count: 5, x: 132, y: 96, flags: 0 },
+    ],
+  };
+  const inventory = new Map([[2, 190]]);
+  const staged = stageDroppedObjectPickup(world, inventory, request, {
+    itemLookup,
+    creditStack: creditCreativeStack,
+    sessionX: 128,
+    sessionY: 96,
+  });
+  assert.equal(staged.accepted, true);
+  assert.equal(staged.inventory.get(2), 195);
+  assert.deepEqual(staged.droppedObjects, []);
+  assert.equal(staged.lastDroppedObjectUID, 4);
+  assert.equal(inventory.get(2), 190, "authoritative inventory is not mutated early");
+  assert.equal(world.droppedObjects.length, 1, "authoritative world is not mutated early");
+
+  const full = stageDroppedObjectPickup(
+    world,
+    new Map([[2, 198]]),
+    request,
+    {
+      itemLookup,
+      creditStack: creditCreativeStack,
+      sessionX: 128,
+      sessionY: 96,
+    },
+  );
+  assert.equal(full.accepted, false);
+  assert.equal(full.reason, "stack-full");
+  assert.equal(world.droppedObjects.length, 1);
+});
+
+test("chooses a finite in-world creative drop position on either map edge", () => {
+  assert.deepEqual(creativeDroppedObjectPosition(emptyWorld(), 64, 96), {
+    x: 128,
+    y: 96,
+  });
+  assert.deepEqual(creativeDroppedObjectPosition(emptyWorld(), 1_279, 900), {
+    x: 1_215,
+    y: 767,
+  });
+  assert.equal(creativeDroppedObjectPosition(emptyWorld(), Number.NaN, 0), null);
+});

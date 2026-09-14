@@ -1,0 +1,4 @@
+settings set auto-confirm true
+breakpoint set --address 0x1003e1504
+breakpoint command add 1 -o "register write w8 1" -o "continue"
+process launch

@@ -1,0 +1,293 @@
+import { applyBasicTileAction } from "./sandbox-protocol.mjs";
+import { repairLockOwnership } from "./lock-behavior.mjs";
+import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
+import { MAIN_DOOR_ITEM_ID } from "./tile-extra.mjs";
+
+export const MAX_RECTANGLE_EDIT_TILES = 200;
+
+function integer(value) {
+  return /^\d{1,3}$/.test(String(value ?? ""))
+    ? Number.parseInt(value, 10)
+    : null;
+}
+
+function normalizedRectangle(world, values) {
+  const coordinates = values.map(integer);
+  if (coordinates.some((value) => value === null)) {
+    return { accepted: false, reason: "invalid-coordinates" };
+  }
+  const [rawX1, rawY1, rawX2, rawY2] = coordinates;
+  const x1 = Math.min(rawX1, rawX2);
+  const y1 = Math.min(rawY1, rawY2);
+  const x2 = Math.max(rawX1, rawX2);
+  const y2 = Math.max(rawY1, rawY2);
+  if (
+    !world ||
+    x1 < 0 ||
+    y1 < 0 ||
+    x2 >= world.width ||
+    y2 >= world.height
+  ) {
+    return { accepted: false, reason: "coordinates-out-of-bounds" };
+  }
+  const tileCount = (x2 - x1 + 1) * (y2 - y1 + 1);
+  if (tileCount > MAX_RECTANGLE_EDIT_TILES) {
+    return { accepted: false, reason: "rectangle-too-large", tileCount };
+  }
+  return { accepted: true, x1, y1, x2, y2, tileCount };
+}
+
+export function parseFillArguments(world, source) {
+  const match = /^\s*(\d{1,5})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(
+    String(source ?? ""),
+  );
+  if (!match) return { accepted: false, reason: "invalid-fill-syntax" };
+  const rectangle = normalizedRectangle(world, match.slice(2));
+  return rectangle.accepted
+    ? { ...rectangle, itemID: Number.parseInt(match[1], 10) }
+    : rectangle;
+}
+
+export function parseClearArguments(world, source) {
+  const match = /^\s*(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(
+    String(source ?? ""),
+  );
+  return match
+    ? normalizedRectangle(world, match.slice(1))
+    : { accepted: false, reason: "invalid-clear-syntax" };
+}
+
+function cloneTiles(tiles) {
+  return JSON.parse(JSON.stringify(tiles));
+}
+
+export function createWorldEditSnapshot(world) {
+  return {
+    worldName: world.name,
+    width: world.width,
+    height: world.height,
+    weatherID: world.weatherID,
+    weatherSourceIndex: world.weatherSourceIndex,
+    tiles: cloneTiles(world.tiles),
+  };
+}
+
+export function restoreWorldEditSnapshot(world, snapshot) {
+  if (
+    !world ||
+    !snapshot ||
+    snapshot.worldName !== world.name ||
+    snapshot.width !== world.width ||
+    snapshot.height !== world.height ||
+    !Array.isArray(snapshot.tiles) ||
+    snapshot.tiles.length !== world.tiles.length
+  ) {
+    return { accepted: false, changedTileIndices: [], reason: "snapshot-mismatch" };
+  }
+  const restoreIndices = Array.isArray(snapshot.tileIndices)
+    ? [...new Set(snapshot.tileIndices)].filter(
+        (index) =>
+          Number.isInteger(index) && index >= 0 && index < world.tiles.length,
+      )
+    : world.tiles.map((_, index) => index);
+  const changedTileIndices = [];
+  for (const index of restoreIndices) {
+    if (JSON.stringify(world.tiles[index]) !== JSON.stringify(snapshot.tiles[index])) {
+      changedTileIndices.push(index);
+      world.tiles[index] = cloneTiles([snapshot.tiles[index]])[0];
+    }
+  }
+  if (snapshot.restoreWeather !== false) {
+    world.weatherID = snapshot.weatherID;
+    world.weatherSourceIndex = snapshot.weatherSourceIndex;
+  }
+  return {
+    accepted: true,
+    changedTileIndices,
+    reason: changedTileIndices.length > 0 ? "snapshot-restored" : "no-change",
+  };
+}
+
+/**
+ * Explicitly restore the two-tile entrance contract used by fresh local
+ * worlds. This is intentionally not part of load-time repair: the player may
+ * have built over these coordinates in an older save, and only /repairdoor is
+ * allowed to replace that work.
+ */
+export function repairCanonicalMainDoor(
+  world,
+  mainDoorItem,
+  bedrockItem,
+) {
+  if (
+    !world?.defaultSpawn ||
+    mainDoorItem?.id !== MAIN_DOOR_ITEM_ID ||
+    bedrockItem?.id !== BEDROCK_ITEM_ID
+  ) {
+    return {
+      accepted: false,
+      changedTileIndices: [],
+      reason: "invalid-main-door-repair",
+    };
+  }
+  const spawn = world.defaultSpawn();
+  const doorTile = world.tileAt?.(spawn.x, spawn.y);
+  const footingTile = world.tileAt?.(spawn.x, spawn.y + 1);
+  if (!doorTile || !footingTile) {
+    return {
+      accepted: false,
+      changedTileIndices: [],
+      reason: "invalid-main-door-position",
+    };
+  }
+
+  const before = createWorldEditSnapshot(world);
+  const previous = {
+    door: { fg: doorTile.fg, bg: doorTile.bg },
+    footing: { fg: footingTile.fg, bg: footingTile.bg },
+  };
+  const doorResult = applyBasicTileAction(doorTile, mainDoorItem, { world });
+  const footingResult = applyBasicTileAction(footingTile, bedrockItem, { world });
+  if (!doorResult.supported || !footingResult.supported) {
+    restoreWorldEditSnapshot(world, before);
+    return {
+      accepted: false,
+      changedTileIndices: [],
+      reason: "unsupported-main-door-repair",
+    };
+  }
+
+  // Fresh worlds intentionally leave these two entrance cells without cave
+  // background, parent ownership, facing/state flags, or stale extra data.
+  // applyBasicTileAction supplies the exact forced EXIT Door extra.
+  doorTile.bg = 0;
+  doorTile.parent = 0;
+  doorTile.flags = 0;
+  footingTile.bg = 0;
+  footingTile.parent = 0;
+  footingTile.flags = 0;
+  delete footingTile.extra;
+
+  // Replacing an area lock (or making an owned cell ineligible) can affect
+  // parent framing elsewhere. Recompute it now so the live map and the saved
+  // map agree; every resulting change is included in the one-level undo.
+  repairLockOwnership(world);
+
+  const changedTileIndices = [];
+  for (let index = 0; index < world.tiles.length; index += 1) {
+    if (JSON.stringify(before.tiles[index]) !== JSON.stringify(world.tiles[index])) {
+      changedTileIndices.push(index);
+    }
+  }
+  const changedWeather =
+    before.weatherID !== world.weatherID ||
+    before.weatherSourceIndex !== world.weatherSourceIndex;
+  return {
+    accepted: true,
+    changedTileIndices,
+    reason:
+      changedTileIndices.length > 0 || changedWeather
+        ? "main-door-repaired"
+        : "canonical-main-door-present",
+    x: spawn.x,
+    y: spawn.y,
+    previous,
+    snapshot: {
+      ...before,
+      tileIndices: changedTileIndices,
+      restoreWeather: changedWeather,
+    },
+  };
+}
+
+export function applyRectangleEdit(
+  world,
+  rectangle,
+  item,
+  {
+    clear = false,
+    fistItem = null,
+    nowMs = Date.now(),
+    seedWillSpawnSeedFor = null,
+    equippedHandItem = null,
+    placementCountry = null,
+  } = {},
+) {
+  if (!rectangle?.accepted || !world || (!clear && !item)) {
+    return {
+      accepted: false,
+      changedTileIndices: [],
+      reason: "invalid-rectangle-edit",
+    };
+  }
+  if (clear && fistItem?.id !== 18) {
+    return {
+      accepted: false,
+      changedTileIndices: [],
+      reason: "missing-fist-item",
+    };
+  }
+
+  const before = createWorldEditSnapshot(world);
+  const unsupportedReasons = new Map();
+  let seedGrowthModifiedTileCount = 0;
+  for (let y = rectangle.y1; y <= rectangle.y2; y += 1) {
+    for (let x = rectangle.x1; x <= rectangle.x2; x += 1) {
+      const tile = world.tileAt(x, y);
+      const apply = (selectedItem) => {
+        const seedWillSpawnSeed = selectedItem?.type === 19 &&
+            typeof seedWillSpawnSeedFor === "function"
+          ? seedWillSpawnSeedFor({ world, tile, item: selectedItem, x, y })
+          : false;
+        const result = applyBasicTileAction(tile, selectedItem, {
+          world,
+          nowMs,
+          seedWillSpawnSeed,
+          equippedHandItem,
+          placementCountry,
+        });
+        if (result.changed && result.growthModifierItemID) {
+          seedGrowthModifiedTileCount += 1;
+        }
+        if (!result.supported) {
+          unsupportedReasons.set(
+            result.reason,
+            (unsupportedReasons.get(result.reason) ?? 0) + 1,
+          );
+        }
+        return result;
+      };
+      if (!clear) {
+        apply(item);
+        continue;
+      }
+      const first = apply(fistItem);
+      if (first.supported && tile.fg === 0 && tile.bg !== 0) apply(fistItem);
+    }
+  }
+
+  const changedTileIndices = [];
+  for (let index = 0; index < world.tiles.length; index += 1) {
+    if (JSON.stringify(before.tiles[index]) !== JSON.stringify(world.tiles[index])) {
+      changedTileIndices.push(index);
+    }
+  }
+  return {
+    accepted: true,
+    changedTileIndices,
+    unsupportedReasons,
+    seedGrowthModifiedTileCount,
+    attemptedTiles: rectangle.tileCount,
+    reason: changedTileIndices.length > 0 ? "rectangle-edited" : "no-change",
+    // Keep a complete before-image for simple validation, but restore only
+    // the indices this rectangle operation actually changed. That prevents a
+    // later edit elsewhere in the world from being silently rolled back.
+    snapshot: {
+      ...before,
+      tileIndices: changedTileIndices,
+      restoreWeather:
+        before.weatherID !== world.weatherID ||
+        before.weatherSourceIndex !== world.weatherSourceIndex,
+    },
+  };
+}

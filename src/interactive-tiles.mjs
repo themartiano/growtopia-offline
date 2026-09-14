@@ -1,0 +1,1465 @@
+import {
+  BULLETIN_ITEM_IDS,
+  clearMannequinSlot,
+  DISPLAY_BLOCK_ITEM_ID,
+  DOOR_ITEM_IDS,
+  LOCK_ITEM_IDS,
+  MAIN_DOOR_ITEM_IDS,
+  MANNEQUIN_ITEM_IDS,
+  PORTAL_ITEM_IDS,
+  normalizeDoorDestination,
+  normalizeDoorID,
+  normalizeDoorLabel,
+  normalizeSignText,
+  sanitizeDoorExtra,
+  sanitizeBulletinExtra,
+  sanitizeDisplayBlockExtra,
+  sanitizeMannequinExtra,
+  sanitizeSignExtra,
+  sanitizeWorldLockExtra,
+  setMannequinSlot,
+  SIGN_ITEM_IDS,
+  TILE_EXTRA_DOOR_LOCKED,
+  TILE_FLAG_OPEN_TO_PUBLIC,
+  XENONITE_ITEM_ID,
+} from "./tile-extra.mjs";
+import {
+  CLOTHING_ITEM_TYPE,
+  CLOTHING_SLOTS,
+  XENONITE_FLAGS,
+  XENONITE_FLAGS_2,
+  XENONITE_FLAGS_2_KNOWN_MASK,
+} from "./wearable-effects.mjs";
+import {
+  applyAreaLockOwnership,
+  isAreaLockItemID,
+} from "./lock-behavior.mjs";
+import {
+  sanitizeVendingExtra,
+  VENDING_ITEM_IDS,
+} from "./vending-extra.mjs";
+import {
+  DISPLAY_SHELF_ITEM_IDS,
+  sanitizeDisplayShelfExtra,
+} from "./display-shelf-extra.mjs";
+import {
+  MAX_LOCAL_STORAGE_AMOUNT,
+  MAX_LOCAL_STORAGE_STACKS,
+  sanitizeStorageExtra,
+  STORAGE_ITEM_IDS,
+} from "./storage-extra.mjs";
+import {
+  AUDIO_GEAR_ITEM_IDS,
+  MAX_AUDIO_GEAR_NOTE_BYTES,
+  MAX_AUDIO_GEAR_RAW_VALUE,
+  normalizeAudioGearNotes,
+  sanitizeAudioGearExtra,
+} from "./audio-gear-extra.mjs";
+import {
+  MAX_PATH_MARKER_ID_BYTES,
+  normalizePathMarkerID,
+  PATH_MARKER_ITEM_IDS,
+  sanitizePathMarkerExtra,
+} from "./path-marker-extra.mjs";
+import {
+  clearPhoneBoothOutfit,
+  DRESSUP_ITEM_IDS,
+  isWorldPositionOnTile,
+  PHONE_BOOTH_ITEM_ID,
+  sanitizeDressupExtra,
+  swapPhoneBoothOutfit,
+  TRANSMUTABOOTH_ITEM_ID,
+} from "./phone-booth-extra.mjs";
+import {
+  MAX_PINNED_PAINTING_ITEM_ID,
+  PAINTING_EASEL_ITEM_ID,
+  sanitizePaintingEaselExtra,
+  setPaintingEaselDisplayItem,
+} from "./painting-easel-extra.mjs";
+
+function integerCoordinate(value) {
+  if (typeof value === "number") return Number.isInteger(value) ? value : null;
+  // This desktop client appends empty delimiter segments to embed_data values
+  // when it builds dialog_return. Accept only digits plus zero or more trailing
+  // delimiters; arbitrary suffixes still fail revalidation.
+  if (typeof value !== "string" || !/^\d{1,3}\|*$/.test(value)) return null;
+  return Number.parseInt(value, 10);
+}
+
+function dialogText(value) {
+  return String(value ?? "")
+    .replace(/[^\x20-\x7e]/g, "?")
+    .replace(/[|\r\n]/g, " ");
+}
+
+function boolField(value) {
+  if (value === "1" || value === 1 || value === true) return true;
+  if (value === "0" || value === 0 || value === false) return false;
+  return null;
+}
+
+function optionalCheckbox(value) {
+  return value === undefined ? false : boolField(value);
+}
+
+export function isDoorTile(tile) {
+  return (
+    DOOR_ITEM_IDS.has(tile?.fg) ||
+    MAIN_DOOR_ITEM_IDS.has(tile?.fg) ||
+    PORTAL_ITEM_IDS.has(tile?.fg)
+  );
+}
+
+export function isWorldLockTile(tile) {
+  return LOCK_ITEM_IDS.has(tile?.fg);
+}
+
+export function isXenoniteTile(tile) {
+  return tile?.fg === XENONITE_ITEM_ID;
+}
+
+export function isSignTile(tile) {
+  return SIGN_ITEM_IDS.has(tile?.fg);
+}
+
+export function isDisplayBlockTile(tile) {
+  return tile?.fg === DISPLAY_BLOCK_ITEM_ID;
+}
+
+export function isPaintingEaselTile(tile) {
+  return tile?.fg === PAINTING_EASEL_ITEM_ID;
+}
+
+export function isBulletinTile(tile) {
+  return BULLETIN_ITEM_IDS.has(tile?.fg);
+}
+
+export function isMannequinTile(tile) {
+  return MANNEQUIN_ITEM_IDS.has(tile?.fg);
+}
+
+/** Dress one validated Mannequin slot without consuming creative inventory. */
+export function applyMannequinClothingSelection(
+  tile,
+  item,
+  { itemLookup = null } = {},
+) {
+  if (!isMannequinTile(tile)) {
+    return {
+      handled: false,
+      accepted: false,
+      changed: false,
+      reason: "not-mannequin",
+    };
+  }
+  if (
+    item?.type !== CLOTHING_ITEM_TYPE ||
+    !Number.isInteger(item.id) ||
+    !Number.isInteger(item.bodyPart)
+  ) {
+    return {
+      handled: true,
+      accepted: false,
+      changed: false,
+      reason: "invalid-mannequin-clothing",
+    };
+  }
+  const result = setMannequinSlot(tile.extra, item.bodyPart, item.id, {
+    itemLookup,
+    foregroundID: tile.fg,
+  });
+  if (result.accepted && result.changed) tile.extra = result.extra;
+  return { handled: true, ...result };
+}
+
+export function isVendingTile(tile) {
+  return VENDING_ITEM_IDS.has(tile?.fg);
+}
+
+export function isDisplayShelfTile(tile) {
+  return DISPLAY_SHELF_ITEM_IDS.has(tile?.fg);
+}
+
+export function isStorageTile(tile) {
+  return STORAGE_ITEM_IDS.has(tile?.fg);
+}
+
+export function isAudioGearTile(tile) {
+  return AUDIO_GEAR_ITEM_IDS.has(tile?.fg);
+}
+
+export function isPathMarkerTile(tile) {
+  return PATH_MARKER_ITEM_IDS.has(tile?.fg);
+}
+
+export function isDressupTile(tile) {
+  return DRESSUP_ITEM_IDS.has(tile?.fg);
+}
+
+export function isPhoneBoothTile(tile) {
+  return tile?.fg === PHONE_BOOTH_ITEM_ID;
+}
+
+export function isTransmutaboothTile(tile) {
+  return tile?.fg === TRANSMUTABOOTH_ITEM_ID;
+}
+
+function destinationIDForTile(tile) {
+  if (isPathMarkerTile(tile)) {
+    return normalizePathMarkerID(tile.extra?.id ?? "");
+  }
+  if (isDoorTile(tile)) return normalizeDoorID(tile.extra?.id ?? "");
+  return null;
+}
+
+export function buildDoorDialog(tile, x, y, itemName = "Door") {
+  if (!isDoorTile(tile) || MAIN_DOOR_ITEM_IDS.has(tile.fg)) return null;
+  const door = sanitizeDoorExtra(tile.extra);
+  const isOpen = (door.flags & TILE_EXTRA_DOOR_LOCKED) === 0;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wEdit ${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_text_input|door_name|Label|${dialogText(door.label)}|100|`,
+    `add_text_input|door_target|Destination|${dialogText(door.destination)}|24|`,
+    "add_smalltext|Enter a Destination as `2WORLDNAME:ID``. Use `2:ID`` for this world.|",
+    `add_text_input|door_id|ID|${dialogText(door.id)}|11|`,
+    "add_smalltext|Set a unique ID so another door can target this one.|",
+    `add_checkbox|checkbox_locked|Is open to public|${isOpen ? 1 : 0}|`,
+    "end_dialog|door_edit|Cancel|OK|",
+  ].join("\n");
+}
+
+export function buildWorldLockDialog(
+  tile,
+  x,
+  y,
+  itemName = "World Lock",
+  { world = null, ownerName = "OfflineScientist" } = {},
+) {
+  if (!isWorldLockTile(tile)) return null;
+  const isPublic = (tile.flags & TILE_FLAG_OPEN_TO_PUBLIC) !== 0;
+  const areaLock = isAreaLockItemID(tile.fg);
+  const protectedCount = areaLock && world?.tiles
+    ? world.tiles.filter((candidate) => candidate.parent === x + y * world.width).length
+    : 0;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wEdit ${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_textbox|Owner: \`w${dialogText(ownerName)}\`\` (local UID ${tile.extra?.ownerUserID ?? 1})|left|`,
+    areaLock
+      ? `add_smalltext|This area lock currently protects ${protectedCount} local tiles.|`
+      : "add_smalltext|This lock owns the whole local world outside area-lock coverage.|",
+    "add_smalltext|This offline sandbox has one local owner and no remote players.|",
+    `add_checkbox|checkbox_public|Allow anyone to build|${isPublic ? 1 : 0}|`,
+    ...(areaLock
+      ? ["add_button|lock_reapply|`wRe-apply protected area``|noflags|0|0|"]
+      : []),
+    "end_dialog|lock_edit|Cancel|OK|",
+  ].join("\n");
+}
+
+export function buildSignDialog(tile, x, y, itemName = "Sign") {
+  if (!isSignTile(tile)) return null;
+  const sign = sanitizeSignExtra(tile.extra);
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wEdit ${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_text_input|sign_text|Text|${dialogText(sign.text)}|128|`,
+    "end_dialog|sign_edit|Cancel|OK|",
+  ].join("\n");
+}
+
+export function buildDisplayBlockDialog(
+  tile,
+  x,
+  y,
+  displayedItemName = "nothing",
+) {
+  if (!isDisplayBlockTile(tile)) return null;
+  const display = sanitizeDisplayBlockExtra(tile.extra);
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wDisplay Block\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_textbox|Currently displaying: \`w${dialogText(displayedItemName)}\`\`|left|`,
+    "add_smalltext|Use an inventory item on this block to display a creative copy.|",
+    `add_checkbox|checkbox_clear|Clear displayed item|${display.displayedItemID === 0 ? 1 : 0}|`,
+    "end_dialog|displayblock_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildPaintingEaselDialog(
+  tile,
+  x,
+  y,
+  displayedItemName = "nothing",
+  { itemLookup = null } = {},
+) {
+  if (!isPaintingEaselTile(tile)) return null;
+  const easel = sanitizePaintingEaselExtra(tile.extra, { itemLookup });
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wPainting Easel\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_textbox|Currently painting: \`w${dialogText(displayedItemName)}\`\`|left|`,
+    `add_text_input|painting_item_id|Favorite item ID|${easel.displayedItemID}|5|`,
+    "add_smalltext|Enter an item ID from /items, or 0 to clear the easel. This visual copy does not consume inventory.|",
+    "end_dialog|painting_easel_edit|Cancel|Paint|",
+  ].join("\n");
+}
+
+export function buildBulletinDialog(tile, x, y, itemName = "Bulletin Board") {
+  if (!isBulletinTile(tile)) return null;
+  const bulletin = sanitizeBulletinExtra(tile.extra);
+  const postLines = bulletin.posts.length === 0
+    ? ["add_smalltext|No local posts yet.|left|"]
+    : bulletin.posts.slice(-10).map(
+        (post) =>
+          `add_textbox|\`w${dialogText(post.author)}:\`\` ${dialogText(post.message)}|left|`,
+      );
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    ...postLines,
+    "add_text_input|bulletin_message|New local post||128|",
+    "add_checkbox|checkbox_clear|Clear all local posts|0|",
+    "end_dialog|bulletin_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildMannequinDialog(
+  tile,
+  x,
+  y,
+  itemName = "Mannequin",
+  {
+    itemLookup = null,
+    itemNameForID = (itemID) => `item ${itemID}`,
+  } = {},
+) {
+  if (!isMannequinTile(tile)) return null;
+  const mannequin = sanitizeMannequinExtra(tile.extra, {
+    itemLookup,
+    foregroundID: tile.fg,
+  });
+  const outfitLines = CLOTHING_SLOTS.flatMap((slot, bodyPart) => {
+    const itemID = mannequin.clothing[bodyPart];
+    const slotName = `${slot[0].toUpperCase()}${slot.slice(1)}`;
+    if (itemID === 0) {
+      return [`add_smalltext|${slotName}: empty|left|`];
+    }
+    return [
+      `add_label_with_icon|small|${slotName}: \`w${dialogText(itemNameForID(itemID))}\`\`|left|${itemID}|`,
+      `add_checkbox|mannequin_clear_${slot}|Clear ${slotName}|0|`,
+    ];
+  });
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_text_input|mannequin_label|Label|${dialogText(mannequin.label)}|128|`,
+    ...outfitLines,
+    "add_checkbox|mannequin_clear_all|Clear all clothing|0|",
+    "add_smalltext|Use a clothing item on this Mannequin to dress its matching slot. Creative stacks are not consumed.|",
+    "end_dialog|mannequin_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildVendingDialog(
+  tile,
+  x,
+  y,
+  itemName = "Vending Machine",
+  displayedItemName = "nothing",
+) {
+  if (!isVendingTile(tile)) return null;
+  const vending = sanitizeVendingExtra(tile.extra);
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_textbox|Displayed item: \`w${dialogText(displayedItemName)}\`\`|left|`,
+    `add_text_input|vending_item_id|Item ID|${vending.itemID}|5|`,
+    `add_text_input|vending_price|Price|${vending.price}|10|`,
+    `add_text_input|vending_stock|Local stock|${vending.stock}|10|`,
+    `add_text_input|vending_wl_count|World Lock count|${vending.worldLockCount}|10|`,
+    "add_smalltext|Display/configuration only: the local sandbox has no economy or purchases.|",
+    "end_dialog|vending_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildDisplayShelfDialog(
+  tile,
+  x,
+  y,
+  itemName = "Display Shelf",
+  displayedNames = [],
+) {
+  if (!isDisplayShelfTile(tile)) return null;
+  const shelf = sanitizeDisplayShelfExtra(tile.extra);
+  const inputs = shelf.itemIDs.map(
+    (itemID, index) =>
+      `add_text_input|shelf_item_${index + 1}|Slot ${index + 1} (${dialogText(displayedNames[index] ?? "nothing")})|${itemID}|5|`,
+  );
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    ...inputs,
+    "add_smalltext|Enter 0 for an empty slot. Displayed copies do not consume inventory.|",
+    "end_dialog|display_shelf_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildStorageDialog(
+  tile,
+  x,
+  y,
+  itemName = "Storage Box",
+  itemNameForID = () => "unknown item",
+) {
+  if (!isStorageTile(tile)) return null;
+  const storage = sanitizeStorageExtra(tile.extra);
+  const lines = storage.contents.length === 0
+    ? ["add_smalltext|This local storage box is empty.|left|"]
+    : storage.contents.map(
+        ({ itemID, amount }) =>
+          `add_label_with_icon|small|\`w${dialogText(itemNameForID(itemID))}\`\` x${amount} (ID ${itemID})|left|${itemID}|`,
+      );
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    ...lines,
+    `add_smalltext|${storage.contents.length}/${MAX_LOCAL_STORAGE_STACKS} local stacks used. Contents persist in this world save.|`,
+    "add_text_input|storage_item_id|Item ID||5|",
+    `add_text_input|storage_amount|Amount|1|${String(MAX_LOCAL_STORAGE_AMOUNT).length}|`,
+    "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
+    "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
+    "add_smalltext|The client receives the proven empty storage record; contents are managed by this local-only dialog.|",
+    "end_dialog|storage_edit|Close||",
+  ].join("\n");
+}
+
+export function buildAudioGearDialog(
+  tile,
+  x,
+  y,
+  itemName = "Audio Gear",
+) {
+  if (!isAudioGearTile(tile)) return null;
+  const audio = sanitizeAudioGearExtra(tile.extra);
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_text_input|audio_notes|Notes|${dialogText(audio.notes)}|${MAX_AUDIO_GEAR_NOTE_BYTES}|`,
+    "add_smalltext|Up to five 3-character notes: instrument B/D/E/F/G/P/S/T/V/L, note A-G or a-g, then #, b, or -.|",
+    `add_text_input|audio_volume_raw|Raw volume / attenuation|${audio.volumeRaw}|3|`,
+    `add_smalltext|The exact record stores an unsigned value from 0-${MAX_AUDIO_GEAR_RAW_VALUE}; zero is the client constructor default.|`,
+    "end_dialog|audio_gear_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+export function buildPathMarkerDialog(
+  tile,
+  x,
+  y,
+  itemName = "Path Marker",
+) {
+  if (!isPathMarkerTile(tile)) return null;
+  const marker = sanitizePathMarkerExtra(tile.extra);
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`wEdit ${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_text_input|marker_id|ID|${dialogText(marker.id)}|${MAX_PATH_MARKER_ID_BYTES}|`,
+    "add_smalltext|Enter an ID. You can use this as a destination for Doors; this marker cannot be activated as an outbound Door.|",
+    "end_dialog|path_marker_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+function phoneBoothOutfitLines(clothing, itemNameForID) {
+  const populated = clothing
+    .map((itemID) => itemID === 0 ? null : itemNameForID(itemID))
+    .filter(Boolean);
+  return populated.length === 0
+    ? []
+    : [
+        "add_smalltext|This Phone Booth contains a neatly folded outfit:|left|",
+        ...populated.map(
+          (name) => `add_smalltext| - ${dialogText(name)}|left|`,
+        ),
+      ];
+}
+
+export function buildPhoneBoothDialog(
+  tile,
+  x,
+  y,
+  itemName = "Phone Booth",
+  itemNameForID = () => "unknown clothing",
+) {
+  if (!isPhoneBoothTile(tile)) return null;
+  const booth = sanitizeDressupExtra(tile.extra, {
+    foregroundID: PHONE_BOOTH_ITEM_ID,
+  });
+  const outfitLines = phoneBoothOutfitLines(
+    booth.clothing,
+    itemNameForID,
+  );
+  const empty = outfitLines.length === 0;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    ...(empty
+      ? ["add_smalltext|This Phone Booth is empty. Stand on it and punch it to store your current outfit.|left|"]
+      : outfitLines),
+    ...(!empty
+      ? ["add_button|phone_booth_clear|`wTake All Items``|noflags|0|0|"]
+      : []),
+    "end_dialog|phone_booth_edit|Close||",
+  ].join("\n");
+}
+
+export function buildPhoneBoothSwapDialog(
+  tile,
+  x,
+  y,
+  itemName = "Phone Booth",
+  itemNameForID = () => "unknown clothing",
+) {
+  if (!isPhoneBoothTile(tile)) return null;
+  const booth = sanitizeDressupExtra(tile.extra, {
+    foregroundID: PHONE_BOOTH_ITEM_ID,
+  });
+  const outfitNames = booth.clothing
+    .filter((itemID) => itemID !== 0)
+    .map((itemID) => dialogText(itemNameForID(itemID)));
+  const prompt = outfitNames.length === 0
+    ? "Take off your current outfit and leave it inside this Phone Booth?"
+    : `Take off your current outfit and put on: ${outfitNames.join(", ")}?`;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    `add_textbox|${dialogText(prompt)}|left|`,
+    "add_button|phone_booth_confirm_swap|`2Yes``|noflags|0|0|",
+    "end_dialog|phone_booth_swap|No||",
+  ].join("\n");
+}
+
+export function buildXenoniteDialog(tile, x, y, itemName = "Xenonite Crystal") {
+  if (!isXenoniteTile(tile)) return null;
+  const flags = tile.extra?.flags ?? 0;
+  const flags2 = tile.extra?.flags2 ?? 0;
+  const checkbox = (name, label, checked) =>
+    `add_checkbox|${name}|${label}|${checked ? 1 : 0}|`;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
+    "add_smalltext|Grant or block powers for the whole local world. Unchecked powers follow equipped items.|",
+    checkbox("checkbox_force_dbl", "Force Double Jump", flags & XENONITE_FLAGS.FORCE_DOUBLE_JUMP),
+    checkbox("checkbox_block_dbl", "Block Double Jump", flags & XENONITE_FLAGS.BLOCK_DOUBLE_JUMP),
+    checkbox("checkbox_force_hig", "Force High Jump", flags & XENONITE_FLAGS.FORCE_HIGH_JUMP),
+    checkbox("checkbox_block_hig", "Block High Jump", flags & XENONITE_FLAGS.BLOCK_HIGH_JUMP),
+    checkbox("checkbox_force_asb", "Force Heat Resist", flags2 & XENONITE_FLAGS_2.FORCE_HEAT_RESISTANCE),
+    checkbox("checkbox_block_asb", "Block Heat Resist", flags2 & XENONITE_FLAGS_2.BLOCK_HEAT_RESISTANCE),
+    checkbox("checkbox_force_pun", "Force Strong Punch", flags & XENONITE_FLAGS.FORCE_STRONG_PUNCH),
+    checkbox("checkbox_block_pun", "Block Strong Punch", flags & XENONITE_FLAGS.BLOCK_STRONG_PUNCH),
+    checkbox("checkbox_force_lng", "Force Long Punch", flags2 & XENONITE_FLAGS_2.FORCE_LONG_PUNCH),
+    checkbox("checkbox_block_lng", "Block Long Punch", flags2 & XENONITE_FLAGS_2.BLOCK_LONG_PUNCH),
+    checkbox("checkbox_force_spd", "Force Speedy", flags & XENONITE_FLAGS.FORCE_SPEED),
+    checkbox("checkbox_block_spd", "Block Speedy", flags & XENONITE_FLAGS.BLOCK_SPEED),
+    checkbox("checkbox_force_lngb", "Force Long Build", flags2 & XENONITE_FLAGS_2.FORCE_LONG_BUILD),
+    checkbox("checkbox_block_lngb", "Block Long Build", flags2 & XENONITE_FLAGS_2.BLOCK_LONG_BUILD),
+    checkbox("checkbox_block_pwr", "Block Use of Powerups", flags2 & XENONITE_FLAGS_2.BLOCK_TEMPORARY_POWERUPS),
+    "end_dialog|xenonite_edit|Cancel|Update|",
+  ].join("\n");
+}
+
+function dialogTile(world, fields) {
+  const x = integerCoordinate(fields?.tilex);
+  const y = integerCoordinate(fields?.tiley);
+  if (x === null || y === null) return { tile: null, x, y };
+  return { tile: world?.tileAt?.(x, y) ?? null, x, y };
+}
+
+function uint32DialogField(value, maximum = 0xffff_ffff) {
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value >= 0 && value <= maximum
+      ? value
+      : null;
+  }
+  if (typeof value !== "string" || !/^\d{1,10}\|*$/.test(value)) return null;
+  const parsed = Number.parseInt(value, 10);
+  return Number.isSafeInteger(parsed) && parsed <= maximum ? parsed : null;
+}
+
+function dialogButton(value) {
+  return typeof value === "string" ? value.replace(/\|+$/u, "") : "";
+}
+
+export function applyDoorDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (
+    !tile ||
+    (!DOOR_ITEM_IDS.has(tile.fg) && !PORTAL_ITEM_IDS.has(tile.fg))
+  ) {
+    return { changed: false, accepted: false, reason: "door-gone", x, y };
+  }
+
+  const destination = normalizeDoorDestination(fields?.door_target ?? "");
+  const id = normalizeDoorID(fields?.door_id ?? "");
+  const open = boolField(fields?.checkbox_locked);
+  if (destination === null || id === null || open === null) {
+    return { changed: false, accepted: false, reason: "invalid-door-fields", x, y };
+  }
+
+  if (
+    id !== "" &&
+    world.tiles.some(
+      (candidate) =>
+        candidate !== tile &&
+        destinationIDForTile(candidate) === id,
+    )
+  ) {
+    return { changed: false, accepted: false, reason: "duplicate-door-id", x, y };
+  }
+
+  const previous = sanitizeDoorExtra(tile.extra);
+  const next = sanitizeDoorExtra({
+    label: normalizeDoorLabel(fields?.door_name ?? ""),
+    destination,
+    id,
+    flags: open
+      ? previous.flags & ~TILE_EXTRA_DOOR_LOCKED
+      : previous.flags | TILE_EXTRA_DOOR_LOCKED,
+  });
+  const changed = JSON.stringify(previous) !== JSON.stringify(next);
+  tile.extra = next;
+  return { changed, accepted: true, reason: "door-updated", x, y };
+}
+
+export function applyWorldLockDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isWorldLockTile(tile)) {
+    return { changed: false, accepted: false, reason: "lock-gone", x, y };
+  }
+  if (fields?.buttonClicked === "lock_reapply") {
+    if (!isAreaLockItemID(tile.fg)) {
+      return { changed: false, accepted: false, reason: "not-area-lock", x, y };
+    }
+    const applied = applyAreaLockOwnership(world, x, y);
+    return {
+      changed: applied.changedTileIndices.length > 0,
+      accepted: applied.accepted,
+      reason: applied.reason,
+      x,
+      y,
+      affectedTileIndices: applied.changedTileIndices,
+      lockedTileIndices: applied.lockedTileIndices,
+    };
+  }
+  const isPublic = boolField(fields?.checkbox_public);
+  if (isPublic === null) {
+    return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
+  }
+
+  const previousFlags = tile.flags & 0xffff;
+  tile.flags = isPublic
+    ? previousFlags | TILE_FLAG_OPEN_TO_PUBLIC
+    : previousFlags & ~TILE_FLAG_OPEN_TO_PUBLIC;
+  tile.extra = sanitizeWorldLockExtra(tile.extra);
+  return {
+    changed: tile.flags !== previousFlags,
+    accepted: true,
+    reason: "lock-updated",
+    x,
+    y,
+    affectedTileIndices: [],
+  };
+}
+
+export function applySignDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isSignTile(tile)) {
+    return { changed: false, accepted: false, reason: "sign-gone", x, y };
+  }
+  const previous = sanitizeSignExtra(tile.extra);
+  const next = sanitizeSignExtra({ text: normalizeSignText(fields?.sign_text ?? "") });
+  tile.extra = next;
+  return {
+    changed: previous.text !== next.text,
+    accepted: true,
+    reason: "sign-updated",
+    x,
+    y,
+  };
+}
+
+export function applyDisplayBlockDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isDisplayBlockTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "display-block-gone",
+      x,
+      y,
+    };
+  }
+  const clear = optionalCheckbox(fields?.checkbox_clear);
+  if (clear === null) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-display-fields",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizeDisplayBlockExtra(tile.extra);
+  tile.extra = sanitizeDisplayBlockExtra({
+    displayedItemID: clear ? 0 : previous.displayedItemID,
+  });
+  return {
+    changed: previous.displayedItemID !== tile.extra.displayedItemID,
+    accepted: true,
+    reason: "display-block-updated",
+    x,
+    y,
+  };
+}
+
+export function applyPaintingEaselDialogReturn(
+  world,
+  fields,
+  { itemLookup = null } = {},
+) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isPaintingEaselTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "painting-easel-gone",
+      x,
+      y,
+    };
+  }
+  const displayedItemID = uint32DialogField(
+    fields?.painting_item_id,
+    MAX_PINNED_PAINTING_ITEM_ID,
+  );
+  if (displayedItemID === null) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-painting-easel-fields",
+      x,
+      y,
+    };
+  }
+  if (
+    displayedItemID !== 0 &&
+    !itemLookup?.byID?.get?.(displayedItemID)
+  ) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-painting-item",
+      x,
+      y,
+    };
+  }
+  return {
+    ...setPaintingEaselDisplayItem(tile, displayedItemID, { itemLookup }),
+    x,
+    y,
+  };
+}
+
+export function applyBulletinDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isBulletinTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "bulletin-gone",
+      x,
+      y,
+    };
+  }
+  const clear = optionalCheckbox(fields?.checkbox_clear);
+  if (clear === null) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-bulletin-fields",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizeBulletinExtra(tile.extra);
+  const message = normalizeSignText(fields?.bulletin_message ?? "");
+  const posts = clear ? [] : [...previous.posts];
+  if (message !== "") {
+    posts.push({ author: "OfflineScientist", message });
+  }
+  tile.extra = sanitizeBulletinExtra({ posts });
+  return {
+    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
+    accepted: true,
+    reason: "bulletin-updated",
+    x,
+    y,
+  };
+}
+
+export function applyMannequinDialogReturn(
+  world,
+  fields,
+  { itemLookup = world?.itemLookup ?? null } = {},
+) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isMannequinTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "mannequin-gone",
+      x,
+      y,
+    };
+  }
+  const context = { itemLookup, foregroundID: tile.fg };
+  const previous = sanitizeMannequinExtra(tile.extra, context);
+  const clearAll = optionalCheckbox(fields?.mannequin_clear_all);
+  const clearSlots = CLOTHING_SLOTS.map((slot) =>
+    optionalCheckbox(fields?.[`mannequin_clear_${slot}`]));
+  if (clearAll === null || clearSlots.some((clear) => clear === null)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-mannequin-fields",
+      x,
+      y,
+    };
+  }
+  let next = previous;
+  for (let bodyPart = 0; bodyPart < CLOTHING_SLOTS.length; bodyPart += 1) {
+    if (!clearAll && !clearSlots[bodyPart]) continue;
+    next = clearMannequinSlot(next, bodyPart, context).extra;
+  }
+  tile.extra = sanitizeMannequinExtra({
+    ...next,
+    label: normalizeSignText(fields?.mannequin_label ?? ""),
+  }, context);
+  return {
+    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
+    accepted: true,
+    reason: "mannequin-updated",
+    x,
+    y,
+  };
+}
+
+export function applyVendingDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isVendingTile(tile)) {
+    return { changed: false, accepted: false, reason: "vending-gone", x, y };
+  }
+  const itemID = uint32DialogField(fields?.vending_item_id, 15_795);
+  const price = uint32DialogField(fields?.vending_price);
+  const stock = uint32DialogField(fields?.vending_stock);
+  const worldLockCount = uint32DialogField(fields?.vending_wl_count);
+  if ([itemID, price, stock, worldLockCount].some((value) => value === null)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-vending-fields",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizeVendingExtra(tile.extra);
+  tile.extra = sanitizeVendingExtra({ itemID, price, stock, worldLockCount });
+  return {
+    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
+    accepted: true,
+    reason: "vending-updated",
+    x,
+    y,
+  };
+}
+
+export function applyDisplayShelfDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isDisplayShelfTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "display-shelf-gone",
+      x,
+      y,
+    };
+  }
+  const itemIDs = Array.from({ length: 4 }, (_, index) =>
+    uint32DialogField(fields?.[`shelf_item_${index + 1}`], 15_795),
+  );
+  if (itemIDs.some((itemID) => itemID === null)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-display-shelf-fields",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizeDisplayShelfExtra(tile.extra);
+  tile.extra = sanitizeDisplayShelfExtra({ itemIDs });
+  return {
+    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
+    accepted: true,
+    reason: "display-shelf-updated",
+    x,
+    y,
+  };
+}
+
+export function applyStorageDialogReturn(
+  world,
+  fields,
+  {
+    inventory = null,
+    itemLookup = null,
+    isInventorySafeItem = () => false,
+    maximumInventoryEntries = 250,
+    protectedItemIDs = new Set([18, 32]),
+  } = {},
+) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isStorageTile(tile)) {
+    return { changed: false, accepted: false, reason: "storage-gone", x, y };
+  }
+  if (!(inventory instanceof Map) || !itemLookup?.byID?.get) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "storage-missing-context",
+      x,
+      y,
+    };
+  }
+  const action = dialogButton(fields?.buttonClicked);
+  if (action !== "storage_deposit" && action !== "storage_withdraw") {
+    return {
+      changed: false,
+      accepted: true,
+      inventoryChanged: false,
+      reason: "storage-closed",
+      x,
+      y,
+    };
+  }
+  const itemID = uint32DialogField(fields?.storage_item_id, 0xffff);
+  const amount = uint32DialogField(
+    fields?.storage_amount,
+    MAX_LOCAL_STORAGE_AMOUNT,
+  );
+  if (itemID === null || itemID === 0 || amount === null || amount === 0) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-storage-fields",
+      x,
+      y,
+    };
+  }
+  const item = itemLookup.byID.get(itemID);
+  if (!item || !isInventorySafeItem(item)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "storage-item-unsafe",
+      x,
+      y,
+    };
+  }
+  const protectedIDs = protectedItemIDs instanceof Set
+    ? protectedItemIDs
+    : new Set(protectedItemIDs ?? []);
+  if (action === "storage_deposit" && protectedIDs.has(itemID)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "storage-protected-item",
+      x,
+      y,
+    };
+  }
+
+  const storage = sanitizeStorageExtra(tile.extra);
+  const entryIndex = storage.contents.findIndex(
+    (entry) => entry.itemID === itemID,
+  );
+  if (action === "storage_deposit") {
+    const inventoryAmount = inventory.get(itemID) ?? 0;
+    if (inventoryAmount < amount) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-inventory-short",
+        x,
+        y,
+      };
+    }
+    if (
+      entryIndex === -1 &&
+      storage.contents.length >= MAX_LOCAL_STORAGE_STACKS
+    ) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-slots-full",
+        x,
+        y,
+      };
+    }
+    const storedAmount = entryIndex === -1
+      ? 0
+      : storage.contents[entryIndex].amount;
+    if (storedAmount + amount > MAX_LOCAL_STORAGE_AMOUNT) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-stack-full",
+        x,
+        y,
+      };
+    }
+    if (entryIndex === -1) storage.contents.push({ itemID, amount });
+    else storage.contents[entryIndex].amount += amount;
+    if (inventoryAmount === amount) inventory.delete(itemID);
+    else inventory.set(itemID, inventoryAmount - amount);
+  } else {
+    if (entryIndex === -1 || storage.contents[entryIndex].amount < amount) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-missing-item",
+        x,
+        y,
+      };
+    }
+    const inventoryAmount = inventory.get(itemID) ?? 0;
+    const legalInventoryStack = itemID === 18 || itemID === 32
+      ? 1
+      : Math.max(1, Math.min(MAX_LOCAL_STORAGE_AMOUNT, item.maxAmount));
+    if (inventoryAmount + amount > legalInventoryStack) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-inventory-stack-full",
+        x,
+        y,
+      };
+    }
+    if (!inventory.has(itemID) && inventory.size >= maximumInventoryEntries) {
+      return {
+        changed: false,
+        accepted: false,
+        reason: "storage-inventory-full",
+        x,
+        y,
+      };
+    }
+    inventory.set(itemID, inventoryAmount + amount);
+    storage.contents[entryIndex].amount -= amount;
+    if (storage.contents[entryIndex].amount === 0) {
+      storage.contents.splice(entryIndex, 1);
+    }
+  }
+  tile.extra = sanitizeStorageExtra(storage);
+  return {
+    changed: true,
+    accepted: true,
+    inventoryChanged: true,
+    reason: action === "storage_deposit"
+      ? "storage-deposited"
+      : "storage-withdrawn",
+    x,
+    y,
+  };
+}
+
+export function applyAudioGearDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isAudioGearTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "audio-gear-gone",
+      x,
+      y,
+    };
+  }
+  const notes = normalizeAudioGearNotes(
+    String(fields?.audio_notes ?? "").replace(/\|+$/u, ""),
+  );
+  const volumeRaw = uint32DialogField(
+    fields?.audio_volume_raw,
+    MAX_AUDIO_GEAR_RAW_VALUE,
+  );
+  if (notes === null || volumeRaw === null) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-audio-gear-fields",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizeAudioGearExtra(tile.extra);
+  tile.extra = sanitizeAudioGearExtra({ notes, volumeRaw });
+  return {
+    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
+    accepted: true,
+    reason: "audio-gear-updated",
+    x,
+    y,
+  };
+}
+
+export function applyPathMarkerDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isPathMarkerTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "path-marker-gone",
+      x,
+      y,
+    };
+  }
+  const id = normalizePathMarkerID(
+    String(fields?.marker_id ?? "").replace(/\|+$/u, ""),
+  );
+  if (id === null) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "invalid-path-marker-id",
+      x,
+      y,
+    };
+  }
+  if (
+    id !== "" &&
+    world.tiles.some(
+      (candidate) => candidate !== tile && destinationIDForTile(candidate) === id,
+    )
+  ) {
+    return {
+      changed: false,
+      accepted: false,
+      reason: "duplicate-destination-id",
+      x,
+      y,
+    };
+  }
+  const previous = sanitizePathMarkerExtra(tile.extra);
+  tile.extra = sanitizePathMarkerExtra({ id });
+  return {
+    changed: previous.id !== tile.extra.id,
+    accepted: true,
+    reason: "path-marker-updated",
+    x,
+    y,
+  };
+}
+
+export function applyPhoneBoothDialogReturn(world, fields, options = {}) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isPhoneBoothTile(tile)) {
+    return {
+      changed: false,
+      accepted: false,
+      clothingChanged: false,
+      reason: "phone-booth-gone",
+      x,
+      y,
+    };
+  }
+  const action = dialogButton(fields?.buttonClicked);
+  if (fields?.dialog_name === "phone_booth_edit") {
+    if (action !== "phone_booth_clear") {
+      return {
+        changed: false,
+        accepted: true,
+        clothingChanged: false,
+        reason: "phone-booth-closed",
+        x,
+        y,
+      };
+    }
+    return { ...clearPhoneBoothOutfit(tile), clothingChanged: false, x, y };
+  }
+  if (
+    fields?.dialog_name !== "phone_booth_swap" ||
+    action !== "phone_booth_confirm_swap"
+  ) {
+    return {
+      changed: false,
+      accepted: true,
+      clothingChanged: false,
+      reason: "phone-booth-swap-cancelled",
+      x,
+      y,
+    };
+  }
+  if (
+    options.requireStanding === true &&
+    !isWorldPositionOnTile(options.playerX, options.playerY, x, y)
+  ) {
+    return {
+      changed: false,
+      accepted: false,
+      clothingChanged: false,
+      reason: "phone-booth-not-standing",
+      x,
+      y,
+    };
+  }
+  return {
+    ...swapPhoneBoothOutfit(tile, options.playerClothing, options),
+    x,
+    y,
+  };
+}
+
+export function applyXenoniteDialogReturn(world, fields) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (!isXenoniteTile(tile)) {
+    return { changed: false, accepted: false, reason: "xenonite-gone", x, y };
+  }
+
+  const pairs = [
+    ["checkbox_force_dbl", "checkbox_block_dbl", XENONITE_FLAGS.FORCE_DOUBLE_JUMP, XENONITE_FLAGS.BLOCK_DOUBLE_JUMP, 1],
+    ["checkbox_force_hig", "checkbox_block_hig", XENONITE_FLAGS.FORCE_HIGH_JUMP, XENONITE_FLAGS.BLOCK_HIGH_JUMP, 1],
+    ["checkbox_force_pun", "checkbox_block_pun", XENONITE_FLAGS.FORCE_STRONG_PUNCH, XENONITE_FLAGS.BLOCK_STRONG_PUNCH, 1],
+    ["checkbox_force_spd", "checkbox_block_spd", XENONITE_FLAGS.FORCE_SPEED, XENONITE_FLAGS.BLOCK_SPEED, 1],
+    ["checkbox_force_asb", "checkbox_block_asb", XENONITE_FLAGS_2.FORCE_HEAT_RESISTANCE, XENONITE_FLAGS_2.BLOCK_HEAT_RESISTANCE, 2],
+    ["checkbox_force_lng", "checkbox_block_lng", XENONITE_FLAGS_2.FORCE_LONG_PUNCH, XENONITE_FLAGS_2.BLOCK_LONG_PUNCH, 2],
+    ["checkbox_force_lngb", "checkbox_block_lngb", XENONITE_FLAGS_2.FORCE_LONG_BUILD, XENONITE_FLAGS_2.BLOCK_LONG_BUILD, 2],
+  ];
+  let flags = 0;
+  let flags2 = 0;
+  for (const [forceName, blockName, forceBit, blockBit, byteIndex] of pairs) {
+    const force = optionalCheckbox(fields?.[forceName]);
+    const block = optionalCheckbox(fields?.[blockName]);
+    if (force === null || block === null) {
+      return { changed: false, accepted: false, reason: "invalid-xenonite-fields", x, y };
+    }
+    const selected = force ? forceBit : block ? blockBit : 0;
+    if (byteIndex === 1) flags |= selected;
+    else flags2 |= selected;
+  }
+  const blockPowerups = optionalCheckbox(fields?.checkbox_block_pwr);
+  if (blockPowerups === null) {
+    return { changed: false, accepted: false, reason: "invalid-xenonite-fields", x, y };
+  }
+  if (blockPowerups) flags2 |= XENONITE_FLAGS_2.BLOCK_TEMPORARY_POWERUPS;
+
+  const previous = { flags: tile.extra?.flags ?? 0, flags2: tile.extra?.flags2 ?? 0 };
+  tile.extra = {
+    flags: flags & 0xff,
+    flags2: (
+      (previous.flags2 & ~XENONITE_FLAGS_2_KNOWN_MASK) |
+      flags2
+    ) >>> 0,
+  };
+  return {
+    changed:
+      previous.flags !== tile.extra.flags || previous.flags2 !== tile.extra.flags2,
+    accepted: true,
+    reason: "xenonite-updated",
+    x,
+    y,
+  };
+}
+
+export function applyInteractiveDialogReturn(world, fields, options = {}) {
+  if (fields?.dialog_name === "door_edit") {
+    return applyDoorDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "lock_edit") {
+    return applyWorldLockDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "sign_edit") {
+    return applySignDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "displayblock_edit") {
+    return applyDisplayBlockDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "painting_easel_edit") {
+    return applyPaintingEaselDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "bulletin_edit") {
+    return applyBulletinDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "mannequin_edit") {
+    return applyMannequinDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "vending_edit") {
+    return applyVendingDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "display_shelf_edit") {
+    return applyDisplayShelfDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "storage_edit") {
+    return applyStorageDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "audio_gear_edit") {
+    return applyAudioGearDialogReturn(world, fields);
+  }
+  if (fields?.dialog_name === "path_marker_edit") {
+    return applyPathMarkerDialogReturn(world, fields);
+  }
+  if (
+    fields?.dialog_name === "phone_booth_edit" ||
+    fields?.dialog_name === "phone_booth_swap"
+  ) {
+    return applyPhoneBoothDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "xenonite_edit") {
+    return applyXenoniteDialogReturn(world, fields);
+  }
+  return { changed: false, accepted: false, reason: "unknown-dialog" };
+}
+
+export function parseDoorDestination(destination, currentWorldName) {
+  const normalized = normalizeDoorDestination(destination);
+  if (normalized === null) return null;
+  const colon = normalized.indexOf(":");
+  const worldName = colon === -1 ? normalized : normalized.slice(0, colon);
+  const targetID = colon === -1 ? "" : normalized.slice(colon + 1);
+  return {
+    worldName: worldName || currentWorldName,
+    targetID,
+    exitsWorld: worldName === "EXIT",
+  };
+}
+
+export function findDoorArrival(world, targetID = "") {
+  if (targetID) {
+    for (let index = 0; index < world.tiles.length; index += 1) {
+      const tile = world.tiles[index];
+      const marker = isPathMarkerTile(tile);
+      const unlockedDoor =
+        isDoorTile(tile) &&
+        (tile.extra?.flags & TILE_EXTRA_DOOR_LOCKED) === 0;
+      if ((!marker && !unlockedDoor) || destinationIDForTile(tile) !== targetID) {
+        continue;
+      }
+      return {
+        x: index % world.width,
+        y: Math.floor(index / world.width),
+        source: marker ? "path-marker" : "id",
+      };
+    }
+  }
+  const mainDoorIndex = world.tiles.findIndex(
+    (candidate) => MAIN_DOOR_ITEM_IDS.has(candidate.fg),
+  );
+  if (mainDoorIndex !== -1) {
+    return {
+      x: mainDoorIndex % world.width,
+      y: Math.floor(mainDoorIndex / world.width),
+      source: "main-door",
+    };
+  }
+  return {
+    ...(typeof world.defaultSpawn === "function"
+      ? world.defaultSpawn()
+      : {
+          x: Math.min(2, world.width - 1),
+          y: Math.max(0, Math.floor(world.height / 2) - 2),
+        }),
+    source: "fallback",
+  };
+}
+
+export function resolveDoorActivation(world, x, y, loadWorld) {
+  const tile = world?.tileAt?.(x, y);
+  if (!isDoorTile(tile)) return { kind: "ignored", reason: "not-a-door" };
+  if (MAIN_DOOR_ITEM_IDS.has(tile.fg)) return { kind: "exit" };
+
+  if ((tile.extra?.destination ?? "").trim() === "") {
+    if (!PORTAL_ITEM_IDS.has(tile.fg)) {
+      return { kind: "ignored", reason: "empty-destination" };
+    }
+    return {
+      kind: "teleport",
+      world,
+      worldName: world.name,
+      sameWorld: true,
+      targetID: "",
+      ...findDoorArrival(world),
+    };
+  }
+
+  const destination = parseDoorDestination(tile.extra?.destination ?? "", world.name);
+  if (!destination) return { kind: "ignored", reason: "invalid-destination" };
+  if (destination.exitsWorld) return { kind: "exit" };
+
+  const targetWorld =
+    destination.worldName === world.name
+      ? world
+      : loadWorld?.(destination.worldName) ?? null;
+  if (!targetWorld) return { kind: "ignored", reason: "world-unavailable" };
+  const arrival = findDoorArrival(targetWorld, destination.targetID);
+  return {
+    kind: "teleport",
+    world: targetWorld,
+    worldName: targetWorld.name,
+    sameWorld: targetWorld === world,
+    targetID: destination.targetID,
+    ...arrival,
+  };
+}
+
+export function doorActivationFailureMessage(reason) {
+  switch (reason) {
+    case "empty-destination":
+      return "Wrench this Door to set its local destination.";
+    case "invalid-destination":
+      return "This Door destination is invalid. Wrench it and use WORLD:ID or :ID.";
+    case "world-unavailable":
+      return "That Door's destination world is unavailable locally.";
+    case "not-a-door":
+      return "That entrance is no longer available.";
+    default:
+      return "That Door could not be activated locally.";
+  }
+}

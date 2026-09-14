@@ -1,0 +1,18 @@
+{
+  "name": "growtopia-offline-lab",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Local-only Growtopia protocol and gameplay preservation experiment",
+  "license": "UNLICENSED",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "probe": "node src/server.mjs --probe",
+    "profile": "node tools/create-local-profile.mjs",
+    "patch-profile": "node tools/patch-local-profile.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "growtopia.js": "2.2.0"
+  }
+}

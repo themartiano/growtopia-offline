@@ -1,0 +1,994 @@
+import {
+  closeSync,
+  existsSync,
+  fchmodSync,
+  fsyncSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  unlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { randomUUID } from "node:crypto";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
+import {
+  createDoorExtra,
+  MAIN_DOOR_ITEM_ID,
+  normalizeTileExtra,
+  serializeTileExtra,
+  TILE_FLAG_HAS_EXTRA_DATA,
+  TILE_FLAG_HAS_PARENT,
+  TILE_FLAG_IS_SEEDLING,
+  TILE_FLAG_WILL_SPAWN_SEEDS_TOO,
+  tileExtraStructuralFlags,
+} from "./tile-extra.mjs";
+import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
+import { createClothingSlots } from "./wearable-effects.mjs";
+import { createCreativeControls } from "./creative-controls.mjs";
+import {
+  createLocalProfile,
+  isExactLocalProfile,
+} from "./player-profile.mjs";
+import { isAreaLockItemID } from "./lock-behavior.mjs";
+import { DEFAULT_WEATHER_ID, normalizeWeatherID } from "./weather.mjs";
+import {
+  normalizeDroppedObjectState,
+  serializeDroppedObjectFooter,
+} from "./dropped-objects.mjs";
+import { normalizeFavoriteItemIDs } from "./inventory-favorites.mjs";
+import {
+  createPermanentTransmutationMap,
+  normalizePermanentTransmutationLinks,
+} from "./transmutation.mjs";
+import {
+  createWardrobePresets,
+  isExactWardrobePresets,
+} from "./wardrobe-presets.mjs";
+import {
+  createAnimationPreferences,
+  isExactAnimationPreferences,
+} from "./animation-preferences.mjs";
+
+const WORLD_FORMAT_VERSION = 27;
+const WORLD_SAVE_SCHEMA_VERSION = 4;
+const WORLD_AREA_PARENT_SCHEMA_VERSION = 3;
+const PLAYER_SAVE_SCHEMA_VERSION = 4;
+const WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION = 1;
+const WORLD_PLAYER_TRANSACTION_FILENAME = ".pending-world-player.json";
+const FAVORITE_ITEMS_FILENAME = "favorite-items.json";
+const TRANSMUTATION_LINKS_FILENAME = "transmutations.json";
+const WARDROBE_PRESETS_FILENAME = "wardrobe-presets.json";
+const ANIMATION_PREFERENCES_FILENAME = "animation-preferences.json";
+const DEFAULT_WIDTH = 40;
+const DEFAULT_HEIGHT = 24;
+const TILE_STRUCTURAL_FLAGS =
+  TILE_FLAG_HAS_EXTRA_DATA |
+  TILE_FLAG_HAS_PARENT |
+  TILE_FLAG_WILL_SPAWN_SEEDS_TOO |
+  TILE_FLAG_IS_SEEDLING;
+
+function defaultSpawnForDimensions(width, height) {
+  return {
+    x: Math.min(2, width - 1),
+    y: Math.max(0, Math.floor(height / 2) - 2),
+  };
+}
+
+export function normalizeWorldName(value) {
+  const name = value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,24}$/.test(name)) return null;
+  return name;
+}
+
+export function normalizeLocalRespawn(value) {
+  const worldName = normalizeWorldName(String(value?.worldName ?? ""));
+  const x = value?.x;
+  const y = value?.y;
+  return worldName && Number.isInteger(x) && Number.isInteger(y) &&
+      x >= 0 && x < 200 && y >= 0 && y < 100
+    ? { worldName, x, y }
+    : null;
+}
+
+export class LocalWorld {
+  constructor(
+    name,
+    width,
+    height,
+    tiles,
+    {
+      sourceSchema = WORLD_SAVE_SCHEMA_VERSION,
+      itemLookup = null,
+      weatherID = DEFAULT_WEATHER_ID,
+      weatherSourceIndex = null,
+      lastDroppedObjectUID = 0,
+      droppedObjects = [],
+    } = {},
+  ) {
+    this.name = normalizeWorldName(name);
+    this.width = width;
+    this.height = height;
+    this.tiles = tiles;
+    this.itemLookup = itemLookup;
+    this.weatherID = normalizeWeatherID(weatherID);
+    this.weatherSourceIndex =
+      Number.isInteger(weatherSourceIndex) &&
+      weatherSourceIndex >= 0 &&
+      weatherSourceIndex < tiles.length
+        ? weatherSourceIndex
+        : null;
+    const persistedDroppedObjectState = sourceSchema >= WORLD_SAVE_SCHEMA_VERSION
+      ? { lastDroppedObjectUID, droppedObjects }
+      : { lastDroppedObjectUID: 0, droppedObjects: [] };
+    const droppedObjectState = normalizeDroppedObjectState(
+      persistedDroppedObjectState,
+      { itemLookup, width, height },
+    );
+    this.lastDroppedObjectUID = droppedObjectState.lastDroppedObjectUID;
+    this.droppedObjects = droppedObjectState.droppedObjects;
+    this.repairedOnLoad = sourceSchema >= WORLD_SAVE_SCHEMA_VERSION &&
+      !isDeepStrictEqual(droppedObjectState, persistedDroppedObjectState);
+    if (!this.name) throw new Error("Invalid local world name");
+    if (
+      !Number.isInteger(width) ||
+      !Number.isInteger(height) ||
+      width < 10 ||
+      height < 10 ||
+      width > 200 ||
+      height > 100 ||
+      !Array.isArray(tiles) ||
+      tiles.length !== width * height
+    ) {
+      throw new Error(`Invalid local world dimensions for ${this.name}`);
+    }
+    for (const tile of tiles) {
+      const persistedFraming = JSON.stringify({
+        parent: tile?.parent,
+        flags: tile?.flags,
+        extra: tile?.extra,
+      });
+      if (
+        !tile ||
+        !Number.isInteger(tile.fg) ||
+        !Number.isInteger(tile.bg) ||
+        tile.fg < 0 ||
+        tile.bg < 0 ||
+        tile.fg > 32_767 ||
+        tile.bg > 32_767
+      ) {
+        throw new Error(`Invalid tile data in ${this.name}`);
+      }
+      // Parent/extra flags are wire framing, so derive them during
+      // serialization instead of trusting persisted bits. Schema 3 adds
+      // validated area-lock parent indices; older saves never had safe parent
+      // ownership and continue to migrate with them cleared.
+      tile.parent =
+        sourceSchema >= WORLD_AREA_PARENT_SCHEMA_VERSION &&
+        Number.isInteger(tile.parent) &&
+        tile.parent > 0 &&
+        tile.parent < tiles.length
+          ? tile.parent
+          : 0;
+      tile.flags =
+        (Number.isInteger(tile.flags) ? tile.flags : 0) & ~TILE_STRUCTURAL_FLAGS;
+      const extra =
+        sourceSchema >= 2
+          ? normalizeTileExtra(tile.extra, tile.fg, {
+              itemLookup: this.itemLookup,
+            })
+          : null;
+      if (extra) tile.extra = extra;
+      else delete tile.extra;
+      if (
+        persistedFraming !==
+        JSON.stringify({
+          parent: tile.parent,
+          flags: tile.flags,
+          extra: tile.extra,
+        })
+      ) {
+        this.repairedOnLoad = true;
+      }
+    }
+    for (let index = 0; index < this.tiles.length; index += 1) {
+      const tile = this.tiles[index];
+      if (
+        tile.parent !== 0 &&
+        (tile.parent === index || !isAreaLockItemID(this.tiles[tile.parent]?.fg))
+      ) {
+        tile.parent = 0;
+        this.repairedOnLoad = true;
+      }
+    }
+  }
+
+  static create(
+    name,
+    width = DEFAULT_WIDTH,
+    height = DEFAULT_HEIGHT,
+    { itemLookup = null } = {},
+  ) {
+    const normalized = normalizeWorldName(name);
+    if (!normalized) throw new Error("Invalid local world name");
+    const tiles = [];
+    const surfaceY = Math.floor(height / 2);
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const underground = y >= surfaceY;
+        const fg = y === height - 1 ? BEDROCK_ITEM_ID : underground ? 2 : 0;
+        tiles.push({
+          fg,
+          bg: underground ? 14 : 0,
+          parent: 0,
+          flags: 0,
+        });
+      }
+    }
+
+    // Match the exact client's local arrival contract: a fresh world has one
+    // canonical Main Door at the sandbox's normal spawn, standing on one
+    // Bedrock tile. Existing persisted worlds are deliberately not repaired
+    // to this shape, because doing so could overwrite a player's build.
+    const spawn = defaultSpawnForDimensions(width, height);
+    tiles[spawn.y * width + spawn.x] = {
+      fg: MAIN_DOOR_ITEM_ID,
+      bg: 0,
+      parent: 0,
+      flags: 0,
+      extra: createDoorExtra({ mainDoor: true }),
+    };
+    tiles[(spawn.y + 1) * width + spawn.x] = {
+      fg: BEDROCK_ITEM_ID,
+      bg: 0,
+      parent: 0,
+      flags: 0,
+    };
+    return new LocalWorld(normalized, width, height, tiles, {
+      itemLookup,
+      weatherID: DEFAULT_WEATHER_ID,
+      lastDroppedObjectUID: 0,
+      droppedObjects: [],
+    });
+  }
+
+  static fromJSON(value, { itemLookup = null } = {}) {
+    if (
+      !value ||
+      ![1, 2, 3, WORLD_SAVE_SCHEMA_VERSION].includes(value.schema)
+    ) {
+      throw new Error("Unsupported local world save schema");
+    }
+    if (
+      value.schema === WORLD_SAVE_SCHEMA_VERSION &&
+      (!Object.hasOwn(value, "lastDroppedObjectUID") ||
+        !Object.hasOwn(value, "droppedObjects"))
+    ) {
+      throw new Error("Schema-4 world is missing dropped-object state");
+    }
+    return new LocalWorld(value.name, value.width, value.height, value.tiles, {
+      sourceSchema: value.schema,
+      itemLookup,
+      weatherID: value.weatherID,
+      weatherSourceIndex: value.weatherSourceIndex,
+      lastDroppedObjectUID: value.lastDroppedObjectUID,
+      droppedObjects: value.droppedObjects,
+    });
+  }
+
+  get surfaceY() {
+    return Math.floor(this.height / 2);
+  }
+
+  defaultSpawn() {
+    return defaultSpawnForDimensions(this.width, this.height);
+  }
+
+  tileAt(x, y) {
+    if (
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      x < 0 ||
+      y < 0 ||
+      x >= this.width ||
+      y >= this.height
+    ) {
+      return null;
+    }
+    return this.tiles[y * this.width + x];
+  }
+
+  serializeTile(x, y, { nowMs = Date.now() } = {}) {
+    const tile = this.tileAt(x, y);
+    if (!tile) return null;
+    const extra =
+      serializeTileExtra(tile.extra, tile.fg, {
+        nowMs,
+        itemLookup: this.itemLookup,
+      }) ?? Buffer.alloc(0);
+    const hasParent = tile.parent !== 0;
+    const flags =
+      (tile.flags & ~TILE_STRUCTURAL_FLAGS) |
+      (extra.length > 0
+        ? tileExtraStructuralFlags(tile.extra, tile.fg, {
+            itemLookup: this.itemLookup,
+          })
+        : 0) |
+      (hasParent ? TILE_FLAG_HAS_PARENT : 0);
+    const data = Buffer.alloc(8 + (hasParent ? 2 : 0));
+    data.writeUInt16LE(tile.fg, 0);
+    data.writeUInt16LE(tile.bg, 2);
+    data.writeUInt16LE(tile.parent, 4);
+    data.writeUInt16LE(flags, 6);
+    if (hasParent) data.writeUInt16LE(tile.parent, 8);
+    return extra.length > 0 ? Buffer.concat([data, extra]) : data;
+  }
+
+  serialize() {
+    const nowMs = Date.now();
+    const name = Buffer.from(this.name, "utf8");
+    const header = Buffer.alloc(20 + name.length);
+    let offset = 0;
+    header.writeUInt16LE(WORLD_FORMAT_VERSION, offset);
+    offset += 2;
+    header.writeUInt32LE(0, offset); // world flags
+    offset += 4;
+    header.writeUInt16LE(name.length, offset);
+    offset += 2;
+    name.copy(header, offset);
+    offset += name.length;
+    header.writeUInt32LE(this.width, offset);
+    offset += 4;
+    header.writeUInt32LE(this.height, offset);
+    offset += 4;
+    header.writeUInt32LE(this.tiles.length, offset);
+
+    const tileData = [];
+    for (let index = 0; index < this.tiles.length; index += 1) {
+      const x = index % this.width;
+      const y = Math.floor(index / this.width);
+      tileData.push(this.serializeTile(x, y, { nowMs }));
+    }
+
+    // Five reserved header bytes precede the exact v27 object-list footer.
+    // The footer is variable-length but every object record is exactly 16
+    // bytes, so it can never disturb the variable tile stream before it.
+    const footer = serializeDroppedObjectFooter(
+      this.droppedObjects,
+      this.lastDroppedObjectUID,
+    );
+    return Buffer.concat([header, Buffer.alloc(5), ...tileData, footer]);
+  }
+
+  toJSON() {
+    return {
+      schema: WORLD_SAVE_SCHEMA_VERSION,
+      name: this.name,
+      width: this.width,
+      height: this.height,
+      weatherID: this.weatherID,
+      weatherSourceIndex: this.weatherSourceIndex,
+      lastDroppedObjectUID: this.lastDroppedObjectUID,
+      droppedObjects: this.droppedObjects,
+      tiles: this.tiles,
+    };
+  }
+}
+
+function syncDirectory(path) {
+  let descriptor = null;
+  try {
+    descriptor = openSync(path, "r");
+    fsyncSync(descriptor);
+  } catch (error) {
+    // Directory fsync is not implemented on every filesystem supported by
+    // Node. The file itself is still flushed before rename; ignore only the
+    // documented "operation unsupported" family and surface real I/O errors.
+    if (!["EINVAL", "ENOTSUP", "EBADF"].includes(error?.code)) throw error;
+  } finally {
+    if (descriptor !== null) closeSync(descriptor);
+  }
+}
+
+function atomicWriteJSON(path, value) {
+  const serialized = `${JSON.stringify(value)}\n`;
+  mkdirSync(dirname(path), { recursive: true });
+  const temporary = `${path}.tmp`;
+  let descriptor = null;
+  try {
+    descriptor = openSync(temporary, "w", 0o600);
+    fchmodSync(descriptor, 0o600);
+    writeFileSync(descriptor, serialized, { encoding: "utf8" });
+    fsyncSync(descriptor);
+  } finally {
+    if (descriptor !== null) closeSync(descriptor);
+  }
+  renameSync(temporary, path);
+  syncDirectory(dirname(path));
+}
+
+function playerStateToJSON(
+  inventory,
+  clothing = {},
+  controls = {},
+  respawn = null,
+  profile = {},
+) {
+  if (!(inventory instanceof Map)) {
+    throw new Error("Local player inventory must be a Map");
+  }
+  const entries = [...inventory];
+  if (
+    entries.some(
+      (entry) =>
+        !Array.isArray(entry) ||
+        entry.length !== 2 ||
+        !Number.isInteger(entry[0]) ||
+        entry[0] < 1 ||
+        entry[0] > 0xffff ||
+        !Number.isSafeInteger(entry[1]) ||
+        entry[1] <= 0,
+    )
+  ) {
+    throw new Error("Invalid local player inventory entry");
+  }
+  return {
+    schema: PLAYER_SAVE_SCHEMA_VERSION,
+    inventory: entries,
+    clothing: createClothingSlots(clothing),
+    controls: createCreativeControls(controls),
+    respawn: normalizeLocalRespawn(respawn),
+    profile: createLocalProfile(profile),
+  };
+}
+
+function exactObjectKeys(value, expected) {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    isDeepStrictEqual(Object.keys(value).sort(), [...expected].sort()),
+  );
+}
+
+function cloneJSON(value) {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
+  if (
+    !exactObjectKeys(value, ["schema", "transactionID", "world", "player"]) ||
+    value.schema !== WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION ||
+    typeof value.transactionID !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
+      value.transactionID,
+    ) ||
+    !exactObjectKeys(value.world, ["name", "value"])
+  ) {
+    throw new Error("Invalid pending world/player transaction journal");
+  }
+
+  const worldName = typeof value.world.name === "string"
+    ? normalizeWorldName(value.world.name)
+    : null;
+  const worldValue = value.world.value;
+  const legacySchema3World = worldValue?.schema === 3;
+  if (
+    !worldName ||
+    worldName !== value.world.name ||
+    ![3, WORLD_SAVE_SCHEMA_VERSION].includes(worldValue?.schema) ||
+    worldValue?.name !== worldName
+  ) {
+    throw new Error("Invalid pending transaction world target");
+  }
+  if (
+    legacySchema3World &&
+    !exactObjectKeys(worldValue, [
+      "schema",
+      "name",
+      "width",
+      "height",
+      "weatherID",
+      "weatherSourceIndex",
+      "tiles",
+    ])
+  ) {
+    throw new Error("Invalid legacy pending transaction world payload");
+  }
+
+  let validatedWorld;
+  try {
+    validatedWorld = LocalWorld.fromJSON(cloneJSON(worldValue), { itemLookup });
+  } catch (error) {
+    throw new Error("Invalid pending transaction world payload", {
+      cause: error,
+    });
+  }
+  const normalizedWorldValue = validatedWorld.toJSON();
+  const comparableWorldValue = legacySchema3World
+    ? (() => {
+        const legacy = cloneJSON(normalizedWorldValue);
+        legacy.schema = 3;
+        delete legacy.lastDroppedObjectUID;
+        delete legacy.droppedObjects;
+        return legacy;
+      })()
+    : normalizedWorldValue;
+  if (
+    validatedWorld.repairedOnLoad ||
+    !isDeepStrictEqual(comparableWorldValue, worldValue)
+  ) {
+    throw new Error("Pending transaction world payload requires repair");
+  }
+
+  const legacySchema3Player = value.player?.schema === 3;
+  const playerKeys = legacySchema3Player
+    ? ["schema", "inventory", "clothing", "controls", "respawn"]
+    : ["schema", "inventory", "clothing", "controls", "respawn", "profile"];
+  if (
+    !exactObjectKeys(value.player, playerKeys) ||
+    ![3, PLAYER_SAVE_SCHEMA_VERSION].includes(value.player.schema) ||
+    !Array.isArray(value.player.inventory) ||
+    (!legacySchema3Player && !isExactLocalProfile(value.player.profile))
+  ) {
+    throw new Error("Invalid pending transaction player payload");
+  }
+
+  let normalizedPlayerValue;
+  try {
+    normalizedPlayerValue = playerStateToJSON(
+      new Map(value.player.inventory),
+      value.player.clothing,
+      value.player.controls,
+      value.player.respawn,
+      legacySchema3Player ? {} : value.player.profile,
+    );
+  } catch (error) {
+    throw new Error("Invalid pending transaction player payload", {
+      cause: error,
+    });
+  }
+  const comparablePlayerValue = legacySchema3Player
+    ? (() => {
+        const legacy = cloneJSON(normalizedPlayerValue);
+        legacy.schema = 3;
+        delete legacy.profile;
+        return legacy;
+      })()
+    : normalizedPlayerValue;
+  if (!isDeepStrictEqual(comparablePlayerValue, value.player)) {
+    throw new Error("Pending transaction player payload requires repair");
+  }
+  if (legacySchema3Player) {
+    normalizedPlayerValue.controls.instantBreak = false;
+  }
+
+  return {
+    transactionID: value.transactionID,
+    worldName,
+    worldValue: normalizedWorldValue,
+    playerValue: normalizedPlayerValue,
+  };
+}
+
+export class LocalSandboxStore {
+  constructor(
+    baseDirectory = fileURLToPath(new URL("../data", import.meta.url)),
+    { itemLookup = null } = {},
+  ) {
+    this.baseDirectory = baseDirectory;
+    this.itemLookup = itemLookup;
+    this.worlds = new Map();
+    mkdirSync(join(baseDirectory, "worlds"), { recursive: true });
+  }
+
+  transactionJournalPath() {
+    return join(this.baseDirectory, WORLD_PLAYER_TRANSACTION_FILENAME);
+  }
+
+  worldPath(name) {
+    const normalized = normalizeWorldName(name);
+    if (!normalized) throw new Error("Invalid local world name");
+    return join(this.baseDirectory, "worlds", `${normalized}.json`);
+  }
+
+  listWorldNames() {
+    const names = new Set(this.worlds.keys());
+    const worldsDirectory = join(this.baseDirectory, "worlds");
+    for (const entry of readdirSync(worldsDirectory, { withFileTypes: true })) {
+      if (!entry.isFile()) continue;
+      const match = /^([A-Z0-9]{1,24})\.json$/.exec(entry.name);
+      if (match) names.add(match[1]);
+    }
+    return [...names].sort((left, right) =>
+      left < right ? -1 : left > right ? 1 : 0,
+    );
+  }
+
+  loadWorld(name) {
+    const normalized = normalizeWorldName(name);
+    if (!normalized) return null;
+    const cached = this.worlds.get(normalized);
+    if (cached) return cached;
+
+    const path = this.worldPath(normalized);
+    const persisted = existsSync(path)
+      ? JSON.parse(readFileSync(path, "utf8"))
+      : null;
+    if (
+      persisted &&
+      persisted.schema !== WORLD_SAVE_SCHEMA_VERSION &&
+      !existsSync(`${path}.pre-schema4.json`)
+    ) {
+      atomicWriteJSON(`${path}.pre-schema4.json`, persisted);
+    }
+    const world = persisted
+      ? LocalWorld.fromJSON(persisted, { itemLookup: this.itemLookup })
+      : LocalWorld.create(normalized, DEFAULT_WIDTH, DEFAULT_HEIGHT, {
+          itemLookup: this.itemLookup,
+        });
+    this.worlds.set(normalized, world);
+    if (
+      !persisted ||
+      persisted.schema !== WORLD_SAVE_SCHEMA_VERSION ||
+      world.repairedOnLoad
+    ) {
+      this.saveWorld(world);
+    }
+    return world;
+  }
+
+  saveWorld(world) {
+    atomicWriteJSON(this.worldPath(world.name), world.toJSON());
+    world.repairedOnLoad = false;
+    return this.adoptWorldAfterImage(world);
+  }
+
+  /**
+   * Publish an already-durable world after-image into the shared in-memory
+   * identity held by every local peer. This performs no I/O; callers must
+   * persist the after-image first.
+   */
+  adoptWorldAfterImage(world) {
+    const cached = this.worlds.get(world.name);
+    if (!cached || cached === world) {
+      this.worlds.set(world.name, world);
+      return world;
+    }
+
+    // Keep the cached LocalWorld identity stable: every local peer in this
+    // world holds this same object. Publishing a staged after-image by replacing
+    // only the Map entry would leave those peers validating packets against the
+    // stale tile/object arrays until they reconnect.
+    cached.width = world.width;
+    cached.height = world.height;
+    cached.tiles = world.tiles;
+    cached.itemLookup = world.itemLookup;
+    cached.weatherID = world.weatherID;
+    cached.weatherSourceIndex = world.weatherSourceIndex;
+    cached.lastDroppedObjectUID = world.lastDroppedObjectUID;
+    cached.droppedObjects = world.droppedObjects;
+    cached.repairedOnLoad = false;
+    return cached;
+  }
+
+  recoverPendingTransaction() {
+    const path = this.transactionJournalPath();
+    if (!existsSync(path)) return { recovered: false };
+    if (this.worlds.size > 0) {
+      throw new Error(
+        "Pending world/player transaction must be recovered before loading worlds",
+      );
+    }
+
+    let journal;
+    try {
+      journal = JSON.parse(readFileSync(path, "utf8"));
+    } catch (error) {
+      throw new Error("Cannot parse pending world/player transaction journal", {
+        cause: error,
+      });
+    }
+    const transaction = validateWorldPlayerTransaction(journal, {
+      itemLookup: this.itemLookup,
+    });
+    atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
+    atomicWriteJSON(
+      join(this.baseDirectory, "player.json"),
+      transaction.playerValue,
+    );
+    unlinkSync(path);
+    syncDirectory(this.baseDirectory);
+    return {
+      recovered: true,
+      transactionID: transaction.transactionID,
+      worldName: transaction.worldName,
+    };
+  }
+
+  saveWorldAndPlayerState(
+    world,
+    {
+      inventory,
+      clothing = {},
+      controls = {},
+      respawn = null,
+      profile = {},
+    } = {},
+  ) {
+    const path = this.transactionJournalPath();
+    if (existsSync(path)) {
+      throw new Error(
+        "Cannot start a world/player transaction while recovery is pending",
+      );
+    }
+    if (!world || typeof world.toJSON !== "function") {
+      throw new Error("Invalid local world transaction target");
+    }
+    const journal = {
+      schema: WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION,
+      transactionID: randomUUID(),
+      world: {
+        name: world.name,
+        value: world.toJSON(),
+      },
+      player: playerStateToJSON(inventory, clothing, controls, respawn, profile),
+    };
+    const transaction = validateWorldPlayerTransaction(cloneJSON(journal), {
+      itemLookup: this.itemLookup,
+    });
+
+    // The durable after-image journal is published before either target. Any
+    // interruption after this point is completed by roll-forward recovery.
+    atomicWriteJSON(path, journal);
+    atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
+    atomicWriteJSON(
+      join(this.baseDirectory, "player.json"),
+      transaction.playerValue,
+    );
+    unlinkSync(path);
+    syncDirectory(this.baseDirectory);
+    world.repairedOnLoad = false;
+    return {
+      transactionID: transaction.transactionID,
+      worldName: transaction.worldName,
+      world: this.adoptWorldAfterImage(world),
+    };
+  }
+
+  resetWorld(name, { playerState = null } = {}) {
+    const normalized = normalizeWorldName(name);
+    if (!normalized) throw new Error("Invalid local world name");
+    const current = this.loadWorld(normalized);
+    const path = this.worldPath(normalized);
+    // A confirmed terrain reset remains recoverable without relying on source
+    // control or a global Trash operation.
+    atomicWriteJSON(`${path}.pre-reset.json`, current.toJSON());
+    const world = LocalWorld.create(normalized, DEFAULT_WIDTH, DEFAULT_HEIGHT, {
+      itemLookup: this.itemLookup,
+    });
+    this.worlds.set(normalized, world);
+    if (playerState === null) this.saveWorld(world);
+    else this.saveWorldAndPlayerState(world, playerState);
+    return world;
+  }
+
+  loadPlayerState(defaultEntries = []) {
+    const path = join(this.baseDirectory, "player.json");
+    if (!existsSync(path)) {
+      return {
+        inventory: new Map(defaultEntries),
+        clothing: createClothingSlots(),
+        controls: createCreativeControls(),
+        respawn: null,
+        profile: createLocalProfile(),
+      };
+    }
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    if (
+      !value ||
+      ![1, 2, 3, PLAYER_SAVE_SCHEMA_VERSION].includes(value.schema) ||
+      !Array.isArray(value.inventory)
+    ) {
+      throw new Error("Unsupported local player save schema");
+    }
+    if (
+      value.schema !== PLAYER_SAVE_SCHEMA_VERSION &&
+      !existsSync(`${path}.pre-schema4.json`)
+    ) {
+      atomicWriteJSON(`${path}.pre-schema4.json`, value);
+    }
+    if (
+      value.schema === PLAYER_SAVE_SCHEMA_VERSION &&
+      !isExactLocalProfile(value.profile)
+    ) {
+      throw new Error("Invalid schema-4 local player profile");
+    }
+    const controls = createCreativeControls(
+      value.schema >= 3 ? value.controls : {},
+    );
+    if (value.schema <= 3) controls.instantBreak = false;
+    return {
+      inventory: new Map(
+        value.inventory.filter(
+          (entry) =>
+            Array.isArray(entry) &&
+            Number.isInteger(entry[0]) &&
+            Number.isInteger(entry[1]) &&
+            entry[1] > 0,
+        ),
+      ),
+      clothing: createClothingSlots(value.schema >= 2 ? value.clothing : {}),
+      controls,
+      respawn: normalizeLocalRespawn(value.schema >= 3 ? value.respawn : null),
+      profile: createLocalProfile(
+        value.schema >= PLAYER_SAVE_SCHEMA_VERSION ? value.profile : {},
+      ),
+    };
+  }
+
+  loadFavoriteItemIDs() {
+    const path = join(this.baseDirectory, FAVORITE_ITEMS_FILENAME);
+    if (!existsSync(path)) return [];
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    if (
+      !exactObjectKeys(value, ["schema", "itemIDs"]) ||
+      value.schema !== 1 ||
+      !Array.isArray(value.itemIDs)
+    ) {
+      throw new Error("Unsupported local favorite-items save schema");
+    }
+    const itemIDs = normalizeFavoriteItemIDs(value.itemIDs);
+    if (!isDeepStrictEqual(itemIDs, value.itemIDs)) {
+      throw new Error("Invalid local favorite-items save");
+    }
+    return itemIDs;
+  }
+
+  saveFavoriteItemIDs(source = []) {
+    const itemIDs = normalizeFavoriteItemIDs(source);
+    atomicWriteJSON(join(this.baseDirectory, FAVORITE_ITEMS_FILENAME), {
+      schema: 1,
+      itemIDs,
+    });
+    return itemIDs;
+  }
+
+  loadWardrobePresets() {
+    const path = join(this.baseDirectory, WARDROBE_PRESETS_FILENAME);
+    if (!existsSync(path)) return createWardrobePresets();
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    const presets = {
+      one: value?.one,
+      two: value?.two,
+    };
+    if (
+      !exactObjectKeys(value, ["schema", "one", "two"]) ||
+      value.schema !== 1 ||
+      !isExactWardrobePresets(presets)
+    ) {
+      throw new Error("Unsupported local wardrobe-presets save schema");
+    }
+    return createWardrobePresets(presets);
+  }
+
+  saveWardrobePresets(source = {}) {
+    if (!isExactWardrobePresets(source)) {
+      throw new Error("Invalid local wardrobe preset state");
+    }
+    const presets = createWardrobePresets(source);
+    atomicWriteJSON(join(this.baseDirectory, WARDROBE_PRESETS_FILENAME), {
+      schema: 1,
+      one: presets.one,
+      two: presets.two,
+    });
+    return presets;
+  }
+
+  loadAnimationPreferences() {
+    const path = join(this.baseDirectory, ANIMATION_PREFERENCES_FILENAME);
+    if (!existsSync(path)) return createAnimationPreferences();
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    const preferences = {
+      death: value?.death,
+      respawn: value?.respawn,
+    };
+    if (
+      !exactObjectKeys(value, ["schema", "death", "respawn"]) ||
+      value.schema !== 1 ||
+      !isExactAnimationPreferences(preferences)
+    ) {
+      throw new Error("Unsupported local animation-preferences save schema");
+    }
+    return createAnimationPreferences(preferences);
+  }
+
+  saveAnimationPreferences(source = {}) {
+    if (!isExactAnimationPreferences(source)) {
+      throw new Error("Invalid local animation preference state");
+    }
+    const preferences = createAnimationPreferences(source);
+    atomicWriteJSON(join(this.baseDirectory, ANIMATION_PREFERENCES_FILENAME), {
+      schema: 1,
+      death: preferences.death,
+      respawn: preferences.respawn,
+    });
+    return preferences;
+  }
+
+  loadTransmutationLinks() {
+    const path = join(this.baseDirectory, TRANSMUTATION_LINKS_FILENAME);
+    if (!existsSync(path)) return new Map();
+    const value = JSON.parse(readFileSync(path, "utf8"));
+    if (
+      !exactObjectKeys(value, ["schema", "links"]) ||
+      value.schema !== 1 ||
+      !Array.isArray(value.links)
+    ) {
+      throw new Error("Unsupported local transmutation-links save schema");
+    }
+    const links = normalizePermanentTransmutationLinks(value.links, {
+      itemLookup: this.itemLookup,
+    });
+    if (!isDeepStrictEqual(links, value.links)) {
+      throw new Error("Invalid local transmutation-links save");
+    }
+    return new Map(links);
+  }
+
+  saveTransmutationLinks(source = []) {
+    const links = normalizePermanentTransmutationLinks(source, {
+      itemLookup: this.itemLookup,
+    });
+    atomicWriteJSON(join(this.baseDirectory, TRANSMUTATION_LINKS_FILENAME), {
+      schema: 1,
+      links,
+    });
+    return createPermanentTransmutationMap(links, {
+      itemLookup: this.itemLookup,
+    });
+  }
+
+  loadInventory(defaultEntries) {
+    return this.loadPlayerState(defaultEntries).inventory;
+  }
+
+  loadClothing() {
+    return this.loadPlayerState([]).clothing;
+  }
+
+  loadControls() {
+    return this.loadPlayerState([]).controls;
+  }
+
+  loadProfile() {
+    return this.loadPlayerState([]).profile;
+  }
+
+  savePlayerState(
+    inventory,
+    clothing = {},
+    controls = {},
+    respawn = null,
+    profile = {},
+  ) {
+    atomicWriteJSON(
+      join(this.baseDirectory, "player.json"),
+      playerStateToJSON(inventory, clothing, controls, respawn, profile),
+    );
+  }
+
+  saveInventory(inventory) {
+    const player = this.loadPlayerState([]);
+    this.savePlayerState(
+      inventory,
+      player.clothing,
+      player.controls,
+      player.respawn,
+      player.profile,
+    );
+  }
+}

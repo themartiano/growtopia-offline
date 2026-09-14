@@ -1,0 +1,179 @@
+# Offline Sandbox Backlog
+
+This list records work deliberately deferred after safer/high-value behavior is
+complete. Items are ordered by expected sandbox value.
+
+1. **Exact v5.55 item catalogue.** The pinned v5.33 Mac catalogue is stable but
+   provisional; the v5.55 app has newer resources and 109 media-hash
+   disagreements. Acquire or reconstruct a matching private catalogue before
+   claiming every newer item is exact. The user-supplied Windows NSIS installer
+   dated 2026-08-18 was also inspected without executing it: it contains both
+   desktop executables and their resource trees, but no bundled `items.dat`, so
+   it is useful as a second binary/resource reference rather than a direct
+   catalogue source.
+   Schema 22 also predates the recipe tail used by v5.55's newer parser. Local
+   splicing therefore uses a separately digest-pinned 951-recipe intersection
+   whose triples are unchanged in archived v5.36, v5.46, and v5.47 catalogues
+   and whose participating IDs all match this pinned catalogue. The six
+   changed/post-v5.33 result IDs remain excluded rather than being guessed.
+2. **Remaining TileExtra families.** Unsupported records continue to fail
+   closed so one wrong variable-length record cannot desynchronize the rest of
+   a world. Add them family-by-family only when their v27 layout is confirmed
+   by independent parser fixtures or an exact-client capture. Phone Booth and
+   Transmutabooth now have their exact shared discriminator-19 frame. Permanent
+   account-local Transmutabooth links use the exact v5.55
+   `OnTransmutateLinkDataModified` grammar and a strict local sidecar; temporary
+   previews, gem costs, and the official server-authored dialog remain deferred
+   instead of being guessed. Painting Easel
+   now has its complete discriminator-35 frame and a bounded favorite-item
+   dialog; its trailing string remains constructor-empty until that field's
+   meaning is proven. Spotlight, the sole pinned type-59 item (ID 2646), now
+   has its exact discriminator-only type-22 frame, guarded native player-picker
+   dialog, and one-player character-state effect. Its target NetID remains
+   intentionally session-only, matching the exact codec's empty write path and
+   runtime reset on read; it is never stored in a world save. Country Flag, the
+   sole pinned type-74 item (ID 3394), now carries its exact discriminator-33
+   u16-length country string, snapshots the local avatar country at placement,
+   persists it, and deliberately has no post-placement editor. Storm Cloud,
+   the sole pinned type-126 item (ID 7202), now carries its exact immutable
+   discriminator-72 constructor record (`0, 1, 0`) through placement and
+   persistence; its catalogue does not advertise a Wrench editor, and the
+   server does not invent unquantified shock damage or timing.
+   Kranken's Galactic Block remains fail-closed even though its type-141
+   discriminator-80 frame is narrowed to two u32 words with constructor values
+   `0` and `0xffffffff`: its color/pattern mutation dialog is server-authored,
+   and the exact return grammar and authoritative mutation rules are not in
+   the client. Friends Entrance likewise remains deferred because its
+   discriminator-81 words are coupled to an online friends-list access check.
+   Placement facing itself is no longer family-deferred:
+   all already-supported foreground/background paths use the exact common
+   v5.55 rule, while any future TileExtra family must pass its proven record
+   through that same helper. The seven pinned type-60 wind/fan/conveyor items
+   are ordinary no-TileExtra tiles; Conveyor Belt 15486/type 144 remains
+   excluded from that family until the provisional catalogue tail is matched
+   to the exact client. The 127 newly admitted ordinary type-15 strong blocks
+   are exact bare tiles;
+   three internal records remain deferred instead of being guessed. Data
+   Bedrock 3760 and Data Bedrock Candy 14910 need discriminator-42 state paired
+   with the corresponding visual block, while Data Starship Hull 6546 also
+   appends six state words and uses a retained per-world pointer. They must not
+   be exposed as ordinary creative placements.
+3. **Native container blobs and rewards.** Chests currently animate, seven
+   classic providers credit before resetting, other audited providers reset
+   without invented rewards, and mature trees harvest. The five audited storage
+   variants now have persistent local-only deposit/withdraw dialogs. Their
+   client-facing record remains the exact empty string, and nonempty/malformed local sidecars are
+   break-protected. Native v27 dropped-object framing, persistent object UIDs,
+   creative `/drop`, the inventory's conserved and journaled Drop transaction,
+   exact subtype-11 pickup validation, and journaled full-stack
+   object-to-inventory transfer are implemented. Native Drop protects Fist,
+   Wrench, and equipped wearables while atomically publishing both the reduced
+   player stack and new world object. Successful ordinary Fist removals now
+   stage a conservative block/adjacent-seed reward together with the removed
+   tile, and mature trees stage their persisted fruit/optional seed batch with
+   the tree removal; a staging failure leaves the source tile intact. Each
+   reward object gets independent 0-15 pixel X/Y scatter inside its source tile
+   and persists that final position. Ordinary tree seed decisions are rolled
+   once at planting and persisted, while spliced trees force the decision off.
+   Those probabilities and the visual scatter are explicitly community-derived
+   compatibility policy, not a claim about the current online service. Native
+   nonempty storage encoding, exact online drop positioning/farmability/gem/
+   maximum-fruit tables, object merging/decay, and remaining random/conditional
+   provider reward pools still need proven behavior. Cow, Chicken, Buffalo,
+   Coffee Maker, Well, bare-hand Sheep, and Tea Set now credit their
+   conservative single classic output atomically before resetting. Equipping
+   Sheep Shears in its exact hand slot now applies its description-pinned
+   two-Wool reward atomically; other equipped-provider modifiers remain deferred.
+   Equipping the exact back-slot Tea Basket redirects the complete mature-tree
+   reward batch into a staged inventory clone and journals it with tree removal;
+   stack/backpack failure rolls back the whole harvest. Its unquantified online
+   break chance is deliberately disabled in creative mode.
+   Deterministic creative seed splicing itself is implemented for the stable
+   951-recipe subset, including persistence and third-seed/maturity rejection.
+4. **Special Mannequin state semantics and lock tails.** All ten Mannequin
+   variants now support validated nine-slot dressing, persistence, wrench
+   inspection/clearing, Snowtopian/Sandtopian restrictions, and the exact
+   conditional two-word state tail required by Will of the Wild and Golem's
+   Gift. Those two state words intentionally stay zero until their behavior is
+   understood. Guild Lock's guild payload and other special lock semantics
+   remain disabled pending exact framing tests.
+5. **Special weather controller dialogs.** Their exact v5.55 discriminator
+   tails are now implemented, so empty records and fixed-weather variants are
+   map-safe. Epoch, Guild, and Infinity controller configuration semantics are
+   deferred even though their zero/default records can be placed safely.
+6. **Remaining temporary consumables.** Chocolate Bunny, Janeway's Coffee,
+   Blood Truffle Biscuits, and the exact five-second Spike Juice immunity now
+   use their pinned description-audited powers. Other type-8 consumables remain
+   inert until their effects and expiry behavior are mapped conservatively.
+7. **Remaining tool and wearable modifiers.** Normal breaking now uses
+   pinned item durability/Restore values and retains the client's progressive
+   crack stages. Digger's Spade implements its description-audited one-hit Dirt
+   and Cave Background exception without accelerating other blocks. Poseidon's
+   Digger's Trident likewise one-hits only Ocean Rock and Deep Sand. Ring of
+   Nature now applies its exact 2% seed grow-time reduction only when planting
+   or splicing. Ring of Range now grants one extra punch/build tile outside
+   locally owned worlds and three extra tiles in a world owned by the local UID;
+   ownership transitions republish its exact `0x81`/`0x83` range bytes, and
+   Xenonite blocking remains authoritative. Dreamcatcher Staff now performs its
+   exact 2% roll only for rarity-below-100 trees and adds one fruit on success;
+   the roll is explicit, atomic with the complete harvest, and never changes the
+   seed reward. Hand Scythe now doubles only the fruit/block reward of trees
+   below rarity 100 when equipped in its exact hand slot; seed rewards and
+   rarity 100+ trees are unchanged. Tea Basket now sends that complete planned
+   fruit/seed batch directly to inventory only from its exact back slot, and it
+   composes with Hand Scythe. Neither stated break chance is quantified, so
+   creative mode explicitly retains both items instead of inventing a
+   consumption roll. Harvester and Harvester Of Sorrows now use an independent
+   explicit 10% roll to double sub-rarity-100 fruit only while their exact
+   shoes slot and an exact back-slot Fuel Pack are equipped. A successful roll
+   consumes one Pack (and unequips the final one) in the same journaled
+   world/player after-image. Hand Scythe and Harvester do not stack; an equipped
+   Dreamcatcher can still add its independent +1 after the Harvester double.
+   Automatic walk-through tree harvesting and Harvester Of Sorrows' ghost
+   particle remain exact-client-capture pending, so the server does not invent
+   a second movement harvester that could duplicate native requests. Other tools or
+   wearables do not receive invented break modifiers until their target
+   families and damage rules have catalogue, binary, or capture support.
+   Chicken Plow/Doom Plow remain client-smoke pending: the exact movement packet
+   already carries the selected item and the client is expected to emit the
+   automatic type-3 seed placements. The server already accepts those placements;
+   a second movement-driven planter is deliberately not added until a native
+   capture proves it would not double-plant.
+8. **Exact health calibration and combat.** Native type-16/type-25 contact bits,
+   five-hit damage, Asbestos/Hazmat ten-hit Lava-family resistance, recovery,
+   and local death are implemented. The internal 10/2-unit scale is
+   deliberately normalized; exact ordinary-world HP is not exposed by this
+   client. Type-43 PvE damage,
+   PvP, and broader combat remain deferred.
+9. **Type-122 online encounter tails.** All 47 pinned audiovisual-action
+   furnishings now have exact ordinary tile framing, placement facing,
+   persistent on/off toggle, and client-owned effects. WOTD Coin's Hunt target,
+   The Monster Nian's fireworks encounter, Cactus Pot Block's combat response,
+   and Portals' beast spawning remain deliberately generic-only until their
+   online event state and packets are proven. No encounter Variants, NPC
+   simulation, or server physics are guessed.
+10. **Unlocked gesture smoke.** The exact-hash runtime patch now suppresses only
+   the camera's `OnPinchMod` and mouse-wheel listeners, while retaining general
+   wheel dispatch and the server-driven `OnZoomCamera` path. An unlocked Mac UI
+   pass still needs to confirm trackpad zoom stays fixed and long dialogs keep
+   scrolling normally.
+11. **Optional online-like systems.** NPCs, combat, economy, the real online
+   store, accounts, moderation, and live events are intentionally low priority
+   for a local single-player sandbox. The pause menu's relabeled `Items` button
+   is already the local creative browser and does not emulate store purchases.
+12. **Confirmed client actions without a proven response schema.** Wardrobe
+    Unequip All and its two exact ten-token preset slots are implemented; the
+    separately managed artifact/ancestral slot stays zero until its equip and
+    appearance protocol is pinned. Exact v5.55 death and respawn preferences
+    are now implemented for Default and the three compiled definitions in each
+    registry, including durable local state and the callback's distinct signed
+    ownership-mask/unsigned-selection types. Seed Diary data and Concert
+    Lights' five RGB controls stay inert until their reply/JSON formats and, for
+    Concert Lights, its post-v5.33 tile schema are pinned. Their outbound action
+    names alone are not enough evidence to invent persistent state. Air Balloon
+    style (signed IDs 0-3), Pure Being mode (unsigned IDs 0-1), and Plasma Globe
+    Heart style (signed IDs 0-2) have exact inbound render callbacks, but no
+    client-originated setter, ownership mask, or selector-visibility contract
+    was found. Plasma's separate `PlasmaGlobeHeartLocalHour` action changes only
+    its 0-23 local hour. These cosmetic states remain deferred rather than being
+    exposed through a custom UI the native client cannot faithfully round-trip.

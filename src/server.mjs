@@ -1,0 +1,3992 @@
+import process from "node:process";
+import { createHash } from "node:crypto";
+import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { deflateSync } from "node:zlib";
+import { Client, Peer, TextPacket, TankPacket, Variant } from "growtopia.js";
+import {
+  buildItemLookup,
+  decodeItemCatalog,
+  findItem,
+} from "./item-catalog.mjs";
+import {
+  LocalSandboxStore,
+  LocalWorld,
+  normalizeWorldName,
+} from "./local-sandbox.mjs";
+import {
+  buildDroppedObjectDeletePacket,
+  buildDroppedObjectSpawnPacket,
+  creativeDroppedObjectPosition,
+  isExactDroppedObjectPickupPacket,
+  stageCreativeDroppedObject,
+  stageDroppedObjectPickup,
+} from "./dropped-objects.mjs";
+import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
+import { textFields } from "./protocol-text.mjs";
+import {
+  applyInteractiveDialogReturn,
+  applyMannequinClothingSelection,
+  buildAudioGearDialog,
+  buildBulletinDialog,
+  buildDisplayBlockDialog,
+  buildDisplayShelfDialog,
+  buildDoorDialog,
+  buildPaintingEaselDialog,
+  buildSignDialog,
+  buildStorageDialog,
+  buildMannequinDialog,
+  buildPathMarkerDialog,
+  buildPhoneBoothDialog,
+  buildPhoneBoothSwapDialog,
+  buildWorldLockDialog,
+  buildVendingDialog,
+  buildXenoniteDialog,
+  doorActivationFailureMessage,
+  findDoorArrival,
+  isDisplayBlockTile,
+  isAudioGearTile,
+  isDisplayShelfTile,
+  isBulletinTile,
+  isDoorTile,
+  isPaintingEaselTile,
+  isSignTile,
+  isStorageTile,
+  isMannequinTile,
+  isPathMarkerTile,
+  isPhoneBoothTile,
+  isTransmutaboothTile,
+  isWorldLockTile,
+  isVendingTile,
+  isXenoniteTile,
+  resolveDoorActivation,
+} from "./interactive-tiles.mjs";
+import { isWorldPositionOnTile } from "./phone-booth-extra.mjs";
+import {
+  alphabeticalFuzzyItems,
+  applyCreativeControlsDialog,
+  buildCreativeControlsDialog,
+  buildCreativeItemBrowserDialog,
+  characterBaseFromControls,
+  createCreativeControls,
+  fuzzyItemSuggestions,
+  parseCreativeItemPage,
+  parseSearchableItemButton,
+  parseZoomArgument,
+} from "./creative-controls.mjs";
+import {
+  AREA_LOCK_CAPACITY,
+  buildDiamondLockConversionDialog,
+  convertLockCurrency,
+  isAreaLockItemID,
+  LOCAL_OWNER_USER_ID,
+  LOCK_CURRENCY_ACTION,
+  lockConversionMessage,
+  worldLockTile,
+} from "./lock-behavior.mjs";
+import {
+  applyDisplayBlockSelection,
+  applyBasicTileAction,
+  applyGrowSprayToSeed,
+  applyWorldGrowSpray,
+  applyTimedTilePunch,
+  applyLocalBreakHit,
+  clearLocalBreakProgressAt,
+  creditCreativeStack,
+  creativeStackAmount,
+  isClassicChestItem,
+  isClientInventorySafeItem,
+  isPermanentBedrockBoundaryTile,
+  isTargetedGrowSprayItem,
+  isWorldGrowSprayItem,
+  makeInventoryData,
+  MAX_LEGACY_INVENTORY_ENTRIES,
+  normalizeCreativeInventory,
+  parseCreativeItemRequest,
+  removeCreativeStack,
+  sanitizeBasicWorld,
+  toggleClassicChest,
+} from "./sandbox-protocol.mjs";
+import {
+  isWeatherMachineItem,
+  parseWeatherArgument,
+  setWorldWeather,
+  toggleWeatherMachine,
+  weatherListLines,
+  weatherName,
+} from "./weather.mjs";
+import {
+  CLOTHING_ITEM_TYPE,
+  clothingSlotForItem,
+  clothingVariantGroups,
+  createClothingSlots,
+  decodeXenonitePolicy,
+  resolveWearableEffects,
+  serializeCharacterStatePacket,
+  toggleWearable,
+  unequipAllWearables,
+} from "./wearable-effects.mjs";
+import {
+  applyWardrobePreset,
+  isWardrobePresetKey,
+  saveCurrentWardrobePreset,
+  wardrobePresetUpdateArguments,
+} from "./wardrobe-presets.mjs";
+import {
+  animationPreferenceStateVariants,
+  encodeAnimationPreferenceVariant,
+  parseAnimationPreferenceAction,
+  stageAnimationPreference,
+} from "./animation-preferences.mjs";
+import {
+  TEMPORARY_POWER,
+  activateTemporaryEffect,
+  nextTemporaryEffectExpiry,
+  pruneTemporaryEffects,
+  temporaryEffectForItem,
+} from "./temporary-effects.mjs";
+import {
+  applyRectangleEdit,
+  parseClearArguments,
+  parseFillArguments,
+  repairCanonicalMainDoor,
+  restoreWorldEditSnapshot,
+} from "./world-edit.mjs";
+import {
+  activateCheckpointTile,
+  isAudiovisualActionItem,
+  isCheckpointItem,
+  isGatewayItem,
+  isRandomBlockItem,
+  resolveCheckpointRespawn,
+  isSwitcherooItem,
+  isToggleableAnimatedItem,
+  rollRandomBlock,
+  toggleAudiovisualActionTile,
+  toggleAnimatedTile,
+  toggleGatewayPublic,
+  toggleSwitcheroo,
+} from "./mechanical-tiles.mjs";
+import {
+  buildWorldValidationMessage,
+  buildWorldSelectMenu,
+  DEFAULT_LOCAL_WORLD_NAME,
+  parseWorldTravelArgument,
+} from "./world-navigation.mjs";
+import {
+  DEATH_SPIKES_ITEM_ID,
+  findDeadlyHazard,
+  tryStartDeathCooldown,
+} from "./hazards.mjs";
+import { createPatchedClientTicketGate } from "./capability-ticket.mjs";
+import {
+  LOCAL_CONTACT_MAX_HEALTH,
+  applyLocalContactDamage,
+} from "./contact-damage.mjs";
+import {
+  applyProviderReward,
+  providerRewardSpec,
+} from "./provider-rewards.mjs";
+import { buildSeedSpliceRecipeLookup } from "./seed-splice-recipes.mjs";
+import { applySeedSplice } from "./seed-splicing.mjs";
+import { RING_OF_NATURE_GROWTH_PERCENT } from "./seed-growth-modifiers.mjs";
+import { decideTreeWillSpawnSeed } from "./loot-drops.mjs";
+import {
+  applyOrdinarySeedPlacement,
+  stageMatureTreeHarvest,
+  stageOrdinaryFistBreak,
+} from "./loot-transactions.mjs";
+import { storageTileHasProtectedContents } from "./storage-extra.mjs";
+import {
+  buildLocalInventoryDropDialog,
+  buildLocalInventoryTrashDialog,
+  buildLocalItemInfoDialog,
+  parseInventoryActionItemID,
+  parseLocalInventoryAmount,
+  stageLocalInventoryDrop,
+  stageLocalInventoryTrash,
+} from "./inventory-actions.mjs";
+import {
+  buildFavoriteItemsDialog,
+  normalizeFavoriteItemIDs,
+  toggleFavoriteItem,
+} from "./inventory-favorites.mjs";
+import {
+  applyLocalProfileDialog,
+  buildLocalProfileDialog,
+  createLocalProfile,
+  parseSetSkinAction,
+} from "./player-profile.mjs";
+import {
+  buildOfflineFeatureNotice,
+  buildSandboxHelpDialog,
+  buildSandboxPlayerDialog,
+  parseWrenchNetID,
+} from "./sandbox-dashboard.mjs";
+import {
+  buildTransmutaboothDialog,
+  clearPermanentTransmutations,
+  isTransmutableClothingItem,
+  parseTransmutationRemoveButton,
+  permanentTransmutationEventStrings,
+  removePermanentTransmutation,
+  setPermanentTransmutation,
+  TRANSMUTABOOTH_DIALOG_NAME,
+  TRANSMUTATION_LINK_EVENT,
+} from "./transmutation.mjs";
+import {
+  applySpotlightDialogReturn,
+  buildSpotlightDialog,
+  isSpotlightTile,
+  layerSpotlightCharacterState,
+  SPOTLIGHT_DIALOG_NAME,
+} from "./spotlight-extra.mjs";
+
+const HOST = "127.0.0.1";
+const LOCAL_AVATAR_COUNTRY = "pt";
+const PORT = 16999;
+const LOGIN_PORT = 17000;
+const PROBE_ONLY = process.argv.includes("--probe");
+const PATCH_READY_PATH = "/offline/patch-ready";
+const PATCH_TICKET_TTL_MS = 30_000;
+const ITEM_DATA_EXPECTED_SIZE = 5_302_409;
+const ITEM_DATA_EXPECTED_SHA256 =
+  "399595bd7a8f14025497a2920e6e2d1125587b370c3bd9976c675e32c1ac546d";
+const itemData = readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url));
+
+function protonFileHash(data) {
+  let hash = 0x55555555;
+  for (const byte of data) {
+    hash = (((hash >>> 27) | (hash << 5)) + byte) >>> 0;
+  }
+  return hash;
+}
+
+const itemDataSha256 = createHash("sha256").update(itemData).digest("hex");
+if (
+  itemData.length !== ITEM_DATA_EXPECTED_SIZE ||
+  itemDataSha256 !== ITEM_DATA_EXPECTED_SHA256
+) {
+  throw new Error("Pinned provisional item database failed integrity validation");
+}
+const itemDataHash = protonFileHash(itemData);
+const compressedItemData = deflateSync(itemData);
+const itemCatalog = decodeItemCatalog(itemData);
+const itemLookup = buildItemLookup(itemCatalog.items);
+const seedSpliceRecipeLookup = buildSeedSpliceRecipeLookup(itemLookup);
+const safeCreativeItems = itemCatalog.items.filter(isClientInventorySafeItem);
+const transmutableClothingItems = itemCatalog.items.filter(
+  isTransmutableClothingItem,
+);
+const sandboxStore = new LocalSandboxStore(undefined, { itemLookup });
+const patchTicketGate = createPatchedClientTicketGate({
+  probeMode: PROBE_ONLY,
+  ticketTtlMs: PATCH_TICKET_TTL_MS,
+});
+const patchTokenURL = new URL("../runtime/offline-patch-token", import.meta.url);
+const DEFAULT_INVENTORY = [
+  [18, 1], // Fist
+  [32, 1], // Wrench
+  [2, 200], // Dirt
+  [10, 200], // Rock
+  [14, 200], // Cave Background
+  [16, 200], // Grass
+  [22, 200], // Daisy
+];
+
+// Randomness stays at this live-process boundary. All loot policy and
+// transaction helpers require an explicit sample and have deterministic tests.
+function nextLootEntropy() {
+  return Math.random();
+}
+
+function decideLocalTreeSeedDrop(item) {
+  return decideTreeWillSpawnSeed(item, itemLookup, {
+    sample: nextLootEntropy(),
+  });
+}
+
+const LOGIN_PATHS = new Set([
+  "/player/growid/checktoken",
+  "/player/growid/validate/checktoken",
+  "/player/growid/login/validate",
+  "/player/login/dashboard",
+]);
+const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
+  "door_edit",
+  "lock_edit",
+  "xenonite_edit",
+  "sign_edit",
+  "displayblock_edit",
+  "painting_easel_edit",
+  "bulletin_edit",
+  "mannequin_edit",
+  "vending_edit",
+  "display_shelf_edit",
+  "storage_edit",
+  "audio_gear_edit",
+  "path_marker_edit",
+  "phone_booth_edit",
+  "phone_booth_swap",
+  TRANSMUTABOOTH_DIALOG_NAME,
+  SPOTLIGHT_DIALOG_NAME,
+]);
+const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
+  "creative_item_browser",
+  "sandbox_controls",
+  "sandbox_profile",
+  "lock_currency",
+  "world_reset",
+  "local_inventory_info",
+  "local_inventory_drop",
+  "local_inventory_trash",
+  "local_inventory_favorites",
+  "sandbox_player_dashboard",
+  "sandbox_help",
+  "offline_feature_notice",
+]);
+
+const loginServer = createServer((request, response) => {
+  const path = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`).pathname;
+  let bodySize = 0;
+  let tooLarge = false;
+
+  request.on("data", (chunk) => {
+    bodySize += chunk.length;
+    if (bodySize > 64 * 1024) tooLarge = true;
+  });
+
+  request.on("end", () => {
+    console.log(`[offline-lab] login ${request.method} ${path} bytes=${bodySize}`);
+    if (tooLarge) {
+      response.writeHead(413, { "content-type": "text/plain; charset=utf-8" });
+      response.end("request too large\n");
+      return;
+    }
+    if (path === PATCH_READY_PATH) {
+      if (request.method !== "POST") {
+        response.writeHead(405, {
+          allow: "POST",
+          "cache-control": "no-store",
+          connection: "close",
+        });
+        response.end();
+        return;
+      }
+      const header = request.headers["x-growtopia-patch-token"];
+      const presentedToken = Array.isArray(header) ? header[0] : header;
+      const result = patchTicketGate.issueTicket(presentedToken);
+      if (!result.accepted) {
+        console.warn(`[offline-lab] rejected patch-ready proof: ${result.reason}`);
+        response.writeHead(403, {
+          "cache-control": "no-store",
+          connection: "close",
+        });
+        response.end();
+        return;
+      }
+      console.log("[offline-lab] exact-client patch proof accepted");
+      response.writeHead(204, {
+        "cache-control": "no-store",
+        connection: "close",
+      });
+      response.end();
+      return;
+    }
+    if (!LOGIN_PATHS.has(path)) {
+      response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+      response.end("offline login route not found\n");
+      return;
+    }
+    if (path === "/player/growid/checktoken") {
+      response.writeHead(307, {
+        "cache-control": "no-store",
+        connection: "close",
+        location: "/player/growid/validate/checktoken",
+      });
+      response.end();
+      return;
+    }
+
+    // This is a deterministic loopback-only stand-in for the modern token
+    // validation step. It accepts no real credentials and does no networking.
+    const body = JSON.stringify({
+      status: "success",
+      message: "Account Validated.",
+      token: OFFLINE_REFRESH_TOKEN,
+      url: "",
+      accountType: "growtopia",
+      accountAge: 2,
+    });
+    response.writeHead(200, {
+      "cache-control": "no-store",
+      connection: "close",
+      "content-length": Buffer.byteLength(body),
+      // Match Express res.send(JSON.stringify(...)), as used by the public
+      // GTLogin reference implementation for desktop clients.
+      "content-type": "text/html; charset=utf-8",
+    });
+    response.end(body);
+  });
+});
+
+const server = new Client({
+  enet: {
+    ip: HOST,
+    port: PORT,
+    maxPeers: 4,
+    channelLimit: 2,
+    useNewServerPacket: true,
+  },
+});
+
+const sessions = new Map();
+
+function packetName(type) {
+  return ["unknown", "hello", "generic-text", "action", "game", "error", "track", "client-log-request", "client-log-response"][type] ?? `type-${type}`;
+}
+
+function redact(text) {
+  return text
+    .replace(/(^|\n)(tankIDPass|ltoken|wk|zf|hash2?|klv)\|[^\n]*/gi, "$1$2|[redacted]")
+    .replace(/(^|\n)(tankIDName)\|[^\n]*/gi, "$1$2|offline-player");
+}
+
+function safeVariantText(value, maximumCharacters = 512) {
+  // growtopia.js 2.2.0 writes JavaScript string length while encoding UTF-8.
+  // Keep dynamic Variant strings ASCII so its length prefix always matches the
+  // bytes consumed by the official client.
+  return String(value ?? "")
+    .replace(/[^\x20-\x7e]/g, "?")
+    .slice(0, maximumCharacters);
+}
+
+function animationPreferencePacket(payload) {
+  return TankPacket.from({
+    type: 1,
+    netID: -1,
+    state: 0x8,
+    data: () => payload,
+  });
+}
+
+function animationPreferenceStatePackets(preferences) {
+  return animationPreferenceStateVariants(preferences).map(
+    animationPreferencePacket,
+  );
+}
+
+function sendInitialSession(peer, login) {
+  const protocol = login.protocol || "225";
+  const session = sessions.get(peer.data.netID);
+  const displayName = session.profile.displayName;
+  session.displayName = displayName;
+  session.loggedIn = true;
+
+  // v5.33 is the newest pinned Mac-specific public database we found. It is a
+  // provisional compatibility bridge for v5.55, not an exact asset claim.
+  peer.send(
+    Variant.from(
+      "OnSuperMainStartAcceptLogonHrdxs47254722215a",
+      itemDataHash,
+      "",
+      "growtopia/",
+      "",
+      `proto=${protocol}|active_holiday=0|server_tick=0|usingStoreNavigation=1|enableInventoryTab=1|bigBackpack=1|`,
+      0,
+    ),
+    Variant.from("SetHasGrowID", 1, displayName, ""),
+    Variant.from("OnConsoleMessage", "`2Growtopia Offline Lab connected locally.``"),
+    ...animationPreferenceStatePackets(session.animationPreferences),
+  );
+}
+
+function showWorldMenu(peer) {
+  peer.send(
+    Variant.from(
+      "OnRequestWorldSelectMenu",
+      buildWorldSelectMenu(sandboxStore.listWorldNames()),
+    ),
+    Variant.from(
+      "OnConsoleMessage",
+      "Choose a saved local world or type any A-Z/0-9 name; new worlds are created and saved locally.",
+    ),
+  );
+}
+
+function leaveWorld(session) {
+  session.spotlightTileIndex = null;
+  session.inWorld = false;
+  session.world = null;
+  session.worldName = null;
+  session.worldUndo = null;
+  session.breakProgress.clear();
+  session.mechanicalCooldowns.clear();
+  session.contactHealth = null;
+  session.interactiveDialogContext = null;
+  session.inventoryActionContext = null;
+  showWorldMenu(session.peer);
+}
+
+function dialogCoordinate(value) {
+  if (typeof value !== "string" || !/^\d{1,3}\|*$/u.test(value)) return null;
+  return Number.parseInt(value, 10);
+}
+
+function sendLocalInteractiveDialog(session, dialog, x, y) {
+  const match = /(?:^|\n)end_dialog\|([a-z_]+)\|/u.exec(dialog);
+  if (!match || !session.worldName) return false;
+  session.interactiveDialogContext = {
+    worldName: session.worldName,
+    dialogName: match[1],
+    x,
+    y,
+  };
+  session.peer.send(Variant.from("OnDialogRequest", dialog));
+  return true;
+}
+
+function reconcileFavoriteItems(session) {
+  const previous = normalizeFavoriteItemIDs(session.favoriteItemIDs);
+  const itemIDs = previous.filter((itemID) => {
+    const item = itemLookup.byID.get(itemID);
+    return session.inventory.has(itemID) && isClientInventorySafeItem(item);
+  });
+  const removedItemIDs = previous.filter((itemID) => !itemIDs.includes(itemID));
+  if (removedItemIDs.length > 0) {
+    session.favoriteItemIDs = new Set(itemIDs);
+    sandboxStore.saveFavoriteItemIDs(itemIDs);
+  }
+  return { itemIDs, removedItemIDs };
+}
+
+function favoriteUpdateVariants(itemIDs, favorite) {
+  return itemIDs.map((itemID) =>
+    Variant.from("OnFavItemUpdated", itemID, favorite ? 1 : 0)
+  );
+}
+
+function sendInventory(peer, session) {
+  const equippedItemIDs = Object.values(session.clothing).filter((id) => id > 0);
+  const data = makeInventoryData(
+    session.inventory,
+    itemLookup,
+    500,
+    equippedItemIDs,
+  );
+  const favorites = reconcileFavoriteItems(session);
+  peer.send(
+    TankPacket.from({ type: 9, state: 0x8, data: () => data }),
+    ...favoriteUpdateVariants(favorites.removedItemIDs, false),
+    ...favoriteUpdateVariants(favorites.itemIDs, true),
+  );
+}
+
+function sendTransmutationLinks(session) {
+  session.peer.send(
+    Variant.from(
+      TRANSMUTATION_LINK_EVENT,
+      ...permanentTransmutationEventStrings(session.transmutationLinks, {
+        itemLookup,
+      }),
+    ),
+  );
+}
+
+function saveSessionPlayer(session) {
+  sandboxStore.savePlayerState(
+    session.inventory,
+    session.clothing,
+    session.controls,
+    session.respawn,
+    session.profile,
+  );
+}
+
+function saveSessionAndWorld(session, world = session.world) {
+  sandboxStore.saveWorldAndPlayerState(world, {
+    inventory: session.inventory,
+    clothing: session.clothing,
+    controls: session.controls,
+    respawn: session.respawn,
+    profile: session.profile,
+  });
+}
+
+function sendConsole(session, message) {
+  session.peer.send(Variant.from("OnConsoleMessage", message));
+}
+
+function playFeedbackSound(session, sound) {
+  if (!session.controls?.feedbackSounds) return;
+  session.peer.send(
+    Variant.from({ netID: 1 }, "OnPlayPositioned", `audio/${sound}`),
+  );
+}
+
+function scheduleTemporaryEffectExpiry(session) {
+  if (session.temporaryEffectTimer) {
+    clearTimeout(session.temporaryEffectTimer);
+    session.temporaryEffectTimer = null;
+  }
+  const nextExpiry = nextTemporaryEffectExpiry(session.temporaryEffects);
+  if (nextExpiry === null) return;
+  const delay = Math.max(10, Math.min(0x7fffffff, nextExpiry - Date.now() + 5));
+  session.temporaryEffectTimer = setTimeout(() => {
+    session.temporaryEffectTimer = null;
+    if (sessions.get(session.netID) !== session) return;
+    const pruned = pruneTemporaryEffects(session.temporaryEffects);
+    session.temporaryEffects = pruned.effects;
+    if (pruned.changed && session.inWorld) sendPlayerAppearance(session);
+    else scheduleTemporaryEffectExpiry(session);
+  }, delay);
+  session.temporaryEffectTimer.unref?.();
+}
+
+function sendCameraZoom(session, duration = 400) {
+  session.lastZoomReassertAt = Date.now();
+  session.peer.send(
+    Variant.from("OnZoomCamera", [session.controls.cameraZoom], duration),
+  );
+}
+
+function sendWorldWeather(session) {
+  if (!session.world) return;
+  session.peer.send(
+    Variant.from("OnSetCurrentWeather", session.world.weatherID),
+  );
+}
+
+function isLocallyOwnedWorld(world) {
+  return worldLockTile(world)?.tile.extra?.ownerUserID === LOCAL_OWNER_USER_ID;
+}
+
+function activeSpotlightTileIndex(session) {
+  const index = session.spotlightTileIndex;
+  if (
+    !session.inWorld ||
+    !session.world ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= session.world.tiles.length ||
+    !isSpotlightTile(session.world.tiles[index])
+  ) {
+    session.spotlightTileIndex = null;
+    return null;
+  }
+  return index;
+}
+
+function clearSessionSpotlight(session, { publish = true } = {}) {
+  const changed = Number.isInteger(session.spotlightTileIndex);
+  session.spotlightTileIndex = null;
+  if (changed && publish && session.inWorld && session.world) {
+    sendPlayerAppearance(session);
+  }
+  return changed;
+}
+
+function clearSessionSpotlightAt(session, x, y, options = {}) {
+  if (!session.world) return false;
+  const index = x + y * session.world.width;
+  return index === session.spotlightTileIndex
+    ? clearSessionSpotlight(session, options)
+    : false;
+}
+
+function clearSessionSpotlightForTileIndices(session, indices, options = {}) {
+  if (!Number.isInteger(session.spotlightTileIndex)) return false;
+  for (const index of indices ?? []) {
+    if (index === session.spotlightTileIndex) {
+      return clearSessionSpotlight(session, options);
+    }
+  }
+  return false;
+}
+
+function sendPlayerAppearance(session) {
+  const prunedTemporary = pruneTemporaryEffects(session.temporaryEffects);
+  session.temporaryEffects = prunedTemporary.effects;
+  const [first, second, third] = clothingVariantGroups(session.clothing);
+  const xenonite = session.world?.tiles.find(isXenoniteTile)?.extra ?? {};
+  const resolvedProfile = resolveWearableEffects({
+    equipped: session.clothing,
+    temporaryPowers: [...session.temporaryEffects.keys()],
+    xenonite,
+    ownsWorld: isLocallyOwnedWorld(session.world),
+    base: {
+      ...characterBaseFromControls(session.controls),
+      skinColor: session.profile.skinColor,
+    },
+  });
+  const profile = layerSpotlightCharacterState(
+    resolvedProfile,
+    activeSpotlightTileIndex(session) !== null,
+  );
+  const statePacket = serializeCharacterStatePacket(profile, { netID: 1 });
+  session.characterProfile = profile;
+  session.peer.send(
+    Variant.from(
+      { netID: 1 },
+      "OnSetClothing",
+      first,
+      second,
+      third,
+      profile.skinColor,
+      [0, 0, 0],
+    ),
+    statePacket,
+  );
+  scheduleTemporaryEffectExpiry(session);
+}
+
+function grantCreativeStack(session, item, requestedAmount = 200) {
+  const amount = creativeStackAmount(item, requestedAmount);
+  if (amount === null) {
+    return { accepted: false, reason: "client-rejected", item };
+  }
+  if (
+    !session.inventory.has(item.id) &&
+    session.inventory.size >= MAX_LEGACY_INVENTORY_ENTRIES
+  ) {
+    return { accepted: false, reason: "inventory-full", item };
+  }
+  session.inventory.set(item.id, amount);
+  saveSessionPlayer(session);
+  sendInventory(session.peer, session);
+  sendConsole(
+    session,
+    `\`2Creative inventory: ${amount} ${safeVariantText(item.name, 96)} (ID ${item.id}).\`\``,
+  );
+  return { accepted: true, item, amount };
+}
+
+function showCreativeItemBrowser(
+  session,
+  {
+    query = session.itemBrowser?.query ?? "",
+    page = 0,
+    status = null,
+  } = {},
+) {
+  const results = alphabeticalFuzzyItems(query, safeCreativeItems);
+  const pageSize = 10;
+  const maximumPage = Math.max(0, Math.ceil(results.length / pageSize) - 1);
+  session.itemBrowser = {
+    query: safeVariantText(query, 40),
+    page: Math.max(0, Math.min(maximumPage, Math.trunc(page) || 0)),
+  };
+  session.peer.send(
+    Variant.from(
+      "OnDialogRequest",
+      buildCreativeItemBrowserDialog(results, {
+        ...session.itemBrowser,
+        pageSize,
+        inventory: session.inventory,
+        status,
+      }),
+    ),
+  );
+}
+
+function placeAuditedWorldItem(session, argumentsText) {
+  if (!session.world) {
+    sendConsole(session, "`6Join a local world before placing by ID.``");
+    return;
+  }
+  const match = /^\s*(\d{1,5})\s+(\d{1,3})\s+(\d{1,3})\s*$/.exec(
+    argumentsText,
+  );
+  if (!match) {
+    sendConsole(session, "`6Usage: /place <item ID> <tile X> <tile Y>``");
+    return;
+  }
+  const itemID = Number.parseInt(match[1], 10);
+  const x = Number.parseInt(match[2], 10);
+  const y = Number.parseInt(match[3], 10);
+  const item = itemLookup.byID.get(itemID);
+  const tile = session.world.tileAt(x, y);
+  if (!item || !tile) {
+    sendConsole(session, "`6That item ID or tile coordinate does not exist.``");
+    return;
+  }
+  const hadXenonite = session.world.tiles.some(isXenoniteTile);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const previousWeatherID = session.world.weatherID;
+  const result = item?.type === 19
+    ? applyOrdinarySeedPlacement(tile, item, {
+        world: session.world,
+        itemLookup,
+        sample: nextLootEntropy(),
+        equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+      })
+    : applyBasicTileAction(tile, item, {
+        world: session.world,
+        placementCountry: session.countryCode,
+      });
+  if (!result.supported) {
+    sendTileUpdate(session, x, y);
+    const explanation = result.reason === "internal-data-bedrock"
+      ? "That Data Bedrock record is an internal paired state carrier; placing it alone would desynchronize the exact client."
+      : `${safeVariantText(item.name, 96)} cannot yet be serialized safely in local world data (${result.reason}).`;
+    sendConsole(
+      session,
+      `\`6${explanation}\`\``,
+    );
+    return;
+  }
+  if (result.changed) {
+    session.breakProgress.clear();
+    sandboxStore.saveWorld(session.world);
+    if (session.spotlightTileIndex === x + y * session.world.width) {
+      // Any authoritative record update makes the exact client's
+      // discriminator-22 read path clear its runtime-only target.
+      clearSessionSpotlightAt(session, x, y);
+    }
+    sendTileUpdate(session, x, y);
+    sendTileUpdates(session, result.affectedTileIndices);
+    if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+    if (
+      hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+    ) {
+      sendPlayerAppearance(session);
+    }
+    playFeedbackSound(
+      session,
+      result.reason === "world-lock" || result.reason === "area-lock"
+        ? "use_lock.wav"
+        : "tile_created.wav",
+    );
+    if (result.reason === "area-lock") {
+      sendAreaLockVisualization(session, x, y, item.id, result.lockedTileIndices);
+    }
+  }
+  const growthNote = result.growthModifierItemID
+    ? ` ${safeVariantText(itemLookup.byID.get(result.growthModifierItemID)?.name ?? "Equipped item", 96)} shortened this seed's grow time by ${RING_OF_NATURE_GROWTH_PERCENT}%.`
+    : "";
+  sendConsole(
+    session,
+    `\`2Direct local placement: ${safeVariantText(item.name, 96)} (ID ${item.id}) at ${x},${y}.${growthNote}\`\``,
+  );
+}
+
+function editWorldRectangle(session, command, argumentsText) {
+  if (!session.world) {
+    sendConsole(session, "`6Join a local world before using mass-edit commands.``");
+    return;
+  }
+  const rectangle = command === "fill"
+    ? parseFillArguments(session.world, argumentsText)
+    : parseClearArguments(session.world, argumentsText);
+  if (!rectangle.accepted) {
+    const usage = command === "fill"
+      ? "/fill <item ID> <x1> <y1> <x2> <y2>"
+      : "/clear <x1> <y1> <x2> <y2>";
+    sendConsole(
+      session,
+      `\`6Usage: ${usage} (maximum 200 tiles; ${rectangle.reason}).\`\``,
+    );
+    return;
+  }
+  const item = command === "fill"
+    ? itemLookup.byID.get(rectangle.itemID)
+    : null;
+  if (command === "fill" && !item) {
+    sendConsole(session, "`6That item ID does not exist in the pinned catalogue.``");
+    return;
+  }
+  const previousWeatherID = session.world.weatherID;
+  const hadXenonite = session.world.tiles.some(isXenoniteTile);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const result = applyRectangleEdit(session.world, rectangle, item, {
+    clear: command === "clear",
+    fistItem: itemLookup.byID.get(18),
+    equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+    seedWillSpawnSeedFor: ({ item: seedItem }) => {
+      const decision = decideLocalTreeSeedDrop(seedItem);
+      return decision.accepted ? decision.willSpawnSeed : null;
+    },
+    placementCountry: session.countryCode,
+  });
+  if (result.changedTileIndices.length > 0) {
+    session.breakProgress.clear();
+    session.worldUndo = result.snapshot;
+    sandboxStore.saveWorld(session.world);
+    if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
+      clearSessionSpotlight(session);
+    }
+    sendTileUpdates(session, result.changedTileIndices);
+    if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+    if (
+      hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+    ) {
+      sendPlayerAppearance(session);
+    }
+    playFeedbackSound(
+      session,
+      command === "clear" ? "tile_removed.wav" : "tile_created.wav",
+    );
+  }
+  const failures = [...result.unsupportedReasons]
+    .map(([reason, count]) => `${count} ${reason}`)
+    .join(", ");
+  const growthNote = result.seedGrowthModifiedTileCount > 0
+    ? ` ${safeVariantText(itemLookup.byID.get(session.clothing.hand)?.name ?? "Equipped item", 96)} shortened growth for ${result.seedGrowthModifiedTileCount} planted seed${result.seedGrowthModifiedTileCount === 1 ? "" : "s"} by ${RING_OF_NATURE_GROWTH_PERCENT}%.`
+    : "";
+  sendConsole(
+    session,
+    `\`2${command === "clear" ? "Cleared" : "Filled"} ${result.changedTileIndices.length} changed tiles${failures ? `; skipped ${failures}` : ""}. Use /undo once to restore.${growthNote}\`\``,
+  );
+}
+
+function undoWorldEdit(session) {
+  if (!session.world || !session.worldUndo) {
+    sendConsole(session, "`6There is no local world edit to undo in this session.``");
+    return;
+  }
+  const previousWeatherID = session.world.weatherID;
+  const hadXenonite = session.world.tiles.some(isXenoniteTile);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const result = restoreWorldEditSnapshot(session.world, session.worldUndo);
+  if (!result.accepted) {
+    session.worldUndo = null;
+    sendConsole(session, "`6The saved undo belongs to a different local world.``");
+    return;
+  }
+  session.worldUndo = null;
+  session.breakProgress.clear();
+  sandboxStore.saveWorld(session.world);
+  if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
+    // Undo reconstructs persisted tile records; Spotlight target NetIDs are
+    // deliberately absent from that representation.
+    clearSessionSpotlight(session);
+  }
+  sendTileUpdates(session, result.changedTileIndices);
+  if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+  if (
+    hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
+    hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+  ) {
+    sendPlayerAppearance(session);
+  }
+  playFeedbackSound(session, "tile_created.wav");
+  sendConsole(
+    session,
+    `\`2Restored ${result.changedTileIndices.length} tiles from the one-level undo snapshot.\`\``,
+  );
+}
+
+function repairMainDoor(session) {
+  if (!session.world) {
+    sendConsole(session, "`6Join a local world before repairing its Main Door.``");
+    return;
+  }
+  const previousWeatherID = session.world.weatherID;
+  const hadXenonite = session.world.tiles.some(isXenoniteTile);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const result = repairCanonicalMainDoor(
+    session.world,
+    itemLookup.byID.get(6),
+    itemLookup.byID.get(8),
+  );
+  if (!result.accepted) {
+    sendConsole(session, "`4The pinned item catalogue cannot safely repair this entrance.``");
+    return;
+  }
+  if (result.changedTileIndices.length === 0) {
+    sendConsole(
+      session,
+      `\`2The canonical Main Door at ${result.x},${result.y} and its Bedrock footing are already intact.\`\``,
+    );
+    return;
+  }
+
+  session.breakProgress.clear();
+  session.worldUndo = result.snapshot;
+  sandboxStore.saveWorld(session.world);
+  if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
+    clearSessionSpotlight(session);
+  }
+  sendTileUpdates(session, result.changedTileIndices);
+  if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+  if (
+    hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
+    hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+  ) {
+    sendPlayerAppearance(session);
+  }
+  playFeedbackSound(session, "tile_created.wav");
+  sendConsole(
+    session,
+    `\`2Repaired the Main Door at ${result.x},${result.y} and Bedrock footing at ${result.x},${result.y + 1}. Other build tiles were preserved; use /undo once to restore the replaced entrance tiles.\`\``,
+  );
+}
+
+function respawnSession(session, { cause = null, announce = true } = {}) {
+  if (!session.inWorld || !session.world) {
+    return { accepted: false, reason: "not-in-world" };
+  }
+  const respawnFallback = findDoorArrival(session.world);
+  const resolved = resolveCheckpointRespawn(
+    session.world,
+    session.respawn,
+    itemLookup,
+    { fallback: respawnFallback },
+  );
+  if (!resolved.accepted) return resolved;
+  if (resolved.clearSavedRespawn) {
+    session.respawn = null;
+    saveSessionPlayer(session);
+  }
+  const destinationX = resolved.x * 32;
+  const destinationY = resolved.y * 32;
+  session.x = destinationX;
+  session.y = destinationY;
+  session.breakProgress.clear();
+  session.contactHealth = null;
+  session.interactiveDialogContext = null;
+  session.peer.send(
+    ...(cause ? [Variant.from({ netID: 1 }, "OnKilled")] : []),
+    Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
+    Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
+    Variant.from({ netID: 1 }, "OnSetPos", [destinationX, destinationY]),
+  );
+  if (announce) {
+    const destination = resolved.usesCheckpoint
+      ? `the local checkpoint ${resolved.x},${resolved.y}`
+      : respawnFallback.source === "main-door"
+        ? `the Main Door ${resolved.x},${resolved.y}`
+        : `the default local spawn ${resolved.x},${resolved.y}`;
+    sendConsole(
+      session,
+      cause
+        ? `\`4${safeVariantText(cause, 96)} triggered a local respawn at ${destination}.\`\``
+        : `\`2Respawned at ${destination}.\`\``,
+    );
+  }
+  return {
+    accepted: true,
+    ...resolved,
+    destinationX,
+    destinationY,
+    reason: cause ? "hazard-respawn" : "manual-respawn",
+  };
+}
+
+function cloneWorldAfterImage(world) {
+  return LocalWorld.fromJSON(
+    JSON.parse(JSON.stringify(world.toJSON())),
+    { itemLookup },
+  );
+}
+
+function adoptDroppedObjectState(world, staged) {
+  world.lastDroppedObjectUID = staged.lastDroppedObjectUID;
+  world.droppedObjects = staged.droppedObjects;
+}
+
+function sendDroppedObjectPacketToWorld(worldName, packet) {
+  for (const candidate of sessions.values()) {
+    if (candidate.inWorld && candidate.worldName === worldName) {
+      candidate.peer.send(packet);
+    }
+  }
+}
+
+function spawnCreativeDroppedObject(session, argumentsText) {
+  if (!session.inWorld || !session.world) {
+    sendConsole(session, "`6Join a local world before dropping an item.``");
+    return;
+  }
+  if (!argumentsText.trim()) {
+    sendConsole(
+      session,
+      "`6Usage: /drop <exact item name or ID> [amount]`` (example: `w/drop Dirt 20``)",
+    );
+    return;
+  }
+  const parsed = parseCreativeItemRequest(argumentsText, itemLookup);
+  if (parsed.error === "not-found") {
+    const suggestions = fuzzyItemSuggestions(argumentsText, safeCreativeItems, 5);
+    const hint = suggestions.length > 0
+      ? ` Try: ${suggestions.map((item) => item.name).join(", ")}.`
+      : "";
+    sendConsole(
+      session,
+      `\`4No unique local item matched "${safeVariantText(argumentsText, 96)}".${safeVariantText(hint, 220)} Use /items to search.\`\``,
+    );
+    return;
+  }
+  if (parsed.error === "client-rejected") {
+    sendConsole(
+      session,
+      `\`4${safeVariantText(parsed.item.name, 96)} (ID ${parsed.item.id}) cannot be represented as a safe local drop.\`\``,
+    );
+    return;
+  }
+  const position = creativeDroppedObjectPosition(
+    session.world,
+    session.x,
+    session.y,
+  );
+  const staged = stageCreativeDroppedObject(
+    session.world,
+    parsed.item,
+    parsed.amount,
+    position ?? {},
+  );
+  if (!staged.accepted) {
+    const reason = staged.reason === "object-limit"
+      ? "This world has reached the local dropped-object limit."
+      : staged.reason === "uid-exhausted"
+        ? "This world's local dropped-object ID space is exhausted."
+        : "That item or amount cannot be represented as a safe local drop.";
+    sendConsole(session, `\`4${safeVariantText(reason, 180)}\`\``);
+    return;
+  }
+
+  const afterWorld = cloneWorldAfterImage(session.world);
+  adoptDroppedObjectState(afterWorld, staged);
+  // Publish the durable world after-image before the official client is told
+  // to instantiate the object. A failed save therefore cannot create a ghost.
+  sandboxStore.saveWorld(afterWorld);
+  adoptDroppedObjectState(session.world, staged);
+  sendDroppedObjectPacketToWorld(
+    session.worldName,
+    buildDroppedObjectSpawnPacket(staged.object),
+  );
+  sendConsole(
+    session,
+    `\`2Dropped ${staged.object.count} ${safeVariantText(parsed.item.name, 96)} as local object ${staged.object.uid}; creative inventory was unchanged.\`\``,
+  );
+}
+
+function handleDroppedObjectPickup(session, request) {
+  const world = session.world;
+  if (!session.inWorld || !world) return;
+  const staged = stageDroppedObjectPickup(
+    world,
+    session.inventory,
+    request,
+    {
+      itemLookup,
+      creditStack: creditCreativeStack,
+      sessionX: session.x,
+      sessionY: session.y,
+    },
+  );
+  if (!staged.accepted) {
+    if (staged.reason === "inventory-full" || staged.reason === "stack-full") {
+      sendConsole(
+        session,
+        staged.reason === "inventory-full"
+          ? `\`4Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items); the object stayed in the world.\`\``
+          : "`6That complete dropped stack does not fit; the object stayed in the world.``",
+      );
+    }
+    return;
+  }
+
+  const afterWorld = cloneWorldAfterImage(world);
+  adoptDroppedObjectState(afterWorld, staged);
+  // Journal both after-images, then world, then player. Roll-forward recovery
+  // makes every crash point conserve the stack between world and backpack.
+  sandboxStore.saveWorldAndPlayerState(afterWorld, {
+    inventory: staged.inventory,
+    clothing: session.clothing,
+    controls: session.controls,
+    respawn: session.respawn,
+    profile: session.profile,
+  });
+  adoptDroppedObjectState(world, staged);
+  session.inventory = staged.inventory;
+  sendInventory(session.peer, session);
+  sendDroppedObjectPacketToWorld(
+    session.worldName,
+    buildDroppedObjectDeletePacket(staged.object.uid),
+  );
+}
+
+function protectedInventoryItemIDs(session) {
+  return new Set([
+    18,
+    32,
+    ...Object.values(session.clothing).filter((itemID) => itemID > 0),
+  ]);
+}
+
+function handleFavoriteItemAction(session, rawItemID) {
+  if (!session.inWorld || !session.world) return;
+  const itemID = parseInventoryActionItemID(rawItemID);
+  const item = itemID === null ? null : itemLookup.byID.get(itemID);
+  if (
+    !isClientInventorySafeItem(item) ||
+    !session.inventory.has(itemID)
+  ) {
+    sendConsole(session, "`6That item is not available in the local backpack.``");
+    return;
+  }
+  const result = toggleFavoriteItem(session.favoriteItemIDs, itemID, {
+    availableItemIDs: new Set(session.inventory.keys()),
+  });
+  if (!result.accepted) {
+    sendConsole(
+      session,
+      result.reason === "favorite-limit"
+        ? "`6You can favorite at most 20 local backpack items. Unfavorite one first.``"
+        : "`6That local favorite action was ignored.``",
+    );
+    return;
+  }
+  session.favoriteItemIDs = new Set(result.itemIDs);
+  sandboxStore.saveFavoriteItemIDs(result.itemIDs);
+  session.peer.send(
+    Variant.from("OnFavItemUpdated", itemID, result.favorite ? 1 : 0),
+  );
+  sendConsole(
+    session,
+    result.favorite
+      ? `\`2Favorited ${safeVariantText(item.name, 96)} locally.\`\``
+      : `\`2Removed ${safeVariantText(item.name, 96)} from local favorites.\`\``,
+  );
+}
+
+function showFavoriteItems(session) {
+  if (!session.inWorld || !session.world) return;
+  const favorites = reconcileFavoriteItems(session);
+  session.peer.send(
+    Variant.from(
+      "OnDialogRequest",
+      buildFavoriteItemsDialog(
+        favorites.itemIDs,
+        (itemID) => itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+      ),
+    ),
+  );
+}
+
+function showSandboxPlayerDashboard(session, rawNetID) {
+  if (!session.inWorld || !session.world) return;
+  const targetNetID = parseWrenchNetID(rawNetID);
+  if (targetNetID !== 1) {
+    sendConsole(
+      session,
+      "`6This single-player sandbox only has your local avatar to Wrench.``",
+    );
+    return;
+  }
+  const favorites = reconcileFavoriteItems(session);
+  session.peer.send(
+    Variant.from(
+      "OnDialogRequest",
+      buildSandboxPlayerDialog({
+        displayName: session.displayName,
+        level: session.profile.level,
+        worldName: session.worldName,
+        x: session.x,
+        y: session.y,
+        favoriteCount: favorites.itemIDs.length,
+      }),
+    ),
+  );
+}
+
+function showSandboxHelp(session) {
+  if (!session.inWorld || !session.world) return;
+  session.peer.send(
+    Variant.from("OnDialogRequest", buildSandboxHelpDialog()),
+  );
+}
+
+function handleSandboxPlayerDashboard(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "dashboard_items") {
+    showCreativeItemBrowser(session, session.itemBrowser);
+  } else if (button === "dashboard_controls") {
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+  } else if (button === "dashboard_profile") {
+    session.peer.send(
+      Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
+    );
+  } else if (button === "dashboard_favorites") {
+    showFavoriteItems(session);
+  } else if (button === "dashboard_help") {
+    showSandboxHelp(session);
+  } else if (button === "dashboard_repair_door") {
+    repairMainDoor(session);
+  } else if (button === "dashboard_respawn") {
+    respawnSession(session);
+  } else if (button === "dashboard_exit_world") {
+    leaveWorld(session);
+  }
+}
+
+function handleSandboxHelp(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "help_items") {
+    showCreativeItemBrowser(session, session.itemBrowser);
+  } else if (button === "help_controls") {
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+  } else if (button === "help_profile") {
+    session.peer.send(
+      Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
+    );
+  } else if (button === "help_dashboard") {
+    showSandboxPlayerDashboard(session, "1");
+  }
+}
+
+function showOfflineFeatureNotice(session, feature) {
+  if (!session.inWorld || !session.world) return;
+  const notices = {
+    dailyrewardmenu: [
+      "Daily Rewards",
+      "Daily rewards depend on the online event and economy services, so this local sandbox does not simulate them. Creative Items can provide any supported item directly.",
+    ],
+    UbiclubMenu: [
+      "Ubisoft Connect",
+      "Ubisoft Connect is intentionally disabled because this experiment is local-only.",
+    ],
+    friends: [
+      "Friends",
+      "This is a single-player local sandbox, so online friends and messaging are intentionally disabled.",
+    ],
+    eventmenu: [
+      "Live Events",
+      "Live online events are outside this sandbox; ordinary building and item behavior remain local.",
+    ],
+    AccountSecurity: [
+      "Account Security",
+      "No online account is used by this sandbox, so there is no remote account to secure.",
+    ],
+  };
+  const [title, message] = notices[feature] ?? [
+    "Online Feature",
+    "This feature is intentionally unavailable in the offline sandbox.",
+  ];
+  session.peer.send(
+    Variant.from("OnDialogRequest", buildOfflineFeatureNotice(title, message)),
+  );
+}
+
+function handleOfflineFeatureNotice(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "offline_notice_items") {
+    showCreativeItemBrowser(session, session.itemBrowser);
+  } else if (button === "offline_notice_dashboard") {
+    showSandboxPlayerDashboard(session, "1");
+  }
+}
+
+function handleInventoryItemAction(session, action, rawItemID) {
+  if (!session.inWorld || !session.world) return;
+  const itemID = parseInventoryActionItemID(rawItemID);
+  const item = itemID === null ? null : itemLookup.byID.get(itemID);
+  const count = itemID === null ? null : session.inventory.get(itemID);
+  if (!isClientInventorySafeItem(item) || !Number.isInteger(count) || count < 1) {
+    sendConsole(session, "`6That inventory action referred to an unavailable local item.``");
+    return;
+  }
+
+  session.inventoryActionContext = null;
+  if (action === "info") {
+    const dialog = buildLocalItemInfoDialog(item, count);
+    if (dialog) session.peer.send(Variant.from("OnDialogRequest", dialog));
+    return;
+  }
+
+  if (
+    (action === "drop" || action === "trash") &&
+    protectedInventoryItemIDs(session).has(itemID)
+  ) {
+    sendConsole(
+      session,
+      "`6Fist, Wrench, and currently equipped wearables cannot be removed.``",
+    );
+    return;
+  }
+  const dialog = action === "drop"
+    ? buildLocalInventoryDropDialog(item, count)
+    : action === "trash"
+      ? buildLocalInventoryTrashDialog(item, count)
+      : null;
+  if (!dialog) return;
+  session.inventoryActionContext = {
+    action,
+    itemID,
+    worldName: session.worldName,
+  };
+  session.peer.send(Variant.from("OnDialogRequest", dialog));
+}
+
+function handleLocalInventoryDialog(session, fields) {
+  if (fields.dialog_name === "local_inventory_info") return;
+  const context = session.inventoryActionContext;
+  session.inventoryActionContext = null;
+  const expectedAction = fields.dialog_name === "local_inventory_drop"
+    ? "drop"
+    : fields.dialog_name === "local_inventory_trash"
+      ? "trash"
+      : null;
+  if (
+    !context ||
+    expectedAction === null ||
+    context.action !== expectedAction ||
+    context.worldName !== session.worldName
+  ) {
+    sendConsole(session, "`6That local inventory action expired.``");
+    return;
+  }
+  const expectedButton = expectedAction === "drop"
+    ? "inventory_drop_confirm"
+    : "inventory_trash_confirm";
+  if (cleanDialogButton(fields.buttonClicked) !== expectedButton) return;
+
+  const item = itemLookup.byID.get(context.itemID);
+  const current = session.inventory.get(context.itemID);
+  const amount = parseLocalInventoryAmount(fields.inventory_amount, current);
+  if (!isClientInventorySafeItem(item) || amount === null) {
+    sendConsole(session, "`6That amount no longer matches the local backpack stack.``");
+    return;
+  }
+
+  if (expectedAction === "drop") {
+    const staged = stageLocalInventoryDrop(
+      session.world,
+      session.inventory,
+      item,
+      amount,
+      creativeDroppedObjectPosition(session.world, session.x, session.y),
+      { protectedItemIDs: protectedInventoryItemIDs(session) },
+    );
+    if (!staged.accepted) {
+      const message = staged.reason === "object-limit"
+        ? "This world has reached the local dropped-object limit."
+        : staged.reason === "uid-exhausted"
+          ? "This world's local dropped-object ID space is exhausted."
+          : staged.reason === "protected-item"
+            ? "Fist, Wrench, and currently equipped wearables cannot be dropped."
+            : "That inventory stack could not be dropped safely.";
+      sendConsole(session, `\`6${safeVariantText(message, 180)}\`\``);
+      return;
+    }
+
+    const afterWorld = cloneWorldAfterImage(session.world);
+    adoptDroppedObjectState(afterWorld, staged);
+    // Native Drop is a conserved transfer, unlike the creative `/drop`
+    // command. Journal both after-images before either client-visible update.
+    sandboxStore.saveWorldAndPlayerState(afterWorld, {
+      inventory: staged.inventory,
+      clothing: session.clothing,
+      controls: session.controls,
+      respawn: session.respawn,
+      profile: session.profile,
+    });
+    adoptDroppedObjectState(session.world, staged);
+    session.inventory = staged.inventory;
+    sendInventory(session.peer, session);
+    sendDroppedObjectPacketToWorld(
+      session.worldName,
+      buildDroppedObjectSpawnPacket(staged.object),
+    );
+    sendConsole(
+      session,
+      `\`2Dropped ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.\`\``,
+    );
+    return;
+  }
+
+  const staged = stageLocalInventoryTrash(
+    session.inventory,
+    context.itemID,
+    amount,
+    { protectedItemIDs: protectedInventoryItemIDs(session) },
+  );
+  if (!staged.accepted) {
+    sendConsole(session, "`6That item could not be removed safely.``");
+    return;
+  }
+  sandboxStore.savePlayerState(
+    staged.inventory,
+    session.clothing,
+    session.controls,
+    session.respawn,
+    session.profile,
+  );
+  session.inventory = staged.inventory;
+  sendInventory(session.peer, session);
+  playFeedbackSound(session, "trash.wav");
+  sendConsole(
+    session,
+    `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.\`\``,
+  );
+}
+
+function handleChatInput(session, text) {
+  const trimmed = text.trim();
+  const commandMatch = /^\/([a-z]+)(?:\s+(.*))?$/i.exec(trimmed);
+  if (!commandMatch) {
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        `\`w<${session.displayName}>\`\` ${safeVariantText(trimmed, 256)}`,
+      ),
+    );
+    return;
+  }
+
+  const command = commandMatch[1].toLocaleLowerCase("en-US");
+  const argumentsText = commandMatch[2] ?? "";
+
+  if (command === "drop") {
+    spawnCreativeDroppedObject(session, argumentsText);
+    return;
+  }
+
+  if (command === "items") {
+    showCreativeItemBrowser(session, { query: argumentsText, page: 0 });
+    return;
+  }
+
+  if (command === "take" || command === "removeitem") {
+    const item = findItem(argumentsText, itemLookup);
+    if (!item) {
+      sendConsole(session, "`6Usage: /take <exact item name or ID>``");
+      return;
+    }
+    const result = removeCreativeStack(session.inventory, item.id, {
+      protectedItemIDs: new Set([
+        18,
+        32,
+        ...Object.values(session.clothing).filter((itemID) => itemID > 0),
+      ]),
+    });
+    if (!result.accepted) {
+      sendConsole(
+        session,
+        "`6Fist, Wrench, and currently equipped wearables cannot be removed.``",
+      );
+      return;
+    }
+    if (result.changed) {
+      saveSessionPlayer(session);
+      sendInventory(session.peer, session);
+      sendConsole(
+        session,
+        `\`2Removed ${safeVariantText(item.name, 96)} from the creative backpack.\`\``,
+      );
+    } else {
+      sendConsole(session, "`6That item is not currently in the backpack.``");
+    }
+    return;
+  }
+
+  if (command === "world") {
+    const parsed = parseWorldTravelArgument(argumentsText);
+    if (!parsed.accepted) {
+      sendConsole(session, "`6Usage: /world <1-24 letters or numbers>``");
+      return;
+    }
+    enterWorld(session.peer, parsed.name);
+    return;
+  }
+
+  if (command === "worlds" || command === "exit") {
+    leaveWorld(session);
+    return;
+  }
+
+  if (command === "respawn") {
+    const respawned = respawnSession(session);
+    if (!respawned.accepted) {
+      sendConsole(session, "`6Join a local world before respawning.``");
+    }
+    return;
+  }
+
+  if (command === "place") {
+    placeAuditedWorldItem(session, argumentsText);
+    return;
+  }
+
+  if (command === "fill" || command === "clear") {
+    editWorldRectangle(session, command, argumentsText);
+    return;
+  }
+
+  if (command === "undo") {
+    undoWorldEdit(session);
+    return;
+  }
+
+  if (command === "repairdoor") {
+    repairMainDoor(session);
+    return;
+  }
+
+  if (command === "profile") {
+    if (!session.world) {
+      sendConsole(session, "`6Join a local world before opening your profile.``");
+      return;
+    }
+    session.peer.send(
+      Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
+    );
+    return;
+  }
+
+  if (command === "controls") {
+    if (!session.world) {
+      sendConsole(session, "`6Join a local world before opening controls.``");
+      return;
+    }
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+    return;
+  }
+
+  if (command === "zoom") {
+    const parsed = parseZoomArgument(argumentsText, session.controls.cameraZoom);
+    if (!parsed.accepted) {
+      sendConsole(session, "`6Usage: /zoom <100-10000|reset>``");
+      return;
+    }
+    session.controls.cameraZoom = parsed.value;
+    saveSessionPlayer(session);
+    sendCameraZoom(session);
+    sendConsole(session, `\`2Camera zoom set to ${parsed.value}.\`\``);
+    return;
+  }
+
+  if (command === "weather") {
+    if (!session.world) {
+      sendConsole(session, "`6Join a local world before changing weather.``");
+      return;
+    }
+    if (argumentsText.trim().toLocaleLowerCase("en-US") === "list") {
+      for (const line of weatherListLines()) {
+        sendConsole(session, `\`w${safeVariantText(line, 240)}\`\``);
+      }
+      return;
+    }
+    const parsed = parseWeatherArgument(argumentsText);
+    if (!parsed.accepted) {
+      sendConsole(session, "`6Usage: /weather <name|0-255|reset|list>``");
+      return;
+    }
+    const weather = setWorldWeather(session.world, parsed.weatherID);
+    sandboxStore.saveWorld(session.world);
+    sendTileUpdates(session, weather.changedTileIndices);
+    sendWorldWeather(session);
+    sendConsole(
+      session,
+      `\`2Weather set to ${safeVariantText(weatherName(parsed.weatherID), 64)} (${parsed.weatherID}).\`\``,
+    );
+    return;
+  }
+
+  if (command === "resetworld") {
+    if (!session.world) {
+      sendConsole(session, "`6Join a local world before resetting it.``");
+      return;
+    }
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        [
+          "set_default_color|`o",
+          "add_label_with_icon|big|`wReset Local World``|left|8|",
+          `add_textbox|This will replace every tile in \`w${session.world.name}\`\` with fresh half-air/half-underground terrain.|left|`,
+          "add_smalltext|A recoverable .pre-reset.json copy is written beside the world save first.|",
+          "add_button|confirm_reset_world|`4Reset this world now``|noflags|0|0|",
+          "end_dialog|world_reset|Cancel||",
+        ].join("\n"),
+      ),
+    );
+    return;
+  }
+
+  if (command === "help" || command === "sandbox") {
+    sendConsole(
+      session,
+      "`wLocal commands: /item, /drop, /take, /items, /world, /worlds, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+    );
+    showSandboxHelp(session);
+    return;
+  }
+
+  if (command !== "item" && command !== "give") {
+    sendConsole(session, `\`6Unknown local command /${safeVariantText(command, 24)}. Try /help.\`\``);
+    return;
+  }
+
+  if (!argumentsText) {
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        "`6Usage: /item <exact name or ID> [amount]`` (example: `w/item Dirt 200``)",
+      ),
+    );
+    return;
+  }
+
+  const parsed = parseCreativeItemRequest(argumentsText, itemLookup);
+  if (parsed.error === "not-found") {
+    const suggestions = fuzzyItemSuggestions(argumentsText, safeCreativeItems, 5);
+    const hint = suggestions.length > 0
+      ? ` Try: ${suggestions.map((item) => item.name).join(", ")}.`
+      : "";
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        `\`4No unique local item matched "${safeVariantText(argumentsText, 96)}".${safeVariantText(hint, 220)} Use /items to search.\`\``,
+      ),
+    );
+    return;
+  }
+  if (parsed.error === "client-rejected") {
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        `\`4${safeVariantText(parsed.item.name, 96)} (ID ${parsed.item.id}) is not supported in the offline backpack.\`\``,
+      ),
+    );
+    return;
+  }
+  const granted = grantCreativeStack(session, parsed.item, parsed.amount);
+  if (!granted.accepted && granted.reason === "inventory-full") {
+    sendConsole(
+      session,
+      `\`4Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items).\`\``,
+    );
+  }
+}
+
+function enterWorld(peer, requestedName, { arrival = null } = {}) {
+  const session = sessions.get(peer.data.netID);
+  // Spotlight target NetIDs are runtime-only in the exact client. Never carry
+  // one across a world load, even when re-entering the same saved world.
+  session.spotlightTileIndex = null;
+  const name = normalizeWorldName(requestedName);
+  if (!name) {
+    peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        "`4Local world names must be 1-24 letters or numbers.``",
+      ),
+    );
+    showWorldMenu(peer);
+    return;
+  }
+  const world = sandboxStore.loadWorld(name);
+  const repairedTiles = sanitizeBasicWorld(world, itemLookup);
+  const doorArrival = findDoorArrival(world);
+  const resolvedRespawn = resolveCheckpointRespawn(
+    world,
+    session.respawn,
+    itemLookup,
+    { fallback: doorArrival },
+  );
+  if (resolvedRespawn.clearSavedRespawn) {
+    session.respawn = null;
+  }
+  if (repairedTiles > 0 && resolvedRespawn.clearSavedRespawn) {
+    saveSessionAndWorld(session, world);
+  } else if (repairedTiles > 0) {
+    sandboxStore.saveWorld(world);
+  } else if (resolvedRespawn.clearSavedRespawn) {
+    saveSessionPlayer(session);
+  }
+  if (repairedTiles > 0) {
+    console.warn(
+      `[offline-lab] repaired ${repairedTiles} unsupported local tile(s) in ${world.name}`,
+    );
+  }
+  const savedRespawn = resolvedRespawn.usesCheckpoint
+    ? { worldName: world.name, x: resolvedRespawn.x, y: resolvedRespawn.y }
+    : null;
+  const spawnTile = arrival ?? resolvedRespawn;
+  const spawnX = Math.max(0, Math.min(world.width - 1, spawnTile.x)) * 32;
+  const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
+  const map = world.serialize();
+  const favorites = reconcileFavoriteItems(session);
+  peer.send(
+    TankPacket.from({ type: 4, state: 8, data: () => map }),
+    Variant.from("OnSetCurrentWeather", world.weatherID),
+    Variant.from(
+      { delay: -1 },
+      "OnSpawn",
+      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|\`w${session.displayName}\`\`\ncountry|${session.countryCode}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
+    ),
+    TankPacket.from({
+      type: 9,
+      state: 0x8,
+      data: () =>
+        makeInventoryData(
+          session.inventory,
+          itemLookup,
+          500,
+          Object.values(session.clothing).filter((id) => id > 0),
+        ),
+    }),
+    ...favoriteUpdateVariants(favorites.removedItemIDs, false),
+    ...favoriteUpdateVariants(favorites.itemIDs, true),
+    ...(savedRespawn
+      ? [
+          Variant.from(
+            { netID: 1, delay: 0 },
+            "SetRespawnPos",
+            savedRespawn.x + savedRespawn.y * world.width,
+          ),
+        ]
+      : []),
+    Variant.from(
+      "OnConsoleMessage",
+      `\`2Welcome to ${world.name}. Use \`w/items\`\` to browse, \`w/item <name|ID> [amount]\`\` for the backpack, or \`w/drop <name|ID> [amount]\`\` for a persistent world object.\`\``,
+    ),
+    ...(doorArrival.source === "fallback"
+      ? [
+          Variant.from(
+            "OnConsoleMessage",
+            "`6This older local world has no Main Door. Use `w/repairdoor`` to add the canonical entrance safely; `/undo` can restore the two cells.``",
+          ),
+        ]
+      : []),
+  );
+  session.inWorld = true;
+  session.worldUndo = null;
+  session.breakProgress.clear();
+  session.mechanicalCooldowns.clear();
+  session.contactHealth = null;
+  session.interactiveDialogContext = null;
+  session.inventoryActionContext = null;
+  session.world = world;
+  session.worldName = world.name;
+  session.x = spawnX;
+  session.y = spawnY;
+  sendTransmutationLinks(session);
+  sendPlayerAppearance(session);
+  sendCameraZoom(session, 700);
+}
+
+function sendTileUpdate(session, x, y) {
+  const data = session.world?.serializeTile(x, y);
+  if (!data) return;
+  // Discriminator 22 never carries its runtime target. Every complete tile
+  // record sent for the active coordinate therefore clears that target in the
+  // exact client, including unchanged rejection/resync packets. Keep the
+  // session character-state bit synchronized with that codec behavior.
+  clearSessionSpotlightAt(session, x, y);
+  session.peer.send(
+    TankPacket.from({
+      type: 5,
+      state: 0x8,
+      xPunch: x,
+      yPunch: y,
+      data: () => data,
+    }),
+  );
+}
+
+function sendTileUpdates(session, indices = []) {
+  if (!session.world) return;
+  const uniqueIndices = new Set(indices);
+  // Each exact-client discriminator-22 read clears its runtime target, even
+  // when only this tile's background or area-lock parent framing changed.
+  clearSessionSpotlightForTileIndices(session, uniqueIndices);
+  for (const index of uniqueIndices) {
+    if (!Number.isInteger(index) || index < 0 || index >= session.world.tiles.length) {
+      continue;
+    }
+    sendTileUpdate(
+      session,
+      index % session.world.width,
+      Math.floor(index / session.world.width),
+    );
+  }
+}
+
+function sendAreaLockVisualization(session, x, y, itemID, lockedTileIndices) {
+  const capacity = AREA_LOCK_CAPACITY.get(itemID);
+  if (!capacity || !Array.isArray(lockedTileIndices)) return;
+  const indices = lockedTileIndices.filter(
+    (index) => Number.isInteger(index) && index >= 0 && index <= 0xffff,
+  );
+  const data = Buffer.alloc(indices.length * 2);
+  for (let cursor = 0; cursor < indices.length; cursor += 1) {
+    data.writeUInt16LE(indices[cursor], cursor * 2);
+  }
+  session.peer.send(
+    TankPacket.from({
+      type: 15,
+      state: 0x8,
+      netID: 1,
+      targetNetID: capacity,
+      info: itemID,
+      xPunch: x,
+      yPunch: y,
+      data: () => data,
+    }),
+  );
+}
+
+function activateLocalCheckpoint(session, x, y) {
+  const world = session.world;
+  const tile = world?.tileAt(x, y);
+  const item = itemLookup.byID.get(tile?.fg);
+  if (!world || !tile || !isCheckpointItem(item)) return false;
+  const activation = activateCheckpointTile(world, x, y, itemLookup);
+  if (!activation.accepted) return false;
+  session.respawn = { worldName: world.name, x, y };
+  if (activation.changedTileIndices.length > 0) {
+    saveSessionAndWorld(session, world);
+    sendTileUpdates(session, activation.changedTileIndices);
+  } else {
+    saveSessionPlayer(session);
+  }
+  session.peer.send(
+    Variant.from(
+      { netID: 1, delay: 0 },
+      "SetRespawnPos",
+      activation.activeIndex,
+    ),
+  );
+  playFeedbackSound(session, "switch.wav");
+  sendConsole(
+    session,
+    `\`2Local checkpoint set at ${x},${y} in ${world.name}.\`\``,
+  );
+  return true;
+}
+
+function handleTileChange(session, tank) {
+  const world = session.world;
+  if (!world) return;
+  session.interactiveDialogContext = null;
+  const x = tank.xPunch;
+  const y = tank.yPunch;
+  const tile = world.tileAt(x, y);
+  const item = itemLookup.byID.get(tank.info);
+  if (!tile) return;
+  const previousForeground = tile.fg;
+  const previousWeatherID = world.weatherID;
+  const hadLocalOwnership = isLocallyOwnedWorld(world);
+  const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (
+    (isTargetedGrowSprayItem(item) || isWorldGrowSprayItem(item)) &&
+    !isDisplayBlockTile(tile)
+  ) {
+    if (isWorldGrowSprayItem(item)) {
+      const result = applyWorldGrowSpray(world, itemLookup, item.id);
+      if (result.changed) {
+        sandboxStore.saveWorld(world);
+        sendTileUpdates(session, result.changedTileIndices);
+        playFeedbackSound(session, "spray.wav");
+        sendConsole(
+          session,
+          `\`2${safeVariantText(item.name, 96)} advanced ${result.changedTileIndices.length} growing tree${result.changedTileIndices.length === 1 ? "" : "s"}; creative spray was not consumed.\`\``,
+        );
+      } else {
+        sendConsole(
+          session,
+          result.reason === "world-grow-spray-saturated"
+            ? "`6Every growing tree is already at the local timestamp limit.``"
+            : "`6This world has no immature planted trees to spray.``",
+        );
+      }
+      return;
+    }
+
+    const result = applyGrowSprayToSeed(tile, tileItem, {
+      sprayItemID: item.id,
+    });
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    if (result.supported && result.changed) {
+      playFeedbackSound(session, "spray.wav");
+      sendConsole(
+        session,
+        result.remainingSeconds > 0
+          ? `\`2${safeVariantText(item.name, 96)} advanced this tree; ${result.remainingSeconds}s remain. Creative spray was not consumed.\`\``
+          : `\`2${safeVariantText(item.name, 96)} made this tree ready to harvest. Creative spray was not consumed.\`\``,
+      );
+    } else if (result.reason === "tree-already-mature") {
+      sendConsole(session, "`6That tree is already ready to harvest.``");
+    } else {
+      sendConsole(
+        session,
+        `\`6${safeVariantText(item.name, 96)} must target a growing planted tree.\`\``,
+      );
+    }
+    return;
+  }
+
+  // A seed placed onto a planted seed is a server-authoritative splice. This
+  // must run before generic placement: invalid/mature/third-seed attempts are
+  // handled failures and may never overwrite the target tree.
+  const splice = applySeedSplice(tile, item, {
+    itemLookup,
+    recipeLookup: seedSpliceRecipeLookup,
+    equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+  });
+  if (splice.handled) {
+    if (splice.changed) sandboxStore.saveWorld(world);
+    // Always resend the authoritative tile, including rejected client-side
+    // placement predictions. A successful save is complete before this type-5
+    // update is emitted.
+    sendTileUpdate(session, x, y);
+    if (splice.changed) {
+      playFeedbackSound(session, "tree_plant.wav");
+      const growthNote = splice.growthModifierItemID
+        ? ` ${safeVariantText(itemLookup.byID.get(splice.growthModifierItemID)?.name ?? "Equipped item", 96)} shortened the result's grow time by ${RING_OF_NATURE_GROWTH_PERCENT}%.`
+        : "";
+      sendConsole(
+        session,
+        `\`2${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} were spliced into ${safeVariantText(splice.resultSeedName, 80)}; creative seeds were not consumed.${growthNote}\`\``,
+      );
+    } else {
+      const explanation = splice.reason === "splice-third-seed"
+        ? "It would be too dangerous to try to mix three seeds."
+        : splice.reason === "splice-tree-mature"
+          ? "This tree is already too big to splice another seed with."
+          : splice.reason === "splice-invalid-seed-state"
+            ? "That planted seed is not in a safe local splice state."
+            : `${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} cannot be spliced.`;
+      sendConsole(session, `\`6${explanation}\`\``);
+    }
+    console.log(
+      `[offline-lab] ${world.name} splice ${x},${y} action=${splice.reason}`,
+    );
+    return;
+  }
+
+  if (
+    item?.id === 18 &&
+    isPhoneBoothTile(tile) &&
+    isWorldPositionOnTile(session.x, session.y, x, y)
+  ) {
+    const dialog = buildPhoneBoothSwapDialog(
+      tile,
+      x,
+      y,
+      tileItem?.name ?? "Phone Booth",
+      (itemID) => itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+    );
+    if (dialog) {
+      sendLocalInteractiveDialog(session, dialog, x, y);
+      console.log(
+        `[offline-lab] ${world.name} opened Phone Booth swap at ${x},${y}`,
+      );
+      return;
+    }
+  }
+
+  if (item?.id === 18 && isCheckpointItem(tileItem)) {
+    activateLocalCheckpoint(session, x, y);
+    return;
+  }
+
+  if (isMannequinTile(tile) && item?.type === CLOTHING_ITEM_TYPE) {
+    const result = applyMannequinClothingSelection(tile, item, { itemLookup });
+    if (result.changed) {
+      sandboxStore.saveWorld(world);
+      playFeedbackSound(session, "change_clothes.wav");
+    }
+    sendTileUpdate(session, x, y);
+    if (!result.accepted) {
+      sendConsole(
+        session,
+        result.reason === "unsupported-mannequin-slot"
+          ? "`6This Mannequin variant cannot wear pants or shoes.``"
+          : "`6That clothing item does not match a safe Mannequin slot.``",
+      );
+    } else if (result.changed) {
+      sendConsole(
+        session,
+        `\`2${safeVariantText(item.name, 96)} copied onto the Mannequin; creative inventory was not consumed.\`\``,
+      );
+    }
+    console.log(
+      `[offline-lab] ${world.name} mannequin ${x},${y} action=${result.reason}`,
+    );
+    return;
+  }
+
+  if (item?.id === 18 && isRandomBlockItem(tileItem)) {
+    const key = `${world.name}:${x},${y}`;
+    const now = Date.now();
+    const previousRoll = session.mechanicalCooldowns.get(key) ?? 0;
+    if (now - previousRoll < 3_000) {
+      sendTileUpdate(session, x, y);
+      return;
+    }
+    session.mechanicalCooldowns.set(key, now);
+    const result = rollRandomBlock(tile, tileItem);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    playFeedbackSound(session, "switch.wav");
+    sendConsole(
+      session,
+      `\`2${result.reason === "dice-rolled" ? "Dice" : "Roshambo"} rolled ${result.symbol}.\`\``,
+    );
+    return;
+  }
+
+  if (item?.id === 18 && isSwitcherooItem(tileItem)) {
+    const result = toggleSwitcheroo(tile, tileItem);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    playFeedbackSound(session, "switch.wav");
+    return;
+  }
+
+  if (
+    item?.id === 18 &&
+    (isToggleableAnimatedItem(tileItem) || isAudiovisualActionItem(tileItem))
+  ) {
+    const result = isAudiovisualActionItem(tileItem)
+      ? toggleAudiovisualActionTile(tile, tileItem)
+      : toggleAnimatedTile(tile, tileItem);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    playFeedbackSound(session, "switch.wav");
+    return;
+  }
+
+  if (item?.id === 32 && isGatewayItem(tileItem)) {
+    const result = toggleGatewayPublic(tile, tileItem);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    playFeedbackSound(session, "switch.wav");
+    sendConsole(
+      session,
+      result.reason === "gateway-public"
+        ? "`2Gateway opened to public use.``"
+        : "`6Gateway closed to public use.``",
+    );
+    return;
+  }
+
+  if (item?.id === 18 && isWeatherMachineItem(tileItem)) {
+    const result = toggleWeatherMachine(world, x, y);
+    if (result.changed) {
+      sandboxStore.saveWorld(world);
+      sendTileUpdates(session, result.changedTileIndices);
+      sendWorldWeather(session);
+      sendConsole(
+        session,
+        result.reason === "weather-enabled"
+          ? `\`2Weather changed to ${safeVariantText(weatherName(result.weatherID), 64)}.\`\``
+          : "`2Weather reset to clear.``",
+      );
+    }
+    return;
+  }
+
+  if (item?.id === 18 && storageTileHasProtectedContents(tile)) {
+    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+    sendTileUpdate(session, x, y);
+    sendConsole(
+      session,
+      "`6This local storage box still contains items. Withdraw everything before breaking it.``",
+    );
+    return;
+  }
+
+  if (item?.id === 18) {
+    if (tileItem?.type === 19 && tile.extra?.kind === "seed") {
+      const harvest = stageMatureTreeHarvest(
+        world,
+        x,
+        y,
+        itemLookup,
+        {
+          // A normal tree has at most fruit plus one seed object. Coordinates
+          // are server-authoritative, so supply independent explicit samples
+          // for their community-compatible in-tile scatter.
+          positionSamples: [
+            nextLootEntropy(),
+            nextLootEntropy(),
+            nextLootEntropy(),
+            nextLootEntropy(),
+          ],
+          equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+          equippedFeetItem: itemLookup.byID.get(session.clothing.shoes),
+          equippedBackItem: itemLookup.byID.get(session.clothing.back),
+          inventory: session.inventory,
+          clothing: session.clothing,
+          dreamcatcherSample: nextLootEntropy(),
+          harvesterSample: nextLootEntropy(),
+        },
+      );
+      if (harvest.handled) {
+        if (harvest.changed) {
+          const collectedToInventory =
+            harvest.collectionModifierItemID === TEA_BASKET_ITEM_ID;
+          const playerStateChanged = harvest.inventory instanceof Map;
+          if (playerStateChanged) {
+            // Tea Basket transfers the removed tree and complete reward batch
+            // through the durable world/player after-image journal. Publish
+            // neither authoritative in-memory state nor a client packet until
+            // both files are committed (or recoverable by roll-forward).
+            const committed = sandboxStore.saveWorldAndPlayerState(
+              harvest.afterWorld,
+              {
+                inventory: harvest.inventory,
+                clothing: harvest.clothing ?? session.clothing,
+                controls: session.controls,
+                respawn: session.respawn,
+                profile: session.profile,
+              },
+            );
+            session.world = committed.world;
+            session.inventory = harvest.inventory;
+            session.clothing = harvest.clothing ?? session.clothing;
+          } else {
+            // The removed tree and every reward object reach durable storage
+            // as one world after-image before either client packet family.
+            session.world = sandboxStore.saveWorld(harvest.afterWorld);
+          }
+          clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+          sendTileUpdate(session, x, y);
+          if (playerStateChanged) {
+            sendInventory(session.peer, session);
+            sendPlayerAppearance(session);
+          }
+          if (collectedToInventory) {
+            playFeedbackSound(session, "object_collect.wav");
+          }
+          for (const object of harvest.objects) {
+            sendDroppedObjectPacketToWorld(
+              session.worldName,
+              buildDroppedObjectSpawnPacket(object),
+            );
+          }
+          // The type-5 tile update executes the client's native destruction
+          // path, including the catalogue-specific sound. An extra generic
+          // OnPlayPositioned cue here would play over that exact feedback.
+          const fruit = harvest.rewards.find(
+            (reward) => reward.source === "tree-fruit",
+          );
+          const seed = harvest.rewards.find(
+            (reward) => reward.source === "tree-seed",
+          );
+          const rewardSummary = [
+            fruit
+              ? `${fruit.amount} ${safeVariantText(itemLookup.byID.get(fruit.itemID)?.name ?? "fruit", 80)}`
+              : null,
+            seed
+              ? `${seed.amount} ${safeVariantText(itemLookup.byID.get(seed.itemID)?.name ?? "seed", 80)}`
+              : null,
+          ].filter(Boolean).join(" and ");
+          const modifierSummary = Number.isInteger(harvest.modifierItemID)
+            ? harvest.modifierKind === "extra-fruit-chance"
+              ? ` with ${safeVariantText(itemLookup.byID.get(harvest.modifierItemID)?.name ?? "equipped tool", 80)} (+${harvest.fruitBonus} fruit from its 2% roll)`
+              : harvest.modifierKind === "harvester-fruit-multiplier"
+                ? ` with ${safeVariantText(itemLookup.byID.get(harvest.modifierItemID)?.name ?? "Harvester", 80)} (2x fruit; ${harvest.fuelConsumed} Fuel Pack consumed)`
+                : ` with ${safeVariantText(itemLookup.byID.get(harvest.modifierItemID)?.name ?? "equipped tool", 80)} (2x fruit; creative tool retained)`
+            : "";
+          const dreamcatcherSummary =
+            Number.isInteger(harvest.dreamcatcherModifierItemID) &&
+              harvest.modifierKind !== "extra-fruit-chance"
+              ? ` and ${safeVariantText(itemLookup.byID.get(harvest.dreamcatcherModifierItemID)?.name ?? "Dreamcatcher Staff", 80)} (+${harvest.fruitBonus} fruit)`
+              : "";
+          const destinationSummary = collectedToInventory
+            ? `; ${safeVariantText(itemLookup.byID.get(harvest.collectionModifierItemID)?.name ?? "Tea Basket", 80)} put ${rewardSummary} directly into the local backpack (creative Basket retained)`
+            : `; dropped ${rewardSummary} into the local world`;
+          sendConsole(
+            session,
+            rewardSummary
+              ? `\`2Mature tree harvested${modifierSummary}${dreamcatcherSummary}${destinationSummary}.\`\``
+              : "`2Mature tree harvested; this persisted tree had no item reward.``",
+          );
+        } else {
+          sendTileUpdate(session, x, y);
+          if (harvest.reason === "seed-growing") {
+            sendConsole(
+              session,
+              `\`6This tree needs ${harvest.remainingSeconds}s more local growth time.\`\``,
+            );
+          } else {
+            sendConsole(
+              session,
+              harvest.reason === "tree-inventory-stage-rejected"
+                ? `\`6Tea Basket left the tree intact because the complete fruit/seed harvest does not fit in the local backpack (${safeVariantText(harvest.stageReason ?? "inventory-rejected", 64)}).\`\``
+                : `\`6Tree left intact because its complete local reward could not be staged safely (${safeVariantText(harvest.stageReason ?? harvest.lootReason ?? harvest.reason, 64)}).\`\``,
+            );
+          }
+        }
+        console.log(
+          `[offline-lab] ${world.name} tree ${x},${y} action=${harvest.reason}`,
+        );
+        return;
+      }
+    }
+
+    if (providerRewardSpec(tileItem?.id)) {
+      const provider = applyProviderReward(tile, tileItem, {
+        equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+        acceptReward: ({ itemID, amount }) => creditCreativeStack(
+          session.inventory,
+          itemLookup.byID.get(itemID),
+          amount,
+        ),
+      });
+      if (provider.changed) {
+        saveSessionAndWorld(session, world);
+        sendInventory(session.peer, session);
+        playFeedbackSound(session, "object_collect.wav");
+      }
+      sendTileUpdate(session, x, y);
+      const providerModifier = provider.modifierItemID
+        ? ` with ${safeVariantText(itemLookup.byID.get(provider.modifierItemID)?.name ?? "equipped item", 96)}`
+        : "";
+      const providerMessage = provider.reason === "provider-charging"
+        ? `\`6This provider needs ${provider.remainingSeconds}s more local charge time.\`\``
+        : provider.reason === "provider-collected"
+          ? `\`2Collected ${provider.rewardAmount} ${safeVariantText(itemLookup.byID.get(provider.rewardItemID)?.name ?? "item", 96)} locally${providerModifier}; the provider timer was reset.\`\``
+          : `\`6Provider left charged: its ${provider.rewardAmount ?? 0}-item reward cannot fit safely (${safeVariantText(provider.rewardReason ?? provider.reason, 48)}).\`\``;
+      sendConsole(session, providerMessage);
+      console.log(
+        `[offline-lab] ${world.name} provider ${x},${y} action=${provider.reason}`,
+      );
+      return;
+    }
+
+    const timed = applyTimedTilePunch(tile, tileItem);
+    if (timed.handled) {
+      if (timed.changed) {
+        sandboxStore.saveWorld(world);
+      }
+      sendTileUpdate(session, x, y);
+      const message = timed.reason === "seed-growing"
+        ? `\`6This tree needs ${timed.remainingSeconds}s more local growth time.\`\``
+        : timed.reason === "provider-charging"
+          ? `\`6This provider needs ${timed.remainingSeconds}s more local charge time.\`\``
+          : "`2Provider collected; its local timer was reset.``";
+      session.peer.send(Variant.from("OnConsoleMessage", message));
+      console.log(
+        `[offline-lab] ${world.name} timed tile ${x},${y} action=${timed.reason}`,
+      );
+      return;
+    }
+  }
+
+  if (item?.id === 18 && isClassicChestItem(tileItem)) {
+    const result = toggleClassicChest(tile, tileItem);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    console.log(
+      `[offline-lab] ${world.name} classic chest ${x},${y} action=${result.reason}`,
+    );
+    return;
+  }
+
+  if (
+    item?.id === 18 &&
+    !session.controls.instantBreak &&
+    !isPermanentBedrockBoundaryTile(world, tile) &&
+    (tile.fg !== 0 || tile.bg !== 0)
+  ) {
+    const breakItem = tile.fg !== 0
+      ? tileItem
+      : itemLookup.byID.get(tile.bg);
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = applyLocalBreakHit(
+      session.breakProgress.get(key),
+      breakItem,
+      session.characterProfile,
+    );
+    if (!hit.breaks) {
+      session.breakProgress.set(key, hit.progress);
+      // The local client has already predicted this Fist hit from its pinned
+      // catalogue durability and renders the native crack stage itself. A
+      // full unchanged tile update here resets that prediction, making every
+      // hit look like the first hit even though server damage accumulates.
+      return;
+    }
+    session.breakProgress.delete(key);
+  }
+
+  if (isDisplayBlockTile(tile) && item?.id !== 18 && item?.id !== 32) {
+    const result = applyDisplayBlockSelection(tile, item);
+    if (result.changed) sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    if (!result.supported) {
+      session.peer.send(
+        Variant.from(
+          "OnConsoleMessage",
+          "`6That item cannot be copied onto a local Display Block.``",
+        ),
+      );
+    }
+    console.log(
+      `[offline-lab] ${world.name} display block ${x},${y} action=${result.reason}`,
+    );
+    return;
+  }
+
+  if (item?.id === 32) {
+    const itemName = itemLookup.byID.get(tile.fg)?.name;
+    let dialog = null;
+    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName);
+    else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName);
+    else if (isPathMarkerTile(tile)) {
+      dialog = buildPathMarkerDialog(tile, x, y, itemName);
+    }
+    else if (isPhoneBoothTile(tile)) {
+      dialog = buildPhoneBoothDialog(
+        tile,
+        x,
+        y,
+        itemName,
+        (itemID) => itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+      );
+    }
+    else if (isTransmutaboothTile(tile)) {
+      dialog = buildTransmutaboothDialog(
+        session.transmutationLinks,
+        x,
+        y,
+        {
+          itemLookup,
+          itemNameForID: (itemID) =>
+            itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+        },
+      );
+    }
+    else if (isBulletinTile(tile)) {
+      dialog = buildBulletinDialog(tile, x, y, itemName);
+    } else if (isMannequinTile(tile)) {
+      dialog = buildMannequinDialog(tile, x, y, itemName, {
+        itemLookup,
+        itemNameForID: (itemID) =>
+          itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+      });
+    } else if (isVendingTile(tile)) {
+      dialog = buildVendingDialog(
+        tile,
+        x,
+        y,
+        itemName,
+        itemLookup.byID.get(tile.extra?.itemID)?.name ?? "nothing",
+      );
+    } else if (isDisplayShelfTile(tile)) {
+      dialog = buildDisplayShelfDialog(
+        tile,
+        x,
+        y,
+        itemName,
+        (tile.extra?.itemIDs ?? []).map(
+          (itemID) => itemLookup.byID.get(itemID)?.name ?? "nothing",
+        ),
+      );
+    } else if (isStorageTile(tile)) {
+      dialog = buildStorageDialog(
+        tile,
+        x,
+        y,
+        itemName,
+        (itemID) => itemLookup.byID.get(itemID)?.name ?? "unknown item",
+      );
+    } else if (isAudioGearTile(tile)) {
+      dialog = buildAudioGearDialog(tile, x, y, itemName);
+    } else if (isWorldLockTile(tile)) {
+      dialog = buildWorldLockDialog(tile, x, y, itemName, {
+        world,
+        ownerName: session.displayName,
+      });
+    } else if (isXenoniteTile(tile)) {
+      dialog = buildXenoniteDialog(tile, x, y, itemName);
+    } else if (isDisplayBlockTile(tile)) {
+      dialog = buildDisplayBlockDialog(
+        tile,
+        x,
+        y,
+        itemLookup.byID.get(tile.extra?.displayedItemID)?.name ?? "nothing",
+      );
+    } else if (isPaintingEaselTile(tile)) {
+      const paintingItemID = tile.extra?.displayedItemID ?? 0;
+      dialog = buildPaintingEaselDialog(
+        tile,
+        x,
+        y,
+        paintingItemID === 0
+          ? "nothing"
+          : itemLookup.byID.get(paintingItemID)?.name ?? "unknown item",
+        { itemLookup },
+      );
+    } else if (isSpotlightTile(tile)) {
+      dialog = buildSpotlightDialog(tile, x, y, {
+        active:
+          activeSpotlightTileIndex(session) === x + y * world.width,
+        playerName: session.displayName,
+      });
+    }
+    if (dialog) {
+      sendLocalInteractiveDialog(session, dialog, x, y);
+      console.log(`[offline-lab] ${world.name} opened item ${tile.fg} dialog at ${x},${y}`);
+      return;
+    }
+  }
+
+  if (item?.id === 18) {
+    const stagedBreak = stageOrdinaryFistBreak(
+      world,
+      x,
+      y,
+      item,
+      itemLookup,
+      {
+        sample: nextLootEntropy(),
+        positionSamples: [nextLootEntropy(), nextLootEntropy()],
+      },
+    );
+    if (!stagedBreak.changed) {
+      sendTileUpdate(session, x, y);
+      if (!stagedBreak.accepted) {
+        const explanation = stagedBreak.reason === "storage-not-empty"
+          ? "This local storage box still contains items."
+          : stagedBreak.reason === "break-object-stage-rejected"
+            ? `The block stayed intact because its complete reward could not be staged safely (${safeVariantText(stagedBreak.stageReason, 64)}).`
+            : `The block stayed intact because local loot admission failed (${safeVariantText(stagedBreak.lootReason ?? stagedBreak.reason, 64)}).`;
+        sendConsole(session, `\`6${explanation}\`\``);
+      }
+      console.log(
+        `[offline-lab] ${world.name} tile ${x},${y} action=${stagedBreak.reason}`,
+      );
+      return;
+    }
+
+    // Tile removal, lock/weather side effects, and reward objects are one
+    // durable after-image. Only then do we adopt it and notify the client.
+    session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
+    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+    clearSessionSpotlightAt(session, x, y);
+    // sendTileUpdate is the native type-5 destruction event. It already
+    // selects the exact break cue from the removed item's material metadata.
+    sendTileUpdate(session, x, y);
+    sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
+    if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+    for (const object of stagedBreak.objects) {
+      sendDroppedObjectPacketToWorld(
+        session.worldName,
+        buildDroppedObjectSpawnPacket(object),
+      );
+    }
+    const currentTile = session.world.tileAt(x, y);
+    if (
+      previousForeground === 2072 ||
+      currentTile?.fg === 2072 ||
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+    ) {
+      sendPlayerAppearance(session);
+    }
+    console.log(
+      `[offline-lab] ${world.name} tile ${x},${y} action=${stagedBreak.reason} loot=${stagedBreak.lootReason} -> fg=${currentTile?.fg ?? 0} bg=${currentTile?.bg ?? 0}`,
+    );
+    return;
+  }
+
+  const result = item?.type === 19
+    ? applyOrdinarySeedPlacement(tile, item, {
+        world,
+        itemLookup,
+        sample: nextLootEntropy(),
+        tankState: tank.state,
+        equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+      })
+    : applyBasicTileAction(tile, item, {
+        world,
+        tankState: tank.state,
+        placementCountry: session.countryCode,
+      });
+  if (result.changed) {
+    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+  }
+  if (result.changed) {
+    sandboxStore.saveWorld(world);
+    if (session.spotlightTileIndex === x + y * world.width) {
+      clearSessionSpotlightAt(session, x, y);
+    }
+  }
+  sendTileUpdate(session, x, y);
+  sendTileUpdates(session, result.affectedTileIndices);
+  if (world.weatherID !== previousWeatherID) sendWorldWeather(session);
+  if (result.changed && item?.id !== 18 && item?.id !== 32) {
+    playFeedbackSound(
+      session,
+      result.reason === "world-lock" || result.reason === "area-lock"
+        ? "use_lock.wav"
+        : "tile_created.wav",
+    );
+  }
+  if (result.reason === "area-lock" && result.changed) {
+    sendAreaLockVisualization(session, x, y, tile.fg, result.lockedTileIndices);
+    sendConsole(
+      session,
+      `\`2Area Locked by ${safeVariantText(session.displayName, 24)} (${result.lockedTileIndices?.length ?? 0} tiles).\`\``,
+    );
+  } else if (result.reason === "world-lock" && result.changed) {
+    sendConsole(
+      session,
+      `\`2[${world.name} has been World Locked by ${safeVariantText(session.displayName, 24)}]\`\``,
+    );
+  } else if (result.changed && result.growthModifierItemID) {
+    sendConsole(
+      session,
+      `\`2${safeVariantText(itemLookup.byID.get(result.growthModifierItemID)?.name ?? "Equipped item", 96)} shortened this planted seed's grow time by ${RING_OF_NATURE_GROWTH_PERCENT}%.\`\``,
+    );
+  }
+  if (
+    result.changed &&
+    (
+      previousForeground === 2072 ||
+      tile.fg === 2072 ||
+      hadLocalOwnership !== isLocallyOwnedWorld(world)
+    )
+  ) {
+    sendPlayerAppearance(session);
+  }
+  if (!result.supported && item) {
+    const explanation =
+      result.reason === "world-lock-exists"
+        ? "This local world already has a World Lock."
+        : result.reason === "xenonite-exists"
+          ? "This local world already has a Xenonite Crystal."
+          : result.reason === "bedrock-permanent"
+            ? "The generated final Bedrock row is permanent in this local world."
+            : result.reason === "internal-data-bedrock"
+              ? "That Data Bedrock record is an internal paired state carrier; placing it alone would desynchronize the exact client."
+              : result.reason === "lock-needs-blank"
+                ? "Locks must be placed in an empty foreground tile."
+                : result.reason === "lock-area-owned"
+                  ? "That tile is already protected by another area lock."
+              : result.reason === "lock-index-zero"
+                    ? "Place this area lock anywhere except the top-left tile."
+                    : result.reason === "storage-not-empty"
+                      ? "Withdraw every locally stored item before breaking this box."
+                      : result.reason === "invalid-seed-drop-decision"
+                        ? "The local seed-drop decision failed closed; the seed was not planted."
+                    : `${safeVariantText(item.name, 96)} needs item-specific local behavior and was not placed.`;
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        `\`6${explanation}\`\``,
+      ),
+    );
+  }
+  console.log(
+    `[offline-lab] ${world.name} tile ${x},${y} action=${result.reason} -> fg=${tile.fg} bg=${tile.bg}`,
+  );
+}
+
+function transmutationItemInput(value) {
+  const query = String(value ?? "").replace(/\|+$/u, "").trim();
+  const item = query === "" ? null : findItem(query, itemLookup);
+  if (item) return { item, query, suggestions: [] };
+  return {
+    item: null,
+    query,
+    suggestions: fuzzyItemSuggestions(query, transmutableClothingItems, 3),
+  };
+}
+
+function transmutationResolutionMessage(label, resolution) {
+  const suggestions = resolution.suggestions
+    .map((item) => `${item.name} (ID ${item.id})`)
+    .join(", ");
+  return resolution.query === ""
+    ? `Enter the ${label} item's exact name or ID.`
+    : `No unique ${label} item matched "${resolution.query}".${
+        suggestions ? ` Try ${suggestions}.` : ""
+      }`;
+}
+
+function transmutationFailureMessage(reason, functional, appearance) {
+  if (reason === "same-item") {
+    return "Choose two different items.";
+  }
+  if (reason === "not-clothing") {
+    return "Both selections must be wearable clothing items.";
+  }
+  if (reason === "slot-mismatch") {
+    return `${functional?.name ?? "The functional item"} and ${appearance?.name ?? "the appearance item"} use different clothing slots.`;
+  }
+  if (reason === "not-transmutable") {
+    return "The exact client marks at least one selected item as non-transmutable.";
+  }
+  if (reason === "item-not-in-backpack") {
+    return "Both selected items must have a positive stack in the local backpack.";
+  }
+  if (reason === "client-unsafe") {
+    return "At least one selected item cannot be represented safely by this client.";
+  }
+  if (reason === "transmutation-limit") {
+    return "The permanent local transmutation limit has been reached; remove one first.";
+  }
+  return `The permanent local transmutation was ignored (${reason}).`;
+}
+
+function showTransmutaboothDialog(session, x, y, status = null) {
+  const tile = session.world?.tileAt(x, y);
+  if (!isTransmutaboothTile(tile)) return false;
+  return sendLocalInteractiveDialog(
+    session,
+    buildTransmutaboothDialog(session.transmutationLinks, x, y, {
+      itemLookup,
+      itemNameForID: (itemID) =>
+        itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+      status,
+    }),
+    x,
+    y,
+  );
+}
+
+function handleTransmutaboothDialog(session, fields, context) {
+  const tile = session.world?.tileAt(context.x, context.y);
+  if (!isTransmutaboothTile(tile)) {
+    sendTileUpdate(session, context.x, context.y);
+    sendConsole(session, "`6That Transmutabooth is no longer there.``");
+    return;
+  }
+
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "") return;
+
+  const removeSourceID = parseTransmutationRemoveButton(button);
+  let result;
+  let functional = null;
+  let appearance = null;
+  if (button === "transmutation_clear") {
+    result = clearPermanentTransmutations(session.transmutationLinks, {
+      itemLookup,
+    });
+  } else if (removeSourceID !== null) {
+    functional = itemLookup.byID.get(removeSourceID) ?? null;
+    appearance = itemLookup.byID.get(
+      session.transmutationLinks.get(removeSourceID),
+    ) ?? null;
+    result = removePermanentTransmutation(
+      session.transmutationLinks,
+      removeSourceID,
+      { itemLookup },
+    );
+  } else if (button === "transmutation_apply") {
+    const functionalResolution = transmutationItemInput(
+      fields.transmutation_source,
+    );
+    if (!functionalResolution.item) {
+      const message = transmutationResolutionMessage(
+        "functional",
+        functionalResolution,
+      );
+      sendConsole(session, `\`6${safeVariantText(message, 220)}\`\``);
+      showTransmutaboothDialog(session, context.x, context.y, {
+        kind: "error",
+        text: message,
+      });
+      return;
+    }
+    const appearanceResolution = transmutationItemInput(
+      fields.transmutation_appearance,
+    );
+    if (!appearanceResolution.item) {
+      const message = transmutationResolutionMessage(
+        "appearance",
+        appearanceResolution,
+      );
+      sendConsole(session, `\`6${safeVariantText(message, 220)}\`\``);
+      showTransmutaboothDialog(session, context.x, context.y, {
+        kind: "error",
+        text: message,
+      });
+      return;
+    }
+    functional = functionalResolution.item;
+    appearance = appearanceResolution.item;
+    result = setPermanentTransmutation(
+      session.transmutationLinks,
+      functional.id,
+      appearance.id,
+      {
+        inventory: session.inventory,
+        itemLookup,
+        isInventorySafeItem: isClientInventorySafeItem,
+      },
+    );
+  } else {
+    return;
+  }
+
+  if (!result.accepted) {
+    const message = transmutationFailureMessage(
+      result.reason,
+      functional,
+      appearance,
+    );
+    sendConsole(session, `\`6${safeVariantText(message, 220)}\`\``);
+    showTransmutaboothDialog(session, context.x, context.y, {
+      kind: "error",
+      text: message,
+    });
+    return;
+  }
+
+  if (result.changed) {
+    // Publish durable account-local state before acknowledging it to the
+    // client. Creative inventory is deliberately neither consumed nor saved.
+    session.transmutationLinks = sandboxStore.saveTransmutationLinks(
+      result.links,
+    );
+    sendTransmutationLinks(session);
+    sendInventory(session.peer, session);
+    sendPlayerAppearance(session);
+    playFeedbackSound(session, "change_clothes.wav");
+  }
+
+  const message = result.reason === "transmutations-cleared"
+    ? "Cleared every permanent local transmutation."
+    : result.reason === "transmutations-already-empty"
+      ? "There are no permanent local transmutations to clear."
+      : result.reason === "transmutation-removed"
+        ? `Removed ${functional?.name ?? "that item's"} permanent local transmutation.`
+        : result.reason === "transmutation-not-found"
+          ? "That permanent local transmutation was already absent."
+          : result.reason === "transmutation-unchanged"
+            ? `${functional?.name ?? "That item"} already looks like ${appearance?.name ?? "the selected item"}.`
+            : `${functional?.name ?? "The functional item"} now looks like ${appearance?.name ?? "the selected appearance"} while keeping its local powers.`;
+  sendConsole(session, `\`2${safeVariantText(message, 220)}\`\``);
+  showTransmutaboothDialog(session, context.x, context.y, {
+    kind: "success",
+    text: message,
+  });
+}
+
+function handleSpotlightDialog(session, fields, context) {
+  const world = session.world;
+  const tile = world?.tileAt(context.x, context.y);
+  const tileIndex = world ? context.x + context.y * world.width : -1;
+  const previousActiveIndex = activeSpotlightTileIndex(session);
+  const active = previousActiveIndex === tileIndex;
+  const result = applySpotlightDialogReturn(tile, fields, {
+    active,
+    localNetID: 1,
+  });
+  if (!result.accepted) {
+    // A rejected return is non-mutating. Do not refresh discriminator 22:
+    // its exact-client read path would clear a valid runtime target while the
+    // authoritative session still has the Spotlight bit enabled.
+    sendConsole(
+      session,
+      `\`6The Spotlight choice was ignored (${safeVariantText(result.reason, 64)}).\`\``,
+    );
+    return;
+  }
+  if (result.reason === "spotlight-cancelled") return;
+
+  if (result.active) {
+    if (
+      Number.isInteger(previousActiveIndex) &&
+      previousActiveIndex !== tileIndex
+    ) {
+      // The target is runtime-only inside each exact-client TileExtra. Re-send
+      // the old record so discriminator 22's read path clears that tile before
+      // the native dialog's new local selection becomes authoritative.
+      session.spotlightTileIndex = null;
+      sendTileUpdate(
+        session,
+        previousActiveIndex % world.width,
+        Math.floor(previousActiveIndex / world.width),
+      );
+    }
+    session.spotlightTileIndex = tileIndex;
+  } else if (active) {
+    session.spotlightTileIndex = null;
+    // Off has no target field to serialize. The unchanged authoritative tile
+    // record is the proven client-side clear mechanism for discriminator 22.
+    sendTileUpdate(session, context.x, context.y);
+  }
+  if (result.changed) {
+    sendPlayerAppearance(session);
+    playFeedbackSound(session, "switch.wav");
+  }
+  sendConsole(
+    session,
+    result.active
+      ? `\`2The local Spotlight now shines on ${safeVariantText(session.displayName, 24)}.\`\``
+      : "`2The local Spotlight is off.``",
+  );
+}
+
+function handleInteractiveDialog(session, fields) {
+  const context = session.interactiveDialogContext;
+  session.interactiveDialogContext = null;
+  if (
+    !context ||
+    context.worldName !== session.worldName ||
+    context.dialogName !== fields.dialog_name ||
+    context.x !== dialogCoordinate(fields.tilex) ||
+    context.y !== dialogCoordinate(fields.tiley)
+  ) {
+    sendConsole(session, "`6That local editor expired after a world or tile change.``");
+    return;
+  }
+  if (fields.dialog_name === TRANSMUTABOOTH_DIALOG_NAME) {
+    handleTransmutaboothDialog(session, fields, context);
+    return;
+  }
+  if (fields.dialog_name === SPOTLIGHT_DIALOG_NAME) {
+    handleSpotlightDialog(session, fields, context);
+    return;
+  }
+  const result = applyInteractiveDialogReturn(session.world, fields, {
+    inventory: session.inventory,
+    itemLookup,
+    isInventorySafeItem: isClientInventorySafeItem,
+    maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+    playerClothing: session.clothing,
+    playerX: session.x,
+    playerY: session.y,
+    requireStanding: fields.dialog_name === "phone_booth_swap",
+    protectedItemIDs: new Set([
+      18,
+      32,
+      ...Object.values(session.clothing).filter((itemID) => itemID > 0),
+    ]),
+  });
+  if (!result.accepted) {
+    if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
+      sendTileUpdate(session, result.x, result.y);
+    }
+    session.peer.send(
+      Variant.from(
+        "OnConsoleMessage",
+        `\`6The local edit was ignored (${result.reason}).\`\``,
+      ),
+    );
+    return;
+  }
+  if (result.clothingChanged) {
+    session.clothing = createClothingSlots(result.playerClothing);
+  }
+  const playerChanged = result.inventoryChanged || result.clothingChanged;
+  if (result.changed && playerChanged) {
+    saveSessionAndWorld(session);
+  } else {
+    if (result.changed) sandboxStore.saveWorld(session.world);
+    if (playerChanged) saveSessionPlayer(session);
+  }
+  if (playerChanged) {
+    sendInventory(session.peer, session);
+  }
+  sendTileUpdate(session, result.x, result.y);
+  sendTileUpdates(session, result.affectedTileIndices);
+  if (
+    fields.dialog_name === "lock_edit" &&
+    Array.isArray(result.lockedTileIndices)
+  ) {
+    const tile = session.world.tileAt(result.x, result.y);
+    sendAreaLockVisualization(
+      session,
+      result.x,
+      result.y,
+      tile?.fg,
+      result.lockedTileIndices,
+    );
+  }
+  if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
+  if (result.clothingChanged) {
+    sendPlayerAppearance(session);
+    playFeedbackSound(session, "change_clothes.wav");
+    sendConsole(session, "`2Phone Booth outfit swapped locally.``");
+  }
+  if (
+    fields.dialog_name === "storage_edit" &&
+    result.reason !== "storage-closed"
+  ) {
+    const tile = session.world.tileAt(result.x, result.y);
+    if (isStorageTile(tile)) {
+      sendLocalInteractiveDialog(
+        session,
+        buildStorageDialog(
+          tile,
+          result.x,
+          result.y,
+          itemLookup.byID.get(tile.fg)?.name ?? "Storage Box",
+          (itemID) => itemLookup.byID.get(itemID)?.name ?? "unknown item",
+        ),
+        result.x,
+        result.y,
+      );
+    }
+  }
+  console.log(
+    `[offline-lab] ${session.worldName} dialog=${fields.dialog_name} tile=${result.x},${result.y} changed=${result.changed}`,
+  );
+}
+
+function cleanDialogButton(value) {
+  return typeof value === "string" ? value.replace(/\|+$/, "") : "";
+}
+
+function handleCreativeItemBrowserDialog(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "open_sandbox_controls") {
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+    return;
+  }
+  const selectedItemID = parseSearchableItemButton(button);
+  if (selectedItemID !== null) {
+    const item = itemLookup.byID.get(selectedItemID);
+    let status;
+    if (!isClientInventorySafeItem(item)) {
+      sendConsole(session, "`6That record is not supported in the offline backpack.``");
+      status = {
+        kind: "error",
+        text: "That item is not supported in the offline backpack.",
+      };
+    } else {
+      const granted = grantCreativeStack(session, item);
+      if (granted.accepted) {
+        status = {
+          kind: "success",
+          text: `Backpack stack set to ${granted.amount}: ${item.name} (ID ${item.id}).`,
+        };
+      } else {
+        const explanation = granted.reason === "inventory-full"
+          ? `Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items).`
+          : "That item could not be added safely.";
+        sendConsole(session, `\`4${safeVariantText(explanation, 160)}\`\``);
+        status = { kind: "error", text: explanation };
+      }
+    }
+    showCreativeItemBrowser(session, {
+      ...session.itemBrowser,
+      status,
+    });
+    return;
+  }
+
+  const query = safeVariantText(
+    String(fields.creative_item_query ?? session.itemBrowser?.query ?? "")
+      .replace(/\|+$/, ""),
+    40,
+  );
+  if (button === "items_search") {
+    showCreativeItemBrowser(session, { query, page: 0 });
+  } else if (button === "items_go_page") {
+    const results = alphabeticalFuzzyItems(query, safeCreativeItems);
+    const totalPages = Math.max(1, Math.ceil(results.length / 10));
+    const page = parseCreativeItemPage(fields.creative_item_page, totalPages);
+    showCreativeItemBrowser(session, {
+      query,
+      page: page ?? session.itemBrowser?.page ?? 0,
+      ...(page === null
+        ? {
+            status: {
+              kind: "error",
+              text: `Enter a page from 1 to ${totalPages}.`,
+            },
+          }
+        : {}),
+    });
+  } else if (button === "items_previous") {
+    showCreativeItemBrowser(session, {
+      query: session.itemBrowser?.query ?? query,
+      page: (session.itemBrowser?.page ?? 0) - 1,
+    });
+  } else if (button === "items_next") {
+    showCreativeItemBrowser(session, {
+      query: session.itemBrowser?.query ?? query,
+      page: (session.itemBrowser?.page ?? 0) + 1,
+    });
+  }
+}
+
+function handleSandboxControlsDialog(session, fields) {
+  const buttonClicked = cleanDialogButton(fields.buttonClicked);
+  if (buttonClicked === "open_creative_items") {
+    showCreativeItemBrowser(session, session.itemBrowser);
+    return;
+  }
+  if (buttonClicked === "repair_main_door") {
+    repairMainDoor(session);
+    return;
+  }
+  if (buttonClicked === "open_sandbox_profile") {
+    session.peer.send(
+      Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
+    );
+    return;
+  }
+  if (buttonClicked === "open_sandbox_help") {
+    showSandboxHelp(session);
+    return;
+  }
+  const result = applyCreativeControlsDialog(session.controls, {
+    ...fields,
+    buttonClicked,
+  });
+  if (!result.accepted) {
+    sendConsole(session, "`6Those controls were invalid; no values changed.``");
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+    return;
+  }
+
+  const developerStateChanged =
+    session.controls.developerState !== result.controls.developerState;
+  session.controls = result.controls;
+  const weather = setWorldWeather(session.world, result.weatherID);
+  saveSessionAndWorld(session);
+  sendTileUpdates(session, weather.changedTileIndices);
+  sendWorldWeather(session);
+  sendPlayerAppearance(session);
+  sendCameraZoom(session);
+  sendConsole(
+    session,
+    developerStateChanged
+      ? "`2Sandbox controls saved. Developer state will fully apply on your next world entry.``"
+      : "`2Sandbox controls saved and applied.``",
+  );
+}
+
+function persistLocalProfile(session, profile) {
+  sandboxStore.savePlayerState(
+    session.inventory,
+    session.clothing,
+    session.controls,
+    session.respawn,
+    profile,
+  );
+  const nameChanged = session.displayName !== profile.displayName;
+  session.profile = profile;
+  session.displayName = profile.displayName;
+  return { nameChanged };
+}
+
+function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
+  if (nameChanged) {
+    session.peer.send(
+      Variant.from("SetHasGrowID", 1, session.displayName, ""),
+      ...(session.inWorld
+        ? [
+            Variant.from(
+              { netID: 1 },
+              "OnNameChanged",
+              `\`w${session.displayName}\`\``,
+            ),
+          ]
+        : []),
+    );
+  }
+  if (session.inWorld) sendPlayerAppearance(session);
+}
+
+function handleSandboxProfileDialog(session, fields) {
+  const buttonClicked = cleanDialogButton(fields.buttonClicked);
+  if (buttonClicked === "profile_back_controls") {
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildCreativeControlsDialog(session.controls, session.world.weatherID),
+      ),
+    );
+    return;
+  }
+  const result = applyLocalProfileDialog(session.profile, {
+    ...fields,
+    buttonClicked,
+  });
+  if (!result.accepted) {
+    sendConsole(
+      session,
+      "`6Profile not saved. Use a 2-24 character safe name, level 1-125, and a u32 RGBA color.``",
+    );
+    session.peer.send(
+      Variant.from(
+        "OnDialogRequest",
+        buildLocalProfileDialog(session.profile, {
+          kind: "error",
+          text: "Nothing changed: one or more profile values were invalid.",
+        }),
+      ),
+    );
+    return;
+  }
+
+  // Publish the durable local save before any client-visible acknowledgement.
+  const acknowledgement = persistLocalProfile(session, result.profile);
+  acknowledgeLocalProfile(session, acknowledgement);
+  sendConsole(
+    session,
+    "`2Local profile saved. Name and skin are applied now; level is included on each world entry.``",
+  );
+  session.peer.send(
+    Variant.from(
+      "OnDialogRequest",
+      buildLocalProfileDialog(session.profile, {
+        kind: "success",
+        text: "Saved locally. Level is refreshed when entering a world.",
+      }),
+    ),
+  );
+}
+
+function handleNativeSetSkin(session, fields) {
+  const parsed = parseSetSkinAction(fields);
+  if (!parsed.accepted) {
+    sendConsole(session, "`6Ignored an invalid local skin-color value.``");
+    return;
+  }
+  const profile = { ...session.profile, skinColor: parsed.color };
+  const acknowledgement = persistLocalProfile(session, profile);
+  acknowledgeLocalProfile(session, acknowledgement);
+  sendConsole(session, "`2Skin color saved to the local sandbox profile.``");
+}
+
+function handleLockCurrencyDialog(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  const action = button === "compress_diamond_locks"
+    ? LOCK_CURRENCY_ACTION.COMPRESS_DIAMOND_LOCKS
+    : button === "shatter_diamond_lock"
+      ? LOCK_CURRENCY_ACTION.SHATTER_DIAMOND_LOCK
+      : null;
+  if (!action) return;
+
+  const now = Date.now();
+  if (
+    session.lastLockConversion?.action === action &&
+    now - session.lastLockConversion.at < 750
+  ) {
+    return;
+  }
+  session.lastLockConversion = { action, at: now };
+  const result = convertLockCurrency(session.inventory, action, {
+    maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+  });
+  const message = lockConversionMessage(result);
+  if (result.changed) {
+    saveSessionPlayer(session);
+    sendInventory(session.peer, session);
+    playFeedbackSound(session, "use_lock.wav");
+  }
+  if (message) sendConsole(session, `\`2${safeVariantText(message, 160)}\`\``);
+}
+
+function handleWorldResetDialog(session, fields) {
+  if (cleanDialogButton(fields.buttonClicked) !== "confirm_reset_world") return;
+  const name = session.world?.name;
+  if (!name) return;
+  session.worldUndo = null;
+  const clearsRespawn = session.respawn?.worldName === name;
+  if (session.respawn?.worldName === name) {
+    session.respawn = null;
+  }
+  sandboxStore.resetWorld(name, {
+    playerState: clearsRespawn
+      ? {
+          inventory: session.inventory,
+          clothing: session.clothing,
+          controls: session.controls,
+          respawn: session.respawn,
+          profile: session.profile,
+        }
+      : null,
+  });
+  enterWorld(session.peer, name);
+  sendConsole(
+    session,
+    `\`2${name} was regenerated. The previous save is beside it as ${name}.json.pre-reset.json.\`\``,
+  );
+}
+
+function handleCreativeDialog(session, fields) {
+  if (fields.dialog_name === "local_inventory_favorites") {
+    return;
+  }
+  if (fields.dialog_name === "sandbox_player_dashboard") {
+    handleSandboxPlayerDashboard(session, fields);
+  } else if (fields.dialog_name === "sandbox_help") {
+    handleSandboxHelp(session, fields);
+  } else if (fields.dialog_name === "offline_feature_notice") {
+    handleOfflineFeatureNotice(session, fields);
+  } else if (
+    fields.dialog_name === "local_inventory_info" ||
+    fields.dialog_name === "local_inventory_drop" ||
+    fields.dialog_name === "local_inventory_trash"
+  ) {
+    handleLocalInventoryDialog(session, fields);
+  } else if (fields.dialog_name === "creative_item_browser") {
+    handleCreativeItemBrowserDialog(session, fields);
+  } else if (fields.dialog_name === "sandbox_controls") {
+    handleSandboxControlsDialog(session, fields);
+  } else if (fields.dialog_name === "sandbox_profile") {
+    handleSandboxProfileDialog(session, fields);
+  } else if (fields.dialog_name === "lock_currency") {
+    handleLockCurrencyDialog(session, fields);
+  } else if (fields.dialog_name === "world_reset") {
+    handleWorldResetDialog(session, fields);
+  }
+}
+
+function handleDoorActivation(session, tank) {
+  if (activateLocalCheckpoint(session, tank.xPunch, tank.yPunch)) return;
+  const result = resolveDoorActivation(
+    session.world,
+    tank.xPunch,
+    tank.yPunch,
+    (name) => sandboxStore.loadWorld(name),
+  );
+  if (result.kind === "ignored") {
+    // Entering a Door freezes the local avatar until the server answers. Even
+    // a rejected/stale activation therefore needs an authoritative release;
+    // otherwise an unconfigured Door looks like a client hang.
+    const currentX = Number.isFinite(session.x) ? session.x : 0;
+    const currentY = Number.isFinite(session.y) ? session.y : 0;
+    session.peer.send(
+      Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
+      Variant.from({ netID: 1 }, "OnSetPos", [currentX, currentY]),
+    );
+    sendConsole(
+      session,
+      `\`6${safeVariantText(doorActivationFailureMessage(result.reason), 180)}\`\``,
+    );
+    console.log(`[offline-lab] door activation ignored: ${result.reason}`);
+    return;
+  }
+  if (result.kind === "exit") {
+    leaveWorld(session);
+    return;
+  }
+
+  const destinationX = result.x * 32;
+  const destinationY = result.y * 32;
+  if (!result.sameWorld) {
+    enterWorld(session.peer, result.worldName, {
+      arrival: { x: result.x, y: result.y },
+    });
+    session.peer.send(
+      Variant.from({ netID: 1 }, "OnPlayPositioned", "audio/door_open.wav"),
+    );
+    return;
+  }
+
+  session.x = destinationX;
+  session.y = destinationY;
+  session.peer.send(
+    Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
+    Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
+    Variant.from({ netID: 1 }, "OnSetPos", [destinationX, destinationY]),
+    Variant.from({ netID: 1 }, "OnPlayPositioned", "audio/door_open.wav"),
+  );
+}
+
+function handleItemActivation(session, tank) {
+  const item = itemLookup.byID.get(tank.info);
+  if (!item || !session.inventory.has(item.id)) return;
+
+  if (item.id === 242 || item.id === 1796 || item.id === 7188) {
+    const now = Date.now();
+    if (
+      session.lastLockActivation?.itemID === item.id &&
+      now - session.lastLockActivation.at < 500
+    ) {
+      return;
+    }
+    session.lastLockActivation = { itemID: item.id, at: now };
+    if (item.id === 1796) {
+      session.peer.send(
+        Variant.from(
+          "OnDialogRequest",
+          buildDiamondLockConversionDialog(session.inventory.get(1796)),
+        ),
+      );
+      return;
+    }
+    const action = item.id === 242
+      ? LOCK_CURRENCY_ACTION.COMPRESS_WORLD_LOCKS
+      : LOCK_CURRENCY_ACTION.SHATTER_BLUE_GEM_LOCK;
+    const converted = convertLockCurrency(session.inventory, action, {
+      maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+    });
+    const message = lockConversionMessage(converted);
+    if (converted.changed) {
+      saveSessionPlayer(session);
+      sendInventory(session.peer, session);
+      playFeedbackSound(session, "use_lock.wav");
+    }
+    if (message) {
+      sendConsole(session, `\`2${safeVariantText(message, 160)}\`\``);
+    }
+    return;
+  }
+
+  const temporaryDefinition = temporaryEffectForItem(item);
+  if (temporaryDefinition) {
+    const xenonite = session.world?.tiles.find(isXenoniteTile)?.extra ?? {};
+    const xenonitePolicy = decodeXenonitePolicy(xenonite);
+    const blockedByPowerMode =
+      (temporaryDefinition.power === "highJump" &&
+        xenonitePolicy.highJump === "block") ||
+      (temporaryDefinition.power === "speedy" &&
+        xenonitePolicy.speedy === "block") ||
+      (temporaryDefinition.power === TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY &&
+        xenonitePolicy.heatResistance === "block");
+    if (xenonitePolicy.blockTemporaryPowerups || blockedByPowerMode) {
+      sendConsole(
+        session,
+        blockedByPowerMode
+          ? "`6This world's Xenonite Crystal blocks that power.``"
+          : "`6This world's Xenonite Crystal blocks temporary powerups.``",
+      );
+      return;
+    }
+    const activated = activateTemporaryEffect(session.temporaryEffects, item);
+    session.temporaryEffects = activated.effects;
+    sendPlayerAppearance(session);
+    playFeedbackSound(session, "eat.wav");
+    sendConsole(
+      session,
+      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${Math.round(activated.durationMs / 60_000)} local minutes. Creative stacks are not consumed.\`\``,
+    );
+    console.log(
+      `[offline-lab] consumable item=${item.id} power=${activated.power} expiresAt=${activated.expiresAt}`,
+    );
+    return;
+  }
+
+  const result = toggleWearable(session.clothing, item);
+  if (!result.accepted) return;
+
+  session.clothing = result.clothing;
+  saveSessionPlayer(session);
+  sendInventory(session.peer, session);
+  sendPlayerAppearance(session);
+  session.peer.send(
+    Variant.from(
+      "OnConsoleMessage",
+      result.equipped
+        ? `\`2Equipped ${safeVariantText(item.name, 96)}.\`\``
+        : `\`2Unequipped ${safeVariantText(item.name, 96)}.\`\``,
+    ),
+  );
+  console.log(
+    `[offline-lab] wearable item=${item.id} slot=${result.slot} equipped=${result.equipped} powers=${session.characterProfile.powers.join(",") || "cosmetic"}`,
+  );
+}
+
+function handleWardrobeUnequipAll(session) {
+  if (!session.inWorld || !session.world) return;
+  const result = unequipAllWearables(session.clothing);
+  if (!result.changed) {
+    sendConsole(session, "`6No local wearables are currently equipped.``");
+    return;
+  }
+  session.clothing = result.clothing;
+  saveSessionPlayer(session);
+  sendInventory(session.peer, session);
+  sendPlayerAppearance(session);
+  playFeedbackSound(session, "change_clothes.wav");
+  sendConsole(
+    session,
+    `\`2Unequipped all ${result.unequippedItemIDs.length} local wearable${result.unequippedItemIDs.length === 1 ? "" : "s"}.\`\``,
+  );
+}
+
+function sendWardrobePresetUpdate(session) {
+  session.peer.send(
+    Variant.from(...wardrobePresetUpdateArguments(session.wardrobePresets)),
+  );
+}
+
+function handleAnimationPreferenceAction(session, fields) {
+  const selection = parseAnimationPreferenceAction(fields);
+  if (!selection) return;
+  const staged = stageAnimationPreference(
+    session.animationPreferences,
+    selection.key,
+    selection.value,
+  );
+  // The native OnChange* callback applies the effect immediately, so commit
+  // the durable local choice before publishing it to the client.
+  session.animationPreferences = sandboxStore.saveAnimationPreferences(staged);
+  session.peer.send(
+    animationPreferencePacket(
+      encodeAnimationPreferenceVariant(selection.event, selection.value),
+    ),
+  );
+}
+
+function handleWardrobePresetAction(session, action, presetKey) {
+  if (!session.inWorld || !session.world || !isWardrobePresetKey(presetKey)) {
+    return;
+  }
+  const label = presetKey === "one" ? "Outfit 1" : "Outfit 2";
+
+  if (action === "wardrobe_save_ui") {
+    const staged = saveCurrentWardrobePreset(
+      session.wardrobePresets,
+      presetKey,
+      session.clothing,
+    );
+    session.wardrobePresets = sandboxStore.saveWardrobePresets(staged);
+    // Keep the still-open native Save Outfit preview in sync with the
+    // authoritative local copy. This is the same exact update event used when
+    // the Wardrobe first asks for its two presets.
+    sendWardrobePresetUpdate(session);
+    sendConsole(session, `\`2Saved ${label} locally.\`\``);
+    return;
+  }
+
+  if (action !== "wardrobe_load_ui") return;
+  const result = applyWardrobePreset(
+    session.clothing,
+    session.wardrobePresets[presetKey],
+    { inventory: session.inventory, itemLookup },
+  );
+  if (!result.accepted) return;
+
+  if (result.changed) {
+    // Commit the complete player after-image before changing the live session
+    // or publishing equipped flags/appearance to the native client.
+    sandboxStore.savePlayerState(
+      session.inventory,
+      result.clothing,
+      session.controls,
+      session.respawn,
+      session.profile,
+    );
+    session.clothing = result.clothing;
+    sendInventory(session.peer, session);
+    sendPlayerAppearance(session);
+    playFeedbackSound(session, "change_clothes.wav");
+  }
+
+  const ignored = result.ignoredSlots.length;
+  const artifactDeferred = result.deferredArtifactID > 0;
+  const warning = ignored > 0 || artifactDeferred
+    ? ` \`6${ignored > 0 ? `${ignored} missing or invalid item${ignored === 1 ? " was" : "s were"} left unchanged.` : ""}${ignored > 0 && artifactDeferred ? " " : ""}${artifactDeferred ? "The saved artifact is deferred." : ""}\`\``
+    : "";
+  sendConsole(session, `\`2Loaded ${label} locally.\`\`${warning}`);
+}
+
+let enetReady = false;
+let loginReady = false;
+let startupAnnounced = false;
+let persistenceReady = false;
+
+function announceReady() {
+  if (!enetReady || !loginReady || startupAnnounced) return;
+  const recovery = sandboxStore.recoverPendingTransaction();
+  persistenceReady = true;
+  startupAnnounced = true;
+  // Publish only after ENet owns its loopback port. A second failed server
+  // start must never overwrite the active process's launch capability.
+  writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
+  chmodSync(patchTokenURL, 0o600);
+  console.log(`[offline-lab] ENet listening on ${HOST}:${PORT} (${PROBE_ONLY ? "probe" : "prototype"} mode)`);
+  console.log(`[offline-lab] login shim listening on http://${HOST}:${LOGIN_PORT}`);
+  if (recovery.recovered) {
+    console.log(
+      `[offline-lab] recovered local transaction ${recovery.transactionID} for ${recovery.worldName}`,
+    );
+  }
+  console.log(
+    `[offline-lab] provisional Mac item DB schema=${itemData.readUInt16LE(0)} items=${itemData.readUInt32LE(2)} hash=${itemDataHash} compressed=${compressedItemData.length}`,
+  );
+  console.log("[offline-lab] launch client with the loopback-only launcher");
+}
+
+server.on("ready", () => {
+  enetReady = true;
+  announceReady();
+});
+
+server.on("error", (error) => {
+  console.error("[offline-lab] ENet error", error);
+  process.exitCode = 1;
+});
+
+server.on("connect", (netID) => {
+  const peer = new Peer(server, netID);
+  if (!persistenceReady) {
+    console.warn(
+      `[offline-lab] rejected peer ${netID} before local persistence recovery`,
+    );
+    peer.disconnect("now");
+    return;
+  }
+  const admission = patchTicketGate.consumeNextEnetConnection();
+  if (!admission.accepted) {
+    console.warn(
+      `[offline-lab] rejected unproven peer ${netID} from ${peer.native.ip}:${peer.native.port}: ${admission.reason}`,
+    );
+    peer.disconnect("now");
+    return;
+  }
+  const loadedPlayer = sandboxStore.loadPlayerState(DEFAULT_INVENTORY);
+  const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
+  inventory.set(18, 1);
+  inventory.set(32, 1);
+  const clothing = createClothingSlots(loadedPlayer.clothing);
+  const controls = createCreativeControls(loadedPlayer.controls);
+  const profile = createLocalProfile(loadedPlayer.profile);
+  for (const [slot, itemID] of Object.entries(clothing)) {
+    const item = itemLookup.byID.get(itemID);
+    if (!inventory.has(itemID) || clothingSlotForItem(item) !== slot) {
+      clothing[slot] = 0;
+    }
+  }
+  const favoriteItemIDs = new Set(
+    sandboxStore.loadFavoriteItemIDs().filter((itemID) =>
+      inventory.has(itemID) &&
+      isClientInventorySafeItem(itemLookup.byID.get(itemID))
+    ),
+  );
+  const transmutationLinks = sandboxStore.loadTransmutationLinks();
+  const wardrobePresets = sandboxStore.loadWardrobePresets();
+  const animationPreferences = sandboxStore.loadAnimationPreferences();
+  sandboxStore.saveFavoriteItemIDs(favoriteItemIDs);
+  // Persist schema migration plus inventory/clothing repairs immediately;
+  // otherwise a malformed or schema-1 player file would be re-repaired on
+  // every restart until the next /item or equip action.
+  sandboxStore.savePlayerState(
+    inventory,
+    clothing,
+    controls,
+    loadedPlayer.respawn,
+    profile,
+  );
+  sessions.set(netID, {
+    netID,
+    peer,
+    loggedIn: false,
+    inWorld: false,
+    displayName: profile.displayName,
+    countryCode: LOCAL_AVATAR_COUNTRY,
+    profile,
+    inventory,
+    favoriteItemIDs,
+    clothing,
+    transmutationLinks,
+    wardrobePresets,
+    animationPreferences,
+    controls,
+    respawn: loadedPlayer.respawn,
+    itemBrowser: { query: "", page: 0 },
+    breakProgress: new Map(),
+    mechanicalCooldowns: new Map(),
+    temporaryEffects: new Map(),
+    temporaryEffectTimer: null,
+    deathCooldownUntil: 0,
+    contactHealth: null,
+    lastLockActivation: null,
+    lastLockConversion: null,
+    lastZoomReassertAt: 0,
+    spotlightTileIndex: null,
+    worldUndo: null,
+    interactiveDialogContext: null,
+    inventoryActionContext: null,
+    characterProfile: null,
+    world: null,
+    worldName: null,
+  });
+  console.log(`[offline-lab] peer ${netID} connected from ${peer.native.ip}:${peer.native.port}`);
+  peer.send(TextPacket.from(1));
+});
+
+server.on("disconnect", (netID) => {
+  console.log(`[offline-lab] peer ${netID} disconnected`);
+  const session = sessions.get(netID);
+  if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);
+  if (session) session.spotlightTileIndex = null;
+  sessions.delete(netID);
+});
+
+server.on("raw", (netID, channelID, data) => {
+  const session = sessions.get(netID);
+  if (!session || data.length < 4) return;
+  const type = data.readUInt32LE(0);
+  console.log(`[offline-lab] <- peer=${netID} channel=${channelID} ${packetName(type)} bytes=${data.length}`);
+
+  if (type === 2 || type === 3) {
+    const text = data.subarray(4).toString("utf8").replace(/\0+$/, "");
+    console.log(redact(text));
+    if (PROBE_ONLY) return;
+
+    const fields = textFields(text);
+    if (type === 2 && !session.loggedIn) {
+      sendInitialSession(session.peer, fields);
+      return;
+    }
+    if (type === 2 && fields.action === "setSkin") {
+      handleNativeSetSkin(session, fields);
+      return;
+    }
+    if (
+      type === 2 &&
+      (fields.action === "setDeath" || fields.action === "setRespawn")
+    ) {
+      handleAnimationPreferenceAction(session, fields);
+      return;
+    }
+    if (fields.action === "refresh_item_data") {
+      session.peer.send(
+        TankPacket.from({
+          type: 16,
+          state: 0x8,
+          info: itemData.length,
+          data: () => compressedItemData,
+        }),
+      );
+      console.log(
+        `[offline-lab] -> peer=${netID} provisional item database bytes=${itemData.length}`,
+      );
+      return;
+    }
+    if (fields.action === "enter_game") {
+      showWorldMenu(session.peer);
+      return;
+    }
+    if (type === 2 && fields.action === "on_use_door_tutorial") {
+      if (session.inWorld) leaveWorld(session);
+      return;
+    }
+    if (
+      fields.action === "respawn" ||
+      fields.action === "respawn_spike"
+    ) {
+      if (session.inWorld) respawnSession(session);
+      return;
+    }
+    if (fields.action === "quit_to_exit" || fields.action === "quit") {
+      if (session.inWorld) leaveWorld(session);
+      return;
+    }
+    if (
+      fields.action === "store" &&
+      (fields.location === "pausemenu" ||
+        fields.location === "gem" ||
+        fields.location === "bottommenu")
+    ) {
+      if (session.inWorld) showCreativeItemBrowser(session, { page: 0 });
+      return;
+    }
+    if (fields.action === "itemfavourite") {
+      handleFavoriteItemAction(session, fields.itemID);
+      return;
+    }
+    if (fields.action === "inventoryfavuitrigger") {
+      showFavoriteItems(session);
+      return;
+    }
+    if (fields.action === "wrench") {
+      showSandboxPlayerDashboard(session, fields.netid ?? fields.netID);
+      return;
+    }
+    if (fields.action === "wardrobe_preset_load") {
+      if (session.inWorld) sendWardrobePresetUpdate(session);
+      return;
+    }
+    if (
+      fields.action === "wardrobe_save_ui" ||
+      fields.action === "wardrobe_load_ui"
+    ) {
+      handleWardrobePresetAction(session, fields.action, fields.preset);
+      return;
+    }
+    if (fields.action === "wardrobe_unequip_all") {
+      handleWardrobeUnequipAll(session);
+      return;
+    }
+    if (fields.action === "dailyrewardmenu") {
+      showOfflineFeatureNotice(session, fields.action);
+      return;
+    }
+    if (
+      fields.location === "pausemenu" &&
+      (fields.action === "UbiclubMenu" ||
+        fields.action === "friends" ||
+        fields.action === "eventmenu" ||
+        fields.action === "AccountSecurity")
+    ) {
+      showOfflineFeatureNotice(session, fields.action);
+      return;
+    }
+    if (
+      fields.action === "drop" ||
+      fields.action === "info" ||
+      fields.action === "trash"
+    ) {
+      handleInventoryItemAction(session, fields.action, fields.itemID);
+      return;
+    }
+    if (fields.action === "input") {
+      handleChatInput(session, fields.text || "");
+      return;
+    }
+    if (fields.action === "dialog_return" && session.inWorld) {
+      if (LOCAL_INTERACTIVE_DIALOG_NAMES.has(fields.dialog_name)) {
+        handleInteractiveDialog(session, fields);
+      } else if (LOCAL_CREATIVE_DIALOG_NAMES.has(fields.dialog_name)) {
+        handleCreativeDialog(session, fields);
+      } else {
+        console.log(
+          `[offline-lab] ignored unrelated dialog return ${safeVariantText(fields.dialog_name, 64)}`,
+        );
+      }
+      return;
+    }
+    if (fields.action === "join_request") {
+      enterWorld(session.peer, fields.name || "");
+      return;
+    }
+    if (fields.action === "validate_world") {
+      const validation = buildWorldValidationMessage(fields.name);
+      session.peer.send(
+        TextPacket.from(3, "world_validate", validation.body),
+      );
+      return;
+    }
+    if (fields.action === "world_button") {
+      enterWorld(session.peer, fields.name || "");
+      return;
+    }
+    if (fields.action === "gohomeworld") {
+      enterWorld(session.peer, DEFAULT_LOCAL_WORLD_NAME);
+    }
+    return;
+  }
+
+  if (type === 4 && data.length >= 60) {
+    const tank = TankPacket.fromBuffer(data);
+    console.log(
+      `[offline-lab] game packet subtype=${tank.data.type} netID=${tank.data.netID} info=${tank.data.info} x=${tank.data.xPos} y=${tank.data.yPos} tile=${tank.data.xPunch},${tank.data.yPunch}`,
+    );
+    if (!PROBE_ONLY && tank.data.type === 0 && session.inWorld) {
+      if (!Number.isFinite(tank.data.xPos) || !Number.isFinite(tank.data.yPos)) {
+        return;
+      }
+      session.x = tank.data.xPos;
+      session.y = tank.data.yPos;
+      const now = Date.now();
+      const hazard = findDeadlyHazard(
+        session.world,
+        session.x,
+        session.y,
+        itemLookup,
+      );
+      const spikeJuiceImmune = session.characterProfile?.temporaryPowers?.includes(
+        TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY,
+      ) === true;
+      if (
+        hazard.hazard &&
+        !(spikeJuiceImmune && hazard.hazard.itemID === DEATH_SPIKES_ITEM_ID)
+      ) {
+        const cooldown = tryStartDeathCooldown(session.deathCooldownUntil, {
+          nowMs: now,
+        });
+        if (cooldown.accepted) {
+          session.deathCooldownUntil = cooldown.cooldownUntil;
+          respawnSession(session, { cause: hazard.hazard.itemName });
+        }
+        return;
+      }
+      const contact = applyLocalContactDamage(
+        session.contactHealth,
+        tank.data.state,
+        session.characterProfile ?? {},
+        { nowMs: now, heatImmune: spikeJuiceImmune },
+      );
+      if (contact.accepted) {
+        session.contactHealth = contact.health;
+        const contactName = contact.contact.heat && contact.contact.pain
+          ? "heat and pain"
+          : contact.contact.heat
+            ? "heat"
+            : "pain";
+        if (contact.died) {
+          respawnSession(session, { cause: `${contactName} damage` });
+          return;
+        }
+        sendConsole(
+          session,
+          `\`6Local ${contactName} contact: ${contact.currentHealth}/${LOCAL_CONTACT_MAX_HEALTH} health${contact.recovered ? " (recovered before this hit)" : ""}.\`\``,
+        );
+      }
+      if (
+        session.controls.lockCameraZoom &&
+        now - session.lastZoomReassertAt >= 3_000
+      ) {
+        session.lastZoomReassertAt = now;
+        sendCameraZoom(session, 150);
+      }
+    }
+    if (!PROBE_ONLY && tank.data.type === 3 && session.inWorld) {
+      handleTileChange(session, tank.data);
+      return;
+    }
+    if (!PROBE_ONLY && tank.data.type === 11 && session.inWorld) {
+      if (!isExactDroppedObjectPickupPacket(data)) return;
+      handleDroppedObjectPickup(session, tank.data);
+      return;
+    }
+    if (!PROBE_ONLY && tank.data.type === 10 && session.inWorld) {
+      handleItemActivation(session, tank.data);
+      return;
+    }
+    if (!PROBE_ONLY && tank.data.type === 7 && session.inWorld) {
+      handleDoorActivation(session, tank.data);
+    }
+  }
+});
+
+function shutdown(signal) {
+  console.log(`[offline-lab] ${signal}; shutting down`);
+  process.exit(0);
+}
+
+process.on("SIGINT", () => shutdown("SIGINT"));
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+
+loginServer.on("error", (error) => {
+  console.error("[offline-lab] login shim error", error);
+  process.exitCode = 1;
+});
+
+loginServer.on("listening", () => {
+  loginReady = true;
+  announceReady();
+});
+
+loginServer.listen(LOGIN_PORT, HOST);
+server.listen();
