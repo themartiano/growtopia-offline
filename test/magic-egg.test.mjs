@@ -26,6 +26,10 @@ test("Magic Egg splicing consumes one owned egg and stages the tree without muta
   assert.equal(stageMagicEggSplice(world,inventory,2,2,{...options,nowMs:nowMs+itemLookup.byID.get(437).growTime*1000}).reason,"splice-tree-mature");
   assert.equal(stageMagicEggSplice(world,new Map([[611,1]]),2,2,options).inventory.has(611),false);
   assert.deepEqual(world.toJSON(),before);
+  Object.assign(world.tileAt(2,3),{fg:0,bg:0});
+  const unsupported=structuredClone(world.toJSON());
+  assert.equal(stageMagicEggSplice(world,inventory,2,2,options).reason,"egg-needs-support");
+  assert.deepEqual(world.toJSON(),unsupported);assert.equal(inventory.get(611),2);
 });
 
 test("Bunny Egg exact extra survives full world normalization and serialization",()=>{

@@ -2498,7 +2498,7 @@ function handleTileChange(session, tank) {
     // update is emitted.
     sendTileUpdate(session, x, y);
     if (splice.changed) {
-      playFeedbackSound(session, "tree_plant.wav");
+      playFeedbackSound(session, "success.wav");
       const growthNote = splice.growthModifierItemID
         ? ` ${safeVariantText(itemLookup.byID.get(splice.growthModifierItemID)?.name ?? "Equipped item", 96)} shortened the result's grow time by ${RING_OF_NATURE_GROWTH_PERCENT}%.`
         : "";
@@ -2509,6 +2509,8 @@ function handleTileChange(session, tank) {
     } else {
       const explanation = splice.reason === "egg-not-owned"
         ? "You need a Magic Egg in your backpack."
+        : splice.reason === "egg-needs-support"
+          ? "Can't plant here! The egg needs a solid supporting tile."
         : splice.reason === "splice-third-seed"
         ? "It would be too dangerous to try to mix three seeds."
         : splice.reason === "splice-tree-mature"

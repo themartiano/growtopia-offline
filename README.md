@@ -491,7 +491,9 @@ Interactive local items currently include:
   preserves its background/area-lock parent/facing, and records the official
   `WAS_SPLICED` tile bit across restarts. Mature trees, unknown recipes, and a
   third seed leave the authoritative tile untouched. Magic Egg splicing consumes
-  one owned Magic Egg and saves that debit together with the tree. Other splicing
+  one owned Magic Egg and saves that debit together with the tree. Magic Eggs
+  also require solid support beneath the planted seed. Successful splices send the native
+  `success.wav` feedback instruction when feedback sounds are enabled. Other splicing
   remains creative and consumes neither seed. Every ordinary seed placement makes its seed-drop
   decision once from explicit live entropy and persists that boolean with the
   tree; spliced trees always force it off. `/place` and `/fill` use the same

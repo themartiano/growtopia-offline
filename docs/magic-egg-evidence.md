@@ -185,13 +185,21 @@ are leads, not an authoritative probability table.
 Applying Magic Egg to an immature planted seed now requires one owned egg and
 stages its debit with the result tree before committing the world/player journal.
 An invalid recipe, mature tree, third seed or missing egg preserves both inputs.
+Splicing also rechecks the supporting tile using the same collision predicate
+as single-egg planting, including open/closed switch states. Removing support
+from an existing planted seed therefore prevents an egg debit or splice.
 The pinned `World::OnPlantSeed` splice branch debits one held seed after checking
 the recipe; the current Magic Egg page also specifies that the other seed must
 be planted first. Recipe resolution uses the existing audited sidecar.
 Unit tests cover last-item consumption, rejected attempts and unchanged live
 state. Native tests verify the last egg's debit, result tree, unowned replay
 rejection and persistence after restart. Other seed splicing remains creative.
-Fruit/seed generation and feedback still use the existing local splice behavior;
+Successful splices now send `OnPlayPositioned` with `audio/success.wav`, matching
+the pinned splice branch's `PlaySFX("success.wav")`. The asset exists in the
+private v5.55 client bundle. The native test verifies the instruction on success
+and its absence on an unsupported attempt; it does not play or assess the audio.
+The existing feedback-sounds setting controls this instruction.
+Fruit/seed generation still uses the existing local splice behavior;
 this inventory correction does not establish complete splicing fidelity.
 
 Remaining work: bulk drop absorption, unresolved reward pools and burst

@@ -2282,13 +2282,22 @@ async function main() {
   await stopServer();
   const eggSpliceStore=freshStore(),eggSpliceWorld=eggSpliceStore.loadWorld("HEADLESS");
   Object.assign(eggSpliceWorld.tileAt(30,0),{fg:437,bg:0,flags:0,extra:{kind:"seed",placedAtMs:Date.now(),fruitCount:3,willSpawnSeed:false}});
+  Object.assign(eggSpliceWorld.tileAt(30,1),{fg:2,bg:0,flags:0});delete eggSpliceWorld.tileAt(30,1).extra;
+  Object.assign(eggSpliceWorld.tileAt(31,0),{fg:437,bg:0,flags:0,extra:{kind:"seed",placedAtMs:Date.now(),fruitCount:3,willSpawnSeed:false}});
+  Object.assign(eggSpliceWorld.tileAt(31,1),{fg:0,bg:0,flags:0});delete eggSpliceWorld.tileAt(31,1).extra;
   eggSpliceStore.saveWorld(eggSpliceWorld);
   c=await connect();await c.waitInventory(0);
   let eggSpliceMark=c.received.length;c.chat("/item 611 1");await c.waitInventory(eggSpliceMark);
+  eggSpliceMark=c.received.length;c.tile(611,31,0);
+  await c.waitVariant("OnConsoleMessage",eggSpliceMark,v=>v[1].includes("solid supporting tile"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(611),1);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(31,0).fg,437);
+  assert.equal(c.received.slice(eggSpliceMark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
   eggSpliceMark=c.received.length;c.tile(611,30,0);
   assert.equal(inventoryEntries(await c.waitInventory(eggSpliceMark)).has(611),false);
   await c.waitTile(eggSpliceMark,30,0);
   await c.waitVariant("OnConsoleMessage",eggSpliceMark,v=>v[1].includes("one Magic Egg was consumed"));
+  await c.waitVariant("OnPlayPositioned",eggSpliceMark,v=>v[1]==="audio/success.wav");
   const eggSpliceSaved=freshStore().loadWorld("HEADLESS").toJSON();
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(30,0).fg,499);
   eggSpliceMark=c.received.length;c.tile(611,30,0);
@@ -2297,7 +2306,7 @@ async function main() {
   await stopServer();c=await connect();
   assert.equal(inventoryEntries(await c.waitInventory(0)).has(611),false);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),eggSpliceSaved);
-  checks.push("Magic Egg seed splicing atomically consumes the last owned egg, rejects unowned replay and persists the result tree and debit after restart");
+  checks.push("Magic Egg seed splicing requires support, atomically consumes the last owned egg, sends success sound only on success, rejects unowned replay and persists the result tree and debit after restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

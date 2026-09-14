@@ -2,6 +2,14 @@ import { LocalWorld } from "./local-sandbox.mjs";
 import { applySeedSplice } from "./seed-splicing.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID, MAX_PLACED_EGG_COUNT, isBunnyEggItem } from "./magic-egg-extra.mjs";
 
+function hasEggSupport(world, itemLookup, x, y) {
+  const below = world?.tileAt?.(x, y + 1);
+  if (!below) return false;
+  const support = itemLookup?.byID?.get(below.fg || below.bg || 0);
+  const on = Boolean(below.flags & 0x40);
+  return Boolean(support && !(support.collisionType === 4 ? on : support.collisionType === 9 ? !on : [0, 5].includes(support.collisionType)));
+}
+
 export function stageMagicEggSplice(world, inventory, x, y, options = {}) {
   const itemLookup = options.itemLookup ?? world?.itemLookup;
   const reject = reason => ({ handled: true, changed: false, reason });
@@ -10,6 +18,7 @@ export function stageMagicEggSplice(world, inventory, x, y, options = {}) {
   const egg = itemLookup?.byID?.get(MAGIC_EGG_ID);
   if (egg?.type !== 19 || egg.maxAmount !== 200) return reject("splice-invalid-seed-state");
   if (!Number.isInteger(x) || !Number.isInteger(y) || !world?.tileAt?.(x, y)) return reject("splice-invalid-seed-state");
+  if (!hasEggSupport(world, itemLookup, x, y)) return reject("egg-needs-support");
   const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
   const result = applySeedSplice(afterWorld.tileAt(x, y), egg, { ...options, itemLookup });
   if (!result.changed) return result;
@@ -27,12 +36,10 @@ export function stageMagicEggPlacement(world, inventory, x, y, { itemLookup = wo
   const owned = inventory?.get?.(MAGIC_EGG_ID);
   if (!(inventory instanceof Map) || !Number.isInteger(owned) || owned < 1 || owned > 200) return reject("egg-not-owned");
   if (!Number.isInteger(x) || !Number.isInteger(y)) return reject("invalid-egg-position");
-  const tile = world?.tileAt?.(x, y), below = world?.tileAt?.(x, y + 1);
-  if (!tile || !below) return reject("egg-needs-support");
+  const tile = world?.tileAt?.(x, y);
+  if (!tile) return reject("egg-needs-support");
   if (tile.fg !== 0 && tile.fg !== BUNNY_EGG_ID) return reject("egg-needs-empty-tile");
-  const support = itemLookup.byID.get(below.fg || below.bg || 0);
-  const on = Boolean(below.flags & 0x40);
-  if (!support || (support.collisionType === 4 ? on : support.collisionType === 9 ? !on : [0, 5].includes(support.collisionType))) return reject("egg-needs-support");
+  if (!hasEggSupport(world, itemLookup, x, y)) return reject("egg-needs-support");
   const growing = tile.fg === BUNNY_EGG_ID;
   if (growing && (tile.extra?.kind !== "bunny-egg" || !Number.isInteger(tile.extra.eggCount) || tile.extra.eggCount < 0 || tile.extra.eggCount > 0xffffffff)) return reject("invalid-egg-state");
   if (growing && tile.extra.eggCount >= MAX_PLACED_EGG_COUNT) return reject("egg-full");
