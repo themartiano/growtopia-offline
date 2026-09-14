@@ -290,6 +290,13 @@ export function buildDiamondLockConversionDialog(diamondLockCount = 0) {
   ].join("\n");
 }
 
+export function stageLockCurrency(inventory, action, options = {}) {
+  if (!(inventory instanceof Map)) return { handled: false, changed: false, reason: "invalid-inventory" };
+  const after = new Map(inventory);
+  const result = convertLockCurrency(after, action, options);
+  return result.changed ? { ...result, inventory: after } : result;
+}
+
 export function lockConversionMessage(result) {
   if (!result?.handled) return null;
   if (!result.changed) {

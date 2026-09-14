@@ -76,6 +76,14 @@ complete. Items are ordered by expected sandbox value.
    OnSetBux types. Collection journals the balance and object removal together;
    overflow, repeat pickup, interrupted saves, and restart recovery are tested.
    Automatic block/tree/ATM gem generation and gem spending remain missing.
+   Growtoken, Caduceus, Wolf Ticket, Zombie Brain, Mac n' Cheese Star, and
+   Buckazoid currencies now support both description-exact 100:1 conversion
+   directions. The three war-balloon buckets open into 100 matching balloons.
+   These conversions and the existing lock conversions stage their inventories
+   before saving, preserve other player state/gems, and reject partial results.
+   Network activation/dialog paths, duplicate activation, capacity, persistence,
+   and failed writes are tested; token earning/spending and balloon combat remain
+   missing, and visual/audio behavior beyond the existing lock cue is unverified.
    Native Drop protects Fist,
    Wrench, and equipped wearables while atomically publishing both the reduced
    player stack and new world object. Successful ordinary Fist removals now

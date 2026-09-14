@@ -225,6 +225,16 @@ Interactive local items currently include:
   World Lock stack compresses it into a Diamond Lock. Clicking a Diamond Lock
   opens explicit `100 DL -> 1 BGL` and `1 DL -> 100 WL` choices; a Blue Gem Lock
   can be shattered back into 100 Diamond Locks.
+- Growtokens, Caducei, Wolf Tickets, Zombie Brains, Mac n' Cheese Stars, and
+  Buckazoids now support their description-exact 100-to-1 inventory conversions
+  and reverse 1-to-100 conversions. Double-tap the ordinary or bundled currency
+  to convert one batch. The three War Balloon buckets each open into 100
+  matching balloons; ordinary balloons are not compressed by activation.
+  All these conversions, including locks, stage their inventory changes and
+  save before updating the session. A full stack or backpack rejects the whole
+  conversion, and freeing the consumed source slot can make room for the result.
+  Token earning/spending, balloon combat, and conversion-specific client visuals
+  or sounds beyond the existing lock cue still require implementation or checks.
 - Xenonite Crystal. Wrench it to force or block Double Jump, High Jump, Heat
   Resist, Strong Punch, Long Punch, Speedy, Long Build, and temporary powerups.
   Movement/punch/build policies are sent to the client, and temporary-powerup
@@ -557,7 +567,9 @@ native ENet client. It creates temporary saves and random loopback ports, checks
 the one-use admission proof, login, world entry, inventory commands, Giving
 Tree placement/decorations and seasonal gating, provider rewards/cooldowns/full
 stacks, gem collection/replay rejection, and Blueberry appearance/sound
-instructions. It then restarts the server
+instructions. It also checks all six token conversion round trips, three
+bucket openings, and all four lock conversions through native activation and
+Diamond Lock dialog responses. It then restarts the server
 and checks persisted rewards, season, decorations, and effect expiry. Test
 processes and temporary saves are removed afterward. This requires permission
 to bind loopback sockets, but opens no game window and plays no sound. Passing

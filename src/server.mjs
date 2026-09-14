@@ -26,6 +26,7 @@ import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
+import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -88,7 +89,7 @@ import {
 import {
   AREA_LOCK_CAPACITY,
   buildDiamondLockConversionDialog,
-  convertLockCurrency,
+  stageLockCurrency,
   isAreaLockItemID,
   LOCAL_OWNER_USER_ID,
   LOCK_CURRENCY_ACTION,
@@ -3403,12 +3404,13 @@ function handleLockCurrencyDialog(session, fields) {
     return;
   }
   session.lastLockConversion = { action, at: now };
-  const result = convertLockCurrency(session.inventory, action, {
+  const result = stageLockCurrency(session.inventory, action, {
     maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
   });
   const message = lockConversionMessage(result);
   if (result.changed) {
-    saveSessionPlayer(session);
+    sandboxStore.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+    session.inventory = result.inventory;
     sendInventory(session.peer, session);
     playFeedbackSound(session, "use_lock.wav");
   }
@@ -3527,6 +3529,29 @@ function handleItemActivation(session, tank) {
   const item = itemLookup.byID.get(tank.info);
   if (!item || !session.inventory.has(item.id)) return;
 
+  if (inventoryConversionSpec(item)) {
+    const now = Date.now();
+    if (session.lastInventoryConversion?.itemID === item.id && now - session.lastInventoryConversion.at < 500) return;
+    const converted = stageInventoryConversion(session.inventory, item, itemLookup, {
+      maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+    });
+    if (converted.changed) {
+      sandboxStore.savePlayerState(converted.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.inventory = converted.inventory;
+      session.lastInventoryConversion = { itemID: item.id, at: now };
+      sendInventory(session.peer, session);
+    }
+    const message = converted.changed
+      ? `Converted ${converted.sourceAmount} ${item.name} into ${converted.targetAmount} ${itemLookup.byID.get(converted.targetID).name}.`
+      : converted.reason === "insufficient-source"
+        ? `You need ${converted.sourceAmount} ${item.name} for this conversion.`
+        : converted.reason === "target-stack-full" || converted.reason === "inventory-full"
+          ? "The complete conversion does not fit in your backpack. Your items were left unchanged."
+          : "This conversion could not be validated. Your items were left unchanged.";
+    sendConsole(session, safeVariantText(message, 240));
+    return;
+  }
+
   if (item.id === 242 || item.id === 1796 || item.id === 7188) {
     const now = Date.now();
     if (
@@ -3548,12 +3573,13 @@ function handleItemActivation(session, tank) {
     const action = item.id === 242
       ? LOCK_CURRENCY_ACTION.COMPRESS_WORLD_LOCKS
       : LOCK_CURRENCY_ACTION.SHATTER_BLUE_GEM_LOCK;
-    const converted = convertLockCurrency(session.inventory, action, {
+    const converted = stageLockCurrency(session.inventory, action, {
       maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
     });
     const message = lockConversionMessage(converted);
     if (converted.changed) {
-      saveSessionPlayer(session);
+      sandboxStore.savePlayerState(converted.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.inventory = converted.inventory;
       sendInventory(session.peer, session);
       playFeedbackSound(session, "use_lock.wav");
     }
@@ -3827,6 +3853,7 @@ server.on("connect", (netID) => {
     contactHealth: null,
     lastLockActivation: null,
     lastLockConversion: null,
+    lastInventoryConversion: null,
     lastZoomReassertAt: 0,
     spotlightTileIndex: null,
     worldUndo: null,

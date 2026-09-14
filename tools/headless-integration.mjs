@@ -12,6 +12,7 @@ import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { droppedObjectPickupToken } from "../src/dropped-objects.mjs";
+import { TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 
 const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
 const items = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items;
@@ -146,6 +147,72 @@ async function main() {
   await c.waitVariant("OnConsoleMessage", gemMark, (values) => values[1].includes("Use /event"));
   assert.equal(freshStore().loadPlayerState().gems, 50);
   checks.push("gem object pickup credits signed balance, removes object atomically, and rejects replay");
+  for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
+    let conversionMark = c.received.length;
+    c.chat(`/item ${small} 200`);
+    assert.equal(inventoryEntries(await c.waitInventory(conversionMark)).get(small), 200);
+    conversionMark = c.received.length;
+    const activation = TankPacket.from({ type: 10, info: small }).parse();
+    c.send(activation);
+    c.send(activation);
+    const compressed = inventoryEntries(await c.waitInventory(conversionMark));
+    assert.equal(compressed.get(small), 100);
+    assert.equal(compressed.get(large), 1);
+    c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", conversionMark, (values) => values[1].includes("Use /event"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(small), 100);
+    assert.equal(freshStore().loadPlayerState().inventory.get(large), 1);
+    conversionMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: large }));
+    const expanded = inventoryEntries(await c.waitInventory(conversionMark));
+    assert.equal(expanded.get(small), 200);
+    assert.equal(expanded.has(large), false);
+    assert.equal(freshStore().loadPlayerState().gems, 50);
+  }
+  for (const [bucket, balloon] of WAR_BALLOON_BUCKET_PAIRS) {
+    let conversionMark = c.received.length;
+    c.chat(`/item ${bucket} 2`);
+    await c.waitInventory(conversionMark);
+    conversionMark = c.received.length;
+    c.chat(`/item ${balloon} 101`);
+    await c.waitInventory(conversionMark);
+    conversionMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: bucket }));
+    await c.waitVariant("OnConsoleMessage", conversionMark, (values) => values[1].includes("does not fit"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(bucket), 2);
+    assert.equal(freshStore().loadPlayerState().inventory.get(balloon), 101);
+    conversionMark = c.received.length;
+    c.chat(`/take ${balloon}`);
+    await c.waitInventory(conversionMark);
+    conversionMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: bucket }));
+    const opened = inventoryEntries(await c.waitInventory(conversionMark));
+    assert.equal(opened.get(bucket), 1);
+    assert.equal(opened.get(balloon), 100);
+  }
+  checks.push("all six token currency round trips, duplicate-activation suppression, and three balloon bucket openings with capacity rejection");
+  let lockMark = c.received.length;
+  c.chat("/item 1796 100");
+  await c.waitInventory(lockMark);
+  for (const [source, button, expectedID, expectedCount] of [
+    [1796, "compress_diamond_locks", 7188, 1],
+    [7188, null, 1796, 100],
+    [1796, "shatter_diamond_lock", 242, 100],
+    [242, null, 1796, 100],
+  ]) {
+    lockMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: source }));
+    if (button) {
+      await c.waitVariant("OnDialogRequest", lockMark, (values) => values[1].includes("lock_currency"));
+      c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|lock_currency\nbuttonClicked|${button}`));
+    }
+    const converted = inventoryEntries(await c.waitInventory(lockMark));
+    assert.equal(converted.get(expectedID), expectedCount);
+    assert.equal(freshStore().loadPlayerState().inventory.get(expectedID), expectedCount);
+    assert.equal(freshStore().loadPlayerState().gems, 50);
+    await c.waitVariant("OnPlayPositioned", lockMark, (values) => values[1] === "audio/use_lock.wav");
+  }
+  checks.push("all four staged lock conversions through native activation and Diamond Lock dialog responses");
   let mark = c.received.length;
   c.chat("/item 3200 1");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);
@@ -223,6 +290,14 @@ async function main() {
   c = await connect();
   assert.equal(variantValues(await c.waitVariant("OnSetBux"))[1], 50);
   assert.equal(freshStore().loadPlayerState().gems, 50);
+  for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
+    assert.equal(freshStore().loadPlayerState().inventory.get(small), 200);
+    assert.equal(freshStore().loadPlayerState().inventory.has(large), false);
+  }
+  for (const [bucket, balloon] of WAR_BALLOON_BUCKET_PAIRS) {
+    assert.equal(freshStore().loadPlayerState().inventory.get(bucket), 1);
+    assert.equal(freshStore().loadPlayerState().inventory.get(balloon), 100);
+  }
   const restoredInventory = inventoryEntries(await c.waitInventory(0));
   assert.equal(restoredInventory.get(868), 1);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
