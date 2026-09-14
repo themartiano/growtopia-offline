@@ -1,4 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
+import { stageOwnedLockPlacement } from "./owned-lock-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
@@ -111,6 +112,7 @@ import {
   buildDiamondLockConversionDialog,
   stageLockCurrency,
   isAreaLockItemID,
+  isWorldLockItemID,
   LOCAL_OWNER_USER_ID,
   LOCK_CURRENCY_ACTION,
   lockConversionMessage,
@@ -2223,12 +2225,12 @@ function extinguishFireForSession(session, x, y) {
 }
 
 function handleTileChange(session, tank) {
-  const world = session.world;
+  let world = session.world;
   if (!world) return;
   session.interactiveDialogContext = null;
   const x = tank.xPunch;
   const y = tank.yPunch;
-  const tile = world.tileAt(x, y);
+  let tile = world.tileAt(x, y);
   const item = itemLookup.byID.get(tank.info);
   if (!tile) return;
   const previousForeground = tile.fg;
@@ -3149,7 +3151,10 @@ function handleTileChange(session, tank) {
     return;
   }
 
-  const result = item?.type === 19
+  const ownedLockPlacement = item?.type === 3 && (isAreaLockItemID(item.id) || isWorldLockItemID(item.id));
+  const result = ownedLockPlacement
+    ? stageOwnedLockPlacement(world, session.inventory, item, x, y, { itemLookup, tankState: tank.state })
+    : item?.type === 19
     ? applyOrdinarySeedPlacement(tile, item, {
         world,
         itemLookup,
@@ -3166,7 +3171,16 @@ function handleTileChange(session, tank) {
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
   }
   if (result.changed) {
-    sandboxStore.saveWorld(world);
+    if (ownedLockPlacement) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = world = committed.world;
+      tile = world.tileAt(x,y);
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+    } else sandboxStore.saveWorld(world);
     if (session.spotlightTileIndex === x + y * world.width) {
       clearSessionSpotlightAt(session, x, y);
     }
@@ -3211,7 +3225,9 @@ function handleTileChange(session, tank) {
   }
   if (!result.supported && item) {
     const explanation =
-      result.reason === "guardian-pineapple-exists"
+      result.reason === "lock-not-owned"
+        ? "You need that lock in your backpack before placing it."
+        : result.reason === "guardian-pineapple-exists"
         ? "This world already has a Guardian Pineapple somewhere on it, installing two would be dangerous!"
         : result.reason === "world-lock-exists"
         ? "This local world already has a World Lock."

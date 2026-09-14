@@ -353,7 +353,7 @@ test("server handles splices before generic placement and saves before resync", 
   const nextHandler = source.indexOf("if (\n    item?.id === 18", spliceStart);
   const spliceBlock = source.slice(spliceStart, nextHandler);
   const genericPlacementStart = source.indexOf(
-    "const result = item?.type === 19",
+    "const ownedLockPlacement =",
     spliceStart,
   );
   assert.ok(spliceStart > 0);

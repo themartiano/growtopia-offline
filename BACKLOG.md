@@ -15,6 +15,11 @@ verification/checkpoint, then work from this order:
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
+   Normal item use must consistently consume owned inventory, not only locks.
+   Extend atomic world/inventory placement to ordinary foreground/background
+   blocks and seeds, then remove remaining free-use behavior from normal
+   splicing, sprays and other special handlers. Keep explicitly invoked creative
+   commands separate. Audit existing integration fixtures that assumed free use.
 3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,
    settings, doors/world travel, respawn and the dialogs supporting these flows.
 4. **Common progression and tools:** broadly used consumables, modifiers,
@@ -27,8 +32,9 @@ verification/checkpoint, then work from this order:
 Audit existing implementations against the actual expected behavior rather than
 treating a passing test as proof of completeness. Research catalogue, packet or
 asset gaps when they block the next common feature; do not let isolated item
-research displace common gameplay. Keep silent/headless verification and track
-visual/audio gaps explicitly.
+research displace common gameplay. Prefer silent/headless verification; the user
+has also authorized GUI tests. Keep GUI checks muted and unobtrusive where
+possible, and track visual/audio gaps explicitly.
 
 ## Technical gap inventory
 

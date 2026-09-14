@@ -2401,6 +2401,37 @@ async function main() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),guardianUndoWorld);
   checks.push("undo rejects restoring an old Guardian after another was placed elsewhere, preserving the complete world and player across restart");
   await stopServer();
+  const ownedLockStore=freshStore(),ownedLockWorld=ownedLockStore.loadWorld("HEADLESS");
+  let existingOwnedLock=worldLockTile(ownedLockWorld);
+  while(existingOwnedLock) {Object.assign(existingOwnedLock.tile,{fg:0,flags:0,parent:0});delete existingOwnedLock.tile.extra;existingOwnedLock=worldLockTile(ownedLockWorld);}
+  for(const x of [37,38]) {Object.assign(ownedLockWorld.tileAt(x,0),{fg:0,bg:0,flags:0,parent:0});delete ownedLockWorld.tileAt(x,0).extra;}
+  const ownedLockInventory=new Map(ownedLockStore.loadPlayerState().inventory);ownedLockInventory.delete(242);ownedLockInventory.delete(202);
+  ownedLockStore.saveWorldAndPlayerState(ownedLockWorld,{inventory:ownedLockInventory});
+  c=await connect();await c.waitInventory(0);
+  let ownedLockMark=c.received.length;c.tile(242,37,0);
+  await c.waitVariant("OnConsoleMessage",ownedLockMark,v=>v[1].includes("lock in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(37,0).fg,0);
+  ownedLockMark=c.received.length;c.chat("/item 242 2");await c.waitInventory(ownedLockMark);
+  ownedLockMark=c.received.length;c.tile(242,37,0);
+  assert.equal(inventoryEntries(await c.waitInventory(ownedLockMark)).get(242),1);
+  await c.waitTile(ownedLockMark,37,0);
+  await c.waitVariant("OnPlayPositioned",ownedLockMark,v=>v[1]==="audio/use_lock.wav");
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(37,0).extra.ownerUserID,1);
+  ownedLockMark=c.received.length;c.tile(242,38,0);
+  await c.waitVariant("OnConsoleMessage",ownedLockMark,v=>v[1].includes("already has a World Lock"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(242),1);
+  ownedLockMark=c.received.length;c.chat("/item 202 1");await c.waitInventory(ownedLockMark);
+  ownedLockMark=c.received.length;c.tile(202,38,0);
+  assert.equal(inventoryEntries(await c.waitInventory(ownedLockMark)).has(202),false);
+  await c.waitTile(ownedLockMark,38,0);
+  await c.waitVariant("OnConsoleMessage",ownedLockMark,v=>v[1].includes("Area Locked"));
+  const placedOwnedLocks=freshStore().loadWorld("HEADLESS").toJSON(),placedOwnedLockPlayer=freshStore().loadPlayerState();
+  assert.ok(placedOwnedLocks.tiles.some(tile=>tile.parent===38));
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),placedOwnedLocks);
+  assert.deepEqual(freshStore().loadPlayerState(),placedOwnedLockPlayer);
+  checks.push("normal World Lock and Small Lock placement consumes owned locks atomically with ownership and area coverage, rejects unowned and duplicate placement, emits lock feedback and persists across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

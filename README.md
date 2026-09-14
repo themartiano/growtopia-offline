@@ -445,7 +445,10 @@ Interactive local items currently include:
   Dreamcatcher's independent +1 can compose after a Harvester double.
   Ring of Range uses the exact world-sensitive reach: one extra punch/build
   tile (range bytes `0x81`) outside locally owned worlds and three extra tiles
-  (`0x83`) after this local UID owns the world with a World Lock. Placing,
+  (`0x83`) after this local UID owns the world with a World Lock. Normal placement
+  of World Locks and area locks consumes one owned lock and commits the debit
+  together with ownership and protected-area changes. See the
+  [common gameplay audit](docs/common-gameplay-audit.md). Placing,
   breaking, clearing, or undo-restoring that lock republishes the range
   immediately; Xenonite's Long Punch/Long Build blocks still take precedence.
   Asbestos Boots and Hazmat Boots implement their descriptions' exact 50%
