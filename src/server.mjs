@@ -48,6 +48,7 @@ import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
+import { encodeItemRecoveryEffect } from "./item-recovery-effect.mjs";
 import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
@@ -3092,6 +3093,7 @@ function handleTileChange(session, tank) {
       item,
       itemLookup,
       {
+        inventory: session.inventory,
         sample: nextLootEntropy(),
         positionSamples: [nextLootEntropy(), nextLootEntropy()],
         gemBonusSample: nextLootEntropy(),
@@ -3107,6 +3109,8 @@ function handleTileChange(session, tank) {
       if (!stagedBreak.accepted) {
         const explanation = stagedBreak.reason === "storage-not-empty"
           ? "This local storage box still contains items."
+          : stagedBreak.reason === "break-inventory-full"
+            ? "I better not break that, I have no room to pick it up!"
           : stagedBreak.reason === "untrade-a-box-lock-protected"
             ? "Remove every Untrade-a-Box before removing the World Lock."
           : stagedBreak.reason === "break-object-stage-rejected"
@@ -3122,7 +3126,18 @@ function handleTileChange(session, tank) {
 
     // Tile removal, lock/weather side effects, and reward objects are one
     // durable after-image. Only then do we adopt it and notify the client.
-    session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
+    if (stagedBreak.inventory) {
+      const committed = sandboxStore.saveWorldAndPlayerState(stagedBreak.afterWorld, {
+        inventory: stagedBreak.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = committed.world;
+      session.inventory = stagedBreak.inventory;
+      sendInventory(session.peer, session);
+      sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+    } else {
+      session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
+    }
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     clearSessionSpotlightAt(session, x, y);
     // sendTileUpdate is the native type-5 destruction event. It already

@@ -112,9 +112,8 @@ export function planDestroyedTileLoot(
     return policyResult(false, "invalid-entropy");
   }
 
-  // Permanent and auto-pickup records are managed by dedicated gameplay
-  // paths. In particular, local creative placement does not consume them, so
-  // manufacturing another copy on removal would be an unintended dupe.
+  // Permanent and auto-pickup records never generate ordinary ground loot.
+  // The break transaction handles direct backpack recovery separately.
   if ((canonical.flags & CATALOG_ITEM_FLAG_PERMANENT) !== 0) {
     return policyResult(true, "permanent-item");
   }

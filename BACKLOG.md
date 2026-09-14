@@ -17,7 +17,9 @@ verification/checkpoint, then work from this order:
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
    Normal item use must consistently consume owned inventory, not only locks.
    Atomic world/inventory placement now covers ordinary foreground/background
-   blocks and seeds. Remove remaining free-use behavior from normal
+   blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
+   returns items directly to inventory with atomic ownership/removal saves.
+   Remove remaining free-use behavior from normal
    sprays and other special handlers. Keep explicitly invoked creative
    commands separate. Audit existing integration fixtures that assumed free use.
 3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,

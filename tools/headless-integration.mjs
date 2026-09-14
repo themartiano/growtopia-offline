@@ -123,7 +123,64 @@ async function connect({ randomModule = null } = {}) {
   return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory };
 }
 
+async function runItemRecoveryChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const recoveryStore=freshStore(),recoveryWorld=recoveryStore.loadWorld("HEADLESS"),recoveryInventory=new Map(recoveryStore.loadPlayerState().inventory);
+  for(const tile of recoveryWorld.tiles)if(tile.fg===4516 || itemLookup.byID.get(tile.fg)?.type===3){Object.assign(tile,{fg:0,flags:0,parent:0});delete tile.extra;}
+  for(const tile of recoveryWorld.tiles)tile.parent=0;
+  for(const [x,id] of [[37,242],[38,202]]) {
+    Object.assign(recoveryWorld.tileAt(x,0),{fg:0,bg:0,flags:0,parent:0});delete recoveryWorld.tileAt(x,0).extra;
+    assert.equal(applyBasicTileAction(recoveryWorld.tileAt(x,0),itemLookup.byID.get(id),{world:recoveryWorld}).changed,true);
+  }
+  for(const id of [242,202,6286])recoveryInventory.set(id,199);
+  Object.assign(recoveryWorld.tileAt(10,0),{fg:6286,bg:0,flags:0,parent:0,extra:createStorageExtra()});
+  const recoveryPlayer=recoveryStore.loadPlayerState();
+  recoveryStore.saveWorldAndPlayerState(recoveryWorld,{
+    inventory:recoveryInventory,
+    clothing:Object.fromEntries(Object.keys(recoveryPlayer.clothing).map(slot=>[slot,0])),
+    controls:{...recoveryPlayer.controls,instantBreak:true},
+  });
+  c=await connect();await c.waitInventory(0);
+  for(const [x,id] of [[37,242],[38,202],[10,6286]]) {
+    const before=freshStore().loadWorld("HEADLESS"),objects=structuredClone(before.droppedObjects);
+    const mark=c.received.length;c.tile(18,x,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),200);
+    await c.waitTile(mark,x,0);
+    const effect=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===19 && p[7]===5 && p.readInt32LE(48)===id,"item returns to avatar",mark);
+    assert.equal(effect.readInt32LE(12),1);assert.equal(effect.readInt32LE(52),1);
+    assert.equal(effect.readFloatLE(28),x*32+16);assert.equal(effect.readFloatLE(32),16);
+    const after=freshStore().loadWorld("HEADLESS");assert.equal(after.tileAt(x,0).fg,0);
+    assert.deepEqual(after.droppedObjects,objects);
+    if(id===202)assert.equal(after.tiles.some(tile=>tile.parent===38),false);
+    const repeat=c.received.length;c.tile(18,x,0);await c.waitTile(repeat,x,0);
+    assert.equal(freshStore().loadPlayerState().inventory.get(id),200);
+    assert.equal(c.received.slice(repeat).some(p=>p.readUInt32LE(0)===4 && p[4]===19 && p[7]===5),false);
+  }
+  const recoveredWorld=freshStore().loadWorld("HEADLESS").toJSON(),recoveredPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),recoveredWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),recoveredPlayer);
+  await stopServer();
+  const fullRecoveryStore=freshStore(),fullRecoveryWorld=fullRecoveryStore.loadWorld("HEADLESS");
+  Object.assign(fullRecoveryWorld.tileAt(10,0),{fg:6286,bg:0,parent:0,flags:0,extra:createStorageExtra()});
+  fullRecoveryStore.saveWorld(fullRecoveryWorld);
+  c=await connect();await c.waitInventory(0);
+  const fullRecoveryMark=c.received.length;c.tile(18,10,0);
+  await c.waitVariant("OnConsoleMessage",fullRecoveryMark,v=>v[1].includes("no room to pick it up"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),fullRecoveryWorld.toJSON());
+  assert.deepEqual(freshStore().loadPlayerState(),recoveredPlayer);
+  assert.equal(c.received.slice(fullRecoveryMark).some(p=>p.readUInt32LE(0)===4 && p[4]===19 && p[7]===5),false);
+  checks.push("World and Small Locks and empty storage recover directly into backpack with native return effects, release ownership, create no ground loot, reject repeat/full-stack recovery and persist across restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--recovery-only")) {
+    await runItemRecoveryChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   const fixture = new LocalSandboxStore(dataDirectory, { itemLookup });
   const world = fixture.loadWorld("HEADLESS");
   for (const [id, x] of [[866, 2], [928, 4], [1044, 5]]) {
@@ -2489,6 +2546,7 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(),splicedPlayer);
   checks.push("ordinary seed splicing consumes owned ingredients in both orders, rejects exhausted stacks, invalid recipes, mature trees and third seeds without debit or sound, and preserves trees and inventory across restart");
   await stopServer();
+  await runItemRecoveryChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

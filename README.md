@@ -141,7 +141,10 @@ See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
 
 Ordinary foreground, background, seed, and lock placement requires a copy in
 the backpack and consumes one only when placement succeeds. The tile and
-inventory debit save together and survive restart. Explicit creative commands
+inventory debit save together and survive restart. Breaking a supported reusable
+item with the catalogue auto-pickup flag returns one copy directly to the backpack;
+full stacks or a full backpack preserve the block. Locks and empty storage use
+this same rule, with ownership changes saved alongside the returned item. Explicit creative commands
 such as `/place` remain available for building test worlds. Some specialized
 item handlers still need the same inventory rules;
 see [common gameplay coverage](docs/common-gameplay-audit.md).

@@ -12,6 +12,7 @@ import {
   planDestroyedTileLoot,
   planPersistedTreeLoot,
   stageDroppedObjectBatch,
+  CATALOG_ITEM_FLAG_AUTOPICKUP,
 } from "./loot-drops.mjs";
 import {
   FUEL_PACK_ITEM_ID,
@@ -400,7 +401,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
+  { inventory = null, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -427,6 +428,23 @@ export function stageOrdinaryFistBreak(
   }
   if (action.reason !== "fist") {
     return rejected("unexpected-break-action", { actionReason: action.reason });
+  }
+
+  // AUTO_PICKUP items, including ordinary locks, return directly to the
+  // backpack. Capacity failure must preserve the block and all lock/weather
+  // side effects; no ground loot or random reward roll belongs to this path.
+  if (removedItem?.flags & CATALOG_ITEM_FLAG_AUTOPICKUP) {
+    if (!(inventory instanceof Map)) return rejected("break-inventory-required");
+    const afterInventory = new Map(inventory);
+    const credit = creditCreativeStack(afterInventory, removedItem, 1);
+    if (!credit.accepted) return rejected("break-inventory-full", { inventoryReason: credit.reason });
+    return {
+      handled: true, accepted: true, changed: true, reason: "fist-break-staged",
+      action, afterWorld, inventory: afterInventory,
+      objects: [], modifiedObjects: [], removedObjects: [], gemAmount: 0,
+      rewards: [{ itemID: removedItem.id, amount: 1, source: "auto-pickup" }],
+      lootReason: "auto-pickup", removedItemID: removedItem.id,
+    };
   }
 
   const loot = planDestroyedTileLoot(removedItem, itemLookup, { sample });

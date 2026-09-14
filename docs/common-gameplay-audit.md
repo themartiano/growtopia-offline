@@ -37,6 +37,39 @@ for free. Dedicated native checks cover the last Dirt, Cave Background and Dirt
 Seed, rejection after exhaustion, and restart persistence. Unit checks cover
 ordinary and extra-data placements, seed state, no-ops and untouched input state.
 
+## Returning reusable items on break
+
+The generic Fist break transaction now recognizes catalogue `AUTO_PICKUP`
+(`0x0200`) items. It returns one copy directly to a staged backpack, with no
+random ground loot or gems. This covers supported locks and other reusable
+blocks, including empty storage. Full stacks or a full backpack preserve the
+block and its area ownership/weather state. Existing storage-content and
+Untrade-a-Box protections still apply. World removal and inventory credit save
+together before inventory, recovery effect or tile updates are emitted.
+
+The rule follows the pinned GTopia [TileChangeRequest handler](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Event/UDP/GamePacket/TileChangeRequest.cpp)
+and [item flag definitions](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Item/ItemUtils.h).
+Small Lock's published description also specifies backpack
+recovery when there is room ([item reference](https://growtopia.fandom.com/wiki/Small_Lock)).
+
+The return animation uses subtype 19, mode byte 5, target avatar at packet+12,
+source position at +28/+32, item at +48 and count 1 at +52, matching pinned
+`World::ThrowItemToPlayerFromPosition`. Read-only private-client checks pin
+subtype dispatch at `0x1007f8bc0`, decoder `0x1007fba30`, `OnItemEffect` handler
+`0x1007f5620`, mode-5 branch `0x1007f5838` and recipient lookup in
+`0x10088f0d0`. These verify decoding and routing; rendered motion and sound still
+need GUI verification. No extra guessed sound is sent.
+
+Unit checks cover the World/Small/Big/Huge Locks, Signal Jammer, empty storage,
+full stacks and backpack capacity, protected contents, repeat breaking, and
+failed journal writes followed by retry. Native checks cover World and Small
+Lock recovery, released area coverage, empty storage, exact recovery packets,
+no ground-object creation, full-stack refusal and restart persistence. The
+scenario can run independently with
+`npm run test:integration -- --recovery-only` and is also included in the full
+suite. Its fixture explicitly enables instant break and removes equipment;
+normal durability is covered by the existing break-damage scenarios.
+
 ## Seed splicing
 
 Ordinary seed-on-seed actions now use the same owned-item transaction as
@@ -49,7 +82,7 @@ restart. The 951-recipe catalogue coverage and existing growth/reward limits
 remain unchanged.
 
 This establishes owned ordinary placement and splicing, not complete lock or
-inventory parity. Remaining common work includes special item-use debits, lock recovery on removal, access-list behavior and
+inventory parity. Remaining common work includes special item-use debits, access-list behavior and
 broader public/private permission enforcement. Profile ownership is still the
 single local avatar. GUI verification is authorized but has not been performed
 for this checkpoint; native packet tests do not prove rendered behavior.

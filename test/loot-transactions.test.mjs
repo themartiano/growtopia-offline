@@ -17,6 +17,7 @@ import {
   stageProviderHarvest,
 } from "../src/loot-transactions.mjs";
 import {
+  createWorldLockExtra,
   TILE_FLAG_WAS_SPLICED,
   TILE_FLAG_WILL_SPAWN_SEEDS_TOO,
 } from "../src/tile-extra.mjs";
@@ -871,4 +872,63 @@ test("breaking blocks merges rewards before allocating an object UID", () => {
   assert.deepEqual(result.removedObjects,[]);
   assert.equal(result.afterWorld.lastDroppedObjectUID,MAX_DROPPED_OBJECT_UID);
   assert.deepEqual(target.toJSON(),before);
+});
+
+
+test("auto-pickup blocks return directly to inventory, including lock coverage release", () => {
+  for (const id of [242, 202, 204, 206, 226, 6286]) {
+    const target = world("RECOVERY");
+    Object.assign(target.tileAt(2, 2), { fg: id, bg: 0, parent: 0, flags: 0, extra: id === 6286 ? createStorageExtra() : createWorldLockExtra({ ownerUserID: 1 }) });
+    if ([202, 204, 206].includes(id)) target.tileAt(3, 2).parent = 22;
+    const inventory = new Map([[id, 199]]), before = structuredClone(target.toJSON());
+    const result = stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup, { inventory });
+    assert.equal(result.changed, true, `item ${id}`);
+    assert.equal(result.inventory.get(id), 200);
+    assert.equal(result.afterWorld.tileAt(2, 2).fg, 0);
+    assert.equal(result.afterWorld.tileAt(3, 2).parent, 0);
+    assert.deepEqual(result.objects, []);
+    assert.equal(result.gemAmount, 0);
+    assert.deepEqual(target.toJSON(), before);
+    assert.equal(inventory.get(id), 199);
+    const repeat = stageOrdinaryFistBreak(result.afterWorld, 2, 2, item(18), itemLookup, { inventory: result.inventory });
+    assert.equal(repeat.changed, false);
+    assert.equal(repeat.inventory, undefined);
+  }
+});
+
+test("auto-pickup capacity and storage protection leave world and inventory untouched", () => {
+  const target = world("RECOVERYFULL");
+  Object.assign(target.tileAt(2, 2), { fg: 202, bg: 0, flags: 0, extra: createWorldLockExtra({ ownerUserID: 1 }) });
+  target.tileAt(3, 2).parent = 22;
+  const full = new Map(catalogue.items.filter(i => i.id !== 202 && isClientInventorySafeItem(i)).slice(0, MAX_LEGACY_INVENTORY_ENTRIES).map(i => [i.id, 1]));
+  for (const inventory of [new Map([[202, 200]]), full]) {
+    const before = structuredClone(target.toJSON()), held = new Map(inventory);
+    const result = stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup, { inventory });
+    assert.equal(result.reason, "break-inventory-full");
+    assert.equal(result.changed, false);
+    assert.deepEqual(target.toJSON(), before);
+    assert.deepEqual(inventory, held);
+  }
+  assert.equal(stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup).reason, "break-inventory-required");
+  Object.assign(target.tileAt(2, 2), { fg: 6286, extra: createStorageExtra({ contents: [{ itemID: 2, amount: 1 }] }) });
+  assert.equal(stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup, { inventory: new Map() }).reason, "storage-not-empty");
+});
+
+test("failed recovery journal write preserves lock and inventory until one successful commit", () => {
+  const dir = mkdtempSync(join(tmpdir(), "growtopia-recovery-"));
+  try {
+    const store = new LocalSandboxStore(dir, { itemLookup }), target = world("RECOVERYTX"), inventory = new Map([[242, 1]]);
+    Object.assign(target.tileAt(2, 2), { fg: 242, flags: 0, extra: createWorldLockExtra({ ownerUserID: 1 }) });
+    store.saveWorldAndPlayerState(target, { inventory });
+    const result = stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup, { inventory });
+    const blocked = store.transactionJournalPath() + ".tmp"; mkdirSync(blocked);
+    assert.throws(() => store.saveWorldAndPlayerState(result.afterWorld, { inventory: result.inventory }));
+    assert.equal(store.loadWorld(target.name).tileAt(2, 2).fg, 242);
+    assert.equal(store.loadPlayerState().inventory.get(242), 1);
+    rmSync(blocked, { recursive: true });
+    store.saveWorldAndPlayerState(result.afterWorld, { inventory: result.inventory });
+    const reopened = new LocalSandboxStore(dir, { itemLookup }); reopened.recoverPendingTransaction();
+    assert.equal(reopened.loadWorld(target.name).tileAt(2, 2).fg, 0);
+    assert.equal(reopened.loadPlayerState().inventory.get(242), 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });
