@@ -71,7 +71,7 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    client-facing record remains the exact empty string, and nonempty/malformed local sidecars are
    break-protected. Native v27 dropped-object framing, persistent object UIDs,
    creative `/drop`, the inventory's conserved and journaled Drop transaction,
-   exact subtype-11 pickup validation, and journaled full-stack
+   exact subtype-11 pickup validation, and journaled full/partial
    object-to-inventory transfer are implemented.
    Gem objects now credit a durable signed-32-bit balance with the exact native
    OnSetBux types. Collection journals the balance and object removal together;
@@ -117,6 +117,12 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    independent, Info labels fish weight, and network tests check preserved
    weights, replay and restart. Catch generation, per-species weight limits,
    training, and tank interactions still need implementation/verification.
+   Partial ordinary pickup now fills available backpack space, retires the old
+   object UID and saves a centered remainder under a fresh UID. Native collector
+   packets precede authoritative inventory/gem updates to account for the
+   client's local pickup credit. Actual write-failure recovery, packet ordering,
+   quantity feedback, replay after freeing space, and restart collection are
+   tested. See `docs/object-pickup.md`; rendered pickup feedback remains unverified.
    Recycling and its UI/reward
    flow remain missing and are part of the required interaction scope.
    The exact client's OnSetBux recycle-label flag is identified, but remains

@@ -97,7 +97,7 @@ test("dropped-object server paths persist before native spawn or deletion", () =
   assert.match(pickupSource, /creditStack:\s*creditCreativeStack/u);
   assert.ok(
     pickupSource.indexOf("sandboxStore.saveWorldAndPlayerState(afterWorld") <
-      pickupSource.indexOf("buildDroppedObjectDeletePacket(staged.object.uid)"),
+      pickupSource.indexOf("buildDroppedObjectCollectedPacket(staged.object.uid)"),
     "world/player journal commit precedes subtype-14 deletion",
   );
   assert.ok(

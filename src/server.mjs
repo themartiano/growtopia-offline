@@ -15,6 +15,7 @@ import {
   normalizeWorldName,
 } from "./local-sandbox.mjs";
 import {
+  buildDroppedObjectCollectedPacket,
   buildDroppedObjectDeletePacket,
   buildDroppedObjectModifyPacket,
   buildDroppedObjectSpawnPacket,
@@ -1278,7 +1279,7 @@ function handleDroppedObjectPickup(session, request) {
         session,
         staged.reason === "inventory-full"
           ? `\`4Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items); the object stayed in the world.\`\``
-          : "`6That complete dropped stack does not fit; the object stayed in the world.``",
+          : "`6That item is already at its backpack limit; the object stayed in the world.``",
       );
     }
     return;
@@ -1298,14 +1299,23 @@ function handleDroppedObjectPickup(session, request) {
   });
   adoptDroppedObjectState(world, staged);
   session.inventory = staged.inventory;
-  if (staged.gems !== undefined) {
-    session.gems = staged.gems;
-    session.peer.send(gemBalancePacket(session.gems));
-  } else sendInventory(session.peer, session);
+  if (staged.gems !== undefined) session.gems = staged.gems;
   sendPacketToWorld(
     session.worldName,
-    buildDroppedObjectDeletePacket(staged.object.uid),
+    buildDroppedObjectCollectedPacket(staged.object.uid),
   );
+  if (staged.remainderObject) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.remainderObject));
+  // The native collector handler locally credits the old object's contents
+  // (v5.55 0x1007f9854 / 0x1007fa4b8). Reconcile afterward, never beforehand.
+  if (staged.gems !== undefined) session.peer.send(gemBalancePacket(session.gems));
+  else sendInventory(session.peer, session);
+  if (staged.gems === undefined) {
+    const item = itemLookup.byID.get(staged.object.itemID);
+    const description = item.type === 64
+      ? `1 ${safeVariantText(item.name, 96)} (${staged.collected} lb)`
+      : `${staged.collected} ${safeVariantText(item.name, 96)}`;
+    sendConsole(session, `\`oCollected \`w${description}\`o.${item.rarity !== 999 ? ` Rarity: \`w${item.rarity}\`o.` : ""}`);
+  }
 }
 
 function protectedInventoryItemIDs(session) {

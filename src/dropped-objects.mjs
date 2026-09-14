@@ -366,8 +366,9 @@ export function validateDroppedObjectPickup(
 
 /**
  * Build a pickup after-image without mutating either authoritative input.
- * The whole object stack must fit; partial collection would make a subtype-14
- * delete ambiguous and is therefore rejected.
+ * Ordinary stacks fill available backpack space. Partial pickup consumes the
+ * old UID and creates a centered remainder with a fresh UID (GTopia's
+ * ObjectActivateRequest), so a replay cannot collect the remainder again.
  */
 export function stageDroppedObjectPickup(
   world,
@@ -410,9 +411,15 @@ export function stageDroppedObjectPickup(
   }
   const stagedInventory = new Map(inventory);
   const isGem = item.id === GEM_ITEM_ID;
+  let collected = authorized.object.count;
+  const held = inventory.get(item.id) ?? 0;
+  const maximum = maximumDroppedObjectCount(item);
+  if (!isGem && item.type !== 64 && Number.isInteger(held) && held >= 0 && held < maximum) {
+    collected = Math.min(collected, maximum - held);
+  }
   const credit = isGem
     ? creditGems(gems, authorized.object.count)
-    : creditStack(stagedInventory, item, authorized.object.count);
+    : creditStack(stagedInventory, item, collected);
   if (!credit?.accepted || credit.changed !== true) {
     return {
       accepted: false,
@@ -422,17 +429,32 @@ export function stageDroppedObjectPickup(
       credit,
     };
   }
+  const remaining = authorized.object.count - collected;
+  let objects = {
+    droppedObjects: world.droppedObjects.filter((_object, index) => index !== authorized.index),
+    lastDroppedObjectUID: world.lastDroppedObjectUID,
+  };
+  let remainderObject = null;
+  if (remaining > 0) {
+    const remainder = stageCreativeDroppedObject({ ...world, ...objects }, item, remaining, {
+      x: Math.floor((authorized.object.x + 8) / 32) * 32 + 8,
+      y: Math.floor((authorized.object.y + 8) / 32) * 32 + 8,
+    });
+    if (!remainder.accepted) return { ...remainder, object: authorized.object };
+    objects = remainder;
+    remainderObject = remainder.object;
+  }
   return {
     accepted: true,
     changed: true,
     reason: "pickup-staged",
     object: authorized.object,
+    collected,
+    remainderObject,
     inventory: stagedInventory,
     ...(isGem ? { gems: credit.balance } : {}),
-    droppedObjects: world.droppedObjects.filter(
-      (_object, index) => index !== authorized.index,
-    ),
-    lastDroppedObjectUID: world.lastDroppedObjectUID,
+    droppedObjects: objects.droppedObjects,
+    lastDroppedObjectUID: objects.lastDroppedObjectUID,
     credit,
   };
 }
@@ -507,5 +529,17 @@ export function buildDroppedObjectDeletePacket(uid) {
   }
   const packet = baseItemChangeObjectPacket();
   packet.writeInt32LE(uid, 24);
+  return packet;
+}
+
+// Collector-aware subtype-14 removal used by the reference pickup handler.
+// Ordinary deletion (merging, cleanup) must keep the collector field unset.
+export function buildDroppedObjectCollectedPacket(uid, collectorNetID = 1) {
+  if (!Number.isInteger(collectorNetID) || collectorNetID < 1 || collectorNetID > 0x7fff_ffff) {
+    throw new Error("Invalid object collector NetID");
+  }
+  const packet = buildDroppedObjectDeletePacket(uid);
+  packet.writeInt32LE(collectorNetID, 8);
+  packet.writeInt32LE(-1, 12);
   return packet;
 }

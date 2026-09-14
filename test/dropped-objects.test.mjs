@@ -3,6 +3,7 @@ import test from "node:test";
 import { TankPacket } from "growtopia.js";
 
 import {
+  buildDroppedObjectCollectedPacket,
   buildDroppedObjectDeletePacket,
   buildDroppedObjectSpawnPacket,
   creativeDroppedObjectPosition,
@@ -333,7 +334,7 @@ test("parses the pinned subtype-11 wire fields and stages a full-stack pickup", 
   assert.equal(inventory.get(2), 190, "authoritative inventory is not mutated early");
   assert.equal(world.droppedObjects.length, 1, "authoritative world is not mutated early");
 
-  const full = stageDroppedObjectPickup(
+  const partial = stageDroppedObjectPickup(
     world,
     new Map([[2, 198]]),
     request,
@@ -344,9 +345,68 @@ test("parses the pinned subtype-11 wire fields and stages a full-stack pickup", 
       sessionY: 96,
     },
   );
-  assert.equal(full.accepted, false);
-  assert.equal(full.reason, "stack-full");
+  assert.equal(partial.accepted, true);
+  assert.equal(partial.collected, 2);
+  assert.equal(partial.inventory.get(2), 200);
+  assert.deepEqual(partial.remainderObject, { uid: 5, itemID: 2, count: 3, x: 136, y: 104, flags: 0 });
+  assert.deepEqual(partial.droppedObjects, [partial.remainderObject]);
   assert.equal(world.droppedObjects.length, 1);
+});
+
+test("partial pickup retires the old UID, preserves the remainder and rejects stale requests", () => {
+  const world = { ...emptyWorld(), lastDroppedObjectUID: 8, droppedObjects: [{ uid: 8, itemID: 2, count: 37, x: 91, y: 70, flags: 0 }] };
+  const request = { type: 11, info: 8, xPos: 91, yPos: 70, xPunch: droppedObjectPickupToken(91, 70) };
+  const options = { itemLookup, creditStack: creditCreativeStack, sessionX: 91, sessionY: 70 };
+  const inventory = new Map([[2, 190]]);
+  const staged = stageDroppedObjectPickup(world, inventory, request, options);
+  assert.equal(staged.collected, 10);
+  assert.equal(staged.inventory.get(2), 200);
+  assert.deepEqual(staged.remainderObject, { uid: 9, itemID: 2, count: 27, x: 104, y: 72, flags: 0 });
+  assert.equal(staged.inventory.get(2) + staged.remainderObject.count, 227);
+  const afterWorld = { ...world, droppedObjects: staged.droppedObjects, lastDroppedObjectUID: staged.lastDroppedObjectUID };
+  assert.equal(stageDroppedObjectPickup(afterWorld, new Map([[2, 100]]), request, options).accepted, false, "even after freeing space the retired UID cannot be replayed");
+  const retry = { type: 11, info: 9, xPos: 104, yPos: 72, xPunch: droppedObjectPickupToken(104, 72) };
+  assert.equal(stageDroppedObjectPickup(afterWorld, staged.inventory, retry, options).reason, "stack-full");
+  const collected = stageDroppedObjectPickup(afterWorld, new Map([[2, 173]]), retry, options);
+  assert.equal(collected.inventory.get(2), 200);
+  assert.equal(collected.remainderObject, null);
+  assert.deepEqual(collected.droppedObjects, []);
+  assert.equal(inventory.get(2), 190);
+  assert.equal(world.droppedObjects[0].count, 37);
+});
+
+test("partial pickup replaces an object at world capacity but rejects exhausted UID space without mutation", () => {
+  const object = { uid: 1, itemID: 2, count: 20, x: 96, y: 70, flags: 0 };
+  const world = { ...emptyWorld(), lastDroppedObjectUID: MAX_DROPPED_OBJECTS, droppedObjects: Array.from({ length: MAX_DROPPED_OBJECTS }, (_, index) => ({ ...object, uid: index + 1 })) };
+  const inventory = new Map([[2, 195]]);
+  const request = { type: 11, info: 1, xPos: 96, yPos: 70, xPunch: droppedObjectPickupToken(96, 70) };
+  const options = { itemLookup, creditStack: creditCreativeStack, sessionX: 96, sessionY: 70 };
+  const staged = stageDroppedObjectPickup(world, inventory, request, options);
+  assert.equal(staged.accepted, true);
+  assert.equal(staged.droppedObjects.length, MAX_DROPPED_OBJECTS);
+  assert.equal(staged.remainderObject.uid, MAX_DROPPED_OBJECTS + 1);
+  assert.equal(staged.remainderObject.count, 15);
+  const exhausted = stageDroppedObjectPickup({ ...world, lastDroppedObjectUID: 0x7ffffffe }, inventory, request, options);
+  assert.equal(exhausted.reason, "uid-exhausted");
+  assert.equal(inventory.get(2), 195);
+  assert.equal(world.droppedObjects[0].count, 20);
+});
+
+test("collector-aware removal uses the native collector and auxiliary fields without altering ordinary deletion", () => {
+  const ordinary = buildDroppedObjectDeletePacket(17);
+  const collected = buildDroppedObjectCollectedPacket(17);
+  assert.equal(collected.length, 60);
+  assert.equal(collected[4], 14);
+  assert.equal(collected.readInt32LE(8), 1);
+  assert.equal(collected.readInt32LE(12), -1);
+  assert.equal(collected.readInt32LE(24), 17);
+  assert.equal(ordinary.readInt32LE(8), 0);
+  assert.equal(ordinary.readInt32LE(12), 0);
+  const reset = Buffer.from(collected);
+  reset.writeInt32LE(0, 8);
+  reset.writeInt32LE(0, 12);
+  assert.deepEqual(reset, ordinary);
+  for (const netID of [0, -1, 1.5, 0x80000000]) assert.throws(() => buildDroppedObjectCollectedPacket(17, netID));
 });
 
 test("fish pickup preserves individual weight and rejects a second fish of the same species", () => {

@@ -145,6 +145,10 @@ async function main() {
     world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
     fishPickupInputs.push(dropped.object);
   }
+  const partialFixture = stageCreativeDroppedObject(world, itemLookup.byID.get(20), 37, { x: 1122, y: 70 });
+  world.droppedObjects = partialFixture.droppedObjects;
+  world.lastDroppedObjectUID = partialFixture.lastDroppedObjectUID;
+  const partialInput = partialFixture.object;
   const combustionInputs = [];
   for (const recipe of COMBUSTION_RECIPES) {
     const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(recipe.sourceID), recipe.sourceID === 5042 ? 47 : 200, { x: 17 * 32 + 8, y: 72 });
@@ -168,6 +172,10 @@ async function main() {
   gemMark = c.received.length;
   c.send(gemPickup);
   const gemUpdate = await c.waitVariant("OnSetBux", gemMark);
+  const gemCollected = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(24) === gemObject.uid, "native gem collector packet", gemMark);
+  assert.equal(gemCollected.readInt32LE(8), 1);
+  assert.equal(gemCollected.readInt32LE(12), -1);
+  assert.ok(c.received.indexOf(gemCollected) < c.received.indexOf(gemUpdate), "authoritative gem balance follows native local credit");
   assert.deepEqual(Variant.toArray(gemUpdate).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [9, 50], [9, 0], [9, 0], [4, [0, 0, 0]]]);
   assert.equal(freshStore().loadPlayerState().gems, 50);
   assert.equal(freshStore().loadPlayerState().inventory.has(112), false);
@@ -324,6 +332,34 @@ async function main() {
   await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, mergedWorld.droppedObjects);
   checks.push("native Drop compacts same-item objects with exact modify/delete packets, conserves inventory, retains surviving IDs and positions, allocates only centered overflow and rejects replay");
+  inventoryMark = c.received.length;
+  c.chat("/item 20 190");
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(20), 190);
+  const partialRequest = TankPacket.from({ type: 11, state: 0, info: partialInput.uid, xPos: partialInput.x, yPos: partialInput.y, xPunch: droppedObjectPickupToken(partialInput.x, partialInput.y) });
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: partialInput.x, yPos: partialInput.y }));
+  const partialUIDBefore = freshStore().loadWorld("HEADLESS").lastDroppedObjectUID;
+  inventoryMark = c.received.length;
+  c.send(partialRequest);
+  const partialInventoryPacket = await c.waitInventory(inventoryMark);
+  assert.equal(inventoryEntries(partialInventoryPacket).get(20), 200);
+  const partialCollected = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(24) === partialInput.uid, "partial pickup consumes old UID", inventoryMark);
+  assert.equal(partialCollected.readInt32LE(8), 1);
+  assert.equal(partialCollected.readInt32LE(12), -1);
+  const remainderSpawn = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1 && packet.readInt32LE(24) === 20, "partial pickup remainder", inventoryMark);
+  assert.equal(remainderSpawn.readFloatLE(20), 27);
+  assert.equal(remainderSpawn.readFloatLE(28), 1128);
+  assert.equal(remainderSpawn.readFloatLE(32), 72);
+  assert.ok(c.received.indexOf(partialCollected) < c.received.indexOf(remainderSpawn));
+  assert.ok(c.received.indexOf(remainderSpawn) < c.received.indexOf(partialInventoryPacket), "inventory snapshot follows the client's local pickup credit");
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("Collected `w10 Sign"));
+  const partialRemainder = freshStore().loadWorld("HEADLESS").droppedObjects.find(({ uid }) => uid === partialUIDBefore + 1);
+  assert.equal(partialRemainder.count, 27);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ uid }) => uid === partialInput.uid), false);
+  c.send(partialRequest);
+  await syncActions();
+  assert.equal(freshStore().loadPlayerState().inventory.get(20), 200);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects.find(({ uid }) => uid === partialRemainder.uid), partialRemainder);
+  checks.push("partial pickup fills exactly available backpack space, retires the old UID, spawns a centered remainder, orders native collection before authoritative inventory/gem updates, and rejects old-UID replay");
   async function playerInfo(dialog = "sandbox_profile", button = "profile_info", extra = "") {
     const start = c.received.length;
     c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${dialog}\nbuttonClicked|${button}\n${extra}`));
@@ -530,6 +566,7 @@ async function main() {
   inventoryMark = c.received.length;
   c.send(TankPacket.from({ type: 11, state: 0, info: droppedFish.uid, xPos: droppedFish.x, yPos: droppedFish.y, xPunch: droppedObjectPickupToken(droppedFish.x, droppedFish.y) }));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 37);
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("Collected `w1 Goldfish (37 lb)"));
   assert.match(await inventoryDialog("info", 3000), /Backpack: 1 fish - Weight: 37 lb/);
   const fishPickupRequest = (object) => TankPacket.from({ type: 11, state: 0, info: object.uid, xPos: object.x, yPos: object.y, xPunch: droppedObjectPickupToken(object.x, object.y) });
   async function rejectHeldFish(object, heldWeight) {
@@ -1058,6 +1095,21 @@ async function main() {
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 9);
   assert.equal(freshStore().loadPlayerState().inventory.get(3026), 13);
   checks.push("restart preserves independent held and dropped fish weights and same-species pickup restrictions; removing the held fish allows the saved catch to be collected");
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects.find(({ uid }) => uid === partialRemainder.uid), partialRemainder);
+  assert.equal(freshStore().loadPlayerState().inventory.get(20), 200);
+  await inventoryDialog("trash", 20);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash", 27));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(20), 173);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: partialInput.x, yPos: partialInput.y }));
+  c.send(partialRequest);
+  await syncActions();
+  assert.equal(freshStore().loadPlayerState().inventory.get(20), 173, "retired UID cannot collect again even with room after restart");
+  inventoryMark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: partialRemainder.uid, xPos: partialRemainder.x, yPos: partialRemainder.y, xPunch: droppedObjectPickupToken(partialRemainder.x, partialRemainder.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(20), 200);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ uid }) => uid === partialRemainder.uid), false);
+  checks.push("restart preserves partial-pickup remainder identity/weight; freeing space still cannot replay the old UID, but the new UID collects exactly the remaining items");
   assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(17, 2).fg, 3128);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);

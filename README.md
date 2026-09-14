@@ -224,8 +224,14 @@ the player without consuming creative inventory. In contrast, the inventory's
 native Drop action deducts the selected amount and commits the new object plus
 the player stack as one transaction; Fist, Wrench, and equipped wearables are
 protected. Native pickup requests are checked against the exact UID/token,
-authoritative movement, and distance, and only complete stacks that fit are
-admitted. Item-112 gem objects credit the gem balance instead of occupying
+authoritative movement, and distance. Ordinary stacks fill available backpack
+space; partial collection consumes the original object ID and leaves a new,
+centered remainder. Both changes and the inventory credit share one journaled
+save, including recovery after interrupted writes. Replaying the old ID cannot
+collect the remainder. Native collector feedback precedes the authoritative
+inventory/balance update because the client locally credits pickups; see
+[pickup behavior and packet evidence](docs/object-pickup.md).
+Item-112 gem objects credit the gem balance instead of occupying
 backpack slots, and collection is rejected if the complete value would overflow
 the balance. The exact signed `OnSetBux` packet publishes the balance on login
 and collection. `/drop 112 <amount>` can create local gem objects for testing;
@@ -677,7 +683,7 @@ roll and consumption, permanent Transmutabooth
 links, currency conversion,
 direct placement, mechanical/toggleable tiles, Portals, vending, display
 shelves, and local storage behavior, persistent native dropped objects and
-atomic full-stack pickup, journaled inventory-to-object Drop, atomic scattered
+atomic full/partial pickup, journaled inventory-to-object Drop, atomic scattered
 block/tree reward objects, and persisted one-time tree seed decisions, plus
 directional wind/fan/conveyor framing and orientation, exact Country Flag and
 Spotlight framing,
