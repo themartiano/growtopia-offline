@@ -66,15 +66,48 @@ write boundary, restart, and unequipped withdrawal. Neither test path launches
 the game GUI or audio.
 
 This does not establish complete storage parity. Contents still use the local
-sidecar and the proven empty native tile record. Actual level-dependent
-capacities, upgrades, nonempty native records, fish weight rules, and world
+sidecar and the proven empty native tile record. Chemical Combiner upgrades,
+nonempty native records, native item-picker/stack-selection dialogs, and world
 trading remain unresolved. Unsupported Guild Lock
-records are outside the current world-lock implementation. The current shared
-20-stack/200-per-stack limits are local limits, not verified native capacities. Rendered UI and audio
-playback remain unverified.
+records are outside the current world-lock implementation. Rendered UI and
+audio playback remain unverified.
 
-The same historical GTPS3 storage handler rejects fish and tradeable deposits
-into Untrade-a-Box. Those narrower eligibility rules need corroboration before
-being treated as the target client's behavior; the current Untrade-a-Box still
-admits ordinary safe inventory items. Existing sidecar contents must remain
-recoverable when eligibility rules are corrected.
+## Capacities and eligibility
+
+Xtreme levels 1/2/3 hold 20/40/90 stacks; Untrade-a-Box and Dynasty Vase hold
+20. Each stored stack holds up to 200, and multiple stacks may have the same
+item ID. A deposit joins the first matching stack that fits the complete
+amount; otherwise it starts a new stack if a slot is available. Thus even a
+full box can accept items into a partial stack. The current item-ID withdrawal
+field removes from the first matching stack large enough for the requested
+amount, rather than combining separate stacks into one withdrawal.
+
+Normalization preserves stack order, repeated IDs and partial counts. Its
+90-stack persistence ceiling is distinct from each box's deposit capacity:
+older oversized saves remain withdrawable instead of being truncated to the
+smaller box's current limit. Expanded contents survive the world/player journal
+and reload without collapsing repeated item IDs into one stack.
+
+The capacity values are corroborated by the historical GTPS3 `Base.h` assignments
+for levels 1–3 and Untrade-a-Box and these item references (checked 2026-09-14):
+
+- [Xtreme Level 1](https://growtopia.fandom.com/wiki/Storage_Box_Xtreme_-_Level_1): 20 stacks.
+- [Xtreme Level 2](https://growtopiawiki.com/w/Storage_Box_Xtreme_-_Level_2): 40 stacks.
+- [Xtreme Level 3](https://growtopiawiki.com/w/Storage_Box_Xtreme_-_Level_3): 90 stacks.
+- [Untrade-a-Box](https://growtopiawiki.com/w/Untrade-a-Box): 20 stacks of untradeable items.
+- [Dynasty Vase](https://growtopia.fandom.com/wiki/Dynasty_Vase): 20 stacks.
+
+The historical `Source.cpp` storage deposit handler corroborates the restriction
+on tradeable Untrade-a-Box deposits and rejects live fish. New deposits follow
+these eligibility rules; existing contents are preserved. Legacy fish can only
+be withdrawn as one whole weight, and an existing fish of that species in the
+backpack prevents withdrawal so weights cannot be merged. These fish rules use
+the historical server and the already-audited PETFISH weight representation;
+actual rendered official-client storage behavior is still unverified.
+
+Tests exercise every capacity, a full box's partial-stack refill, overflow
+rejection, repeated-stack normalization/restart, older oversized saves, legacy
+tradeable withdrawals, fish rejection and whole-weight recovery. Native ENet
+checks fill the final slot in all three Xtreme levels, reject overflow, refill
+partial stacks, release slots through withdrawal and confirm exact saved
+counts after restart.

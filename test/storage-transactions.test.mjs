@@ -41,7 +41,7 @@ test("only Untrade-a-Box admits untradeable deposits; old contents remain withdr
     if (id !== 4516) assert.equal(result.reason, "storage-untradeable-item");
     assert.equal(inventory.get(736), 1);
     assert.deepEqual(world.tileAt(2, 2).extra.contents, []);
-    assert.equal(stage(world, inventory, "deposit").accepted, true);
+    assert.equal(stage(world, inventory, "deposit").accepted, id !== 4516);
     world.tileAt(2, 2).extra = createStorageExtra({ contents: [{ itemID: 736, amount: 1 }] });
     assert.equal(stage(world, new Map(), "withdraw", 736, 1).inventory.get(736), 1);
   }

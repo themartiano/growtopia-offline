@@ -53,8 +53,8 @@ test("storage rejections and cancellation preserve equipment; Untrade-a-Box acce
   world.tileAt(2, 2).fg = 4516;
   assert.equal(transfer(world, inventory, clothing, "deposit", 736, 2).reason, "storage-inventory-short");
   assert.equal(transfer(world, inventory, clothing, "deposit", 18).reason, "storage-protected-item");
-  world.tileAt(2, 2).extra.contents = [{ itemID: 736, amount: 200 }];
-  assert.equal(transfer(world, inventory, clothing, "deposit", 736).reason, "storage-stack-full");
+  world.tileAt(2, 2).extra.contents = Array.from({ length: 20 }, () => ({ itemID: 736, amount: 200 }));
+  assert.equal(transfer(world, inventory, clothing, "deposit", 736).reason, "storage-slots-full");
   world.tileAt(2, 2).extra.contents = [];
   const cancelled = transfer(world, inventory, clothing, "closed", 736);
   assert.equal(cancelled.changed, false);

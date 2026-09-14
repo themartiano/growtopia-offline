@@ -47,7 +47,7 @@ import {
 } from "./display-shelf-extra.mjs";
 import {
   MAX_LOCAL_STORAGE_AMOUNT,
-  MAX_LOCAL_STORAGE_STACKS,
+  storageStackCapacity,
   sanitizeStorageExtra,
   STORAGE_ITEM_IDS,
   UNTRADE_A_BOX_ITEM_ID,
@@ -449,15 +449,16 @@ export function buildStorageDialog(
     `embed_data|tilex|${x}`,
     `embed_data|tiley|${y}`,
     ...lines,
-    `add_smalltext|${storage.contents.length}/${MAX_LOCAL_STORAGE_STACKS} local stacks used. Contents persist in this world save.|`,
+    `add_smalltext|${storage.contents.length}/${storageStackCapacity(tile.fg)} stacks used. Contents persist in this world save.|`,
     "add_text_input|storage_item_id|Item ID||5|",
     `add_text_input|storage_amount|Amount|1|${String(MAX_LOCAL_STORAGE_AMOUNT).length}|`,
+    "add_smalltext|Live fish cannot be deposited here.|",
     "add_smalltext|Depositing the last copy of a worn item also unequips it.|",
     "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
     "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
     "add_smalltext|Only the World Lock owner can use this storage.|",
     tile.fg === UNTRADE_A_BOX_ITEM_ID
-      ? "add_smalltext|Untradeable items can be stored here. Remove every Untrade-a-Box before removing the World Lock.|"
+      ? "add_smalltext|Only untradeable items can be stored here. Remove every Untrade-a-Box before removing the World Lock.|"
       : "add_smalltext|Untradeable items cannot be deposited here.|",
     "end_dialog|storage_edit|Close||",
   ].join("\n");
@@ -1036,9 +1037,18 @@ export function applyStorageDialogReturn(
     return { changed: false, accepted: false, reason: "storage-untradeable-item", x, y };
   }
 
+  if (action === "storage_deposit" && tile.fg === UNTRADE_A_BOX_ITEM_ID && !isUntradeableInventoryItem(item)) {
+    return { changed: false, accepted: false, reason: "storage-tradeable-item", x, y };
+  }
+  if (action === "storage_deposit" && item.type === 64) {
+    return { changed: false, accepted: false, reason: "storage-live-fish", x, y };
+  }
+
   const storage = sanitizeStorageExtra(tile.extra);
   const entryIndex = storage.contents.findIndex(
-    (entry) => entry.itemID === itemID,
+    (entry) => entry.itemID === itemID && (action === "storage_deposit"
+      ? entry.amount + amount <= MAX_LOCAL_STORAGE_AMOUNT
+      : entry.amount >= amount),
   );
   if (action === "storage_deposit") {
     const inventoryAmount = inventory.get(itemID) ?? 0;
@@ -1053,24 +1063,12 @@ export function applyStorageDialogReturn(
     }
     if (
       entryIndex === -1 &&
-      storage.contents.length >= MAX_LOCAL_STORAGE_STACKS
+      storage.contents.length >= storageStackCapacity(tile.fg)
     ) {
       return {
         changed: false,
         accepted: false,
         reason: "storage-slots-full",
-        x,
-        y,
-      };
-    }
-    const storedAmount = entryIndex === -1
-      ? 0
-      : storage.contents[entryIndex].amount;
-    if (storedAmount + amount > MAX_LOCAL_STORAGE_AMOUNT) {
-      return {
-        changed: false,
-        accepted: false,
-        reason: "storage-stack-full",
         x,
         y,
       };
@@ -1088,6 +1086,14 @@ export function applyStorageDialogReturn(
         x,
         y,
       };
+    }
+    // Older local saves may contain fish even though new deposits reject
+    // them. Recover one complete weight without splitting or merging fish.
+    if (item.type === 64 && amount !== storage.contents[entryIndex].amount) {
+      return { changed: false, accepted: false, reason: "storage-whole-fish-required", x, y };
+    }
+    if (item.type === 64 && inventory.has(itemID)) {
+      return { changed: false, accepted: false, reason: "storage-fish-already-held", x, y };
     }
     const inventoryAmount = inventory.get(itemID) ?? 0;
     const legalInventoryStack = itemID === 18 || itemID === 32

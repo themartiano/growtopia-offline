@@ -1605,7 +1605,7 @@ async function main() {
   storageMark = c.received.length;
   c.send(storageResponse(38, "withdraw", 2, 3));
   await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("editor expired"));
-  assert.match(await openStorage(39), /Untradeable items can be stored/);
+  assert.match(await openStorage(39), /Only untradeable items can be stored/);
   storageMark = c.received.length;
   c.send(storageResponse(39, "deposit", 736, 1));
   assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(736), false);
@@ -1707,6 +1707,73 @@ async function main() {
   await c.waitTile(storageMark, protectedLock.x, protectedLock.y);
   assert.equal(worldLockTile(freshStore().loadWorld("HEADLESS")), null);
   checks.push("empty Untrade-a-Box protects World Lock removal across restart and native punch/place/fill/clear; storage replacement and stale-content undo are rejected; removing the final box releases the lock");
+  await stopServer();
+  const capacityStore = freshStore(), capacityWorld = capacityStore.loadWorld("HEADLESS");
+  Object.assign(capacityWorld.tileAt(37, 3), { fg: 242, bg: 0, parent: 0, flags: 0, extra: createWorldLockExtra() });
+  for (const [x, id, capacity] of [[34, 6286, 20], [35, 6288, 40], [36, 6290, 90]]) {
+    Object.assign(capacityWorld.tileAt(x, 3), { fg: id, bg: 0, parent: 0, flags: 0,
+      extra: createStorageExtra({ contents: Array.from({ length: capacity - 1 }, () => ({ itemID: 2, amount: 200 })) }),
+    });
+  }
+  Object.assign(capacityWorld.tileAt(39, 3), { fg: 4516, bg: 0, parent: 0, flags: 0, extra: createStorageExtra({ contents: [{ itemID: 2, amount: 7 }] }) });
+  capacityStore.saveWorld(capacityWorld);
+  c = await connect();
+  for (const [x, capacity] of [[34, 20], [35, 40], [36, 90]]) {
+    storageMark = c.received.length;
+    c.chat("/item 2 200");
+    await c.waitInventory(storageMark);
+    assert.match(await openStorage(x), new RegExp(`${capacity - 1}/${capacity} stacks used`));
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "deposit", 2, 200));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(2), false);
+    await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes(`${capacity}/${capacity} stacks used`));
+    storageMark = c.received.length;
+    c.chat("/item 2 1");
+    await c.waitInventory(storageMark);
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "deposit", 2, 1));
+    await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-slots-full"));
+    await openStorage(x);
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "withdraw", 2, 199));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 200);
+    storageMark = c.received.length;
+    c.chat("/item 2 10");
+    await c.waitInventory(storageMark);
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "deposit", 2, 10));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(2), false);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x, 3).extra.contents.length, capacity);
+    storageMark = c.received.length;
+    c.send(storageResponse(x, "withdraw", 2, 11));
+    assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 11);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x, 3).extra.contents.length, capacity - 1);
+  }
+  await openStorage(39);
+  storageMark = c.received.length;
+  c.send(storageResponse(39, "deposit", 2, 1));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-tradeable-item"));
+  await openStorage(39);
+  storageMark = c.received.length;
+  c.send(storageResponse(39, "withdraw", 2, 7));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 18);
+  storageMark = c.received.length;
+  c.chat("/item 3000 12");
+  await c.waitInventory(storageMark);
+  await openStorage(34);
+  storageMark = c.received.length;
+  c.send(storageResponse(34, "deposit", 3000, 12));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-live-fish"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(3000), 12);
+  await stopServer();
+  c = await connect();
+  for (const [x, capacity] of [[34, 20], [35, 40], [36, 90]]) {
+    assert.match(await openStorage(x), new RegExp(`${capacity - 1}/${capacity} stacks used`));
+    const contents = freshStore().loadWorld("HEADLESS").tileAt(x, 3).extra.contents;
+    assert.equal(contents.length, capacity - 1);
+    assert.equal(contents.reduce((n, entry) => n + entry.amount, 0), (capacity - 1) * 200);
+  }
+  checks.push("storage capacities are 20/40/90 stacks, repeated item stacks survive restart, full boxes can top up partial stacks, withdrawals release slots, Untrade-a-Box rejects tradeable deposits while releasing old contents, and live fish deposits preserve backpack weight");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
