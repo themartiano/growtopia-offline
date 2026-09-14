@@ -101,6 +101,7 @@ test("schema-4 migration preserves profile, defaults gems to zero, and later ord
     const legacy = JSON.parse(readFileSync(path));
     legacy.schema = 4;
     delete legacy.gems;
+    delete legacy.firesExtinguished;
     writeFileSync(path, JSON.stringify(legacy));
     const migrated = store.loadPlayerState();
     assert.equal(migrated.gems, 0);
@@ -146,6 +147,7 @@ test("an in-flight schema-4 journal upgrades the profile and world with a zero i
     const player = JSON.parse(readFileSync(join(directory, "player.json")));
     player.schema = 4;
     delete player.gems;
+    delete player.firesExtinguished;
     const journal = { schema: 1, transactionID: "12345678-1234-4123-8123-123456789abc", world: { name: world.name, value: world.toJSON() }, player };
     writeFileSync(store.transactionJournalPath(), JSON.stringify(journal));
     const restored = new LocalSandboxStore(directory, { itemLookup });
@@ -153,6 +155,6 @@ test("an in-flight schema-4 journal upgrades the profile and world with a zero i
     assert.equal(restored.loadPlayerState().gems, 0);
     assert.equal(restored.loadPlayerState().profile.displayName, "Old Journal");
     assert.equal(restored.loadWorld("GEMS").droppedObjects[0].count, 50);
-    assert.equal(JSON.parse(readFileSync(join(directory, "player.json"))).schema, 5);
+    assert.equal(JSON.parse(readFileSync(join(directory, "player.json"))).schema, 6);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

@@ -15,6 +15,7 @@ import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
+import { isFireCount } from "./firefighting-progress.mjs";
 import { isGemBalance } from "./gems.mjs";
 import { createLocalEventState, isExactLocalEventState } from "./local-events.mjs";
 import { temporaryEffectsFromJSON, temporaryEffectsToJSON } from "./temporary-effects.mjs";
@@ -59,7 +60,7 @@ import {
 const WORLD_FORMAT_VERSION = 27;
 const WORLD_SAVE_SCHEMA_VERSION = 4;
 const WORLD_AREA_PARENT_SCHEMA_VERSION = 3;
-const PLAYER_SAVE_SCHEMA_VERSION = 5;
+const PLAYER_SAVE_SCHEMA_VERSION = 6;
 const WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION = 1;
 const WORLD_PLAYER_TRANSACTION_FILENAME = ".pending-world-player.json";
 const FAVORITE_ITEMS_FILENAME = "favorite-items.json";
@@ -420,8 +421,10 @@ function playerStateToJSON(
   respawn = null,
   profile = {},
   gems = 0,
+  firesExtinguished = 0,
 ) {
   if (!isGemBalance(gems)) throw new Error("Invalid local gem balance");
+  if (!isFireCount(firesExtinguished)) throw new Error("Invalid local fire count");
   if (!(inventory instanceof Map)) {
     throw new Error("Local player inventory must be a Map");
   }
@@ -448,6 +451,7 @@ function playerStateToJSON(
     respawn: normalizeLocalRespawn(respawn),
     profile: createLocalProfile(profile),
     gems,
+    firesExtinguished,
   };
 }
 
@@ -531,13 +535,13 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
   }
 
   const legacySchema3Player = value.player?.schema === 3;
-  const legacyPlayer = [3, 4].includes(value.player?.schema);
+  const legacyPlayer = [3, 4, 5].includes(value.player?.schema);
   const playerKeys = legacySchema3Player
     ? ["schema", "inventory", "clothing", "controls", "respawn"]
-    : ["schema", "inventory", "clothing", "controls", "respawn", "profile", ...(legacyPlayer ? [] : ["gems"])];
+    : ["schema", "inventory", "clothing", "controls", "respawn", "profile", ...(value.player?.schema >= 5 ? ["gems"] : []), ...(legacyPlayer ? [] : ["firesExtinguished"])];
   if (
     !exactObjectKeys(value.player, playerKeys) ||
-    ![3, 4, PLAYER_SAVE_SCHEMA_VERSION].includes(value.player.schema) ||
+    ![3, 4, 5, PLAYER_SAVE_SCHEMA_VERSION].includes(value.player.schema) ||
     !Array.isArray(value.player.inventory) ||
     (!legacySchema3Player && !isExactLocalProfile(value.player.profile))
   ) {
@@ -552,7 +556,8 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
       value.player.controls,
       value.player.respawn,
       legacySchema3Player ? {} : value.player.profile,
-      legacyPlayer ? 0 : value.player.gems,
+      value.player.schema >= 5 ? value.player.gems : 0,
+      legacyPlayer ? 0 : value.player.firesExtinguished,
     );
   } catch (error) {
     throw new Error("Invalid pending transaction player payload", {
@@ -563,7 +568,8 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
     ? (() => {
         const legacy = cloneJSON(normalizedPlayerValue);
         legacy.schema = value.player.schema;
-        delete legacy.gems;
+        delete legacy.firesExtinguished;
+        if (value.player.schema < 5) delete legacy.gems;
         if (legacySchema3Player) delete legacy.profile;
         return legacy;
       })()
@@ -751,6 +757,7 @@ export class LocalSandboxStore {
       respawn = null,
       profile = {},
       gems = this.loadPlayerState().gems,
+      firesExtinguished = this.loadPlayerState().firesExtinguished,
     } = {},
   ) {
     const path = this.transactionJournalPath();
@@ -769,7 +776,7 @@ export class LocalSandboxStore {
         name: world.name,
         value: world.toJSON(),
       },
-      player: playerStateToJSON(inventory, clothing, controls, respawn, profile, gems),
+      player: playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
     };
     const transaction = validateWorldPlayerTransaction(cloneJSON(journal), {
       itemLookup: this.itemLookup,
@@ -820,12 +827,13 @@ export class LocalSandboxStore {
         respawn: null,
         profile: createLocalProfile(),
         gems: 0,
+        firesExtinguished: 0,
       };
     }
     const value = JSON.parse(readFileSync(path, "utf8"));
     if (
       !value ||
-      ![1, 2, 3, 4, PLAYER_SAVE_SCHEMA_VERSION].includes(value.schema) ||
+      ![1, 2, 3, 4, 5, PLAYER_SAVE_SCHEMA_VERSION].includes(value.schema) ||
       !Array.isArray(value.inventory)
     ) {
       throw new Error("Unsupported local player save schema");
@@ -836,10 +844,13 @@ export class LocalSandboxStore {
     ) {
       throw new Error(`Invalid schema-${value.schema} local player profile`);
     }
-    if (value.schema === PLAYER_SAVE_SCHEMA_VERSION && !isGemBalance(value.gems)) {
+    if (value.schema >= 5 && !isGemBalance(value.gems)) {
       throw new Error("Invalid local gem balance");
     }
-    const backup = `${path}.pre-schema${value.schema < 4 ? 4 : 5}.json`;
+    if (value.schema >= 6 && !isFireCount(value.firesExtinguished)) {
+      throw new Error("Invalid local fire count");
+    }
+    const backup = `${path}.pre-schema${value.schema < 4 ? 4 : value.schema < 5 ? 5 : 6}.json`;
     if (value.schema !== PLAYER_SAVE_SCHEMA_VERSION && !existsSync(backup)) {
       atomicWriteJSON(backup, value);
     }
@@ -864,6 +875,7 @@ export class LocalSandboxStore {
         value.schema >= 4 ? value.profile : {},
       ),
       gems: value.schema >= 5 ? value.gems : 0,
+      firesExtinguished: value.schema >= 6 ? value.firesExtinguished : 0,
     };
   }
 
@@ -1012,10 +1024,11 @@ export class LocalSandboxStore {
     respawn = null,
     profile = {},
     gems = this.loadPlayerState().gems,
+    firesExtinguished = this.loadPlayerState().firesExtinguished,
   ) {
     atomicWriteJSON(
       join(this.baseDirectory, "player.json"),
-      playerStateToJSON(inventory, clothing, controls, respawn, profile, gems),
+      playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
     );
   }
 
@@ -1028,6 +1041,7 @@ export class LocalSandboxStore {
       player.respawn,
       player.profile,
       player.gems,
+      player.firesExtinguished,
     );
   }
 }

@@ -501,6 +501,28 @@ async function main() {
   c.tile(18, 14, 2);
   await c.waitTile(fireMark, 14, 2);
   assert.equal(c.received.slice(fireMark).some(isParticle), false);
+  assert.equal(freshStore().loadPlayerState().firesExtinguished, 2);
+  const boxesBeforeFireReward = freshStore().loadPlayerState().inventory.get(3090);
+  fireMark = c.received.length;
+  c.chat("/item 3062 98");
+  await c.waitInventory(fireMark);
+  for (let count = 3; count <= 100; count++) {
+    await fireAction(3062, 14, 0x1000, 150, "Fire started");
+    const extinguishMark = c.received.length;
+    await fireAction(18, 14, 0, 149, "Fire extinguished");
+    assert.equal(freshStore().loadPlayerState().firesExtinguished, count);
+    assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + (count === 100 ? 1 : 0));
+    if (count === 100) {
+      assert.equal(inventoryEntries(await c.waitInventory(extinguishMark)).get(3090), boxesBeforeFireReward + 1);
+      await c.waitVariant("OnConsoleMessage", extinguishMark, (values) => values[1].includes("You rescued a Highly Combustible Box"));
+    }
+  }
+  fireMark = c.received.length;
+  c.tile(18, 14, 2);
+  await c.waitTile(fireMark, 14, 2);
+  assert.equal(freshStore().loadPlayerState().firesExtinguished, 100);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + 1);
+  checks.push("100 real extinguishing requests accumulate one durable Highly Combustible Box milestone; repeated punches cannot duplicate count or reward");
   const beforeHose = structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
   for (const instantBreak of [false, true]) {
     if (instantBreak) {
@@ -576,7 +598,11 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15, 2).flags, 0x1000);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16, 2).flags, 0x1000);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16, 2).fg, 3128);
+  assert.equal(freshStore().loadPlayerState().firesExtinguished, 100);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + 1);
   await fireAction(18, 15, 0, 149, "Fire extinguished");
+  assert.equal(freshStore().loadPlayerState().firesExtinguished, 101);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + 1);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15, 2).bg, 14);
   checks.push("Fire Hose extinguishes without block damage or duplicate effects, and saved background fire/combusted boxes survive restart without ignition replay");
   assert.equal(freshStore().loadPlayerState().clothing.hand, 3066);

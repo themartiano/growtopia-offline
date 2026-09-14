@@ -159,8 +159,17 @@ complete. Items are ordered by expected sandbox value.
    consumption and restart; interrupted-write tests cover journal recovery.
    Source: https://growtopiawiki.com/w/Fire and Gurotopia commit
    74603b427823dea5ebe0bc35aa1efdd0311ae80e (tile_change/remove_fire).
-   Spread timing, Firehouse automation, extinguishing progression/rewards,
-   box tempering recipes and visual/audio fidelity remain open.
+   Fire Hose and Water Bucket now journal lifetime extinguishing progress
+   and one Highly Combustible Box per 100 fires with the removed fire.
+   Schema-6 saves retain progress across ordinary saves/restarts and migrate
+   older player saves/journals with zero initial fires while preserving gems.
+   Full box stacks follow the reference's capped reward behavior: extinguish
+   and advance the counter without adding another box; the local backpack
+   entry cap also applies. Native tests extinguish 100 fires and continue
+   at 101 after restart; repeated requests, full stacks, migrations and
+   journal/world/player write failures are covered. Firefighting XP and
+   achievement/quest credit remain missing. Spread timing, Firehouse
+   automation, box tempering recipes and visual/audio fidelity remain open.
    Love Potion #8 now converts only foreground Rock into Heartstone, following
    the pinned community handler. Enchanted Spatula flips the exact native
    shared facing bit only when an existing layer is catalogue-flippable.
@@ -208,8 +217,8 @@ complete. Items are ordered by expected sandbox value.
    timers are not extended. Native tests cover repeated punches, saved
    equipment/restart, and restoration of breaking after unequipping. Its
    existing jet/push presentation remains, and burning tiles are extinguished
-   before other punch actions. Full fire lifecycle and extinguishing rewards
-   still need implementation.
+   before other punch actions and shares the persistent 100-fire box reward
+   counter with Water Bucket. Full fire lifecycle and XP remain unfinished.
    Chicken Plow/Doom Plow remain client-smoke pending: the exact movement packet
    already carries the selected item and the client is expected to emit the
    automatic type-3 seed placements. The server already accepts those placements;

@@ -176,9 +176,11 @@ loot decision and, when eligible, creates a persistent native dropped object.
 Each block/tree reward receives independently sampled 0-15 pixel X and Y
 offsets inside its source tile, and that resulting position is stored with the
 object. Worlds are saved atomically under `data/worlds/`; creative inventory
-changes are saved in `data/player.json`. Schema-5 player saves also persist a
-signed-32-bit gem balance; schema-4 saves receive a `.pre-schema5.json` backup
-and start with zero gems while preserving their profile and controls.
+changes are saved in `data/player.json`. Schema-6 player saves persist lifetime
+fire-extinguishing progress; schema-5 saves receive a `.pre-schema6.json` backup
+and start at zero fires while retaining inventory, profile, controls and gems.
+Schema-5 introduced a signed-32-bit gem balance; schema-4 saves receive a
+`.pre-schema5.json` backup and start with zero gems.
 Schema-4 introduced a strict local display name, level, and base skin color;
 older player saves receive a
 `player.json.pre-schema4.json` backup before migrating with instant break
@@ -238,7 +240,12 @@ Interactive local items currently include:
   once after durable saves, following the pinned community implementation.
   These transitions are checked through real ENet requests and interrupted
   transaction recovery. Reference: [Fire](https://growtopiawiki.com/w/Fire).
-  Spread timing, Firehouse automation, extinguishing rewards, tempering
+  Every 100 fires extinguished earns one Highly Combustible Box. The fire,
+  lifetime counter and reward share a recoverable world/player transaction;
+  ordinary saves and restart preserve progress. As in the pinned reference,
+  a full box stack still permits extinguishing and advances the counter but
+  cannot receive another box. The local backpack entry cap also applies.
+  Spread timing, Firehouse automation, firefighting XP/achievements, tempering
   recipes, and visual/audio fidelity remain unfinished.
 - Door Mover relocates the White Door and its bedrock footing in a world owned
   by the local player. Both destination foreground cells must be empty;
@@ -325,8 +332,8 @@ Interactive local items currently include:
   break, does not refresh existing crack timers, survives restart through the
   equipped hand slot, and ends when unequipped. Non-damaging interactive punch
   actions retain their existing behavior on non-burning tiles. Punching a
-  burning tile extinguishes it first. Extinguishing rewards and the full fire
-  lifecycle remain unfinished.
+  burning tile extinguishes it first and advances the shared firefighting
+  milestone counter. Firefighting XP and the full fire lifecycle remain unfinished.
 - Five description-audited consumables now have locally timed powers:
   Blueberry turns the avatar blue for exactly one hour, then restores the skin
   from the current profile/clothing; it never overwrites either saved appearance.
@@ -643,7 +650,9 @@ The Love Potion particle test checks effect ID, position, zero optional fields,
 single emission, rejection, and absence of replay after restart.
 Fire tests cover lighter consumption/rejection, foreground/background ignition,
 empty box combustion, Water Bucket/Fire Hose extinguishing, exact particle
-frames, and persistence without replaying ignition on restart.
+frames, and persistence without replaying ignition on restart. The native
+suite extinguishes 100 fires, checks the single box reward and rejects repeat
+punch credit, then restarts and continues at 101 without renewing the milestone.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission

@@ -30,9 +30,10 @@ import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-c
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
+import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
-import { extinguishTile, FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID } from "./tile-fire.mjs";
+import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2065,6 +2066,32 @@ function activateLocalCheckpoint(session, x, y) {
   return true;
 }
 
+function extinguishFireForSession(session, x, y) {
+  const result = stageFireExtinguish(session.world, session.inventory, sandboxStore.loadPlayerState().firesExtinguished, x, y, { itemLookup });
+  if (!result.accepted) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, "This fire could not be extinguished safely.");
+    return;
+  }
+  const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+    inventory: result.inventory,
+    clothing: session.clothing,
+    controls: session.controls,
+    respawn: session.respawn,
+    profile: session.profile,
+    firesExtinguished: result.firesExtinguished,
+  });
+  session.world = committed.world;
+  session.inventory = result.inventory;
+  if (result.reward?.accepted) sendInventory(session.peer, session);
+  sendTileUpdate(session, x, y);
+  sendPacketToWorld(session.world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
+  sendConsole(session, "Fire extinguished.");
+  if (result.milestone) sendConsole(session, result.reward.accepted
+    ? "You rescued a Highly Combustible Box! You earn one for every 100 fires extinguished."
+    : "You extinguished another 100 fires, but the Highly Combustible Box reward could not fit in your backpack.");
+}
+
 function handleTileChange(session, tank) {
   const world = session.world;
   if (!world) return;
@@ -2080,12 +2107,7 @@ function handleTileChange(session, tank) {
   const tileItem = itemLookup.byID.get(tile.fg);
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
-    const afterWorld = cloneWorldAfterImage(world);
-    extinguishTile(afterWorld.tileAt(x, y));
-    session.world = sandboxStore.saveWorld(afterWorld);
-    sendTileUpdate(session, x, y);
-    sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
-    sendConsole(session, "Fire extinguished.");
+    extinguishFireForSession(session, x, y);
     return;
   }
 
@@ -2154,11 +2176,14 @@ function handleTileChange(session, tank) {
 
   if (isWaterBucketItem(item)) {
     if (!(session.inventory.get(item.id) > 0)) return;
+    if (tile.flags & TILE_FLAG_ON_FIRE) {
+      extinguishFireForSession(session, x, y);
+      return;
+    }
     const afterWorld = cloneWorldAfterImage(world);
     const result = applyWaterBucket(afterWorld.tileAt(x, y), item);
     if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
     sendTileUpdate(session, x, y);
-    if (result.reason === "fire-extinguished") sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
     // The exact client owns bucket-use and water-transition splash effects.
     // Leave those effects to the client instead of adding another splash.
     sendConsole(session, result.reason === "water-added"
