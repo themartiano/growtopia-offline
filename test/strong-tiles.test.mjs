@@ -153,7 +153,7 @@ test("Data Bedrock carriers fail closed without mutating a tile and sanitize awa
       fg: 0,
       bg: 14,
       parent: 0,
-      flags: 0,
+      flags: 0x400,
     });
   }
 });

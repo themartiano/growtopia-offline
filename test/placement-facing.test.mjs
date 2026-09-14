@@ -329,15 +329,15 @@ test("sanitizer keeps facing only for a validated flippable layer", () => {
   });
 
   assert.equal(sanitizeBasicWorld(world, itemLookup), 4);
-  assert.equal(world.tileAt(1, 1).flags, 0xe800);
-  assert.equal(world.tileAt(2, 1).flags, TILE_FLAG_FLIPPED_X | 0xe800);
+  assert.equal(world.tileAt(1, 1).flags, 0xec00);
+  assert.equal(world.tileAt(2, 1).flags, TILE_FLAG_FLIPPED_X | 0xec00);
   assert.equal(
     world.tileAt(3, 1).flags,
-    TILE_FLAG_FLIPPED_X | TILE_FLAG_OPEN_TO_PUBLIC | 0xe800,
+    TILE_FLAG_FLIPPED_X | TILE_FLAG_OPEN_TO_PUBLIC | 0xec00,
   );
   assert.equal(
     world.tileAt(4, 1).flags,
-    TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_ON | 0xe800,
+    TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_ON | 0xec00,
   );
 });
 

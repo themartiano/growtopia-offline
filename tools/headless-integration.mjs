@@ -245,6 +245,32 @@ async function main() {
   }
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
   checks.push("Block Glue toggling, all seven paint colors, varnish, Paintbrush requirement and exact tile flags");
+  let waterMark = c.received.length;
+  c.chat("/item 822 1");
+  await c.waitInventory(waterMark);
+  for (const flags of [0x400, 0, 0x400]) {
+    waterMark = c.received.length;
+    c.tile(822, 8, 2);
+    const waterTile = await c.waitTile(waterMark, 8, 2);
+    assert.equal(waterTile.readUInt16LE(60), 0);
+    assert.equal(waterTile.readUInt16LE(66), flags);
+    await c.waitVariant("OnConsoleMessage", waterMark, (values) => values[1].includes("Water Bucket retained"));
+  }
+  waterMark = c.received.length;
+  c.tile(2, 8, 2);
+  assert.equal((await c.waitTile(waterMark, 8, 2)).readUInt16LE(66), 0x400);
+  waterMark = c.received.length;
+  for (let hit = 0; hit < itemLookup.byID.get(2).breakHits; hit++) c.tile(18, 8, 2);
+  const clearedWater = await c.waitTile(waterMark, 8, 2);
+  assert.equal(clearedWater.readUInt16LE(60), 0);
+  assert.equal(clearedWater.readUInt16LE(66), 0x400);
+  assert.equal(freshStore().loadPlayerState().inventory.get(822), 1);
+  waterMark = c.received.length;
+  c.tile(822, 10, 10);
+  assert.equal((await c.waitTile(waterMark, 10, 10)).readUInt16LE(66), 0x400);
+  const swimmingState = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20, "swimming speed state");
+  assert.equal(swimmingState.readFloatLE(20), 125);
+  checks.push("Water Bucket fill/scoop toggles, empty wet tile frames, placement and Fist removal retain water, native swimming-speed field");
   const oldEntry = findDoorArrival(freshStore().loadWorld("HEADLESS"));
   let doorMark = c.received.length;
   c.chat("/item 1404 1");
@@ -284,6 +310,7 @@ async function main() {
   assert.equal(movedWorld.tileAt(oldEntry.x, oldEntry.y).fg, 0);
   assert.equal(movedWorld.tileAt(oldEntry.x, oldEntry.y + 1).fg, 0);
   assert.equal(movedWorld.tileAt(10, 11).fg, 8);
+  assert.equal(movedWorld.tileAt(10, 10).flags, 0x400);
   assert.deepEqual(findDoorArrival(movedWorld), { x: 10, y: 10, source: "main-door" });
   assert.equal(freshStore().loadPlayerState().inventory.get(1404), 1);
   doorMark = c.received.length;
@@ -366,6 +393,9 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(8, 2).flags, 0x400);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(8, 2).fg, 0);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(10, 10).flags, 0x400);
   await c.waitVariant("OnSpawn", 0, (values) => values[1].includes("posXY|320|320\n"));
   assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), { x: 10, y: 10, source: "main-door" });
   assert.equal(variantValues(await c.waitVariant("OnSetBux"))[1], 50);

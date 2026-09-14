@@ -2,6 +2,7 @@ import { LocalWorld } from "./local-sandbox.mjs";
 import { LOCAL_OWNER_USER_ID, repairLockOwnership, worldLockTile } from "./lock-behavior.mjs";
 import { MAIN_DOOR_ITEM_ID, MAIN_DOOR_ITEM_IDS, createDoorExtra } from "./tile-extra.mjs";
 import { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile } from "./strong-tiles.mjs";
+import { TILE_FLAG_IS_WET } from "./tile-water.mjs";
 
 export const DOOR_MOVER_ITEM_ID = 1404;
 
@@ -34,7 +35,7 @@ export function stageDoorMove(world, item, x, y, { itemLookup } = {}) {
   for (const [tileX, tileY, fg] of [[oldX, oldY, 0], [oldX, oldY + 1, 0], [x, y, MAIN_DOOR_ITEM_ID], [x, y + 1, BEDROCK_ITEM_ID]]) {
     const tile = afterWorld.tileAt(tileX, tileY);
     tile.fg = fg;
-    tile.flags = 0;
+    tile.flags &= TILE_FLAG_IS_WET;
     tile.parent = 0;
     delete tile.extra;
     if (fg === MAIN_DOOR_ITEM_ID) tile.extra = createDoorExtra({ mainDoor: true });

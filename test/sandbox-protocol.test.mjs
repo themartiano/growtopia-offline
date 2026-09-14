@@ -775,7 +775,7 @@ test("world sanitizer preserves supported extras and removes duplicates", () => 
   assert.equal(sanitizeBasicWorld(world, lookup), 4);
   assert.equal(world.tiles[0].fg, 242);
   assert.equal(world.tiles[0].extra.ownerUserID, 1);
-  assert.deepEqual(world.tiles[1], { fg: 0, bg: 14, parent: 0, flags: 0 });
+  assert.deepEqual(world.tiles[1], { fg: 0, bg: 14, parent: 0, flags: 0x400 });
   assert.deepEqual(world.tiles[2].extra, {
     label: "LAB",
     destination: "LAB:ENTRY",
@@ -825,7 +825,7 @@ test("world sanitizer repairs missing seed/provider timers without dropping tile
     fg: 3,
     bg: 14,
     parent: 0,
-    flags: 0xe000,
+    flags: 0xe400,
     extra: {
       kind: "seed",
       placedAtMs: nowMs,
@@ -863,7 +863,7 @@ test("world sanitizer preserves Sign, Display Block, and classic chest state", (
     fg: 596,
     bg: 14,
     parent: 0,
-    flags: 0xe840,
+    flags: 0xec40,
   });
 });
 

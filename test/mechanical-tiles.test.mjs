@@ -174,7 +174,7 @@ test("pins the complete type-122 audiovisual-action catalogue by ID and name", (
   );
 });
 
-test("all 47 type-122 members place without TileExtra and copy facing only when flippable", () => {
+test("all 47 type-122 members place without TileExtra, preserve water, and copy facing only when flippable", () => {
   const itemLookup = { byID };
   const world = LocalWorld.create("AUDIOVISUAL", 10, 10, { itemLookup });
   const tile = world.tileAt(2, 2);
@@ -193,8 +193,8 @@ test("all 47 type-122 members place without TileExtra and copy facing only when 
     assert.equal(
       tile.flags,
       AUDIOVISUAL_ACTION_FLIPPABLE_IDS.has(itemID)
-        ? 0
-        : TILE_FLAG_FLIPPED_X,
+        ? 0x400
+        : TILE_FLAG_FLIPPED_X | 0x400,
       `${name}: only a flippable replacement rewrites prior facing`,
     );
     assert.equal("extra" in tile, false, name);
@@ -363,7 +363,7 @@ test("wind sanitization preserves facing and finishes and keeps type 144 exclude
     fg: 3232,
     bg: 14,
     parent: 0,
-    flags: TILE_FLAG_FLIPPED_X | 0xe800,
+    flags: TILE_FLAG_FLIPPED_X | 0xec00,
   });
 
   const provisional = world.tileAt(3, 1);

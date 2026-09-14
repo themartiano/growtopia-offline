@@ -206,6 +206,15 @@ inspection and stops startup instead of guessing at either state.
 
 Interactive local items currently include:
 
+- Water Bucket adds/removes the exact native wet flag, including on empty
+  cells. Water persists independently of foreground/background blocks through
+  placement, breaking, planting, splicing, harvesting, Door Mover, and reload.
+  Paint and glue coexist with water. The private client owns bucket-use and
+  water-transition splash effects; their code paths and `audio/splash.wav`
+  reference are pinned without launching the client. The server sends the
+  existing native swimming-speed field. Creative buckets are retained;
+  survival scoop-yield probability, swimming visuals/controls/playback, and
+  the Pocket Lighter/fire lifecycle remain unverified or unimplemented.
 - Door Mover relocates the White Door and its bedrock footing in a world owned
   by the local player. Both destination foreground cells must be empty;
   backgrounds remain in place. The complete move is saved before reloading
@@ -591,8 +600,10 @@ Diamond Lock dialog responses. Glue toggling, every paint color, Varnish, and
 the Paintbrush requirement run through native tile requests and replies too.
 Door Mover checks cover ownership/space rejection, the changed map records,
 world reload, duplicate rejection, and the relocated entry after restart.
+Water Bucket tests fill/scoop cycles, empty wet records, building and breaking
+in water, preservation through Door Mover, and the native water-speed field.
 It then restarts the server and checks persisted rewards, season, decorations,
-paint/glue flags, and effect expiry. Test processes and temporary saves are
+water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission
 to bind loopback sockets, but opens no game window and plays no sound. Passing
 proves these server/network paths; it does not verify rendering or playback.

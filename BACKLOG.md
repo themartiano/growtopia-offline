@@ -144,6 +144,13 @@ complete. Items are ordered by expected sandbox value.
    entrances or changed/permanent footings fail without overwriting blocks.
    The map and spawn paths are network-tested; transition visuals/audio and
    alternate entrance behavior remain unverified.
+   Water Bucket now toggles the exact native wet flag. Empty water cells and
+   water beneath blocks persist through block placement/removal, tree
+   planting/splicing/harvesting, Door Mover, and restart. Native network tile
+   records and water-speed state are tested, with private-binary checks for
+   the wet branch and client-owned bucket/transition splash effects. Survival
+   scoop-yield probability, swimming controls/rendering/playback, and the
+   Pocket Lighter/fire lifecycle remain open.
 7. **Remaining tool and wearable modifiers.** Normal breaking now uses
    pinned item durability/Restore values and retains the client's progressive
    crack stages. Digger's Spade implements its description-audited one-hit Dirt

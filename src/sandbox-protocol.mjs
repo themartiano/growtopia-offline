@@ -1,5 +1,6 @@
 import { findItem } from "./item-catalog.mjs";
 import { TILE_FLAG_GLUED, TILE_PAINT_MASK } from "./tile-finishes.mjs";
+import { TILE_FLAG_IS_WET } from "./tile-water.mjs";
 import { isGivingTreeItem, sanitizeGivingTreeExtra } from "./giving-tree-extra.mjs";
 import {
   BULLETIN_ITEM_IDS,
@@ -379,7 +380,7 @@ export function applyTimedTilePunch(
       };
     }
     tile.fg = 0;
-    tile.flags &= TILE_FLAG_FLIPPED_X;
+    tile.flags &= TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_WET;
     delete tile.extra;
     return {
       handled: true,
@@ -752,7 +753,7 @@ export function applyBasicTileAction(
   ) => {
     const before = JSON.stringify(tile);
     const parent = keepParent ? tile.parent : 0;
-    const previousFacing = tile.flags & TILE_FLAG_FLIPPED_X;
+    const preservedFlags = tile.flags & (TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_WET);
     const tileIndex = world?.tiles?.indexOf(tile) ?? -1;
     if (
       tile.fg !== foregroundID ||
@@ -763,7 +764,7 @@ export function applyBasicTileAction(
     tile.fg = foregroundID;
     tile.parent = parent;
     tile.flags = applyPlacementFacingFlag(
-      (flags | previousFacing) & 0xffff,
+      (flags | preservedFlags) & 0xffff,
       item,
       { tankState },
     );
@@ -798,10 +799,10 @@ export function applyBasicTileAction(
       tile.fg = 0;
       delete tile.extra;
       if (wasLock) tile.parent = 0;
-      tile.flags &= TILE_FLAG_FLIPPED_X;
+      tile.flags &= TILE_FLAG_FLIPPED_X | TILE_FLAG_IS_WET;
     } else if (tile.bg !== 0) {
       tile.bg = 0;
-      tile.flags = 0;
+      tile.flags &= TILE_FLAG_IS_WET;
     } else {
       return { changed: false, supported: true, reason: "empty" };
     }
@@ -1284,7 +1285,7 @@ export function sanitizeBasicWorld(
       tile.bg = 0;
       changed = true;
     }
-    let allowedFlagMask = 0;
+    let allowedFlagMask = TILE_FLAG_IS_WET;
     if (tile.fg !== 0 || tile.bg !== 0) allowedFlagMask |= TILE_PAINT_MASK;
     if (tile.fg !== 0 && tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
     if (isSwitcheroo) {

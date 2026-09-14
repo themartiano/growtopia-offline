@@ -29,6 +29,7 @@ import { encodeGemBalanceVariant } from "./gems.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
+import { applyWaterBucket, isWaterBucketItem } from "./tile-water.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2095,6 +2096,22 @@ function handleTileChange(session, tank) {
           ? "Door Mover needs two empty foreground spaces vertically."
           : "Door Mover needs one White Door with its bedrock footing; this entrance was left unchanged.");
     }
+    return;
+  }
+
+  if (isWaterBucketItem(item)) {
+    if (!(session.inventory.get(item.id) > 0)) return;
+    const afterWorld = cloneWorldAfterImage(world);
+    const result = applyWaterBucket(afterWorld.tileAt(x, y), item);
+    if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
+    sendTileUpdate(session, x, y);
+    // The exact client owns bucket-use and water-transition splash effects.
+    // Leave those effects to the client instead of adding another splash.
+    sendConsole(session, result.reason === "water-added"
+      ? "Water added; creative Water Bucket retained."
+      : result.reason === "water-removed" ? "Water removed; creative Water Bucket retained."
+        : result.reason === "fire-extinguished" ? "Fire extinguished."
+          : "This tile could not be changed.");
     return;
   }
 
