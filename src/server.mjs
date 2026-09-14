@@ -4229,6 +4229,12 @@ function handleDoorActivation(session, tank) {
       Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
       Variant.from({ netID: 1 }, "OnSetPos", [currentX, currentY]),
     );
+    if (result.reason === "door-locked") {
+      session.peer.send(
+        Variant.from({ netID: 1 }, "OnTalkBubble", 1, "The door is locked.", 0, 0),
+        Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
+      );
+    }
     sendConsole(
       session,
       `\`6${safeVariantText(doorActivationFailureMessage(result.reason), 180)}\`\``,

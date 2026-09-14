@@ -55,8 +55,14 @@ verification/checkpoint, then work from this order:
    settings, doors/world travel, respawn and the dialogs supporting these flows.
    Signs, Doors, Portals and Path Markers now check lock access at open/submit,
    show read-only visitor views, and make Cancel/Close discard changed fields.
-   See [text editor access](docs/text-tile-access.md). Next implement the missing
-   source-door lock check and password/special door gameplay. Current destination
+   See [text editor access](docs/text-tile-access.md). Closed source doors and
+   portals now enforce owner/listed/public/unlocked access before traversal,
+   with denial feedback and client freeze/camera recovery; see
+   [door traversal access](docs/door-traversal-access.md). Password/special door
+   gameplay remains incomplete. Password Door (762) and Haunted Door (4190)
+   need a bound `password_reply` prompt and case-insensitive validation before
+   travel; the pinned GTopia DoorDialog/TileActivateRequest sources describe it.
+   Current destination
    selection skips closed IDs, matching the pinned GTopia reference; do not
    change that rule based solely on an assumption about owner access.
 4. **Common progression and tools:** broadly used consumables, modifiers,

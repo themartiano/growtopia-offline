@@ -43,7 +43,8 @@ Read-only layout and native visual feedback have not been inspected in the GUI.
 Specialized door gameplay and password prompts remain incomplete. The
 [TileActivateRequest reference](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Event/UDP/GamePacket/TileActivateRequest.cpp)
 checks the source door's closed flag against access before traversal; that
-check is still missing locally. The existing arrival resolver skips closed
+check is now implemented with owner/listed/public access and denial feedback;
+see [door traversal access](door-traversal-access.md). The existing arrival resolver skips closed
 destination IDs, matching the pinned
 [GetMapStartWorldPos reference](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldTileManager.cpp).
 Exact current online arrival behavior remains unverified. Editor permission

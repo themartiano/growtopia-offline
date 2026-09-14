@@ -1,4 +1,4 @@
-import { ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
+import { governingLock, ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
 import { displayBlockPermission, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
 import { mannequinAccess, planMannequinTransfer } from "./mannequin-inventory.mjs";
@@ -1505,10 +1505,18 @@ export function findDoorArrival(world, targetID = "") {
   };
 }
 
-export function resolveDoorActivation(world, x, y, loadWorld) {
+export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   const tile = world?.tileAt?.(x, y);
   if (!isDoorTile(tile)) return { kind: "ignored", reason: "not-a-door" };
   if (MAIN_DOOR_ITEM_IDS.has(tile.fg)) return { kind: "exit" };
+
+  // Check the source before interpreting EXIT, loading another world, or
+  // applying an empty portal's Main Door fallback.
+  const lock = governingLock(world, tile);
+  if ((tile.extra?.flags & TILE_EXTRA_DOOR_LOCKED) && lock &&
+      !hasDirectLockAccess(lock, playerUserID) && !(lock.flags & TILE_FLAG_OPEN_TO_PUBLIC)) {
+    return { kind: "ignored", reason: "door-locked" };
+  }
 
   if ((tile.extra?.destination ?? "").trim() === "") {
     if (!PORTAL_ITEM_IDS.has(tile.fg)) {
@@ -1546,6 +1554,8 @@ export function resolveDoorActivation(world, x, y, loadWorld) {
 
 export function doorActivationFailureMessage(reason) {
   switch (reason) {
+    case "door-locked":
+      return "The door is locked.";
     case "empty-destination":
       return "Wrench this Door to set its local destination.";
     case "invalid-destination":

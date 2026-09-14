@@ -385,7 +385,11 @@ Interactive local items currently include:
   the local world selector; a newly placed empty Portal safely returns to the
   current world's Main Door or default spawn. Rejected or stale Door
   activations now explicitly release the client freeze and explain whether the
-  destination needs to be configured or repaired. Path Marker, Carnival Landing,
+  destination needs to be configured or repaired. Closed source doors/portals
+  also enforce covering-lock access before travel, including public/listed access
+  and area overrides. Denied entry restores position/camera with a locked-door
+  bubble and no opening sound. See [door traversal access](docs/door-traversal-access.md).
+  Path Marker, Carnival Landing,
   Gruesome Marker, and Objective Marker are destination-only targets: wrench
   one to set an ID, then point a Door at it. Their ID persists locally while
   the exact client map record deliberately carries an empty string.

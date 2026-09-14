@@ -937,7 +937,65 @@ async function runTextTileAccessChecks() {
   checks.push("Sign, Door and Path Marker editors enforce owner/listed/public/unlocked access with area precedence, show private visitors read-only views, ignore Cancel and forged/replayed/revoked replies, and persist complete text/destination edits across restart without changing inventory or gems");
 }
 
+async function runDoorAccessChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const role of ["private","owner","admin","public","unlocked","area-private","area-admin"]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup}),other=LocalWorld.create("DOOROTHER",40,24,{itemLookup});
+    for(const [x,id,destination,flags] of [[2,12,":TO",8],[3,12,":TO",0],[4,12,"",0],[5,12,"EXIT",8],[6,544,"",8],[7,12,"DOOROTHER:LAND",8]]) {
+      applyBasicTileAction(world.tileAt(x,0),itemLookup.byID.get(id),{world});Object.assign(world.tileAt(x,0).extra,{destination,flags,id:x===4?"TO":""});
+    }
+    applyBasicTileAction(other.tileAt(8,0),itemLookup.byID.get(12),{world:other});other.tileAt(8,0).extra.id="LAND";
+    if(role!=="unlocked") {
+      applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world});
+      let lock=world.tileAt(30,0);lock.extra.ownerUserID=role==="owner"||role.startsWith("area-")?1:2;
+      lock.extra.accessIDs=role==="admin"?[1]:[];lock.flags=role==="public"?0x80:0;
+      if(role.startsWith("area-")) {
+        applyBasicTileAction(world.tileAt(10,0),itemLookup.byID.get(202),{world});lock=world.tileAt(10,0);lock.extra.ownerUserID=2;lock.extra.accessIDs=role==="area-admin"?[1]:[];
+        for(const x of [2,3,5,6,7])world.tileAt(x,0).parent=10;
+      }
+    }
+    store.saveWorld(other);store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,5]]),gems:678});
+    let c=await connect();await c.waitInventory(0);
+    const beforePlayer=freshStore().loadPlayerState(),beforeWorld=structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
+    const denied=role==="private"||role==="area-private";
+    const position=async()=>{const m=c.received.length;c.send(TankPacket.from({type:0,state:0,xPos:64,yPos:0}));c.chat("/events");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Use /event"));};
+    const use=async(x,blocked,expected)=>{
+      await position();const mark=c.received.length;c.send(TankPacket.from({type:7,xPunch:x,yPunch:0}));
+      await c.waitVariant("OnSetFreezeState",mark,v=>v[1]===0);
+      const pos=variantValues(await c.waitVariant("OnSetPos",mark))[1];assert.deepEqual(pos,blocked?[64,0]:expected);
+      if(blocked){await c.waitVariant("OnTalkBubble",mark,v=>v[2]==="The door is locked.");await c.waitVariant("OnZoomCamera",mark);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("The door is locked"));assert.equal(c.received.slice(mark).some(p=>variantValues(p)[1]==="audio/door_open.wav"),false);}
+      else await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/door_open.wav");
+    };
+    await use(2,denied,[128,0]);
+    await use(3,false,[128,0]);
+    await use(6,denied,[world.defaultSpawn().x*32,world.defaultSpawn().y*32]);
+    if(denied){await use(5,true);await use(7,true);}
+    else {
+      await position();const mark=c.received.length;c.send(TankPacket.from({type:7,xPunch:7,yPunch:0}));
+      await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,"door destination map",mark);
+      const spawn=variantValues(await c.waitVariant("OnSpawn",mark,v=>v[1].includes("type|local")))[1];assert.match(spawn,/posXY\|256\|0/);
+      await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/door_open.wav");
+      const rejoin=c.received.length;c.send(TextPacket.from(3,"action|join_request\nname|HEADLESS"));await c.waitVariant("OnSpawn",rejoin,v=>v[1].includes("type|local"));
+    }
+    if(role==="admin") {
+      const mark=c.received.length;c.chat("/unaccess");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access"));await use(2,true);
+    } else assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),beforeWorld);
+    assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    const afterWorld=structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
+    await stopServer();c=await connect();await c.waitInventory(0);
+    await use(2,denied||role==="admin",[128,0]);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),afterWorld);assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    await stopServer();
+  }
+  checks.push("closed source doors and portals enforce owner/listed/public/unlocked access with area precedence before local travel, cross-world loading, EXIT and empty-portal fallback; denial restores position/unfreezes without an opening sound, open doors admit visitors, access revocation is immediate and restart preserves permissions and player state");
+}
+
 async function main() {
+  if (process.argv.includes("--door-access-only")) {
+    await runDoorAccessChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--text-access-only")) {
     await runTextTileAccessChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3400,6 +3458,7 @@ async function main() {
   await runMannequinChecks();
   await runDisplayBlockChecks();
   await runTextTileAccessChecks();
+  await runDoorAccessChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

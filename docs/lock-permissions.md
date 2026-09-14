@@ -94,3 +94,7 @@ for connectivity, validation, testing and remaining shape-fidelity limits.
 
 Ordinary Sign, Door, Portal and Path Marker editors now recheck covering-lock
 owner/listed/public access and preserve cancellation; see [text editor access](text-tile-access.md).
+
+Closed source Door/Portal activation now checks owner/listed/public/unlocked
+access before destination handling and releases freeze/camera state on denial;
+see [door traversal access](door-traversal-access.md).
