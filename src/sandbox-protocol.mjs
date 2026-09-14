@@ -879,7 +879,7 @@ export function applyBasicTileAction(
     const mainDoor = MAIN_DOOR_ITEM_IDS.has(item.id);
     return replaceForeground(
       item.id,
-      createDoorExtra({ mainDoor }),
+      createDoorExtra({ mainDoor, foregroundID: item.id }),
       mainDoor ? "main-door" : PORTAL_ITEM_IDS.has(item.id) ? "portal" : "door",
       { keepParent: !mainDoor },
     );

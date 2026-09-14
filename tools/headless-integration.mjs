@@ -990,7 +990,56 @@ async function runDoorAccessChecks() {
   checks.push("closed source doors and portals enforce owner/listed/public/unlocked access with area precedence before local travel, cross-world loading, EXIT and empty-portal fallback; denial restores position/unfreezes without an opening sound, open doors admit visitors, access revocation is immediate and restart preserves permissions and player state");
 }
 
+async function runPasswordDoorChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),password="A123456789B123456789C123";
+  for(const id of [762,4190]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup}),other=LocalWorld.create("PASSOTHER",40,24,{itemLookup});
+    for(const [x,itemID] of [[2,id],[4,12],[30,242]])applyBasicTileAction(world.tileAt(x,0),itemLookup.byID.get(itemID),{world});
+    world.tileAt(4,0).extra.id="LAND";
+    applyBasicTileAction(other.tileAt(8,0),itemLookup.byID.get(12),{world:other});other.tileAt(8,0).extra.id="LAND";store.saveWorld(other);
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,5]]),gems:789});
+    let c=await connect();await c.waitInventory(0);const beforePlayer=freshStore().loadPlayerState();
+    const sync=async()=>{const m=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Use /event"));};
+    const move=async(x=2)=>{c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:0}));await sync();};
+    const activate=()=>c.send(TankPacket.from({type:7,xPunch:2,yPunch:0}));
+    const response=(button="OK",value=password.toLowerCase(),x=2)=>TextPacket.from(2,`action|dialog_return\ndialog_name|password_reply\ntilex|${x}\ntiley|0\npassword|${value}\nbuttonClicked|${button}`);
+    const begin=async()=>{await move();const mark=c.received.length;activate();const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("password_reply")))[1];
+      assert.ok(!dialog.includes(password));assert.ok(!dialog.includes(":LAND"));await c.waitVariant("OnSetFreezeState",mark,v=>v[1]===0);await c.waitVariant("OnZoomCamera",mark);
+      assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[64,0]);return mark;};
+    const configure=async(destination=":LAND",open="1")=>{const mark=c.received.length;c.tile(32,2,0);
+      const editor=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("door_edit")))[1];assert.match(editor,/door_id\|Password\|/);
+      c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|door_edit\ntilex|2\ntiley|0\ndoor_name|Guarded\ndoor_target|${destination}\ndoor_id|${password.toLowerCase()}\ncheckbox_locked|${open}\nbuttonClicked|OK`));
+      await c.waitTile(mark,2,0);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.id,password);};
+    await move();let mark=c.received.length;activate();await c.waitVariant("OnTalkBubble",mark,v=>v[2].includes("No password has been set"));assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnDialogRequest"),false);
+    await configure();const savedWorld=structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
+    await begin();mark=c.received.length;c.send(response("Cancel|"));await sync();assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnSetPos"),false);
+    await begin();mark=c.received.length;c.send(response("OK","incorrect"));await c.waitVariant("OnTalkBubble",mark,v=>v[2]==="Wrong password!");assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[64,0]);assert.equal(c.received.slice(mark).some(p=>variantValues(p)[1]==="audio/door_open.wav"),false);
+    await begin();mark=c.received.length;c.send(response("OK",password,3));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+    await begin();await move(5);mark=c.received.length;c.send(response());await c.waitVariant("OnTalkBubble",mark,v=>v[2].includes("from this distance"));assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[160,0]);
+    await begin();mark=c.received.length;c.send(response());await c.waitVariant("OnTalkBubble",mark,v=>v[2]==="The door opens!");assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[128,0]);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/door_open.wav");
+    mark=c.received.length;c.send(response());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    await stopServer();c=await connect();await c.waitInventory(0);await begin();mark=c.received.length;c.send(response());assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[128,0]);
+    await configure("");await begin();mark=c.received.length;c.send(response());await c.waitVariant("OnTalkBubble",mark,v=>v[2].includes("nothing is behind it"));assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[64,0]);assert.equal(c.received.slice(mark).some(p=>variantValues(p)[1]==="audio/door_open.wav"),false);
+    await configure("PASSOTHER:LAND");await begin();mark=c.received.length;c.send(response());const spawn=variantValues(await c.waitVariant("OnSpawn",mark,v=>v[1].includes("type|local")))[1];assert.match(spawn,/posXY\|256\|0/);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/door_open.wav");
+    mark=c.received.length;c.send(TextPacket.from(3,"action|join_request\nname|HEADLESS"));await c.waitVariant("OnSpawn",mark,v=>v[1].includes("type|local"));
+    await configure(":LAND","0");await stopServer();
+    const privateWorld=freshStore().loadWorld("HEADLESS");privateWorld.tileAt(30,0).extra.ownerUserID=2;privateWorld.tileAt(30,0).extra.accessIDs=[1];freshStore().saveWorld(privateWorld);
+    c=await connect();await c.waitInventory(0);await begin();mark=c.received.length;c.chat("/unaccess");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access"));
+    mark=c.received.length;c.send(response());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+    await move();mark=c.received.length;activate();await c.waitVariant("OnTalkBubble",mark,v=>v[2]==="The door is locked.");assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnDialogRequest"),false);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.id,password);assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    await stopServer();
+  }
+  checks.push("Password and Haunted Doors expose password editors, preserve 24-byte passwords, prompt without exposing secrets, reject wrong/distant/forged/replayed/cancelled replies, recheck revoked access, handle unset/empty destinations, travel locally/across worlds only after a case-insensitive match and survive restart without changing inventory or gems");
+}
+
 async function main() {
+  if (process.argv.includes("--password-doors-only")) {
+    await runPasswordDoorChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--door-access-only")) {
     await runDoorAccessChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3459,6 +3508,7 @@ async function main() {
   await runDisplayBlockChecks();
   await runTextTileAccessChecks();
   await runDoorAccessChecks();
+  await runPasswordDoorChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

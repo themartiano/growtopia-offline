@@ -50,6 +50,6 @@ bubbles, camera/freeze/position packets, opening-sound admission, `/unaccess`,
 and restart persistence. The full native suite includes this scenario.
 
 This is headless protocol/state verification. Rendered bubbles, camera animation
-and audible playback remain unverified. Password Door/Haunted Door password
-prompts and specialized door gameplay are still missing; the shared source-lock
-check alone does not make those families complete.
+and audible playback remain unverified. Password Door/Haunted Door now have
+[password prompts and validated replies](password-doors.md); their remaining
+filter/presentation gaps and other specialized door gameplay still need work.

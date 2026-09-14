@@ -389,6 +389,9 @@ Interactive local items currently include:
   also enforce covering-lock access before travel, including public/listed access
   and area overrides. Denied entry restores position/camera with a locked-door
   bubble and no opening sound. See [door traversal access](docs/door-traversal-access.md).
+  Password Door and Haunted Door now ask for a case-insensitive password before
+  travel, handle wrong/cancelled/distant replies, and preserve longer passwords
+  across restart. See [password doors](docs/password-doors.md) for limits and verification.
   Path Marker, Carnival Landing,
   Gruesome Marker, and Objective Marker are destination-only targets: wrench
   one to set an ID, then point a Door at it. Their ID persists locally while

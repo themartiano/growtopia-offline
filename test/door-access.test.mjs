@@ -16,11 +16,11 @@ function fixture(id=12,role="private",area=false) {
 test("every supported door and portal enforces closed source access with public/listed/owner/unlocked and area precedence",()=>{
   for(const id of [...DOOR_ITEM_IDS,...PORTAL_ITEM_IDS])for(const role of ["owner","admin","public","unlocked","private"])for(const area of [false,true]) {
     const world=fixture(id,role,area),before=structuredClone(world.toJSON());
-    const result=resolveDoorActivation(world,2,0);
+    const result=resolveDoorActivation(world,2,0,null,{password:"FROM"});
     if(role==="private")assert.deepEqual(result,{kind:"ignored",reason:"door-locked"});
     else {assert.equal(result.kind,"teleport");assert.equal(result.x,4);assert.equal(result.y,0);}
     world.tileAt(2,0).extra.flags=0;
-    assert.equal(resolveDoorActivation(world,2,0).kind,"teleport","an open door allows visitors");
+    assert.equal(resolveDoorActivation(world,2,0,null,{password:"FROM"}).kind,"teleport","an open door allows visitors");
     world.tileAt(2,0).extra.flags=8;assert.deepEqual(world.toJSON(),before);
   }
 });

@@ -12,6 +12,8 @@ import {
   MAIN_DOOR_ITEM_IDS,
   MANNEQUIN_ITEM_IDS,
   PORTAL_ITEM_IDS,
+  PASSWORD_DOOR_ITEM_IDS,
+  normalizeDoorPassword,
   normalizeDoorDestination,
   normalizeDoorID,
   normalizeDoorLabel,
@@ -232,7 +234,7 @@ function buildProtectedTextTileView(tile, itemName, dialogName, text = "") {
 
 export function buildDoorDialog(tile, x, y, itemName = "Door", { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   if (!isDoorTile(tile) || MAIN_DOOR_ITEM_IDS.has(tile.fg)) return null;
-  const door = sanitizeDoorExtra(tile.extra);
+  const door = sanitizeDoorExtra(tile.extra, { foregroundID: tile.fg });
   if (world && !tileEditPermission(world, tile, { playerUserID }).accepted) return buildProtectedTextTileView(tile, itemName, "door_view", door.label);
   const isOpen = (door.flags & TILE_EXTRA_DOOR_LOCKED) === 0;
   return [
@@ -243,8 +245,8 @@ export function buildDoorDialog(tile, x, y, itemName = "Door", { world = null, p
     `add_text_input|door_name|Label|${dialogText(door.label)}|100|`,
     `add_text_input|door_target|Destination|${dialogText(door.destination)}|24|`,
     "add_smalltext|Enter a Destination as `2WORLDNAME:ID``. Use `2:ID`` for this world.|",
-    `add_text_input|door_id|ID|${dialogText(door.id)}|11|`,
-    "add_smalltext|Set a unique ID so another door can target this one.|",
+    `add_text_input|door_id|${PASSWORD_DOOR_ITEM_IDS.has(tile.fg) ? "Password" : "ID"}|${dialogText(door.id)}|${PASSWORD_DOOR_ITEM_IDS.has(tile.fg) ? 23 : 11}|`,
+    PASSWORD_DOOR_ITEM_IDS.has(tile.fg) ? "add_smalltext|Players must enter this password to use the door.|" : "add_smalltext|Set a unique ID so another door can target this one.|",
     `add_checkbox|checkbox_locked|Is open to public|${isOpen ? 1 : 0}|`,
     "end_dialog|door_edit|Cancel|OK|",
   ].join("\n");
@@ -680,14 +682,15 @@ export function applyDoorDialogReturn(world, fields, options = {}) {
   const permission = tileEditPermission(world, tile, options);
   if (!permission.accepted) return { ...permission, changed: false, x, y };
   const destination = normalizeDoorDestination(fields?.door_target ?? "");
-  const id = normalizeDoorID(fields?.door_id ?? "");
+  const passwordDoor = PASSWORD_DOOR_ITEM_IDS.has(tile.fg);
+  const id = (passwordDoor ? normalizeDoorPassword : normalizeDoorID)(fields?.door_id ?? "");
   const open = boolField(fields?.checkbox_locked);
   if (destination === null || id === null || open === null) {
     return { changed: false, accepted: false, reason: "invalid-door-fields", x, y };
   }
 
   if (
-    id !== "" &&
+    !passwordDoor && id !== "" &&
     world.tiles.some(
       (candidate) =>
         candidate !== tile &&
@@ -697,7 +700,7 @@ export function applyDoorDialogReturn(world, fields, options = {}) {
     return { changed: false, accepted: false, reason: "duplicate-door-id", x, y };
   }
 
-  const previous = sanitizeDoorExtra(tile.extra);
+  const previous = sanitizeDoorExtra(tile.extra, { foregroundID: tile.fg });
   const next = sanitizeDoorExtra({
     label: normalizeDoorLabel(fields?.door_name ?? ""),
     destination,
@@ -705,7 +708,7 @@ export function applyDoorDialogReturn(world, fields, options = {}) {
     flags: open
       ? previous.flags & ~TILE_EXTRA_DOOR_LOCKED
       : previous.flags | TILE_EXTRA_DOOR_LOCKED,
-  });
+  }, { foregroundID: tile.fg });
   const changed = JSON.stringify(previous) !== JSON.stringify(next);
   tile.extra = next;
   return { changed, accepted: true, reason: "door-updated", x, y };
@@ -1505,7 +1508,7 @@ export function findDoorArrival(world, targetID = "") {
   };
 }
 
-export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
+export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = LOCAL_OWNER_USER_ID, password = null } = {}) {
   const tile = world?.tileAt?.(x, y);
   if (!isDoorTile(tile)) return { kind: "ignored", reason: "not-a-door" };
   if (MAIN_DOOR_ITEM_IDS.has(tile.fg)) return { kind: "exit" };
@@ -1516,6 +1519,15 @@ export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = L
   if ((tile.extra?.flags & TILE_EXTRA_DOOR_LOCKED) && lock &&
       !hasDirectLockAccess(lock, playerUserID) && !(lock.flags & TILE_FLAG_OPEN_TO_PUBLIC)) {
     return { kind: "ignored", reason: "door-locked" };
+  }
+
+  if (PASSWORD_DOOR_ITEM_IDS.has(tile.fg)) {
+    const saved = sanitizeDoorExtra(tile.extra, { foregroundID: tile.fg }).id;
+    if (!saved) return { kind: "ignored", reason: "password-not-set" };
+    if (password === null) return { kind: "password", x, y };
+    const entered = typeof password === "string" ? password.replace(/\|+$/u, "") : "";
+    if (!/^[A-Za-z0-9]{1,24}$/u.test(entered) || entered.toUpperCase() !== saved) return { kind: "ignored", reason: "wrong-password" };
+    if (!(tile.extra?.destination ?? "").trim()) return { kind: "ignored", reason: "password-empty-destination" };
   }
 
   if ((tile.extra?.destination ?? "").trim() === "") {
@@ -1556,6 +1568,16 @@ export function doorActivationFailureMessage(reason) {
   switch (reason) {
     case "door-locked":
       return "The door is locked.";
+    case "password-not-set":
+      return "No password has been set yet!";
+    case "wrong-password":
+      return "Wrong password!";
+    case "password-empty-destination":
+      return "The door opens! But nothing is behind it.";
+    case "password-too-far":
+      return "The door cannot hear the password from this distance.";
+    case "password-prompt-expired":
+      return "That password prompt expired. Use the door again.";
     case "empty-destination":
       return "Wrench this Door to set its local destination.";
     case "invalid-destination":

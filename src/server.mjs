@@ -1,3 +1,4 @@
+import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorReply } from "./password-doors.mjs";
 import { tileBuildPermission } from "./lock-permissions.mjs";
 import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
@@ -366,6 +367,7 @@ const LOGIN_PATHS = new Set([
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   "door_edit",
+  "password_reply",
   "lock_edit",
   "lock_view",
   "xenonite_edit",
@@ -618,6 +620,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
       textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
     } : {}),
@@ -3644,6 +3647,15 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "password_reply") {
+    const reply = validatePasswordDoorReply(session.world, fields, context, { playerX: session.x, playerY: session.y });
+    if (reply.cancelled) return;
+    const result = reply.accepted ? resolveDoorActivation(session.world, reply.x, reply.y,
+      name => sandboxStore.loadWorld(name), { password: reply.password }) : { kind: "ignored", reason: reply.reason };
+    if (["teleport", "exit"].includes(result.kind)) session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, "The door opens!", 0, 0));
+    applyDoorActivationResult(session, result);
+    return;
+  }
   if (["door_edit", "sign_edit", "path_marker_edit"].includes(fields.dialog_name)) {
     if (["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
     const tile = session.world.tileAt(context.x, context.y);
@@ -4212,6 +4224,7 @@ function handleCreativeDialog(session, fields) {
 }
 
 function handleDoorActivation(session, tank) {
+  session.interactiveDialogContext = null;
   if (activateLocalCheckpoint(session, tank.xPunch, tank.yPunch)) return;
   const result = resolveDoorActivation(
     session.world,
@@ -4219,6 +4232,19 @@ function handleDoorActivation(session, tank) {
     tank.yPunch,
     (name) => sandboxStore.loadWorld(name),
   );
+  applyDoorActivationResult(session, result);
+}
+
+function applyDoorActivationResult(session, result) {
+  if (result.kind === "password") {
+    session.peer.send(
+      Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
+      Variant.from({ netID: 1 }, "OnSetPos", [session.x, session.y]),
+      Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
+    );
+    sendLocalInteractiveDialog(session, buildPasswordDoorDialog(session.world.tileAt(result.x, result.y), result.x, result.y), result.x, result.y);
+    return;
+  }
   if (result.kind === "ignored") {
     // Entering a Door freezes the local avatar until the server answers. Even
     // a rejected/stale activation therefore needs an authoritative release;
@@ -4229,9 +4255,9 @@ function handleDoorActivation(session, tank) {
       Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
       Variant.from({ netID: 1 }, "OnSetPos", [currentX, currentY]),
     );
-    if (result.reason === "door-locked") {
+    if (result.reason === "door-locked" || result.reason === "wrong-password" || result.reason.startsWith("password-")) {
       session.peer.send(
-        Variant.from({ netID: 1 }, "OnTalkBubble", 1, "The door is locked.", 0, 0),
+        Variant.from({ netID: 1 }, "OnTalkBubble", 1, doorActivationFailureMessage(result.reason), 0, 0),
         Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
       );
     }

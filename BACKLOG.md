@@ -58,10 +58,11 @@ verification/checkpoint, then work from this order:
    See [text editor access](docs/text-tile-access.md). Closed source doors and
    portals now enforce owner/listed/public/unlocked access before traversal,
    with denial feedback and client freeze/camera recovery; see
-   [door traversal access](docs/door-traversal-access.md). Password/special door
-   gameplay remains incomplete. Password Door (762) and Haunted Door (4190)
-   need a bound `password_reply` prompt and case-insensitive validation before
-   travel; the pinned GTopia DoorDialog/TileActivateRequest sources describe it.
+   [door traversal access](docs/door-traversal-access.md). Password Door (762)
+   and Haunted Door (4190) now use bound prompts, case-insensitive matching,
+   reference distance checks, cancellation and failure feedback, and persistent
+   longer passwords; see [password doors](docs/password-doors.md). Their
+   profanity replacement and exact GUI/audio fidelity remain unverified.
    Current destination
    selection skips closed IDs, matching the pinned GTopia reference; do not
    change that rule based solely on an assumption about owner access.

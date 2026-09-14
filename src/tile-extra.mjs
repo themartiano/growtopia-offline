@@ -103,6 +103,8 @@ export const TILE_EXTRA_DOOR_LOCKED = 0x08;
 
 export const MAIN_DOOR_ITEM_ID = 6;
 export const DOOR_ITEM_ID = 12;
+export const PASSWORD_DOOR_ITEM_IDS = new Set([762, 4190]);
+export const MAX_PASSWORD_DOOR_BYTES = 24;
 export const WORLD_LOCK_ITEM_ID = 242;
 export const XENONITE_ITEM_ID = 2072;
 export const DISPLAY_BLOCK_ITEM_ID = 2946;
@@ -254,14 +256,18 @@ export function normalizeDoorID(value) {
   return normalizeDoorIdentifier(value, MAX_DOOR_ID_BYTES, false);
 }
 
-export function sanitizeDoorExtra(value = {}, { mainDoor = false } = {}) {
+export function normalizeDoorPassword(value) {
+  return normalizeDoorIdentifier(value, MAX_PASSWORD_DOOR_BYTES, false);
+}
+
+export function sanitizeDoorExtra(value = {}, { mainDoor = false, foregroundID = null } = {}) {
   if (mainDoor) {
     return { label: "", destination: "EXIT", id: "", flags: 0 };
   }
 
   const source = value && typeof value === "object" ? value : {};
   const destination = normalizeDoorDestination(source.destination ?? source.text ?? "");
-  const id = normalizeDoorID(source.id ?? source.doorID ?? "");
+  const id = (PASSWORD_DOOR_ITEM_IDS.has(foregroundID) ? normalizeDoorPassword : normalizeDoorID)(source.id ?? source.doorID ?? "");
   const rawFlags = Number.isInteger(source.flags) ? source.flags : 0;
   return {
     label: normalizeDoorLabel(source.label ?? source.name ?? ""),
@@ -275,7 +281,7 @@ export function sanitizeDoorExtra(value = {}, { mainDoor = false } = {}) {
 
 export function createDoorExtra(options = {}) {
   const source = options && typeof options === "object" ? options : {};
-  return sanitizeDoorExtra(source, { mainDoor: source.mainDoor === true });
+  return sanitizeDoorExtra(source, { mainDoor: source.mainDoor === true, foregroundID: source.foregroundID });
 }
 
 export function doorDisplayLabel(value = {}, { mainDoor = false } = {}) {
@@ -845,7 +851,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
     return sanitizeDoorExtra(extra, { mainDoor: true });
   }
   if (DOOR_ITEM_IDS.has(foregroundID) || PORTAL_ITEM_IDS.has(foregroundID)) {
-    return sanitizeDoorExtra(extra);
+    return sanitizeDoorExtra(extra, { foregroundID });
   }
   if (SIGN_ITEM_IDS.has(foregroundID)) return sanitizeSignExtra(extra);
   if (BULLETIN_ITEM_IDS.has(foregroundID)) {
