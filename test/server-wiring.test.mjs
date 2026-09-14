@@ -472,8 +472,8 @@ test("native inventory Drop, Info, and Trash actions route to guarded local dial
   const actionSource = serverSource.slice(actionStart, chatStart);
   assert.match(actionSource, /parseInventoryActionItemID\(rawItemID\)/u);
   assert.match(actionSource, /buildLocalItemInfoDialog\(item, count\)/u);
-  assert.match(actionSource, /buildLocalInventoryDropDialog\(item, count\)/u);
-  assert.match(actionSource, /buildLocalInventoryTrashDialog\(item, count\)/u);
+  assert.match(actionSource, /buildLocalInventoryDropDialog\(item, count, \{ equipped \}\)/u);
+  assert.match(actionSource, /buildLocalInventoryTrashDialog\(item, count, \{ equipped \}\)/u);
   assert.match(
     actionSource,
     /stageLocalInventoryDrop\([\s\S]*?session\.world,[\s\S]*?session\.inventory,[\s\S]*?item,[\s\S]*?amount,/u,

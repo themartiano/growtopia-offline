@@ -1,4 +1,5 @@
 import { stageMergedDroppedObject } from "./dropped-object-merging.mjs";
+import { CLOTHING_SLOTS, createClothingSlots } from "./wearable-effects.mjs";
 
 function dialogText(value, maximum = 160) {
   return String(value ?? "")
@@ -46,7 +47,7 @@ export function stageLocalInventoryTrash(
   inventory,
   itemID,
   amount,
-  { protectedItemIDs = new Set([18, 32]), item = null } = {},
+  { protectedItemIDs = new Set([18, 32]), item = null, clothing = null } = {},
 ) {
   if (
     !(inventory instanceof Map) ||
@@ -77,6 +78,11 @@ export function stageLocalInventoryTrash(
   const remaining = current - amount;
   if (remaining === 0) afterInventory.delete(itemID);
   else afterInventory.set(itemID, remaining);
+  const afterClothing = clothing === null ? null : createClothingSlots(clothing);
+  const unequippedSlots = afterClothing && remaining === 0
+    ? CLOTHING_SLOTS.filter((slot) => afterClothing[slot] === itemID)
+    : [];
+  for (const slot of unequippedSlots) afterClothing[slot] = 0;
   return {
     accepted: true,
     changed: true,
@@ -84,6 +90,7 @@ export function stageLocalInventoryTrash(
     inventory: afterInventory,
     removed: amount,
     remaining,
+    ...(afterClothing ? { clothing: afterClothing, clothingChanged: unequippedSlots.length > 0 } : {}),
   };
 }
 
@@ -101,7 +108,7 @@ export function stageLocalInventoryDrop(
   item,
   amount,
   position,
-  { protectedItemIDs = new Set([18, 32]) } = {},
+  { protectedItemIDs = new Set([18, 32]), clothing = null } = {},
 ) {
   if (isUntradeableInventoryItem(item)) {
     return { accepted: false, changed: false, reason: "untradeable-item" };
@@ -109,6 +116,7 @@ export function stageLocalInventoryDrop(
   const removal = stageLocalInventoryTrash(inventory, item?.id, amount, {
     protectedItemIDs,
     item,
+    clothing,
   });
   if (!removal.accepted) return removal;
 
@@ -134,6 +142,7 @@ export function stageLocalInventoryDrop(
     inventory: removal.inventory,
     removed: removal.removed,
     remaining: removal.remaining,
+    ...(removal.clothing ? { clothing: removal.clothing, clothingChanged: removal.clothingChanged } : {}),
     object: objectStage.object,
     modifiedObjects: objectStage.modifiedObjects,
     removedObjects: objectStage.removedObjects,
@@ -165,7 +174,7 @@ export function buildLocalItemInfoDialog(item, inventoryCount) {
   ].join("\n");
 }
 
-export function buildLocalInventoryDropDialog(item, inventoryCount) {
+export function buildLocalInventoryDropDialog(item, inventoryCount, { equipped = false } = {}) {
   const held = heldCount(inventoryCount);
   if (!validItem(item) || held === null) return null;
   return [
@@ -173,6 +182,7 @@ export function buildLocalInventoryDropDialog(item, inventoryCount) {
     `add_label_with_icon|big|\`wDrop ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
     "add_textbox|Drop items beside your player. Walk over them to collect them again.|left|",
     "add_smalltext|Need a free creative copy instead? Use the /drop command.|left|",
+    ...(equipped ? ["add_smalltext|Dropping your last copy will also unequip this item.|left|"] : []),
     ...(item.type === 64 ? ["add_smalltext|A fish must be dropped at its full weight.|left|"] : []),
     `add_text_input|inventory_amount|Amount|${item.type === 64 ? held : 1}|${String(held).length}|`,
     "add_button|inventory_drop_confirm|`wDrop local object``|noflags|0|0|",
@@ -181,13 +191,14 @@ export function buildLocalInventoryDropDialog(item, inventoryCount) {
   ].join("\n");
 }
 
-export function buildLocalInventoryTrashDialog(item, inventoryCount) {
+export function buildLocalInventoryTrashDialog(item, inventoryCount, { equipped = false } = {}) {
   const held = heldCount(inventoryCount);
   if (!validItem(item) || held === null) return null;
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wRemove ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
     `add_textbox|Trash items from your backpack. You currently have ${held}. Trashed items cannot be recovered.|left|`,
+    ...(equipped ? ["add_smalltext|Trashing your last copy will also unequip this item.|left|"] : []),
     ...(item.type === 64 ? ["add_smalltext|A fish must be trashed at its full weight.|left|"] : []),
     `add_text_input|inventory_amount|Amount|${held}|${String(held).length}|`,
     "add_button|inventory_trash_confirm|`4Remove from backpack``|noflags|0|0|",

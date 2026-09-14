@@ -141,9 +141,14 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    its store overrides also include historical/custom values. See
    `docs/recycling-evidence.md`. Enabling the label alone would advertise
    rewards the server does not provide.
-   Native Drop protects Fist,
-   Wrench, and equipped wearables while atomically publishing both the reduced
-   player stack and new world object. Successful ordinary Fist removals now
+   Native Drop and Trash protect Fist and Wrench. Equipped clothing can be
+   removed: partial stacks keep their equipment, while the last copy clears
+   the corresponding slot and republishes appearance and powers. Drop journals
+   equipment, inventory and object changes together; Trash saves inventory and
+   equipment in one player after-image. Tests cover failed writes, partial and
+   last-copy operations, untradeable confirmation/cancel/replay, restart and
+   pickup without automatic equip. See `docs/equipped-inventory-removal.md`.
+   Successful ordinary Fist removals now
    stage a conservative block/adjacent-seed reward together with the removed
    tile, and mature trees stage their persisted fruit/optional seed batch with
    the tree removal; a staging failure leaves the source tile intact. Each

@@ -1480,6 +1480,82 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().gems, 218);
   checks.push("Gemmin' Juice consumes one item, exposes its exact 30-minute effect, preserves its deadline across restart, rejects empty-stack refresh, doubles only successful 10% block rolls, expires and credits the conserved rewards on collection");
   await stopServer();
+  c = await connect();
+  async function equipRemovalFixture(id, count) {
+    let start = c.received.length;
+    c.chat(`/item ${id} ${count}`);
+    await c.waitInventory(start);
+    start = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: id }));
+    await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("Equipped "));
+    await c.waitVariant("OnSetClothing", start, (values) => values.slice(1, 4).flat().includes(id));
+  }
+  await equipRemovalFixture(156, 2);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 1100, yPos: 64 }));
+  for (const remaining of [1, 0]) {
+    assert.match(await inventoryDialog("drop", 156), /last copy will also unequip/);
+    const start = c.received.length;
+    c.send(inventoryResponse("drop", 1));
+    assert.equal(inventoryEntries(await c.waitInventory(start)).get(156) ?? 0, remaining);
+    assert.equal(freshStore().loadPlayerState().clothing.back, remaining ? 156 : 0);
+    if (!remaining) {
+      await c.waitVariant("OnSetClothing", start, (values) => !values.slice(1, 4).flat().includes(156));
+      await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 20 && (packet.readUInt32LE(24) & 2) === 0, "double jump removed after last-copy drop", start);
+    }
+  }
+  const droppedWings = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 156 && object.count === 2);
+  assert.ok(droppedWings);
+  await stopServer();
+  c = await connect();
+  assert.equal(freshStore().loadPlayerState().clothing.back, 0);
+  let removalMark = c.received.length;
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: droppedWings.x, yPos: droppedWings.y }));
+  c.send(TankPacket.from({ type: 11, state: 0, info: droppedWings.uid, xPos: droppedWings.x, yPos: droppedWings.y, xPunch: droppedObjectPickupToken(droppedWings.x, droppedWings.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(removalMark)).get(156), 2);
+  assert.equal(freshStore().loadPlayerState().clothing.back, 0, "pickup does not equip clothing automatically");
+  await equipRemovalFixture(156, 2);
+  for (const remaining of [1, 0]) {
+    assert.match(await inventoryDialog("trash", 156), /last copy will also unequip/);
+    removalMark = c.received.length;
+    c.send(inventoryResponse("trash", 1));
+    assert.equal(inventoryEntries(await c.waitInventory(removalMark)).get(156) ?? 0, remaining);
+    assert.equal(freshStore().loadPlayerState().clothing.back, remaining ? 156 : 0);
+    if (!remaining) await c.waitVariant("OnSetClothing", removalMark, (values) => !values.slice(1, 4).flat().includes(156));
+  }
+  await equipRemovalFixture(736, 1);
+  removalMark = c.received.length;
+  c.send(TextPacket.from(2, "action|drop\nitemID|736"));
+  await c.waitVariant("OnConsoleMessage", removalMark, (values) => values[1].includes("Untradeable items cannot be dropped"));
+  assert.equal(freshStore().loadPlayerState().clothing.back, 736);
+  for (const confirm of [false, true]) {
+    await inventoryDialog("trash", 736);
+    removalMark = c.received.length;
+    c.send(inventoryResponse("trash", 1));
+    await c.waitVariant("OnDialogRequest", removalMark, (values) => values[1].includes("local_inventory_trash_confirm"));
+    assert.equal(freshStore().loadPlayerState().clothing.back, 736);
+    removalMark = c.received.length;
+    c.send(inventoryResponse("trash_confirm", 1, confirm ? "inventory_trash_final_confirm" : "Cancel"));
+    if (confirm) {
+      assert.equal(inventoryEntries(await c.waitInventory(removalMark)).has(736), false);
+      await c.waitVariant("OnSetClothing", removalMark, (values) => !values.slice(1, 4).flat().includes(736));
+    } else {
+      await syncActions();
+      assert.equal(freshStore().loadPlayerState().inventory.get(736), 1);
+      assert.equal(freshStore().loadPlayerState().clothing.back, 736);
+    }
+  }
+  removalMark = c.received.length;
+  c.send(inventoryResponse("trash_confirm", 1, "inventory_trash_final_confirm"));
+  await c.waitVariant("OnConsoleMessage", removalMark, (values) => values[1].includes("action expired"));
+  await stopServer();
+  c = await connect();
+  const removedClothes = freshStore().loadPlayerState();
+  assert.equal(removedClothes.clothing.back, 0);
+  assert.equal(removedClothes.inventory.has(156), false);
+  assert.equal(removedClothes.inventory.has(736), false);
+  assert.equal(removedClothes.gems, 218);
+  checks.push("equipped Drop/Trash retain clothing on partial removal, unequip last copies with native appearance/power updates, preserve state across restart, keep pickup unequipped and honor untradeable confirmation/cancel/replay");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

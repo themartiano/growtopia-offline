@@ -222,8 +222,11 @@ monotonic object UID counter; older schema-1/2/3 worlds migrate to an empty list
 with a `.pre-schema4.json` backup. `/drop` creates a persistent object beside
 the player without consuming creative inventory. In contrast, the inventory's
 native Drop action deducts the selected amount and commits the new object plus
-the player stack as one transaction; Fist, Wrench, and equipped wearables are
-protected. Native pickup requests are checked against the exact UID/token,
+the player stack as one transaction; Fist and Wrench are protected. Drop and
+Trash keep clothing equipped while copies remain, then unequip it when the
+last copy is removed. The inventory, equipment and any ground object save
+together before appearance and power updates. Pickup does not auto-equip it.
+Native pickup requests are checked against the exact UID/token,
 authoritative movement, and distance. Ordinary stacks fill available backpack
 space; partial collection consumes the original object ID and leaves a new,
 centered remainder. Both changes and the inventory credit share one journaled

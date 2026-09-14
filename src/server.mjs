@@ -1319,11 +1319,10 @@ function handleDroppedObjectPickup(session, request) {
   }
 }
 
-function protectedInventoryItemIDs(session) {
+function protectedInventoryItemIDs() {
   return new Set([
     18,
     32,
-    ...Object.values(session.clothing).filter((itemID) => itemID > 0),
   ]);
 }
 
@@ -1523,11 +1522,11 @@ function handleInventoryItemAction(session, action, rawItemID) {
 
   if (
     (action === "drop" || action === "trash") &&
-    protectedInventoryItemIDs(session).has(itemID)
+    protectedInventoryItemIDs().has(itemID)
   ) {
     sendConsole(
       session,
-      "`6Fist, Wrench, and currently equipped wearables cannot be removed.``",
+      "`6Fist and Wrench cannot be removed.``",
     );
     return;
   }
@@ -1536,10 +1535,11 @@ function handleInventoryItemAction(session, action, rawItemID) {
     return;
   }
   if (action === "drop" && !checkInventoryDropPosition(session).accepted) return;
+  const equipped = Object.values(session.clothing).includes(itemID);
   const dialog = action === "drop"
-    ? buildLocalInventoryDropDialog(item, count)
+    ? buildLocalInventoryDropDialog(item, count, { equipped })
     : action === "trash"
-      ? buildLocalInventoryTrashDialog(item, count)
+      ? buildLocalInventoryTrashDialog(item, count, { equipped })
       : null;
   if (!dialog) return;
   session.inventoryActionContext = {
@@ -1609,7 +1609,7 @@ function handleLocalInventoryDialog(session, fields) {
       item,
       amount,
       placement.position,
-      { protectedItemIDs: protectedInventoryItemIDs(session) },
+      { protectedItemIDs: protectedInventoryItemIDs(), clothing: session.clothing },
     );
     if (!staged.accepted) {
       const message = staged.reason === "object-limit"
@@ -1617,7 +1617,7 @@ function handleLocalInventoryDialog(session, fields) {
         : staged.reason === "uid-exhausted"
           ? "This world's local dropped-object ID space is exhausted."
           : staged.reason === "protected-item"
-            ? "Fist, Wrench, and currently equipped wearables cannot be dropped."
+            ? "Fist and Wrench cannot be dropped."
             : staged.reason === "whole-fish-required"
               ? "A fish must be dropped at its full weight."
               : "That inventory stack could not be dropped safely.";
@@ -1631,14 +1631,16 @@ function handleLocalInventoryDialog(session, fields) {
     // command. Journal both after-images before either client-visible update.
     sandboxStore.saveWorldAndPlayerState(afterWorld, {
       inventory: staged.inventory,
-      clothing: session.clothing,
+      clothing: staged.clothing,
       controls: session.controls,
       respawn: session.respawn,
       profile: session.profile,
     });
     adoptDroppedObjectState(session.world, staged);
     session.inventory = staged.inventory;
+    session.clothing = staged.clothing;
     sendInventory(session.peer, session);
+    if (staged.clothingChanged) sendPlayerAppearance(session);
     for (const object of staged.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
     for (const object of staged.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
     if (staged.object) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.object));
@@ -1653,7 +1655,7 @@ function handleLocalInventoryDialog(session, fields) {
     session.inventory,
     context.itemID,
     amount,
-    { protectedItemIDs: protectedInventoryItemIDs(session), item },
+    { protectedItemIDs: protectedInventoryItemIDs(), item, clothing: session.clothing },
   );
   if (!staged.accepted) {
     sendConsole(session, staged.reason === "whole-fish-required"
@@ -1668,13 +1670,15 @@ function handleLocalInventoryDialog(session, fields) {
   }
   sandboxStore.savePlayerState(
     staged.inventory,
-    session.clothing,
+    staged.clothing,
     session.controls,
     session.respawn,
     session.profile,
   );
   session.inventory = staged.inventory;
+  session.clothing = staged.clothing;
   sendInventory(session.peer, session);
+  if (staged.clothingChanged) sendPlayerAppearance(session);
   playFeedbackSound(session, "trash.wav");
   sendConsole(
     session,
