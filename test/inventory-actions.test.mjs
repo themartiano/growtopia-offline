@@ -99,6 +99,7 @@ test("fish weight cannot be partially dropped or trashed", () => {
   assert.equal(inventory.get(3000), 37);
   assert.deepEqual(world.droppedObjects, []);
   assert.match(buildLocalInventoryDropDialog(fish, 37), /Amount\|37\|2\|/);
+  assert.match(buildLocalItemInfoDialog(fish, 37), /Backpack: 1 fish - Weight: 37 lb/);
 });
 
 test("stages partial and complete Trash removals without early mutation", () => {

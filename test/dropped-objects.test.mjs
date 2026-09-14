@@ -349,6 +349,42 @@ test("parses the pinned subtype-11 wire fields and stages a full-stack pickup", 
   assert.equal(world.droppedObjects.length, 1);
 });
 
+test("fish pickup preserves individual weight and rejects a second fish of the same species", () => {
+  const fish = { id: 3000, name: "Goldfish", type: 64, maxAmount: 200 };
+  const otherFish = { ...fish, id: 3026, name: "Catfish" };
+  const lookup = { byID: new Map([[fish.id, fish], [otherFish.id, otherFish]]) };
+  const world = { ...emptyWorld(), lastDroppedObjectUID: 1, droppedObjects: [{ uid: 1, itemID: fish.id, count: 21, x: 100, y: 70, flags: 0 }] };
+  const request = { type: 11, info: 1, xPos: 100, yPos: 70, xPunch: droppedObjectPickupToken(100, 70) };
+  const options = { itemLookup: lookup, creditStack: creditCreativeStack, sessionX: 100, sessionY: 70 };
+  const before = structuredClone(world);
+  for (const weight of [1, 21, 37, 200]) {
+    const inventory = new Map([[fish.id, weight]]);
+    const rejected = stageDroppedObjectPickup(world, inventory, request, options);
+    assert.equal(rejected.accepted, false);
+    assert.equal(rejected.reason, "fish-already-held");
+    assert.deepEqual([...inventory], [[fish.id, weight]]);
+    assert.deepEqual(world, before);
+  }
+  const picked = stageDroppedObjectPickup(world, new Map([[otherFish.id, 37]]), request, options);
+  assert.equal(picked.accepted, true);
+  assert.deepEqual([...picked.inventory], [[otherFish.id, 37], [fish.id, 21]]);
+  assert.deepEqual(picked.droppedObjects, []);
+  assert.equal(picked.lastDroppedObjectUID, 1);
+  assert.deepEqual(world, before);
+  assert.equal(stageDroppedObjectPickup({ ...world, droppedObjects: [] }, picked.inventory, request, options).accepted, false, "collected UID cannot be replayed");
+});
+
+test("fish reward credit rejects addition even below the ordinary stack limit and honors backpack capacity", () => {
+  const fish = { id: 3000, type: 64, maxAmount: 200 };
+  const inventory = new Map([[3000, 37], [2, 200]]);
+  assert.equal(creditCreativeStack(inventory, fish, 21).reason, "fish-already-held");
+  assert.equal(creditCreativeStack(inventory, { ...fish, id: 3026 }, 21, { maximumEntries: 2 }).reason, "inventory-full");
+  assert.deepEqual([...inventory], [[3000, 37], [2, 200]]);
+  inventory.delete(3000);
+  assert.equal(creditCreativeStack(inventory, fish, 21, { maximumEntries: 2 }).credited, 21);
+  assert.equal(inventory.get(3000), 21);
+});
+
 test("chooses a finite in-world creative drop position on either map edge", () => {
   assert.deepEqual(creativeDroppedObjectPosition(emptyWorld(), 64, 96), {
     x: 128,

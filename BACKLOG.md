@@ -111,7 +111,12 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    only a centered overflow stack. The inventory debit and all object changes
    are journaled together; crash-phase recovery, native modify/delete/spawn
    packets, replay rejection and restart pickup are tested. Fish weights remain
-   separate; their stacking/pickup semantics still need independent verification.
+   separate. Pickup now follows GTOSLatest's explicit one-fish-per-species rule:
+   a second catch stays in the world, emits native Item maxed feedback, and
+   becomes collectible after the held fish is removed. Other species are
+   independent, Info labels fish weight, and network tests check preserved
+   weights, replay and restart. Catch generation, per-species weight limits,
+   training, and tank interactions still need implementation/verification.
    Recycling and its UI/reward
    flow remain missing and are part of the required interaction scope.
    The exact client's OnSetBux recycle-label flag is identified, but remains

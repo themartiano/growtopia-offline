@@ -18,8 +18,8 @@ export function stageMergedDroppedObject(world, item, count, position) {
   if (!validated.accepted) return validated;
   const tileX = Math.floor((position.x + 8) / 32);
   const tileY = Math.floor((position.y + 8) / 32);
-  // PETFISH counts represent weight. Preserve separate fish until their
-  // object/inventory stacking semantics are established independently.
+  // PETFISH counts represent one fish's weight. Keep each catch separate,
+  // consistent with the one-per-species pickup rule in GTOSLatest case 11.
   const candidates = item.type === 64 ? [] : world.droppedObjects.filter((object) =>
     object.itemID === item.id && !(object.flags & 4) &&
     Math.floor((object.x + 8) / 32) === tileX && Math.floor((object.y + 8) / 32) === tileY);

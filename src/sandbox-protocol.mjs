@@ -622,6 +622,12 @@ export function creditCreativeStack(
   if (!Number.isInteger(current) || current < 0 || maximum === null) {
     return { accepted: false, changed: false, reason: "invalid-stack" };
   }
+  // PETFISH count is a single fish's weight, not a stack quantity. GTOSLatest
+  // d2108f6e6c60f69f6e02cf1ae4cff98b375352bf rejects another of the same species
+  // before ordinary object pickup capacity handling (Main.cpp, case 11).
+  if (item.type === 64 && current > 0) {
+    return { accepted: false, changed: false, reason: "fish-already-held" };
+  }
   if (!inventory.has(item.id) && inventory.size >= maximumEntries) {
     return { accepted: false, changed: false, reason: "inventory-full" };
   }

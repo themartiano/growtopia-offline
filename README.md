@@ -158,8 +158,12 @@ Native inventory drops also merge ordinary same-item objects within the
 destination tile, filling existing stacks up to the catalogue limit. Surviving
 objects retain their IDs and positions; absorbed objects disappear and only
 overflow creates a new centered object. The inventory debit and all object
-changes share one recoverable save. Fish weights remain separate pending
-verified stacking rules. Creative `/drop` still creates independent copies.
+changes share one recoverable save. Fish remain separate: collecting another
+of a species already in the backpack is rejected without adding its weight.
+Other species can be carried independently. Dropping or trashing the held fish
+allows the next catch to be collected, including after a restart. Fish Info
+shows one fish and its weight in pounds. Creative `/drop` still creates
+independent copies.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

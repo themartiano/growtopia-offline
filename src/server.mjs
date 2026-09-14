@@ -1268,6 +1268,11 @@ function handleDroppedObjectPickup(session, request) {
     },
   );
   if (!staged.accepted) {
+    if (staged.reason === "fish-already-held") {
+      session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, "`1(Item maxed)", 0, 1));
+      sendConsole(session, "`6You already hold this fish species. Drop or trash that fish before collecting another; both weights are unchanged.``");
+      return;
+    }
     if (staged.reason === "inventory-full" || staged.reason === "stack-full") {
       sendConsole(
         session,

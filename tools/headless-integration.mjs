@@ -138,6 +138,13 @@ async function main() {
     world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
     mergeInputs.push(dropped.object);
   }
+  const fishPickupInputs = [];
+  for (const [id, count] of [[3000, 21], [3000, 9], [3026, 13]]) {
+    const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(id), count, { x: 34 * 32 + 8, y: 72 });
+    world.droppedObjects = dropped.droppedObjects;
+    world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
+    fishPickupInputs.push(dropped.object);
+  }
   const combustionInputs = [];
   for (const recipe of COMBUSTION_RECIPES) {
     const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(recipe.sourceID), recipe.sourceID === 5042 ? 47 : 200, { x: 17 * 32 + 8, y: 72 });
@@ -517,17 +524,50 @@ async function main() {
   inventoryMark = c.received.length;
   c.send(inventoryResponse("drop", 37));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(3000), false);
-  const droppedFish = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 3000);
+  const droppedFish = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 3000 && object.count === 37);
   assert.equal(droppedFish.count, 37);
   c.send(TankPacket.from({ type: 0, state: 0, xPos: droppedFish.x, yPos: droppedFish.y }));
   inventoryMark = c.received.length;
   c.send(TankPacket.from({ type: 11, state: 0, info: droppedFish.uid, xPos: droppedFish.x, yPos: droppedFish.y, xPunch: droppedObjectPickupToken(droppedFish.x, droppedFish.y) }));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 37);
+  assert.match(await inventoryDialog("info", 3000), /Backpack: 1 fish - Weight: 37 lb/);
+  const fishPickupRequest = (object) => TankPacket.from({ type: 11, state: 0, info: object.uid, xPos: object.x, yPos: object.y, xPunch: droppedObjectPickupToken(object.x, object.y) });
+  async function rejectHeldFish(object, heldWeight) {
+    c.send(TankPacket.from({ type: 0, state: 0, xPos: object.x, yPos: object.y }));
+    const playerBefore = readFileSync(join(dataDirectory, "player.json"), "utf8");
+    const objectsBefore = freshStore().loadWorld("HEADLESS").droppedObjects;
+    const start = c.received.length;
+    c.send(fishPickupRequest(object));
+    const bubble = await c.waitVariant("OnTalkBubble", start, (values) => values[2] === "`1(Item maxed)");
+    assert.deepEqual(Variant.toArray(bubble).map(({ type, value }) => [type, value]), [[2, "OnTalkBubble"], [5, 1], [2, "`1(Item maxed)"], [5, 0], [5, 1]]);
+    await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("already hold this fish species"));
+    await syncActions();
+    assert.equal(freshStore().loadPlayerState().inventory.get(object.itemID), heldWeight);
+    assert.equal(readFileSync(join(dataDirectory, "player.json"), "utf8"), playerBefore);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, objectsBefore);
+    assert.equal(c.received.slice(start).some((packet) => packet.readUInt32LE(0) === 4 && [9, 14].includes(packet[4])), false, "rejected fish pickup sends no inventory or object changes");
+  }
+  await rejectHeldFish(fishPickupInputs[0], 37);
+  await rejectHeldFish(fishPickupInputs[0], 37);
+  inventoryMark = c.received.length;
+  c.send(fishPickupRequest(fishPickupInputs[2]));
+  const differentFish = inventoryEntries(await c.waitInventory(inventoryMark));
+  assert.equal(differentFish.get(3000), 37);
+  assert.equal(differentFish.get(3026), 13, "another species can be carried independently");
   await inventoryDialog("trash", 3000);
   inventoryMark = c.received.length;
   c.send(inventoryResponse("trash", 37));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(3000), false);
+  inventoryMark = c.received.length;
+  c.send(fishPickupRequest(fishPickupInputs[0]));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 21, "freeing the species slot makes the unchanged ground fish collectible");
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ uid }) => uid === fishPickupInputs[0].uid), false);
+  inventoryMark = c.received.length;
+  c.send(fishPickupRequest(fishPickupInputs[0]));
+  await syncActions();
+  assert.equal(freshStore().loadPlayerState().inventory.get(3000), 21, "pickup replay cannot increase fish weight");
   checks.push("fish Drop/Trash reject partial weight; complete drop, collection and trash preserve the whole fish");
+  checks.push("fish pickup rejects repeated same-species collection with native Item maxed feedback, leaves both weights unchanged, allows another species and succeeds after the held fish is removed");
   await rejectDropPosition(878, 64, 0, "open space", { sound: false });
   controlsMark = c.received.length;
   c.send(controlsResponse("Apply", { ...controlsFields, control_feedback_sounds: "1" }));
@@ -1006,6 +1046,18 @@ async function main() {
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(10), beforeOverflowPickup + 50);
   assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ uid }) => uid === mergeOverflow.uid), false);
   checks.push("restart preserves merged object IDs/counts/positions and the exact overflow remains collectible");
+  assert.equal(freshStore().loadPlayerState().inventory.get(3000), 21);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3026), 13);
+  await rejectHeldFish(fishPickupInputs[1], 21);
+  await inventoryDialog("trash", 3000);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash", 21));
+  await c.waitInventory(inventoryMark);
+  inventoryMark = c.received.length;
+  c.send(fishPickupRequest(fishPickupInputs[1]));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 9);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3026), 13);
+  checks.push("restart preserves independent held and dropped fish weights and same-species pickup restrictions; removing the held fish allows the saved catch to be collected");
   assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(17, 2).fg, 3128);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);

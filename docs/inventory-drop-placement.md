@@ -72,8 +72,21 @@ object identities, crash recovery, native packet fields, replay and restart
 pickup. Rendered animation and sound playback have not been tested.
 
 This is a pinned community compatibility model, not a current online capture.
-Fish counts encode weight and remain separate until their stacking semantics
-are verified. Persisted non-stacking flag support, merging for other spawning
+Fish counts encode weight and remain separate. The pinned
+[GTOSLatest object-pickup handler](https://github.com/zKaan/GTOSLatest/blob/d2108f6e6c60f69f6e02cf1ae4cff98b375352bf/Main.cpp#L17475)
+explicitly rejects pickup when the player already holds that fish species,
+before checking ordinary stack capacity. The offline reward-credit helper now
+enforces this rule, so it cannot turn a held 37 lb fish and a dropped 21 lb
+fish into a 58 lb fish. Rejection preserves both records and emits the native
+`Item maxed` talk bubble. Another species remains collectible. After the held
+fish is dropped or trashed, pickup transfers the ground fish's original
+weight; restart and replay tests exercise these cases. Fish Info labels the
+entry as one fish plus its weight in pounds. Creative grants can still choose
+an explicit weight; catch generation, species-specific weight limits, training
+and tank interactions are not established by this change. No attempt is made
+to infer separate fish from an already-saved weight produced by the old bug.
+
+Persisted non-stacking flag support, merging for other spawning
 actions, Magic Egg absorption, and object decay remain unimplemented.
 Persisted object coordinates must remain inside the world;
 the reference's sprite-origin conversion can place an object outside the

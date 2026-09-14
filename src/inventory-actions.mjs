@@ -158,7 +158,7 @@ export function buildLocalItemInfoDialog(item, inventoryCount) {
     `add_label_with_icon|big|\`w${dialogText(item.name, 96)}\`\`|left|${item.id}|`,
     `add_textbox|${description}|left|`,
     "add_spacer|small|",
-    `add_smalltext|Backpack: ${held} - Item ID: ${item.id}|left|`,
+    `add_smalltext|Backpack: ${item.type === 64 ? `1 fish - Weight: ${held} lb` : held} - Item ID: ${item.id}|left|`,
     `add_smalltext|Type: ${Number.isInteger(item.type) ? item.type : 0} - Material: ${Number.isInteger(item.material) ? item.material : 0} - Rarity: ${rarity}${grow}|left|`,
     "add_quick_exit|",
     "end_dialog|local_inventory_info|Close||",
