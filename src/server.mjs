@@ -43,7 +43,7 @@ import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-w
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
-import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
+import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
 import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
@@ -2239,6 +2239,7 @@ function handleTileChange(session, tank) {
       sendInventory(session.peer, session);
     }
     sendTileUpdate(session, x, y);
+    if (result.accepted) sendPacketToWorld(world.name, encodeParticleEffectPacket(MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, x * 32 + 16, y * 32 + 16));
     sendConsole(session, result.accepted ? `Bunny Egg: ${(result.eggCount / 10).toFixed(1)}% grown.`
       : result.reason === "egg-full" ? "That egg can't get any bigger!"
         : result.reason === "egg-not-owned" ? "You need a Magic Egg in your backpack."

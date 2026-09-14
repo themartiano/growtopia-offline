@@ -7,6 +7,8 @@
 export const PARTICLE_EFFECT_PACKET_TYPE = 17;
 export const MAX_LEGACY_PARTICLE_EFFECT_ID = 395;
 export const LOVE_POTION_PARTICLE_EFFECT_ID = 44;
+// Exact client effect 67: gulp.wav plus eight effect-65 particles.
+export const MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID = 67;
 
 export function encodeParticleEffectPacket(effectID, x, y) {
   if (!Number.isInteger(effectID) || effectID < 0 || effectID > MAX_LEGACY_PARTICLE_EFFECT_ID) throw new Error("Unsupported legacy particle effect");

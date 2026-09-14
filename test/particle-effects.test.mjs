@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { TankPacket } from "growtopia.js";
-import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAX_LEGACY_PARTICLE_EFFECT_ID } from "../src/particle-effects.mjs";
+import { encodeParticleEffectPacket, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, LOVE_POTION_PARTICLE_EFFECT_ID, MAX_LEGACY_PARTICLE_EFFECT_ID } from "../src/particle-effects.mjs";
 
 test("legacy particle frames carry effect ID as float at packet+40 and world pixel coordinates", () => {
   const packet = encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, 384, 64);
@@ -50,6 +50,16 @@ test("private client proves subtype 17 dispatch, modern effect-ID field and nati
   bytes(0x7f54bc, "9f2e0671cc020054"); // legacy effect limit 395
   bytes(0x7f54c4, "68264b2d"); // vec2 position from argument 1
   bytes(0x7f5514, "73fbfc97"); // call native particle factory 0x7342e0
+  // Effect 67 selects the native gulp + eight daisies composite effect.
+  assert.equal(MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, 67);
+  bytes(0x7352f4, "bf0e0171c03f0054");
+  bytes(0x735afc, "016100b021e02d91"); // audio/gulp.wav address
+  assert.equal(arm.subarray(0x1356b78,0x1356b78+15).toString("ascii"),"audio/gulp.wav\0");
+  bytes(0x735b18, "5f140394"); // positional audio call
+  bytes(0x735b48, "14018052"); // eight particles
+  bytes(0x735b7c, "21088052"); // child effect 65
+  bytes(0x735b88, "d6f9ff97"); // particle factory
+  bytes(0x735b90, "94060071c1fdff54"); // decrement and repeat
   assert.equal(arm.subarray(0x135960d, 0x135960d + 17).toString("ascii"), "OnParticleEffect\0");
   // Variant argument initializers: unsigned effect, vec2, float, float.
   bytes(0xb65f00, "a9008052");

@@ -20,7 +20,8 @@ Passing headless tests alone does not establish rendering or audio fidelity.
 2. **Remaining TileExtra families.** Bunny Egg type 51 now has byte-pinned
    discriminator-15/u32-counter evidence in [Magic Egg evidence](docs/magic-egg-evidence.md).
    Owned single-egg placement/growth and the persistent counter are implemented.
-   Bulk absorption, rewards and effects remain outstanding; current wiki rewards
+   Growth now emits the exact native particle instruction, including its client-owned
+   sound path. Bulk absorption, rewards and Egged effects remain outstanding; current wiki rewards
    conflict with the older server table.
    Unsupported records continue to fail
    closed so one wrong variable-length record cannot desynchronize the rest of

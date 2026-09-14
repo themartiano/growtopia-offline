@@ -73,8 +73,29 @@ packets, discriminator/count bytes, restart, and the 1999-to-2000 boundary.
 Until rewards are implemented, punching, wrenching or replacing a Bunny Egg
 preserves its accumulated size and reports the limitation.
 
+## Growth effects
+
+The pinned [particle enum](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Player/ParticleEffect.h)
+assigns `DAISYPILE_BIG` ID 67, used by both Magic Egg planting/growth branches.
+The server now sends one legacy subtype-17 packet for this effect at the tile
+center after committing the world/player transaction and sending the tile
+update. Rejected growth sends no particle. No separate sound packet is added.
+
+Exact v5.55 ARM64 particle-factory evidence independently corroborates it:
+`0x1007352f4` compares effect ID 67 and branches to `0x100735af0`.
+`0x100735afc` resolves `audio/gulp.wav`, passed to the positional audio routine
+at `0x100735b18`. The branch then initializes an eight-iteration loop at
+`0x100735b48`, generating child effect 65 at randomized offsets within eight
+pixels on each axis. Calls at `0x100735b88` invoke the particle factory, and
+`0x100735b90` decrements/repeats. The matching private sound asset exists.
+`test/particle-effects.test.mjs` pins these instructions and the audio string.
+Native integration checks effect ID, center coordinates, post-tile-update
+ordering, committed state and absence on missing-inventory/full-egg rejection.
+This verifies the instruction and native dispatch, not rendered particles or
+audible output; no game renderer or audio engine was launched.
+
 Remaining work: bulk drop absorption, current reward pools and burst
-probabilities, breaking rewards, full splicing fidelity, particles, sounds,
-Egged effects and seasonal spawning. Generic splicing remains a separate
+probabilities, breaking rewards, full splicing fidelity, Egged effects and
+seasonal spawning. Visual and audible fidelity still require separate checks. Generic splicing remains a separate
 creative path. The headless tests do not verify visual size, animation or
 sound playback.

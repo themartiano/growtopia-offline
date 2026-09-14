@@ -2174,9 +2174,14 @@ async function main() {
     assert.equal(inventoryEntries(await c.waitInventory(eggMark)).get(611),held);
     const update=await c.waitTile(eggMark,14,0);
     assert.equal(update.readUInt16LE(60),610);assert.equal(update[68],15);assert.equal(update.readUInt32LE(69),count);
+    const growthParticle=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67,"Magic Egg growth particle",eggMark);
+    assert.equal(growthParticle.readFloatLE(28),14*32+16);assert.equal(growthParticle.readFloatLE(32),16);
+    assert.ok(c.received.indexOf(growthParticle)>c.received.indexOf(update));
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,count);
   }
   eggMark=c.received.length;c.tile(611,14,0);
   await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("need a Magic Egg"));
+  assert.equal(c.received.slice(eggMark).some(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67),false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
   await stopServer();c=await connect();await c.waitInventory(0);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
@@ -2190,10 +2195,12 @@ async function main() {
   eggMark=c.received.length;c.chat("/item 611 2");await c.waitInventory(eggMark);
   eggMark=c.received.length;c.tile(611,14,0);assert.equal(inventoryEntries(await c.waitInventory(eggMark)).get(611),1);
   const fullEggUpdate=await c.waitTile(eggMark,14,0);assert.equal(fullEggUpdate.readUInt32LE(69),2000);
+  await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67,"full-size egg growth particle",eggMark);
   eggMark=c.received.length;c.tile(611,14,0);await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("can't get any bigger"));
   assert.equal(freshStore().loadPlayerState().inventory.get(611),1);
+  assert.equal(c.received.slice(eggMark).some(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67),false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,2000);
-  checks.push("owned Magic Eggs plant a native Bunny Egg, grow its zero-based count, consume exactly one egg, survive restart, reject missing inventory/200-percent overflow and preserve unsupported break rewards");
+  checks.push("owned Magic Eggs plant a native Bunny Egg, grow its zero-based count, consume exactly one egg, emit the native growth particle after saving, survive restart, reject missing inventory/200-percent overflow without effects and preserve unsupported break rewards");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
