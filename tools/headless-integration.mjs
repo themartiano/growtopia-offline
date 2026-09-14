@@ -1819,6 +1819,52 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(34, 3).extra.contents[1].amount, 195);
   checks.push("storage UI uses native backpack picker and stack icons, confirms quantities against the selected item/stack, ignores forged target fields, preserves Cancel, rejects confirmation replay and expires selection when another box opens");
   await stopServer();
+  const activationStore = freshStore(), activationPlayer = activationStore.loadPlayerState();
+  for (const id of [4746, 4748, 4750]) activationPlayer.inventory.delete(id);
+  activationPlayer.inventory.set(4746, 2);
+  activationPlayer.clothing.hat = 0;
+  activationStore.savePlayerState(activationPlayer.inventory, activationPlayer.clothing, activationPlayer.controls, activationPlayer.respawn, activationPlayer.profile, activationPlayer.gems);
+  c = await connect();
+  for (const [sourceID, targetID] of [[4746, 4748], [4748, 4750], [4750, 4746]]) {
+    let activationMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: sourceID }));
+    await c.waitVariant("OnSetClothing", activationMark, (values) => values.slice(1, 4).flat().includes(sourceID));
+    assert.equal(freshStore().loadPlayerState().inventory.get(sourceID), 2);
+    activationMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: sourceID }));
+    const inventory = inventoryEntries(await c.waitInventory(activationMark));
+    assert.equal(inventory.has(sourceID), false);
+    assert.equal(inventory.get(targetID), 2);
+    await c.waitVariant("OnConsoleMessage", activationMark, (values) => values[1].includes("transformed 2 into"));
+    assert.equal(freshStore().loadPlayerState().clothing.hat, 0);
+  }
+  let activationMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 4746 }));
+  await c.waitVariant("OnSetClothing", activationMark, (values) => values.slice(1, 4).flat().includes(4746));
+  activationMark = c.received.length;
+  c.chat("/item 4748 199");
+  await c.waitInventory(activationMark);
+  activationMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 4746 }));
+  await c.waitVariant("OnConsoleMessage", activationMark, (values) => values[1].includes("transformed stack does not fit"));
+  assert.equal(freshStore().loadPlayerState().clothing.hat, 4746);
+  assert.equal(freshStore().loadPlayerState().inventory.get(4746), 2);
+  activationMark = c.received.length;
+  c.chat("/item 4748 198");
+  await c.waitInventory(activationMark);
+  activationMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 4746 }));
+  assert.equal(inventoryEntries(await c.waitInventory(activationMark)).get(4748), 200);
+  await stopServer();
+  c = await connect();
+  const transformedPlayer = freshStore().loadPlayerState();
+  assert.equal(transformedPlayer.clothing.hat, 0);
+  assert.equal(transformedPlayer.inventory.has(4746), false);
+  assert.equal(transformedPlayer.inventory.get(4748), 200);
+  assert.equal(transformedPlayer.gems, activationPlayer.gems);
+  assert.deepEqual(transformedPlayer.profile, activationPlayer.profile);
+  checks.push("inventory double-click activation equips Diamond Horn forms, cycles their whole stacks on explicit unequip, retains equipment when the transformed stack cannot fit, and persists merged output across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

@@ -1,3 +1,4 @@
+import { stageWearableActivation } from "./wearable-activation.mjs";
 import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
 import process from "node:process";
@@ -149,7 +150,6 @@ import {
   FIRE_HOSE_POWER,
   resolveWearableEffects,
   serializeCharacterStatePacket,
-  toggleWearable,
   unequipAllWearables,
 } from "./wearable-effects.mjs";
 import {
@@ -4012,11 +4012,15 @@ function handleItemActivation(session, tank) {
     return;
   }
 
-  const result = toggleWearable(session.clothing, item);
-  if (!result.accepted) return;
+  const result = stageWearableActivation(session.inventory, session.clothing, item, itemLookup);
+  if (!result.accepted) {
+    if (result.reason === "target-stack-full") sendConsole(session, "The transformed stack does not fit in your backpack. The item remains equipped.");
+    return;
+  }
 
+  sandboxStore.savePlayerState(result.inventory, result.clothing, session.controls, session.respawn, session.profile, session.gems);
+  session.inventory = result.inventory;
   session.clothing = result.clothing;
-  saveSessionPlayer(session);
   sendInventory(session.peer, session);
   sendPlayerAppearance(session);
   session.peer.send(
@@ -4024,7 +4028,9 @@ function handleItemActivation(session, tank) {
       "OnConsoleMessage",
       result.equipped
         ? `\`2Equipped ${safeVariantText(item.name, 96)}.\`\``
-        : `\`2Unequipped ${safeVariantText(item.name, 96)}.\`\``,
+        : result.transformed
+          ? `\`2Unequipped ${safeVariantText(item.name, 96)} and transformed ${result.amount} into ${safeVariantText(itemLookup.byID.get(result.targetID).name, 96)}.\`\``
+          : `\`2Unequipped ${safeVariantText(item.name, 96)}.\`\``,
     ),
   );
   console.log(

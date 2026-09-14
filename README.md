@@ -132,6 +132,12 @@ sets that item's backpack stack to its safe maximum, refreshes the inventory,
 and reopens the browser with a visible success or error message. Previous/Next
 and a bounded page-number jump make the full catalogue browsable, and the
 browser links directly to Controls/Profile.
+Inventory double-click activation handles wearable toggles, supported
+consumables, lock/token conversions, and the audited crafting recipes. The
+three Diamond Horn forms now transform their full held stack when explicitly
+unequipped through activation, with capacity checks and atomic player saves.
+See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
+
 The native pause menu keeps its useful local actions, relabels Store to Items,
 and hides the online-only account-security action. Its stock `Respawn` action
 uses the saved local checkpoint (or Main Door fallback), while `Exit World`
