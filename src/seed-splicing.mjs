@@ -6,8 +6,25 @@ import {
 import { TILE_FLAG_FLIPPED_X } from "./placement-facing.mjs";
 import { seedSpliceRecipeKey } from "./seed-splice-recipes.mjs";
 import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
+import { stageOwnedPlacement } from "./owned-placement.mjs";
 
 const SEED_ITEM_TYPE = 19;
+
+export function stageOwnedSeedSplice(world, inventory, item, x, y, options = {}) {
+  const itemLookup = options.itemLookup ?? world?.itemLookup;
+  // Only seed-on-seed requests belong to this handler. Other placements must
+  // continue through their own rules, including the ordinary planting path.
+  if (item?.type !== SEED_ITEM_TYPE || itemLookup?.byID?.get(world?.tileAt?.(x, y)?.fg)?.type !== SEED_ITEM_TYPE) {
+    return { handled: false, changed: false };
+  }
+  return {
+    handled: true,
+    ...stageOwnedPlacement(world, inventory, item, x, y, {
+      itemLookup,
+      applyPlacement: (tile, afterWorld, canonical) => applySeedSplice(tile, canonical, { ...options, itemLookup }),
+    }),
+  };
+}
 
 function safeNow(nowMs) {
   return Number.isSafeInteger(nowMs) && nowMs >= 0 ? nowMs : Date.now();

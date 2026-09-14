@@ -37,9 +37,19 @@ for free. Dedicated native checks cover the last Dirt, Cave Background and Dirt
 Seed, rejection after exhaustion, and restart persistence. Unit checks cover
 ordinary and extra-data placements, seed state, no-ops and untouched input state.
 
-This establishes owned ordinary placement, not complete lock or inventory parity.
-Remaining common work includes non-creative splicing
-and special item-use debits, lock recovery on removal, access-list behavior and
+## Seed splicing
+
+Ordinary seed-on-seed actions now use the same owned-item transaction as
+placement. Both ingredient orders consume exactly one held seed on success;
+the existing planted seed becomes the recipe result. Unknown recipes, mature
+trees, third seeds and missing inventory preserve both world and backpack.
+Native checks cover both orders, exhausted stacks, rejected recipes and trees,
+success-only sound instructions, and complete world/player persistence across
+restart. The 951-recipe catalogue coverage and existing growth/reward limits
+remain unchanged.
+
+This establishes owned ordinary placement and splicing, not complete lock or
+inventory parity. Remaining common work includes special item-use debits, lock recovery on removal, access-list behavior and
 broader public/private permission enforcement. Profile ownership is still the
 single local avatar. GUI verification is authorized but has not been performed
 for this checkpoint; native packet tests do not prove rendered behavior.

@@ -2458,6 +2458,37 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(),placedPlayer);
   checks.push("normal foreground, background and seed placement requires owned inventory, consumes the final item, rejects further unowned placements and persists tiles and debits after restart");
   await stopServer();
+  const seedStore=freshStore(),seedWorld=seedStore.loadWorld("HEADLESS"),seedInventory=new Map(seedStore.loadPlayerState().inventory);
+  for(const id of [3,15])seedInventory.set(id,1);
+  for(const [x,id] of [[6,3],[7,15],[8,3],[9,3]]) {
+    Object.assign(seedWorld.tileAt(x,0),{fg:id,bg:0,parent:0,flags:0,extra:{kind:"seed",placedAtMs:x===9?0:Date.now(),fruitCount:3,willSpawnSeed:false}});
+    Object.assign(seedWorld.tileAt(x,1),{fg:2,bg:0,parent:0,flags:0});delete seedWorld.tileAt(x,1).extra;
+  }
+  seedStore.saveWorldAndPlayerState(seedWorld,{inventory:seedInventory});
+  c=await connect();await c.waitInventory(0);
+  for(const [x,id] of [[6,15],[7,3]]) {
+    const mark=c.received.length;c.tile(id,x,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);
+    await c.waitTile(mark,x,0);
+    await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/success.wav");
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x,0).fg,13);
+  }
+  let seedMark=c.received.length;c.tile(15,8,0);
+  await c.waitVariant("OnConsoleMessage",seedMark,v=>v[1].includes("seed in your backpack"));
+  for(const id of [3,15]) {seedMark=c.received.length;c.chat(`/item ${id} 1`);await c.waitInventory(seedMark);}
+  const splicedWorld=freshStore().loadWorld("HEADLESS").toJSON(),splicedPlayer=freshStore().loadPlayerState();
+  for(const [x,id,message] of [[6,15,"mix three seeds"],[8,3,"cannot be spliced"],[9,15,"already too big"]]) {
+    seedMark=c.received.length;c.tile(id,x,0);
+    await c.waitVariant("OnConsoleMessage",seedMark,v=>v[1].includes(message));
+    assert.equal(c.received.slice(seedMark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),splicedWorld);
+    assert.deepEqual(freshStore().loadPlayerState(),splicedPlayer);
+  }
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),splicedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),splicedPlayer);
+  checks.push("ordinary seed splicing consumes owned ingredients in both orders, rejects exhausted stacks, invalid recipes, mature trees and third seeds without debit or sound, and preserves trees and inventory across restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

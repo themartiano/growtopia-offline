@@ -18,7 +18,7 @@ verification/checkpoint, then work from this order:
    Normal item use must consistently consume owned inventory, not only locks.
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds. Remove remaining free-use behavior from normal
-   splicing, sprays and other special handlers. Keep explicitly invoked creative
+   sprays and other special handlers. Keep explicitly invoked creative
    commands separate. Audit existing integration fixtures that assumed free use.
 3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,
    settings, doors/world travel, respawn and the dialogs supporting these flows.
@@ -216,8 +216,8 @@ possible, and track visual/audio gaps explicitly.
    tree removal and ground gem rewards;
    stack/backpack failure rolls back the whole harvest. Its unquantified online
    break chance is deliberately disabled in creative mode.
-   Deterministic creative seed splicing itself is implemented for the stable
-   951-recipe subset, including persistence and third-seed/maturity rejection.
+   Owned seed splicing is implemented for the stable 951-recipe subset, with
+   atomic tree/inventory persistence and third-seed/maturity rejection.
 4. **Special Mannequin state semantics and lock tails.** All ten Mannequin
    variants now support validated nine-slot dressing, persistence, wrench
    inspection/clearing, Snowtopian/Sandtopian restrictions, and the exact

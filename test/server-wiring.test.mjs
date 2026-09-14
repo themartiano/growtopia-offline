@@ -257,7 +257,7 @@ test("Ring of Nature is wired into every local planting and splicing path", () =
   const tileSource = serverSource.slice(tileStart, tileEnd);
   assert.match(
     tileSource,
-    /applySeedSplice\([\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)/u,
+    /const spliceOptions = \{[\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)[\s\S]*?stageOwnedSeedSplice\(world, session\.inventory, item, x, y, spliceOptions\)/u,
   );
   const ordinaryStart = tileSource.indexOf("const ownedPlacement =");
   assert.match(

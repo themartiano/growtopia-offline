@@ -26,7 +26,7 @@ import {
   SEED_SPLICE_RECIPES,
   seedSpliceRecipeKey,
 } from "../src/seed-splice-recipes.mjs";
-import { applySeedSplice } from "../src/seed-splicing.mjs";
+import { applySeedSplice, stageOwnedSeedSplice } from "../src/seed-splicing.mjs";
 import {
   TILE_FLAG_HAS_PARENT,
   TILE_FLAG_WAS_SPLICED,
@@ -141,7 +141,7 @@ test("pins the compact 951-recipe stable intersection and all pinned IDs", () =>
   }
 });
 
-test("splices either ingredient order without consuming creative inventory", () => {
+test("resolves either ingredient order in the tile-only splice planner", () => {
   const inventory = new Map([
     [3, 200],
     [15, 200],
@@ -365,6 +365,49 @@ test("server handles splices before generic placement and saves before resync", 
   );
   assert.match(spliceBlock, /success\.wav/);
   assert.match(spliceBlock, /stageMagicEggSplice/);
+  assert.match(spliceBlock, /stageOwnedSeedSplice/);
   assert.ok(spliceBlock.indexOf("saveWorldAndPlayerState") < spliceBlock.indexOf("session.inventory = splice.inventory"));
   assert.doesNotMatch(spliceBlock, /removeCreativeStack|removeItem|inventory\.(?:set|delete)/);
+});
+
+
+test("owned splicing consumes the last seed in either order without mutating live inputs", () => {
+  for (const [targetID, heldID] of [[3, 15], [15, 3]]) {
+    const world = LocalWorld.create("SPLICE", 40, 24, { itemLookup });
+    Object.assign(world.tileAt(3, 0), plantedSeed(targetID));
+    const inventory = new Map([[heldID, 1]]), before = structuredClone(world.toJSON());
+    const options = { itemLookup, recipeLookup, nowMs: NOW_MS };
+    const result = stageOwnedSeedSplice(world, inventory, itemLookup.byID.get(heldID), 3, 0, options);
+    assert.equal(result.changed, true);
+    assert.equal(result.world.tileAt(3, 0).fg, 13);
+    assert.equal(result.inventory.has(heldID), false);
+    assert.deepEqual(world.toJSON(), before);
+    assert.equal(inventory.get(heldID), 1);
+    const empty = stageOwnedSeedSplice(world, result.inventory, itemLookup.byID.get(heldID), 3, 0, options);
+    assert.equal(empty.handled, true);
+    assert.equal(empty.reason, "item-not-owned");
+    assert.equal(empty.world, undefined);
+  }
+});
+
+test("owned splicing rejects invalid recipes, mature trees and third seeds without debit", () => {
+  const options = { itemLookup, recipeLookup, nowMs: NOW_MS };
+  for (const [tile, heldID, reason] of [
+    [plantedSeed(3), 3, "splice-no-recipe"],
+    [plantedSeed(3, { ageSeconds: itemLookup.byID.get(3).growTime }), 15, "splice-tree-mature"],
+    [plantedSeed(13, { flags: TILE_FLAG_WAS_SPLICED }), 3, "splice-third-seed"],
+  ]) {
+    const world = LocalWorld.create("SPLICE", 40, 24, { itemLookup });
+    Object.assign(world.tileAt(3, 0), tile);
+    const inventory = new Map([[heldID, 2]]), before = structuredClone(world.toJSON());
+    const result = stageOwnedSeedSplice(world, inventory, itemLookup.byID.get(heldID), 3, 0, options);
+    assert.equal(result.handled, true);
+    assert.equal(result.reason, reason);
+    assert.equal(result.changed, false);
+    assert.equal(result.inventory, undefined);
+    assert.deepEqual(world.toJSON(), before);
+    assert.equal(inventory.get(heldID), 2);
+  }
+  const world = LocalWorld.create("SPLICE", 40, 24, { itemLookup });
+  assert.equal(stageOwnedSeedSplice(world, new Map(), itemLookup.byID.get(3), 3, 0, options).handled, false);
 });

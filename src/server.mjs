@@ -221,7 +221,7 @@ import {
 } from "./contact-damage.mjs";
 import { providerRewardSpec } from "./provider-rewards.mjs";
 import { buildSeedSpliceRecipeLookup } from "./seed-splice-recipes.mjs";
-import { applySeedSplice } from "./seed-splicing.mjs";
+import { stageOwnedSeedSplice } from "./seed-splicing.mjs";
 import { RING_OF_NATURE_GROWTH_PERCENT } from "./seed-growth-modifiers.mjs";
 import { decideTreeWillSpawnSeed } from "./loot-drops.mjs";
 import {
@@ -2527,9 +2527,9 @@ function handleTileChange(session, tank) {
   const ownedEggSplice = item?.id === MAGIC_EGG_ID && itemLookup.byID.get(tile.fg)?.type === 19;
   const splice = ownedEggSplice
     ? stageMagicEggSplice(world, session.inventory, x, y, spliceOptions)
-    : applySeedSplice(tile, item, spliceOptions);
+    : stageOwnedSeedSplice(world, session.inventory, item, x, y, spliceOptions);
   if (splice.handled) {
-    if (splice.changed && ownedEggSplice) {
+    if (splice.changed) {
       const committed = sandboxStore.saveWorldAndPlayerState(splice.world, {
         inventory: splice.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile,
@@ -2537,7 +2537,7 @@ function handleTileChange(session, tank) {
       session.world = committed.world;
       session.inventory = splice.inventory;
       sendInventory(session.peer, session);
-    } else if (splice.changed) sandboxStore.saveWorld(world);
+    }
     // Always resend the authoritative tile, including rejected client-side
     // placement predictions. A successful save is complete before this type-5
     // update is emitted.
@@ -2549,11 +2549,13 @@ function handleTileChange(session, tank) {
         : "";
       sendConsole(
         session,
-        `\`2${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} were spliced into ${safeVariantText(splice.resultSeedName, 80)}; ${ownedEggSplice ? "one Magic Egg was consumed" : "creative seeds were not consumed"}.${growthNote}\`\``,
+        `\`2${safeVariantText(splice.targetSeedName, 80)} and ${safeVariantText(splice.heldSeedName, 80)} were spliced into ${safeVariantText(splice.resultSeedName, 80)}; ${ownedEggSplice ? "one Magic Egg was consumed" : "one seed was consumed"}.${growthNote}\`\``,
       );
     } else {
       const explanation = splice.reason === "egg-not-owned"
         ? "You need a Magic Egg in your backpack."
+        : splice.reason === "item-not-owned"
+          ? "You need that seed in your backpack before splicing it."
         : splice.reason === "egg-needs-support"
           ? "Can't plant here! The egg needs a solid supporting tile."
         : splice.reason === "splice-third-seed"

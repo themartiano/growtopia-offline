@@ -143,7 +143,7 @@ Ordinary foreground, background, seed, and lock placement requires a copy in
 the backpack and consumes one only when placement succeeds. The tile and
 inventory debit save together and survive restart. Explicit creative commands
 such as `/place` remain available for building test worlds. Some specialized
-item handlers and ordinary seed splicing still need the same inventory rules;
+item handlers still need the same inventory rules;
 see [common gameplay coverage](docs/common-gameplay-audit.md).
 
 The native pause menu keeps its useful local actions, relabels Store to Items,
@@ -510,11 +510,10 @@ Interactive local items currently include:
   applied to the other planted seed. The new result tree starts fresh,
   preserves its background/area-lock parent/facing, and records the official
   `WAS_SPLICED` tile bit across restarts. Mature trees, unknown recipes, and a
-  third seed leave the authoritative tile untouched. Magic Egg splicing consumes
-  one owned Magic Egg and saves that debit together with the tree. Magic Eggs
+  third seed leave the authoritative tile untouched. Every successful splice consumes
+  one owned ingredient seed and saves that debit together with the tree. Magic Eggs
   also require solid support beneath the planted seed. Successful splices send the native
-  `success.wav` feedback instruction when feedback sounds are enabled. Other splicing
-  remains creative and consumes neither seed. Every ordinary seed placement makes its seed-drop
+  `success.wav` feedback instruction when feedback sounds are enabled. Every ordinary seed placement makes its seed-drop
   decision once from explicit live entropy and persists that boolean with the
   tree; spliced trees always force it off. `/place` and `/fill` use the same
   one-decision-per-tree rule. Ring of Nature records its 2% reduction as exact
