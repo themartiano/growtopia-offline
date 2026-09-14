@@ -13,7 +13,8 @@ import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
 import { droppedObjectPickupToken, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
-import { TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { clothingSlotForItem } from "../src/wearable-effects.mjs";
 import { findDoorArrival } from "../src/interactive-tiles.mjs";
 
 const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
@@ -976,6 +977,60 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().inventory.has(676), false);
   assert.equal(freshStore().loadPlayerState().inventory.has(2002), false);
   checks.push("the live expiry timer restores selected Dr./Legendary name and country state while preserving Blueberry, raw profile, and consumed inventory");
+
+  const craftedCounts = new Map();
+  for (const { sourceID, sourceAmount, targetID, equip } of INVENTORY_CRAFT_RECIPES) {
+    let craftMark = c.received.length;
+    c.chat(`/item ${sourceID} 200`);
+    assert.equal(inventoryEntries(await c.waitInventory(craftMark)).get(sourceID), 200);
+    const beforeCraft = freshStore().loadPlayerState();
+    const previousTarget = beforeCraft.inventory.get(targetID) ?? 0;
+    const activation = TankPacket.from({ type: 10, info: sourceID }).parse();
+    craftMark = c.received.length;
+    c.send(activation);
+    c.send(activation);
+    const crafted = inventoryEntries(await c.waitInventory(craftMark));
+    assert.equal(crafted.get(sourceID) ?? 0, 200 - sourceAmount);
+    assert.equal(crafted.get(targetID), previousTarget + 1);
+    await c.waitVariant("OnConsoleMessage", craftMark, (values) => values[1].includes(`Converted ${sourceAmount} ${itemLookup.byID.get(sourceID).name}`));
+    if (equip) {
+      await c.waitVariant("OnSetClothing", craftMark, (values) => values.slice(1, 4).flat().includes(targetID));
+      const slot = clothingSlotForItem(itemLookup.byID.get(targetID));
+      assert.deepEqual(freshStore().loadPlayerState().clothing, { ...beforeCraft.clothing, [slot]: targetID });
+    } else assert.deepEqual(freshStore().loadPlayerState().clothing, beforeCraft.clothing);
+    await syncActions();
+    assert.equal(freshStore().loadPlayerState().inventory.get(sourceID) ?? 0, 200 - sourceAmount, "duplicate activation cannot craft a second batch");
+    assert.equal(freshStore().loadPlayerState().inventory.get(targetID), previousTarget + 1);
+    craftedCounts.set(sourceID, 200 - sourceAmount);
+    craftedCounts.set(targetID, previousTarget + 1);
+  }
+  let craftMark = c.received.length;
+  c.chat("/item 1998 200");
+  assert.equal(inventoryEntries(await c.waitInventory(craftMark)).get(1998), 200);
+  const fullCraft = freshStore().loadPlayerState();
+  craftMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 2000 }));
+  await c.waitVariant("OnConsoleMessage", craftMark, (values) => values[1].includes("does not fit"));
+  assert.deepEqual(freshStore().loadPlayerState(), fullCraft);
+  craftMark = c.received.length;
+  c.chat(`/item 1998 ${craftedCounts.get(1998)}`);
+  await c.waitInventory(craftMark);
+  const craftedPlayer = freshStore().loadPlayerState();
+  assert.equal(craftedPlayer.clothing.hand, 1190);
+  assert.equal(craftedPlayer.clothing.back, 1166);
+  assert.equal(craftedPlayer.gems, 50);
+  assert.equal(craftedPlayer.firesExtinguished, 101);
+  assert.deepEqual(craftedPlayer.profile, savedProfile);
+  assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
+  await stopServer();
+  c = await connect();
+  const craftedReload = inventoryEntries(await c.waitInventory(0));
+  for (const [id, count] of craftedCounts) assert.equal(craftedReload.get(id) ?? 0, count);
+  assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
+  const craftedAppearance = variantValues(await c.waitVariant("OnSetClothing"));
+  assert.ok(craftedAppearance.slice(1, 4).flat().includes(1190));
+  assert.ok(craftedAppearance.slice(1, 4).flat().includes(1166));
+  checks.push("nine inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

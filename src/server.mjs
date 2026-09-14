@@ -3769,12 +3769,16 @@ function handleItemActivation(session, tank) {
     if (session.lastInventoryConversion?.itemID === item.id && now - session.lastInventoryConversion.at < 500) return;
     const converted = stageInventoryConversion(session.inventory, item, itemLookup, {
       maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      clothing: session.clothing,
     });
     if (converted.changed) {
-      sandboxStore.savePlayerState(converted.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      const clothing = converted.clothing ?? session.clothing;
+      sandboxStore.savePlayerState(converted.inventory, clothing, session.controls, session.respawn, session.profile, session.gems);
       session.inventory = converted.inventory;
+      session.clothing = clothing;
       session.lastInventoryConversion = { itemID: item.id, at: now };
       sendInventory(session.peer, session);
+      if (converted.equip) sendPlayerAppearance(session);
     }
     const message = converted.changed
       ? `Converted ${converted.sourceAmount} ${item.name} into ${converted.targetAmount} ${itemLookup.byID.get(converted.targetID).name}.`

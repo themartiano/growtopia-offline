@@ -1,3 +1,5 @@
+import { clothingSlotForItem, createClothingSlots } from "./wearable-effects.mjs";
+
 // Both directions of each currency pair are stated explicitly by the pinned
 // v22 item descriptions. Bucket descriptions specify opening only; ordinary
 // war balloons retain their projectile behavior and are not auto-compressed.
@@ -14,15 +16,32 @@ export const WAR_BALLOON_BUCKET_PAIRS = Object.freeze([
   [4850, 4844], [4852, 4846], [4854, 4848],
 ].map((pair) => Object.freeze(pair)));
 
+// Pinned GTopia caaddd843efc5e8b295979a7dd3eb5eb9f005202,
+// Configs/consumable_data.txt. Quantities named by catalogue descriptions
+// independently agree; dust/confetti quantities come from that reference.
+export const INVENTORY_CRAFT_RECIPES = Object.freeze([
+  [2000, 20, 1998, 20, true], // Dragon Bone -> Skeletal Dragon Claw
+  [1212, 25, 1190, 20, true], // Black Fur -> Black Cat Leash
+  [1234, 4, 1206, 20, true], // Devil Wing Fragment -> Devil Wings
+  [2288, 100, 2284, 41, false], // Party Confetti -> Weather Machine - Party
+  [2410, 200, 2408, 3, false], // Emerald Shard -> Emerald Lock
+  [4426, 200, 4428, 3, false], // Ruby Shard -> Ruby Lock
+  [2034, 200, 2035, 19, false], // Comet Dust -> Starseed
+  [2036, 200, 2037, 19, false], // Antimatter Dust -> Galactic Starseed
+  [3110, 25, 1166, 20, true], // Cape Tatters -> Vampire Cape
+].map(([sourceID, sourceAmount, targetID, targetType, equip]) =>
+  Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
+
 const conversions = new Map();
-function add(sourceID, sourceAmount, targetID, targetAmount, type) {
-  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type }));
+function add(sourceID, sourceAmount, targetID, targetAmount, type, targetType = type, equip = false) {
+  conversions.set(sourceID, Object.freeze({ sourceID, sourceAmount, targetID, targetAmount, type, targetType, equip }));
 }
 for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
   add(small, 100, large, 1, 37);
   add(large, 1, small, 100, 37);
 }
 for (const [bucket, balloon] of WAR_BALLOON_BUCKET_PAIRS) add(bucket, 1, balloon, 100, 8);
+for (const recipe of INVENTORY_CRAFT_RECIPES) add(recipe.sourceID, recipe.sourceAmount, recipe.targetID, 1, 8, recipe.targetType, recipe.equip);
 
 export function inventoryConversionSpec(item) {
   const spec = conversions.get(item?.id);
@@ -30,7 +49,7 @@ export function inventoryConversionSpec(item) {
 }
 
 /** Consume one complete batch only after the whole resulting stack can fit. */
-export function stageInventoryConversion(inventory, item, itemLookup, { maximumEntries = 250 } = {}) {
+export function stageInventoryConversion(inventory, item, itemLookup, { maximumEntries = 250, clothing = {} } = {}) {
   const spec = inventoryConversionSpec(item);
   if (!spec) return { handled: false, changed: false, reason: "not-inventory-conversion" };
   const unchanged = (reason) => ({ ...spec, handled: true, changed: false, reason });
@@ -38,7 +57,8 @@ export function stageInventoryConversion(inventory, item, itemLookup, { maximumE
     return unchanged("invalid-inventory");
   }
   const target = itemLookup?.byID?.get(spec.targetID);
-  if (target?.type !== spec.type || target.maxAmount !== 200) return unchanged("conversion-catalogue-mismatch");
+  const slot = clothingSlotForItem(target);
+  if (target?.type !== spec.targetType || target.maxAmount !== 200 || (spec.equip && !slot)) return unchanged("conversion-catalogue-mismatch");
   const count = (id) => inventory.has(id) ? inventory.get(id) : 0;
   const sourceCount = count(spec.sourceID);
   const targetCount = count(spec.targetID);
@@ -54,5 +74,8 @@ export function stageInventoryConversion(inventory, item, itemLookup, { maximumE
   if (remaining > 0) after.set(spec.sourceID, remaining);
   else after.delete(spec.sourceID);
   after.set(spec.targetID, targetCount + spec.targetAmount);
-  return { ...spec, handled: true, changed: true, reason: "inventory-converted", inventory: after };
+  return {
+    ...spec, handled: true, changed: true, reason: "inventory-converted", inventory: after,
+    ...(spec.equip ? { clothing: { ...createClothingSlots(clothing), [slot]: spec.targetID } } : {}),
+  };
 }

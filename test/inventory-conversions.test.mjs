@@ -6,12 +6,91 @@ import test from "node:test";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { LOCK_CURRENCY_ACTION, stageLockCurrency } from "../src/lock-behavior.mjs";
-import { inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { INVENTORY_CRAFT_RECIPES, inventoryConversionSpec, stageInventoryConversion, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
+import { clothingSlotForItem, createClothingSlots } from "../src/wearable-effects.mjs";
 
 const { items } = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
 const lookup = buildItemLookup(items);
 const item = (id) => lookup.byID.get(id);
 const convert = (inventory, id, options) => stageInventoryConversion(inventory, item(id), lookup, options);
+
+test("nine pinned crafting recipes consume one batch and produce the correct catalogue item", () => {
+  assert.deepEqual(INVENTORY_CRAFT_RECIPES.map(({ sourceID, sourceAmount, targetID }) => [item(sourceID).name, sourceAmount, item(targetID).name]), [
+    ["Dragon Bone", 20, "Skeletal Dragon Claw"],
+    ["Lock of Black Fur", 25, "Black Cat Leash"],
+    ["Devil Wing Fragment", 4, "Devil Wings"],
+    ["Party Confetti", 100, "Weather Machine - Party"],
+    ["Emerald Shard", 200, "Emerald Lock"],
+    ["Ruby Shard", 200, "Ruby Lock"],
+    ["Comet Dust", 200, "Starseed"],
+    ["Antimatter Dust", 200, "Galactic Starseed"],
+    ["Cape Tatters", 25, "Vampire Cape"],
+  ]);
+  for (const { sourceID, sourceAmount, targetID, targetType, equip } of INVENTORY_CRAFT_RECIPES) {
+    assert.equal(item(sourceID).type, 8);
+    assert.equal(item(targetID).type, targetType);
+    const before = new Map([[sourceID, 200], [targetID, 1], [2, 17]]);
+    const clothing = createClothingSlots({ hand: 98, back: 156, hat: 48 });
+    const crafted = convert(before, sourceID, { clothing });
+    assert.equal(crafted.changed, true);
+    assert.equal(crafted.inventory.get(sourceID) ?? 0, 200 - sourceAmount);
+    assert.equal(crafted.inventory.get(targetID), 2);
+    assert.equal(crafted.inventory.get(2), 17);
+    if (equip) {
+      const slot = clothingSlotForItem(item(targetID));
+      assert.deepEqual(crafted.clothing, { ...clothing, [slot]: targetID });
+      const another = convert(new Map([[sourceID, sourceAmount], [targetID, 2]]), sourceID, { clothing: crafted.clothing });
+      assert.equal(another.clothing[slot], targetID, "crafting an already equipped item must not unequip it");
+    } else assert.equal(crafted.clothing, undefined);
+    assert.equal(clothing.hand, 98);
+    assert.deepEqual([...before], [[sourceID, 200], [targetID, 1], [2, 17]]);
+    assert.equal(convert(new Map([[sourceID, sourceAmount - 1]]), sourceID).reason, "insufficient-source");
+    assert.equal(convert(new Map([[sourceID, sourceAmount], [targetID, 200]]), sourceID).reason, "target-stack-full");
+    const freed = convert(new Map([[sourceID, sourceAmount]]), sourceID, { maximumEntries: 1 });
+    assert.deepEqual([...freed.inventory], [[targetID, 1]]);
+    if (sourceAmount < 200) assert.equal(convert(new Map([[sourceID, sourceAmount + 1]]), sourceID, { maximumEntries: 1 }).reason, "inventory-full");
+  }
+  for (const [id, expression] of [[2000, /twenty/], [1212, /25/], [1234, /four/], [2410, /200/], [4426, /200/], [3110, /25/]]) {
+    assert.match(item(id).description, expression);
+  }
+});
+
+test("crafting validates target family and equip slot before consuming ingredients", () => {
+  for (const changed of [{ type: 8 }, { bodyPart: 99 }, { maxAmount: 0 }]) {
+    const target = { ...item(1998), ...changed };
+    const inventory = new Map([[2000, 20]]);
+    const staged = stageInventoryConversion(inventory, item(2000), { byID: new Map([[1998, target]]) });
+    assert.equal(staged.reason, "conversion-catalogue-mismatch");
+    assert.equal(inventory.get(2000), 20);
+  }
+});
+
+test("crafted clothing and inventory persist together, with failed writes leaving both unchanged", () => {
+  const directory = mkdtempSync(join(tmpdir(), "growtopia-crafting-"));
+  try {
+    const store = new LocalSandboxStore(directory);
+    const inventory = new Map([[2000, 20], [98, 1]]);
+    const clothing = createClothingSlots({ hand: 98 });
+    store.savePlayerState(inventory, clothing, {}, null, { displayName: "Crafter" }, 57, 101);
+    const before = store.loadPlayerState();
+    const staged = convert(inventory, 2000, { clothing });
+    const blocked = join(directory, "player.json.tmp");
+    mkdirSync(blocked);
+    const save = () => store.savePlayerState(staged.inventory, staged.clothing, before.controls, before.respawn, before.profile, before.gems, before.firesExtinguished);
+    assert.throws(save);
+    assert.deepEqual(store.loadPlayerState(), before);
+    assert.equal(clothing.hand, 98);
+    assert.equal(inventory.get(2000), 20);
+    rmSync(blocked, { recursive: true });
+    save();
+    const restored = new LocalSandboxStore(directory).loadPlayerState();
+    assert.equal(restored.clothing.hand, 1998);
+    assert.deepEqual(restored.inventory, new Map([[98, 1], [1998, 1]]));
+    assert.equal(restored.gems, 57);
+    assert.equal(restored.firesExtinguished, 101);
+    assert.equal(restored.profile.displayName, "Crafter");
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
 
 test("all six currency pairs and three bucket openings match their exact catalogue descriptions", () => {
   const expectedNames = [

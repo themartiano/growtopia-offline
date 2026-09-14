@@ -313,6 +313,14 @@ Interactive local items currently include:
   conversion, and freeing the consumed source slot can make room for the result.
   Token earning/spending, balloon combat, and conversion-specific client visuals
   or sounds beyond the existing lock cue still require implementation or checks.
+- Nine additional inventory recipes now craft from Dragon Bones, Lock of Black
+  Fur, Devil Wing Fragments, Party Confetti, Emerald/Ruby Shards, Comet/Antimatter
+  Dust, and Cape Tatters. Each activation consumes one complete batch and adds
+  one result. The four wearable results equip immediately, with inventory and
+  clothing committed in the same save. Capacity failure leaves ingredients and
+  equipment unchanged; crafting an already equipped item keeps it equipped.
+  [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
+  recorded separately; craft-specific visual/audio cues remain unverified.
 - Xenonite Crystal. Wrench it to force or block Double Jump, High Jump, Heat
   Resist, Strong Punch, Long Punch, Speedy, Long Build, and temporary powerups.
   Movement/punch/build policies are sent to the client, and temporary-powerup

@@ -85,6 +85,13 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Network activation/dialog paths, duplicate activation, capacity, persistence,
    and failed writes are tested; token earning/spending and balloon combat remain
    missing, and visual/audio behavior beyond the existing lock cue is unverified.
+   Nine pinned community inventory recipes now cover Dragon Bone, Lock of Black
+   Fur, Devil Wing Fragment, Party Confetti, Emerald Shard, Ruby Shard, Comet
+   Dust, Antimatter Dust and Cape Tatters. Four wearable results automatically
+   equip in the same saved player after-image. Tests cover exact one-batch
+   consumption, capacity rejection, repeated activation, failed writes, native
+   appearance packets and restart. Remaining recipes and craft-specific visual
+   effects/sounds still need implementation or verification.
    Native ENet tests now exercise the actual inventory Drop/Trash dialogs,
    quantity confirmation, collection, cancel/replay handling, protected tools,
    trash.wav instruction and restart persistence. Untradeable catalogue items
@@ -154,6 +161,10 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Surgery prevention and Golden Apple's use on other players remain tied to
    the unfinished surgery/multiplayer systems. Other type-8 consumables remain
    inert until their effects and expiry behavior are mapped conservatively.
+   Green Beer/Avocado, Egg and Tomato have community-described skin changes,
+   but exact colors and overlap precedence remain unresolved. The pinned
+   community Egg mod gives a three-minute timer without its color; copying that
+   incomplete definition would not establish appearance fidelity.
    Block Glue and the seven paint colors plus Varnish now have persistent
    native tile flags and targeted use. Paint requires the exact hand-slot
    Paintbrush; channels accumulate using the pinned community implementation's
