@@ -371,7 +371,8 @@ Interactive local items currently include:
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
 - Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
-  Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck, and Lucky Golden Crest
+  Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck,
+  Shark-Tooth Necklace, Amber Necklace, Cobra Statuette, and Lucky Golden Crest
   (during local Lunar New Year). The Icy Axe recipe also
   consumes one Icy Heart Of Winter.
   Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per

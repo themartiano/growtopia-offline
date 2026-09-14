@@ -1931,8 +1931,8 @@ async function main() {
   checks.push("all three radioactive-bit batches require the complete worn Hazmat outfit, reject each missing piece without consuming items, retain all equipment, and persist their lure output across restart");
   await stopServer();
   const smithStore = freshStore(), smithPlayer = smithStore.loadPlayerState(), smithWorld = smithStore.loadWorld("HEADLESS");
-  for (const [id, count] of [[3174,1],[3178,1],[3180,8],[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3194,1],[3176,1],[3196,88]]) smithPlayer.inventory.set(id,count);
-  for (const id of [3190,4174,5284,4180,3244,3210,6332,3304,11658]) smithPlayer.inventory.delete(id);
+  for (const [id, count] of [[3174,1],[3178,1],[3180,11],[3762,100],[6838,100],[3420,100],[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3194,1],[3176,1],[3196,121]]) smithPlayer.inventory.set(id,count);
+  for (const id of [3190,4174,5284,4180,3244,3210,6332,3304,11658,3744,6844,3422]) smithPlayer.inventory.delete(id);
   smithPlayer.clothing.hand=0; smithPlayer.clothing.chest=0;
   for (const x of [35,36]) {Object.assign(smithWorld.tileAt(x,4),{fg:0,bg:0,flags:0});delete smithWorld.tileAt(x,4).extra;}
   smithStore.saveWorldAndPlayerState(smithWorld,smithPlayer);
@@ -1951,8 +1951,8 @@ async function main() {
   }
   smithMark=c.received.length;c.tile(3186,35,4);
   await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("at least 1,000"));
-  let fuelRemaining=88;
-  for(const [sourceID,targetID] of [[3186,3190],[4172,4174],[5282,5284],[4178,4180],[3242,3244],[6330,6332],[3302,3304],[11656,11658]]) {
+  let fuelRemaining=121;
+  for(const [sourceID,targetID] of [[3186,3190],[4172,4174],[5282,5284],[4178,4180],[3242,3244],[6330,6332],[3302,3304],[3762,3744],[6838,6844],[3420,3422],[11656,11658]]) {
     for(let i=0;i<11;i++) {
       smithMark=c.received.length;c.tile(3196,36,4);
       assert.equal(inventoryEntries(await c.waitInventory(smithMark)).get(3196)??0,--fuelRemaining);
@@ -2013,7 +2013,7 @@ async function main() {
   await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("only be forged during Lunar New Year"));
   assert.deepEqual(freshStore().loadPlayerState(),stoppedSeasonPlayer);
   checks.push("Lunar New Year start persists its deadline across restart, enables Lucky Golden Crest smithing, and stopping rejects another craft without consuming items");
-  checks.push("native Forge placement emits discriminator 27; fuel heats it, smithing rejects missing outfit/cold forge, eight recipes consume 100 ingredients and one tool, Icy Axe also requires and consumes an Icy Heart, reset heat, and persist inventory/outfit across restart");
+  checks.push("native Forge placement emits discriminator 27; fuel heats it, smithing rejects missing outfit/cold forge, eleven recipes consume 100 ingredients and one tool, Icy Axe also requires and consumes an Icy Heart, reset heat, and persist inventory/outfit across restart");
   await stopServer();
   const heartStore=freshStore(), heartWorld=heartStore.loadWorld("HEADLESS");
   heartWorld.tileAt(33,4).fg=3212;

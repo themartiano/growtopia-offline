@@ -16,6 +16,9 @@ Smithing Tools (3180) in the backpack.
 | Tempered Axe Fragment, plus Icy Heart Of Winter | 100 fragments + 1 heart | Icy Axe Blade |
 | Embers | 100 | Flaming Feathers |
 | Tempered Party Tunes | 100 | 80's Tape Deck |
+| Shark Tooth | 100 | Shark-Tooth Necklace |
+| Amber Resin | 100 | Amber Necklace |
+| Roasted Cobra | 100 | Cobra Statuette |
 | Lucky Golden Ingot (Lunar New Year only) | 100 | Lucky Golden Crest |
 
 Each successful smith consumes one batch (including any additional ingredient)
@@ -70,12 +73,12 @@ and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
 audio; they verify packet data, gameplay state, and persistence.
 
 
-Tests exercise all eight recipes and extra-ingredient catalogue/quantity checks.
+Tests exercise all eleven recipes and extra-ingredient catalogue/quantity checks.
 A missing heart or full result preserves the heart, fragments, tools, and Forge
 state. Consuming the final heart can free the slot for an Icy Axe Blade even
 when the fragment and tool stacks remain. Native packet tests attempt smithing
 without a heart, grant one, craft the blade, and verify consumed materials,
-outfit and results after restart. They also cover the other seven smithing
+outfit and results after restart. They also cover the other ten smithing
 recipes, fuel heating, and Undo protection.
 
 Further recipe evidence checked on 2026-09-14:
@@ -95,3 +98,14 @@ before consuming ingredients, tools or heat. Tests cover the inactive, active
 and expired states. Native tests reject an out-of-season craft, start the
 event, craft the crest, restart without changing its deadline, stop the event
 and reject another craft. Existing recipes remain independent of this event.
+
+Additional recipes checked on 2026-09-14 are documented by
+[Shark Tooth](https://growtopia.fandom.com/wiki/Shark_Tooth),
+[Amber Necklace](https://growtopia.fandom.com/wiki/Amber_Necklace), and
+[Roasted Cobra](https://growtopia.fandom.com/wiki/Roasted_Cobra). Each requires
+100 ingredients. The two necklaces are added to inventory while retaining the
+smithing apron, consistent with the other implemented chest-item recipes;
+official automatic equipment after forging remains unverified. Crafting Amber
+Necklace does not establish its 5% bonus fossil behavior, and forging Roasted
+Cobra is separate from eating it or feeding it to a Silkworm. These additional
+behaviors remain outside this recipe coverage.

@@ -18,7 +18,7 @@ function fixture() {
   applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
   applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
   world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
-  return {world, inventory:new Map([[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+  return {world, inventory:new Map([[3762,100],[6838,100],[3420,100],[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
 }
 const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,lunarNewYearActive:true,...options});
 test("Lucky Golden Crest requires the active local Lunar New Year window without spending items or heat on rejection", () => {
@@ -148,7 +148,8 @@ test("smithing recipes match named catalogue results and the Icy Axe consumes on
     ["Celestial Dust",100,"Celestial Blade"], ["Tempered Steel Spike",100,"Spiked Collar"],
     ["Tempered Axe Fragment",100,"Icy Axe Blade"],
     ["Embers",100,"Flaming Feathers"], ["Tempered Party Tunes",100,"80's Tape Deck"],
-    ["Lucky Golden Ingot",100,"Lucky Golden Crest"],
+    ["Shark Tooth",100,"Shark-Tooth Necklace"], ["Amber Resin",100,"Amber Necklace"],
+    ["Roasted Cobra",100,"Cobra Statuette"], ["Lucky Golden Ingot",100,"Lucky Golden Crest"],
   ]);
   const f=fixture(), before=structuredClone(f.world.toJSON());
   for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {

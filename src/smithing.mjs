@@ -14,6 +14,9 @@ export const SMITHING_RECIPES = Object.freeze([
   [3242, 100, 3244, 37, [[3210, 1, 37]]], // Tempered Axe Fragment + Icy Heart -> Icy Axe Blade
   [6330, 100, 6332, 37], // Embers -> Flaming Feathers
   [3302, 100, 3304, 37], // Tempered Party Tunes -> 80's Tape Deck
+  [3762, 100, 3744, 20], // Shark Tooth -> Shark-Tooth Necklace
+  [6838, 100, 6844, 20], // Amber Resin -> Amber Necklace
+  [3420, 100, 3422, 37], // Roasted Cobra -> Cobra Statuette
   [11656, 100, 11658, 37, [], "lunarnewyear"], // Lucky Golden Ingot -> Lucky Golden Crest
 ].map(([sourceID, sourceAmount, targetID, targetType, additional = [], requiredEvent = null]) => Object.freeze({
   sourceID, sourceAmount, targetID, targetType, requiredEvent,
