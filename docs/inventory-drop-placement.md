@@ -86,8 +86,29 @@ an explicit weight; catch generation, species-specific weight limits, training
 and tank interactions are not established by this change. No attempt is made
 to infer separate fish from an already-saved weight produced by the old bug.
 
-Persisted non-stacking flag support, merging for other spawning
-actions, Magic Egg absorption, and object decay remain unimplemented.
+Non-stacking objects now retain flag `0x04` through world saves, loading,
+map footers and spawn/modify packets. The pinned
+[WorldObjectManager.h](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldObjectManager.h)
+defines `OBJECT_FLAG_NO_STACK = 1 << 2`; its
+[serializer](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldObjectManager.cpp#L4)
+includes the flag byte in both database and network records. The merge pass
+skips flagged objects. The separate `DIRTY` bit is cleared before modification
+packets in `World::DropObjectOnTile` and is not accepted as persistent state.
+Unknown flag bits remain rejected.
+
+The spawn helper accepts an explicit non-stacking flag; ordinary inventory
+and creative drops still default to zero. Both existing flagged objects and
+new flagged spawns bypass merging. Existing schema-4 saves remain readable;
+no migration or flag is inferred for old objects. Unit tests check accepted
+and rejected flags and native byte positions. The native integration suite
+loads a flagged fixture, drops ordinary items into the same tile, restarts,
+checks the complete map footer and collects the original flagged object.
+This does not establish which additional gameplay reward generators should
+set this flag or verify rendered feedback. Partial pickup retains the existing
+reference behavior of replacing the remainder with a fresh ordinary object.
+
+Merging for other spawning actions, Magic Egg absorption, and object decay
+remain unimplemented.
 Persisted sprite origins now admit the eight-pixel border before the top/left
 edge. For example, an avatar at (16, 0) facing left with zero scatter drops an
 object at (-6, 7); its center remains inside tile (0, 0). Staging and save/load

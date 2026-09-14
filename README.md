@@ -165,7 +165,9 @@ Native inventory drops also merge ordinary same-item objects within the
 destination tile, filling existing stacks up to the catalogue limit. Surviving
 objects retain their IDs and positions; absorbed objects disappear and only
 overflow creates a new centered object. The inventory debit and all object
-changes share one recoverable save. Fish remain separate: collecting another
+changes share one recoverable save. Objects explicitly marked non-stacking
+retain that flag across saves and native packets and are excluded from merging.
+Fish remain separate: collecting another
 of a species already in the backpack is rejected without adding its weight.
 Other species can be carried independently. Dropping or trashing the held fish
 allows the next catch to be collected, including after a restart. Fish Info

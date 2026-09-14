@@ -7,6 +7,12 @@ export const DROPPED_OBJECT_FOOTER_BASE_SIZE = 36;
 // Object coordinates are sprite origins, eight pixels before their centers.
 // Native edge drops can have a negative origin while their center is in-world.
 export const MIN_DROPPED_OBJECT_COORDINATE = -8;
+// GTopia WorldObjectManager.h: OBJECT_FLAG_NO_STACK = 1 << 2.
+// DIRTY (1 << 1) is an internal update marker, not persistent gameplay state.
+export const DROPPED_OBJECT_NO_STACK = 4;
+export function validDroppedObjectFlags(flags) {
+  return flags === 0 || flags === DROPPED_OBJECT_NO_STACK;
+}
 export const TRANSIENT_DROPPED_ITEM_IDS = new Set([1_626, 5_996]);
 
 const ITEM_CHANGE_OBJECT_PACKET_TYPE = 14;
@@ -75,7 +81,7 @@ function validateObjectRecord(
     value.y < MIN_DROPPED_OBJECT_COORDINATE ||
     value.x >= width * 32 ||
     value.y >= height * 32 ||
-    value.flags !== 0
+    !validDroppedObjectFlags(value.flags)
   ) {
     throw new Error("Invalid local dropped-object record");
   }
@@ -104,7 +110,7 @@ function validateObjectRecord(
     count: value.count,
     x,
     y,
-    flags: 0,
+    flags: value.flags,
   };
 }
 
@@ -179,7 +185,7 @@ export function serializeDroppedObjectFooter(
       object.count > 0xff ||
       !Number.isFinite(object.x) ||
       !Number.isFinite(object.y) ||
-      object.flags !== 0 ||
+      !validDroppedObjectFlags(object.flags) ||
       !Number.isInteger(object.uid) ||
       object.uid <= previousUID ||
       object.uid > lastDroppedObjectUID
@@ -206,7 +212,7 @@ export function stageCreativeDroppedObject(
   world,
   item,
   count,
-  { x, y } = {},
+  { x, y, flags = 0 } = {},
 ) {
   if (
     !world ||
@@ -215,6 +221,9 @@ export function stageCreativeDroppedObject(
     !Number.isInteger(world.lastDroppedObjectUID)
   ) {
     return { accepted: false, changed: false, reason: "invalid-world" };
+  }
+  if (!validDroppedObjectFlags(flags)) {
+    return { accepted: false, changed: false, reason: "invalid-flags" };
   }
   const maximum = maximumDroppedObjectCount(item);
   if (!Number.isInteger(count) || count < 1 || count > maximum) {
@@ -257,7 +266,7 @@ export function stageCreativeDroppedObject(
     count,
     x: normalizedX,
     y: normalizedY,
-    flags: 0,
+    flags,
   });
   return {
     accepted: true,
@@ -501,7 +510,7 @@ export function buildDroppedObjectSpawnPacket(object) {
     object.count > 0xff ||
     !Number.isFinite(object.x) ||
     !Number.isFinite(object.y) ||
-    object.flags !== 0
+    !validDroppedObjectFlags(object.flags)
   ) {
     throw new Error("Invalid dropped-object spawn packet");
   }

@@ -2101,6 +2101,35 @@ async function main() {
   await c.waitVariant("OnKilled",shadowMark);
   checks.push("Looming Shadows kills a stationary avatar during its delayed danger phase, owned equipped Cowl prevents death, and unequipping restores danger");
   await stopServer();
+  const noStackStore=freshStore(), noStackWorld=noStackStore.loadWorld("HEADLESS");
+  for (let x=9;x<=11;x++) {Object.assign(noStackWorld.tileAt(x,0),{fg:0,bg:0,flags:0});delete noStackWorld.tileAt(x,0).extra;}
+  noStackWorld.droppedObjects=noStackWorld.droppedObjects.filter(o=>Math.floor((o.x+8)/32)!==10 || Math.floor((o.y+8)/32)!==0);
+  const noStackSpawn=stageCreativeDroppedObject(noStackWorld,itemLookup.byID.get(2),20,{x:324,y:7,flags:4});
+  assert.equal(noStackSpawn.accepted,true);
+  noStackWorld.droppedObjects=noStackSpawn.droppedObjects;noStackWorld.lastDroppedObjectUID=noStackSpawn.lastDroppedObjectUID;
+  noStackStore.saveWorld(noStackWorld);
+  c=await connect({randomModule:edgeEntropyModule});await c.waitInventory(0);
+  let noStackMark=c.received.length;c.chat("/item 2 20");await c.waitInventory(noStackMark);
+  c.send(TankPacket.from({type:0,state:0,xPos:304,yPos:0}));
+  await inventoryDialog("drop",2);
+  noStackMark=c.received.length;c.send(inventoryResponse("drop",7));
+  assert.equal(inventoryEntries(await c.waitInventory(noStackMark)).get(2),13);
+  const separateObjects=freshStore().loadWorld("HEADLESS").droppedObjects.filter(o=>Math.floor((o.x+8)/32)===10 && Math.floor((o.y+8)/32)===0);
+  assert.deepEqual(separateObjects.map(o=>[o.count,o.flags]),[[20,4],[7,0]]);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  const noStackMap=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===4,"non-stacking object map");
+  const noStackSaved=freshStore().loadWorld("HEADLESS");
+  const noStackFooter=serializeDroppedObjectFooter(noStackSaved.droppedObjects,noStackSaved.lastDroppedObjectUID);
+  const noStackEnd=60+noStackMap.readUInt32LE(56);
+  assert.deepEqual(noStackMap.subarray(noStackEnd-noStackFooter.length,noStackEnd),noStackFooter);
+  assert.equal(noStackSaved.droppedObjects.find(o=>o.uid===noStackSpawn.object.uid).flags,4);
+  c.send(TankPacket.from({type:0,state:0,xPos:324,yPos:7}));
+  noStackMark=c.received.length;
+  c.send(TankPacket.from({type:11,state:0,info:noStackSpawn.object.uid,xPos:324,yPos:7,xPunch:droppedObjectPickupToken(324,7)}));
+  assert.equal(inventoryEntries(await c.waitInventory(noStackMark)).get(2),33);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o=>o.uid===noStackSpawn.object.uid),false);
+  checks.push("non-stacking object flags survive saved-world loading, reject merging with an inventory drop, appear in the native map after restart and permit ordinary collection");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

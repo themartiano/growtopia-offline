@@ -94,3 +94,13 @@ test("merging respects per-item capacity and conserves every unit across varied 
     }
   }
 });
+
+test("a newly spawned non-stacking object cannot be absorbed by existing ordinary stacks", () => {
+  const source = world([object(7, 10)]);
+  const result = stageMergedDroppedObject(source, item, 20, { ...position, flags: 4 });
+  assert.equal(result.accepted, true);
+  assert.deepEqual(result.droppedObjects, [object(7, 10), object(8, 20, { flags: 4 })]);
+  assert.deepEqual(result.modifiedObjects, []);
+  assert.deepEqual(result.removedObjects, []);
+  assert.deepEqual(source.droppedObjects, [object(7, 10)]);
+});

@@ -456,3 +456,19 @@ test("chooses a finite in-world creative drop position on either map edge", () =
   });
   assert.equal(creativeDroppedObjectPosition(emptyWorld(), Number.NaN, 0), null);
 });
+
+test("non-stacking flags survive normalization and both native object encodings", () => {
+  const staged = stageCreativeDroppedObject(emptyWorld(), dirt, 20, { x: 100, y: 70, flags: 4 });
+  assert.equal(staged.accepted, true);
+  const normalized = normalizeDroppedObjectState(JSON.parse(JSON.stringify(staged)), { itemLookup, width: 40, height: 24 });
+  assert.equal(normalized.droppedObjects[0].flags, 4);
+  assert.equal(serializeDroppedObjectFooter(normalized.droppedObjects, normalized.lastDroppedObjectUID)[31], 4);
+  assert.equal(buildDroppedObjectSpawnPacket(normalized.droppedObjects[0])[5], 4);
+  for (const flags of [1, 2, 3, 5, 255, -1, 256, 4.5, "4", null]) {
+    assert.equal(stageCreativeDroppedObject(emptyWorld(), dirt, 20, { x: 100, y: 70, flags }).reason, "invalid-flags");
+    const object = { ...staged.object, flags };
+    assert.throws(() => normalizeDroppedObjectState({ ...normalized, droppedObjects: [object] }, { itemLookup, width: 40, height: 24 }));
+    assert.throws(() => serializeDroppedObjectFooter([object], 1));
+    assert.throws(() => buildDroppedObjectSpawnPacket(object));
+  }
+});

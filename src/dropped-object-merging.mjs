@@ -1,5 +1,6 @@
 import {
   MAX_DROPPED_OBJECT_UID,
+  DROPPED_OBJECT_NO_STACK,
   maximumDroppedObjectCount,
   stageCreativeDroppedObject,
 } from "./dropped-objects.mjs";
@@ -20,8 +21,8 @@ export function stageMergedDroppedObject(world, item, count, position) {
   const tileY = Math.floor((position.y + 8) / 32);
   // PETFISH counts represent one fish's weight. Keep each catch separate,
   // consistent with the one-per-species pickup rule in GTOSLatest case 11.
-  const candidates = item.type === 64 ? [] : world.droppedObjects.filter((object) =>
-    object.itemID === item.id && !(object.flags & 4) &&
+  const candidates = item.type === 64 || validated.object.flags === DROPPED_OBJECT_NO_STACK ? [] : world.droppedObjects.filter((object) =>
+    object.itemID === item.id && !(object.flags & DROPPED_OBJECT_NO_STACK) &&
     Math.floor((object.x + 8) / 32) === tileX && Math.floor((object.y + 8) / 32) === tileY);
   if (candidates.length === 0) {
     const spawn = stageCreativeDroppedObject(world, item, count, position);
