@@ -11,6 +11,7 @@ import { Client, TextPacket, TankPacket, Variant } from "growtopia.js";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
+import { droppedObjectPickupToken } from "../src/dropped-objects.mjs";
 
 const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
 const items = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items;
@@ -123,6 +124,28 @@ async function main() {
   const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
   let c = await connect();
   checks.push("real ENet login, world map, inventory, appearance, one-use admission proof");
+  assert.equal(variantValues(await c.waitVariant("OnSetBux"))[1], 0);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 64, yPos: 64 }));
+  let gemMark = c.received.length;
+  c.chat("/drop 112 50");
+  await c.waitVariant("OnConsoleMessage", gemMark, (values) => values[1].includes("Dropped 50 Gems"));
+  const gemObject = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 112);
+  assert.equal(gemObject.count, 50);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: gemObject.x, yPos: gemObject.y }));
+  const gemPickup = TankPacket.from({ type: 11, state: 0, info: gemObject.uid, xPos: gemObject.x, yPos: gemObject.y, xPunch: droppedObjectPickupToken(gemObject.x, gemObject.y) }).parse();
+  gemMark = c.received.length;
+  c.send(gemPickup);
+  const gemUpdate = await c.waitVariant("OnSetBux", gemMark);
+  assert.deepEqual(Variant.toArray(gemUpdate).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [9, 50], [9, 0], [9, 0], [4, [0, 0, 0]]]);
+  assert.equal(freshStore().loadPlayerState().gems, 50);
+  assert.equal(freshStore().loadPlayerState().inventory.has(112), false);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some((object) => object.uid === gemObject.uid), false);
+  c.send(gemPickup);
+  gemMark = c.received.length;
+  c.chat("/events");
+  await c.waitVariant("OnConsoleMessage", gemMark, (values) => values[1].includes("Use /event"));
+  assert.equal(freshStore().loadPlayerState().gems, 50);
+  checks.push("gem object pickup credits signed balance, removes object atomically, and rejects replay");
   let mark = c.received.length;
   c.chat("/item 3200 1");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);
@@ -198,6 +221,8 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  assert.equal(variantValues(await c.waitVariant("OnSetBux"))[1], 50);
+  assert.equal(freshStore().loadPlayerState().gems, 50);
   const restoredInventory = inventoryEntries(await c.waitInventory(0));
   assert.equal(restoredInventory.get(868), 1);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);

@@ -534,11 +534,11 @@ test("native inventory favorites persist and refresh the stock favorite UI", () 
   const connectSource = serverSource.slice(connectStart, disconnectStart);
   assert.match(
     connectSource,
-    /sandboxStore\.savePlayerState\(\s*inventory,\s*clothing,\s*controls,\s*loadedPlayer\.respawn,\s*profile,\s*\);/u,
+    /sandboxStore\.savePlayerState\(\s*inventory,\s*clothing,\s*controls,\s*loadedPlayer\.respawn,\s*profile,\s*loadedPlayer\.gems,\s*\);/u,
   );
   assert.match(
     connectSource,
-    /sessions\.set\(netID, \{[\s\S]*?inventory,\s*favoriteItemIDs,\s*clothing,/u,
+    /sessions\.set\(netID, \{[\s\S]*?inventory,\s*favoriteItemIDs,\s*gems: loadedPlayer\.gems,\s*clothing,/u,
   );
 });
 

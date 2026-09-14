@@ -1,3 +1,5 @@
+import { creditGems, GEM_ITEM_ID } from "./gems.mjs";
+
 export const MAX_DROPPED_OBJECTS = 4_096;
 export const MAX_DROPPED_OBJECT_UID = 0x7fff_fffe;
 export const DROPPED_OBJECT_RECORD_SIZE = 16;
@@ -374,6 +376,7 @@ export function stageDroppedObjectPickup(
   {
     itemLookup,
     creditStack,
+    gems = 0,
     sessionX,
     sessionY,
     maximumPositionDrift = 96,
@@ -395,7 +398,9 @@ export function stageDroppedObjectPickup(
   const item = itemLookup?.byID instanceof Map
     ? itemLookup.byID.get(authorized.object.itemID)
     : null;
-  if (!isSafeDroppedObjectItem(item)) {
+  if (!isSafeDroppedObjectItem(item) ||
+    !Number.isInteger(authorized.object.count) || authorized.object.count < 1 ||
+    authorized.object.count > maximumDroppedObjectCount(item)) {
     return {
       accepted: false,
       changed: false,
@@ -404,11 +409,10 @@ export function stageDroppedObjectPickup(
     };
   }
   const stagedInventory = new Map(inventory);
-  const credit = creditStack(
-    stagedInventory,
-    item,
-    authorized.object.count,
-  );
+  const isGem = item.id === GEM_ITEM_ID;
+  const credit = isGem
+    ? creditGems(gems, authorized.object.count)
+    : creditStack(stagedInventory, item, authorized.object.count);
   if (!credit?.accepted || credit.changed !== true) {
     return {
       accepted: false,
@@ -424,6 +428,7 @@ export function stageDroppedObjectPickup(
     reason: "pickup-staged",
     object: authorized.object,
     inventory: stagedInventory,
+    ...(isGem ? { gems: credit.balance } : {}),
     droppedObjects: world.droppedObjects.filter(
       (_object, index) => index !== authorized.index,
     ),

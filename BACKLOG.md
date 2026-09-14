@@ -71,7 +71,12 @@ complete. Items are ordered by expected sandbox value.
    break-protected. Native v27 dropped-object framing, persistent object UIDs,
    creative `/drop`, the inventory's conserved and journaled Drop transaction,
    exact subtype-11 pickup validation, and journaled full-stack
-   object-to-inventory transfer are implemented. Native Drop protects Fist,
+   object-to-inventory transfer are implemented.
+   Gem objects now credit a durable signed-32-bit balance with the exact native
+   OnSetBux types. Collection journals the balance and object removal together;
+   overflow, repeat pickup, interrupted saves, and restart recovery are tested.
+   Automatic block/tree/ATM gem generation and gem spending remain missing.
+   Native Drop protects Fist,
    Wrench, and equipped wearables while atomically publishing both the reduced
    player stack and new world object. Successful ordinary Fist removals now
    stage a conservative block/adjacent-seed reward together with the removed

@@ -176,8 +176,11 @@ loot decision and, when eligible, creates a persistent native dropped object.
 Each block/tree reward receives independently sampled 0-15 pixel X and Y
 offsets inside its source tile, and that resulting position is stored with the
 object. Worlds are saved atomically under `data/worlds/`; creative inventory
-changes are saved in `data/player.json`. Schema-4 player saves add a strict
-local display name, level, and base skin color; older player saves receive a
+changes are saved in `data/player.json`. Schema-5 player saves also persist a
+signed-32-bit gem balance; schema-4 saves receive a `.pre-schema5.json` backup
+and start with zero gems while preserving their profile and controls.
+Schema-4 introduced a strict local display name, level, and base skin color;
+older player saves receive a
 `player.json.pre-schema4.json` backup before migrating with instant break
 disabled. Schema-4 world saves include the native v27 dropped-object list and
 monotonic object UID counter; older schema-1/2/3 worlds migrate to an empty list
@@ -187,7 +190,12 @@ native Drop action deducts the selected amount and commits the new object plus
 the player stack as one transaction; Fist, Wrench, and equipped wearables are
 protected. Native pickup requests are checked against the exact UID/token,
 authoritative movement, and distance, and only complete stacks that fit are
-admitted. Actions that change both a world and the player - including inventory
+admitted. Item-112 gem objects credit the gem balance instead of occupying
+backpack slots, and collection is rejected if the complete value would overflow
+the balance. The exact signed `OnSetBux` packet publishes the balance on login
+and collection. `/drop 112 <amount>` can create local gem objects for testing;
+automatic block/tree/ATM gem generation and gem spending remain missing.
+Actions that change both a world and the player - including inventory
 Drop, object pickup, storage transfers, provider rewards, Phone Booth swaps,
 checkpoint activation, and combined controls/weather changes - first publish a
 schema-1 after-image journal at
@@ -548,7 +556,8 @@ Run `npm run test:integration` to exercise the actual server through a silent
 native ENet client. It creates temporary saves and random loopback ports, checks
 the one-use admission proof, login, world entry, inventory commands, Giving
 Tree placement/decorations and seasonal gating, provider rewards/cooldowns/full
-stacks, and Blueberry appearance/sound instructions. It then restarts the server
+stacks, gem collection/replay rejection, and Blueberry appearance/sound
+instructions. It then restarts the server
 and checks persisted rewards, season, decorations, and effect expiry. Test
 processes and temporary saves are removed afterward. This requires permission
 to bind loopback sockets, but opens no game window and plays no sound. Passing

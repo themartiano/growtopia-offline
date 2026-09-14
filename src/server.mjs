@@ -25,6 +25,7 @@ import {
 import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
+import { encodeGemBalanceVariant } from "./gems.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -511,6 +512,7 @@ function sendInitialSession(peer, login) {
     Variant.from("SetHasGrowID", 1, displayName, ""),
     Variant.from("OnConsoleMessage", "`2Growtopia Offline Lab connected locally.``"),
     ...animationPreferenceStatePackets(session.animationPreferences),
+    gemBalancePacket(session.gems),
   );
 }
 
@@ -593,6 +595,10 @@ function sendInventory(peer, session) {
     ...favoriteUpdateVariants(favorites.removedItemIDs, false),
     ...favoriteUpdateVariants(favorites.itemIDs, true),
   );
+}
+
+function gemBalancePacket(gems) {
+  return TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeGemBalanceVariant(gems) });
 }
 
 function sendTransmutationLinks(session) {
@@ -1230,6 +1236,7 @@ function handleDroppedObjectPickup(session, request) {
     {
       itemLookup,
       creditStack: creditCreativeStack,
+      gems: session.gems,
       sessionX: session.x,
       sessionY: session.y,
     },
@@ -1256,10 +1263,14 @@ function handleDroppedObjectPickup(session, request) {
     controls: session.controls,
     respawn: session.respawn,
     profile: session.profile,
+    gems: staged.gems ?? session.gems,
   });
   adoptDroppedObjectState(world, staged);
   session.inventory = staged.inventory;
-  sendInventory(session.peer, session);
+  if (staged.gems !== undefined) {
+    session.gems = staged.gems;
+    session.peer.send(gemBalancePacket(session.gems));
+  } else sendInventory(session.peer, session);
   sendDroppedObjectPacketToWorld(
     session.worldName,
     buildDroppedObjectDeletePacket(staged.object.uid),
@@ -3788,6 +3799,7 @@ server.on("connect", (netID) => {
     controls,
     loadedPlayer.respawn,
     profile,
+    loadedPlayer.gems,
   );
   sessions.set(netID, {
     netID,
@@ -3799,6 +3811,7 @@ server.on("connect", (netID) => {
     profile,
     inventory,
     favoriteItemIDs,
+    gems: loadedPlayer.gems,
     clothing,
     transmutationLinks,
     wardrobePresets,
