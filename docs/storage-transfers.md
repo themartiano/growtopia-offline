@@ -38,8 +38,14 @@ contents already withdrawn into the backpack. Undoing an unrelated background
 edit remains allowed when the contents match. An undo that removes an empty
 box and its lock together is allowed if no Untrade-a-Box remains afterward.
 
-The storage dialog states these rules and refreshes its counts after a
-successful transfer. Closing does not transfer anything. Quantity submission
+The storage menu states these rules, offers the native backpack item picker,
+and shows a clickable icon/count for every stored stack. Item selection opens
+a separate quantity dialog and does not transfer anything. Cancel is a no-op.
+The server binds confirmation to the selected item; withdrawal also binds the
+exact stack index and the displayed contents snapshot. Changed contents,
+changed boxes, and repeated quantity confirmations require a fresh selection.
+Forged item/index fields cannot redirect a confirmed transfer. The menu
+refreshes its counts after a successful transfer. Quantity submission
 revalidates the current backpack, stored amount, legal inventory stack size,
 and available distinct-item slots. Rejected submissions consume the dialog
 context; they cannot be replayed as a later transfer without reopening it.
@@ -67,8 +73,9 @@ the game GUI or audio.
 
 This does not establish complete storage parity. Contents still use the local
 sidecar and the proven empty native tile record. Chemical Combiner upgrades,
-nonempty native records, native item-picker/stack-selection dialogs, and world
-trading remain unresolved. Unsupported Guild Lock
+nonempty native tile records, storage transfer animations/sounds, and world
+trading remain unresolved. The item picker and stack dialogs are protocol-tested
+but still await rendered official-client verification. Unsupported Guild Lock
 records are outside the current world-lock implementation. Rendered UI and
 audio playback remain unverified.
 
@@ -78,9 +85,11 @@ Xtreme levels 1/2/3 hold 20/40/90 stacks; Untrade-a-Box and Dynasty Vase hold
 20. Each stored stack holds up to 200, and multiple stacks may have the same
 item ID. A deposit joins the first matching stack that fits the complete
 amount; otherwise it starts a new stack if a slot is available. Thus even a
-full box can accept items into a partial stack. The current item-ID withdrawal
-field removes from the first matching stack large enough for the requested
-amount, rather than combining separate stacks into one withdrawal.
+full box can accept items into a partial stack. Clicking a stored stack chooses
+that exact entry, including repeated item IDs and distinct legacy fish weights.
+The old direct item-ID packet path remains compatible for headless/legacy
+callers and selects the first matching stack large enough for the request;
+it is no longer presented as the player-facing UI.
 
 Normalization preserves stack order, repeated IDs and partial counts. Its
 90-stack persistence ceiling is distinct from each box's deposit capacity:
@@ -111,3 +120,11 @@ tradeable withdrawals, fish rejection and whole-weight recovery. Native ENet
 checks fill the final slot in all three Xtreme levels, reject overflow, refill
 partial stacks, release slots through withdrawal and confirm exact saved
 counts after restart.
+
+The picker/icon/quantity sequence follows the historical GTPS3 `Source.cpp`
+storage selection handlers and `World.h::load_storagebox`, using
+`add_item_picker` and `add_button_with_icon`. Dedicated local quantity-dialog
+context adds stale-selection and replay checks. Tests cover actual picker and
+stack-selection responses, selected-stack mutation, cancellation, forged
+fields, opening another box, and exact legacy-fish weight recovery. The shared
+world/player journal remains the final transfer step.

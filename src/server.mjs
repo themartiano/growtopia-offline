@@ -1,3 +1,4 @@
+import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
 import process from "node:process";
 import { createHash } from "node:crypto";
@@ -362,6 +363,7 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   "vending_edit",
   "display_shelf_edit",
   "storage_edit",
+  "storage_quantity",
   "audio_gear_edit",
   "path_marker_edit",
   "phone_booth_edit",
@@ -575,7 +577,7 @@ function dialogCoordinate(value) {
   return Number.parseInt(value, 10);
 }
 
-function sendLocalInteractiveDialog(session, dialog, x, y) {
+function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = null) {
   const match = /(?:^|\n)end_dialog\|([a-z_]+)\|/u.exec(dialog);
   if (!match || !session.worldName) return false;
   session.interactiveDialogContext = {
@@ -583,6 +585,9 @@ function sendLocalInteractiveDialog(session, dialog, x, y) {
     dialogName: match[1],
     x,
     y,
+    ...(["storage_edit", "storage_quantity"].includes(match[1]) ? {
+      storageSnapshot: storageDialogSnapshot(session.world?.tileAt(x, y)), storageSelection,
+    } : {}),
   };
   session.peer.send(Variant.from("OnDialogRequest", dialog));
   return true;
@@ -3332,6 +3337,29 @@ function handleInteractiveDialog(session, fields) {
   if (fields.dialog_name === SPOTLIGHT_DIALOG_NAME) {
     handleSpotlightDialog(session, fields, context);
     return;
+  }
+  if (["storage_edit", "storage_quantity"].includes(fields.dialog_name)) {
+    if (context.storageSelection) {
+      const bound = bindStorageQuantitySubmission(session.world.tileAt(context.x, context.y), fields, context.storageSelection);
+      if (bound.cancelled) return;
+      if (!bound.accepted) {
+        sendConsole(session, `\`6The storage selection expired (${bound.reason}). Open the box again.\`\``);
+        return;
+      }
+      fields = bound.fields;
+    } else if (Object.hasOwn(fields, "storage_pick") || /^storage_stack_/.test(fields.buttonClicked ?? "")) {
+      const selected = selectStorageDialogItem(session.world, fields, context.storageSnapshot, {
+        inventory: session.inventory, playerClothing: session.clothing,
+        itemLookup, isInventorySafeItem: isClientInventorySafeItem,
+        maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      });
+      if (!selected.accepted) {
+        sendConsole(session, `\`6That storage selection was ignored (${selected.reason}).\`\``);
+        return;
+      }
+      sendLocalInteractiveDialog(session, selected.dialog, context.x, context.y, selected.selection);
+      return;
+    }
   }
   const result = stageInteractiveDialogReturn(session.world, fields, {
     inventory: session.inventory,

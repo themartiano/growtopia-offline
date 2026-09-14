@@ -625,7 +625,8 @@ Interactive local items currently include:
 - The five audited storage-box variants have persistent local contents. Wrench
   one to deposit or withdraw items. Xtreme levels 1/2/3 hold 20/40/90 stacks;
   Untrade-a-Box and Dynasty Vase hold 20. Multiple stacks may contain the same
-  item. Live fish deposits are rejected. The official client still
+  item. Use the backpack picker to deposit, or click a stored stack to choose
+  a withdrawal quantity. Live fish deposits are rejected. The official client still
   receives the exact proven empty storage string; the contents are a local JSON
   sidecar, so no unaudited client blob is emitted. A nonempty (or malformed)
   local sidecar is break-protected until every stored item is withdrawn.

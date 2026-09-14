@@ -1594,11 +1594,11 @@ async function main() {
   storageMark = c.received.length;
   c.send(storageResponse(38, "deposit", 2, 7));
   assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 13);
-  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("x7 (ID 2)"));
+  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("|frame|2|7|"));
   storageMark = c.received.length;
   c.send(storageResponse(38, "withdraw", 2, 3));
   assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 16);
-  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("x4 (ID 2)"));
+  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("|frame|2|4|"));
   storageMark = c.received.length;
   c.send(storageResponse(38, "withdraw", 2, 7));
   await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-missing-item"));
@@ -1611,9 +1611,9 @@ async function main() {
   assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(736), false);
   await stopServer();
   c = await connect();
-  assert.match(await openStorage(38), /x4 \(ID 2\)/);
+  assert.match(await openStorage(38), /\|frame\|2\|4\|/);
   assert.equal(freshStore().loadPlayerState().inventory.get(2), 16);
-  assert.match(await openStorage(39), /x1 \(ID 736\)/);
+  assert.match(await openStorage(39), /\|frame\|736\|1\|/);
   storageMark = c.received.length;
   c.send(storageResponse(39, "withdraw", 736, 1));
   assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(736), 1);
@@ -1774,6 +1774,50 @@ async function main() {
     assert.equal(contents.reduce((n, entry) => n + entry.amount, 0), (capacity - 1) * 200);
   }
   checks.push("storage capacities are 20/40/90 stacks, repeated item stacks survive restart, full boxes can top up partial stacks, withdrawals release slots, Untrade-a-Box rejects tradeable deposits while releasing old contents, and live fish deposits preserve backpack weight");
+  const storageUIResponse = (x, dialogName, values) => TextPacket.from(2, `action|dialog_return\ndialog_name|${dialogName}\ntilex|${x}|\ntiley|3|\n${values}`);
+  const pickerMenu = await openStorage(34);
+  assert.match(pickerMenu, /add_item_picker\|storage_pick\|/);
+  assert.doesNotMatch(pickerMenu, /add_text_input\|storage_item_id/);
+  storageMark = c.received.length;
+  c.send(storageUIResponse(34, "storage_edit", "buttonClicked|storage_stack_1|"));
+  const chosenStackDialog = variantValues(await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("end_dialog|storage_quantity")))[1];
+  assert.match(chosenStackDialog, /In this stored stack: 200/);
+  const beforeSelectedWithdrawal = freshStore().loadPlayerState().inventory.get(2);
+  storageMark = c.received.length;
+  c.send(storageUIResponse(34, "storage_quantity", "buttonClicked|storage_withdraw|\nstorage_amount|5|\nstorage_item_id|736|\nstorage_stack_index|0|"));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), beforeSelectedWithdrawal + 5);
+  const selectedStacks = freshStore().loadWorld("HEADLESS").tileAt(34, 3).extra.contents;
+  assert.equal(selectedStacks[0].amount, 200);
+  assert.equal(selectedStacks[1].amount, 195);
+  for (const confirmed of [false, true]) {
+    await openStorage(34);
+    storageMark = c.received.length;
+    c.send(storageUIResponse(34, "storage_edit", "storage_pick|156|"));
+    await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("end_dialog|storage_quantity") && values[1].includes("Fairy Wings"));
+    storageMark = c.received.length;
+    const response = storageUIResponse(34, "storage_quantity", `buttonClicked|${confirmed ? "storage_deposit" : "Cancel"}|\nstorage_amount|1|\nstorage_item_id|2|`);
+    c.send(response);
+    if (confirmed) {
+      assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(156), 1);
+      storageMark = c.received.length;
+      c.send(response);
+      await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("editor expired"));
+      assert.equal(freshStore().loadPlayerState().inventory.get(156), 1);
+    } else {
+      await syncActions();
+      assert.equal(freshStore().loadPlayerState().inventory.get(156), 2);
+    }
+  }
+  await openStorage(34);
+  storageMark = c.received.length;
+  c.send(storageUIResponse(34, "storage_edit", "buttonClicked|storage_stack_1|"));
+  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("end_dialog|storage_quantity"));
+  await openStorage(35);
+  storageMark = c.received.length;
+  c.send(storageUIResponse(34, "storage_quantity", "buttonClicked|storage_withdraw|\nstorage_amount|5|"));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("editor expired"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(34, 3).extra.contents[1].amount, 195);
+  checks.push("storage UI uses native backpack picker and stack icons, confirms quantities against the selected item/stack, ignores forged target fields, preserves Cancel, rejects confirmation replay and expires selection when another box opens");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

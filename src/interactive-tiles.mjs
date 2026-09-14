@@ -440,8 +440,8 @@ export function buildStorageDialog(
   const lines = storage.contents.length === 0
     ? ["add_smalltext|This local storage box is empty.|left|"]
     : storage.contents.map(
-        ({ itemID, amount }) =>
-          `add_label_with_icon|small|\`w${dialogText(itemNameForID(itemID))}\`\` x${amount} (ID ${itemID})|left|${itemID}|`,
+        ({ itemID, amount }, index) =>
+          `add_button_with_icon|storage_stack_${index}|${dialogText(itemNameForID(itemID))}|frame|${itemID}|${amount}|`,
       );
   return [
     "set_default_color|`o",
@@ -449,13 +449,11 @@ export function buildStorageDialog(
     `embed_data|tilex|${x}`,
     `embed_data|tiley|${y}`,
     ...lines,
-    `add_smalltext|${storage.contents.length}/${storageStackCapacity(tile.fg)} stacks used. Contents persist in this world save.|`,
-    "add_text_input|storage_item_id|Item ID||5|",
-    `add_text_input|storage_amount|Amount|1|${String(MAX_LOCAL_STORAGE_AMOUNT).length}|`,
+    ...(storage.contents.length ? ["add_button_with_icon||END_LIST|noflags|0||"] : []),
+    `add_smalltext|${storage.contents.length}/${storageStackCapacity(tile.fg)} stacks used.|`,
+    "add_item_picker|storage_pick|Deposit item|Choose an item to store|",
     "add_smalltext|Live fish cannot be deposited here.|",
     "add_smalltext|Depositing the last copy of a worn item also unequips it.|",
-    "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
-    "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
     "add_smalltext|Only the World Lock owner can use this storage.|",
     tile.fg === UNTRADE_A_BOX_ITEM_ID
       ? "add_smalltext|Only untradeable items can be stored here. Remove every Untrade-a-Box before removing the World Lock.|"
@@ -1045,11 +1043,15 @@ export function applyStorageDialogReturn(
   }
 
   const storage = sanitizeStorageExtra(tile.extra);
-  const entryIndex = storage.contents.findIndex(
+  let entryIndex = storage.contents.findIndex(
     (entry) => entry.itemID === itemID && (action === "storage_deposit"
       ? entry.amount + amount <= MAX_LOCAL_STORAGE_AMOUNT
       : entry.amount >= amount),
   );
+  if (action === "storage_withdraw" && fields?.storage_stack_index !== undefined) {
+    entryIndex = uint32DialogField(fields.storage_stack_index, 89) ?? -1;
+    if (storage.contents[entryIndex]?.itemID !== itemID) entryIndex = -1;
+  }
   if (action === "storage_deposit") {
     const inventoryAmount = inventory.get(itemID) ?? 0;
     if (inventoryAmount < amount) {
