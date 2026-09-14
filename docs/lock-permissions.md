@@ -38,7 +38,9 @@ The scenario is also included in the full native suite. It now uses normal
 durability: authorized Dirt removal takes its normal hit count, while the first
 unauthorized hit receives an unchanged tile reply. It also checks water edits
 for listed players, public-only refusal, area precedence and the exception
-allowing any supplied player to extinguish fire.
+allowing any supplied player to extinguish fire. Paint and glue now require
+owner/listed/public permission, including area-lock precedence; see
+[finish coverage](tile-finishes.md) for remaining special-lock verification.
 
 This is not complete lock or multiplayer parity. The active avatar remains
 local UID 1. Inviting/accepting access, multiple local profiles, exact online

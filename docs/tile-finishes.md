@@ -35,3 +35,24 @@ Guardian, unchanged inputs and a failed journal write followed by retry.
 messages through an isolated real ENet server, plus restart persistence. The
 scenario is also part of the complete native suite. These checks do not render
 the GUI or play audio.
+
+## Lock access
+
+Paint, Varnish and both glue application and removal require ownership, listed
+access, or public access to the governing lock. Area locks take precedence over
+the world lock. Unlocked tiles remain editable. A public block's permission to
+be broken by anyone does not grant permission to paint it. A rejected attempt
+resends the unchanged tile and explains the access failure; it does not debit
+supplies or save an after-image.
+
+This follows the pinned Gurotopia handler's access/public guard before its paint
+and glue cases, using the existing area-aware local lock resolution. Exact
+current online Builder's Lock settings and special lock exceptions for finishes
+still need validation. Targeted growth sprays retain their existing rules until
+there is evidence for their distinct permission behavior.
+
+Unit coverage checks every color, Varnish, glue removal, owner/listed/public
+access, private rejection and area overrides. The native
+`--lock-permissions-only` scenario verifies public/listed paint and glue,
+unchanged private and area-locked targets, free authorized ungluing, backpack
+counts and restart, and is included in the full integration suite.

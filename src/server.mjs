@@ -2534,6 +2534,8 @@ function handleTileChange(session, tank) {
     sendTileUpdate(session, x, y);
     const message = result.reason === "item-not-owned"
       ? "You need this item in your backpack."
+      : result.reason === "finish-access-required"
+        ? "You do not have access to change this tile's finish."
       : result.reason === "paintbrush-required"
         ? "Equip a Paintbrush before applying paint or varnish."
         : result.reason === "finish-needs-block" || result.reason === "glue-needs-foreground"

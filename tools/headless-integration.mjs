@@ -471,12 +471,13 @@ async function runLockPermissionChecks() {
     applyBasicTileAction(world.tileAt(20,0),itemLookup.byID.get(202),{world});
     world.tileAt(20,0).extra.ownerUserID=3;
     Object.assign(world.tileAt(11,0),{fg:2});
+    Object.assign(world.tileAt(15,0),{fg:2});
     Object.assign(world.tileAt(22,0),{fg:2,flags:0x1000});
     Object.assign(world.tileAt(12,0),{fg:3,extra:{kind:"seed",placedAtMs:0,fruitCount:3,willSpawnSeed:true}});
     assert.equal(world.tileAt(21,0).parent,20);
     const player=store.loadPlayerState();
-    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2],[202,1],[822,2]]),
-      controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2],[202,1],[822,2],[3478,2],[1866,2],[3494,1]]),
+      controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,slot==="hand"?3494:0]))});
     let c=await connect();await c.waitInventory(0);
     const accepted=mode!=="private";
     let mark=c.received.length;c.tile(2,10,0);
@@ -518,6 +519,26 @@ async function runLockPermissionChecks() {
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(22,0).flags,0);
     await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Fire extinguished"));
     assert.equal(freshStore().loadPlayerState().firesExtinguished,previousFireCount+1);
+    for(const id of [3478,1866]) {
+      mark=c.received.length;c.tile(id,15,0);
+      if(accepted) {
+        assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),1);
+        await c.waitTile(mark,15,0);
+      } else {
+        await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this tile's finish"));
+        assert.equal(freshStore().loadPlayerState().inventory.get(id),2);
+      }
+      mark=c.received.length;c.tile(id,21,0);
+      await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this tile's finish"));
+    }
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).flags,accepted?0x2800:0);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(21,0).flags,0);
+    if(accepted) {
+      mark=c.received.length;c.tile(1866,15,0);
+      assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1866),1);
+      await c.waitTile(mark,15,0);
+      assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).flags,0x2000);
+    }
     mark=c.received.length;c.tile(32,2,0);
     const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
     assert.ok(!dialog.includes("checkbox_public"));
@@ -531,7 +552,7 @@ async function runLockPermissionChecks() {
     assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
     await stopServer();
   }
-  checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting, reject the first unauthorized hit with tile resync, allow listed water editing but reject public-only water editing, and permit strangers to extinguish fire; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
+  checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting, reject the first unauthorized hit with tile resync, allow listed water editing but reject public-only water editing, apply paint/glue for public or listed access with area overrides and free authorized ungluing, and permit strangers to extinguish fire; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
 }
 
 async function runUnaccessChecks() {

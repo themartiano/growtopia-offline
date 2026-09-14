@@ -77,3 +77,34 @@ test("failed finish journal leaves tile and inventory unchanged; retry and resta
     assert.equal(reopened.loadPlayerState().inventory.has(1866),false);
   } finally { rmSync(directory,{recursive:true,force:true}); }
 });
+
+test("all finishes respect private, public and listed lock access with area precedence", () => {
+  for (const id of [1866,3478,3480,3482,3484,3486,3488,3490,3492]) {
+    for (const mode of ["private","owner","listed","public"]) {
+      const world=fixture(2,14,id===3492?0xe000:0),inventory=new Map([[id,1]]);
+      Object.assign(world.tileAt(8,0),{fg:242,flags:mode==="public"?0x80:0,
+        extra:{ownerUserID:mode==="owner"?1:2,accessIDs:mode==="listed"?[1,-120]:[-120]}});
+      const before=structuredClone(world.toJSON()),result=finish(world,inventory,id);
+      assert.equal(result.changed,mode!=="private",`${id}: ${mode}`);
+      assert.deepEqual(world.toJSON(),before);assert.equal(inventory.get(id),1);
+      if(mode==="private") {assert.equal(result.reason,"finish-access-required");assert.equal(result.inventory,undefined);}
+      Object.assign(world.tileAt(10,0),{fg:202,flags:0,extra:{ownerUserID:3,accessIDs:[]}});
+      world.tileAt(3,0).parent=10;
+      assert.equal(finish(world,inventory,id).reason,"finish-access-required");
+      world.tileAt(10,0).extra.accessIDs=[1];
+      assert.equal(finish(world,inventory,id).changed,true);
+    }
+  }
+});
+
+test("removing glue also requires access; public blocks do not bypass finish permissions",()=>{
+  const world=fixture(2,14,0x800),inventory=new Map([[1866,1]]);
+  Object.assign(world.tileAt(8,0),{fg:242,extra:{ownerUserID:2,accessIDs:[]}});
+  assert.equal(finish(world,inventory,1866).reason,"finish-access-required");
+  world.tileAt(8,0).extra.accessIDs=[1];
+  const removed=finish(world,inventory,1866);
+  assert.equal(removed.changed,true);assert.equal(removed.inventory.get(1866),1);
+  world.tileAt(8,0).extra.accessIDs=[];
+  world.tileAt(3,0).fg=[...itemLookup.byID.values()].find(item=>item.flags&0x1000&&item.type===17).id;
+  assert.equal(finish(world,new Map([[3478,1]]),3478).reason,"finish-access-required");
+});
