@@ -1,4 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
+import { planNativeEmote } from "./emotes.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
@@ -1726,7 +1727,7 @@ function handleLocalInventoryDialog(session, fields) {
 
 function handleChatInput(session, text) {
   const trimmed = text.trim();
-  const commandMatch = /^\/([a-z]+)(?:\s+(.*))?$/i.exec(trimmed);
+  const commandMatch = /^\/([a-z][a-z0-9]*)(?:\s+(.*))?$/i.exec(trimmed);
   if (!commandMatch) {
     session.peer.send(
       Variant.from(
@@ -1739,6 +1740,15 @@ function handleChatInput(session, text) {
 
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
+
+  const emote = planNativeEmote(command, { inWorld: session.inWorld && Boolean(session.world), lastActionMs: session.lastEmoteActionMs });
+  if (emote.handled) {
+    if (emote.accepted) {
+      session.lastEmoteActionMs = emote.lastActionMs;
+      sendPacketToWorld(session.world.name, Variant.from({ netID: 1 }, "OnAction", emote.action));
+    }
+    return;
+  }
 
   if (command === "events") {
     for (const line of localEventStatusLines(localEvents)) sendConsole(session, `\`w${line}\`\``);

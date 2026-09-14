@@ -1,0 +1,32 @@
+# Native emote actions
+
+The local chat handler now forwards 23 recognized emote commands through an
+`OnAction` variant addressed to the local avatar (net ID 1). Actions include
+the leading slash. They are transient and do not change player saves.
+
+The pinned [Emotes.cpp](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Command/Emotes.cpp)
+uses a greater-than-200-ms action interval and world broadcast.
+[VariantPacket.cpp](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Packet/VariantPacket.cpp#L151)
+defines the payload as two strings: `OnAction`, action.
+The local cooldown applies to emote commands; interactions sharing the reference
+server's wider action clock have not all been implemented.
+
+The read-only private v5.55 ARM64 client has SHA-256
+`8485a620b08f456ca846766e25ce06d8daa5465de2ce27f50a56c194dcdf5e21`.
+It registers `OnAction` at `0x1009a9c30` with handler `0x1009ad284`.
+That handler directly compares slash-prefixed commands, including `/dance`
+at `0x1009ad2f0`, `/dance2` at `0x1009ad398`, `/wave` at `0x1009ad65c`
+and `/love` at `0x1009ad698`. The love branch selects expression 14 and
+the shared expression path sets a three-second timer. The handler also accepts
+the remaining commands listed in `src/emotes.mjs`; the client owns their
+animation, equipment conditions and expression behavior.
+
+Unit tests cover every allowed command, unknown commands, world presence,
+invalid time and the exact cooldown boundary. Native tests send `/love`,
+`/dance2` and `/wave` through chat, inspect their `OnAction` payload and avatar
+target, and confirm unchanged player saves. These tests do not render animations
+or prove physical input and visual fidelity.
+
+Remaining work includes command aliases, Cuddly Bunny targeting and consumption,
+Ouija Board command reactions, and visual verification. The emote path alone
+does not implement the Cuddly Bunny consumable.

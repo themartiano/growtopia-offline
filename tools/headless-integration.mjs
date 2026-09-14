@@ -2308,6 +2308,17 @@ async function main() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),eggSpliceSaved);
   checks.push("Magic Egg seed splicing requires support, atomically consumes the last owned egg, sends success sound only on success, rejects unowned replay and persists the result tree and debit after restart");
   await stopServer();
+  c=await connect();await c.waitInventory(0);
+  const emotePlayer=freshStore().loadPlayerState();
+  for (const command of ["love","dance2","wave"]) {
+    const mark=c.received.length;c.chat(`/${command}`);
+    const packet=await c.waitVariant("OnAction",mark,v=>v[1]===`/${command}`);
+    assert.equal(packet.readInt32LE(8),1);
+    await new Promise(resolve=>setTimeout(resolve,220));
+  }
+  assert.deepEqual(freshStore().loadPlayerState(),emotePlayer);
+  checks.push("love, dance2 and wave chat commands emit slash-prefixed native OnAction packets for the local avatar without changing saved player state");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

@@ -183,6 +183,10 @@ range selects one Easter Bonnet or Bowler Bunny Hat, and twelve
 confirmed size ranges hatch into their fixed rewards, with atomic
 world/drop saves. Unresolved reward ranges retain the egg; bulk absorption
 remains unfinished. See [Magic Egg evidence](docs/magic-egg-evidence.md).
+Native emote commands, including `/love`, `/wave`, `/dance` and `/dance2`, now
+send the original client's `OnAction` instruction with a 200-ms cooldown.
+Animation rendering remains client-owned and has not been visually verified.
+See [emote evidence](docs/emote-evidence.md) for coverage and remaining gaps.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and
