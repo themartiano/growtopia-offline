@@ -1,3 +1,4 @@
+import { createWorldLockExtra } from "../src/tile-extra.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -125,9 +126,10 @@ test("world repair preserves patched valid items and removes protected records",
   });
 });
 
-test("local storage dialog deposits and withdraws inventory atomically", () => {
+test("local storage dialog deposits and withdraws inventory with admission checks", () => {
   const itemLookup = { byID };
   const world = LocalWorld.create("STORAGEUI", 10, 10, { itemLookup });
+  Object.assign(world.tileAt(1, 1), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1 }) });
   const tile = world.tileAt(2, 2);
   Object.assign(tile, { fg: 6286, extra: createStorageExtra() });
   const inventory = new Map([
@@ -211,6 +213,7 @@ test("storage withdrawal respects the item's legal client stack size", () => {
   );
   assert.ok(singleStackItem);
   const world = LocalWorld.create("STORAGESTACK", 10, 10, { itemLookup });
+  Object.assign(world.tileAt(1, 1), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1 }) });
   const tile = world.tileAt(2, 2);
   Object.assign(tile, {
     fg: 6286,

@@ -1,3 +1,6 @@
+import { createWorldLockExtra } from "../src/tile-extra.mjs";
+import { worldLockTile } from "../src/lock-behavior.mjs";
+import { createStorageExtra } from "../src/storage-extra.mjs";
 // Runs the real server and native ENet transport against throwaway state.
 // No game client, window, renderer, or audio engine is created.
 import assert from "node:assert/strict";
@@ -1555,6 +1558,68 @@ async function main() {
   assert.equal(removedClothes.inventory.has(736), false);
   assert.equal(removedClothes.gems, 218);
   checks.push("equipped Drop/Trash retain clothing on partial removal, unequip last copies with native appearance/power updates, preserve state across restart, keep pickup unequipped and honor untradeable confirmation/cancel/replay");
+  await stopServer();
+  const storageFixture = freshStore();
+  const storageWorld = storageFixture.loadWorld("HEADLESS");
+  const storageLock = worldLockTile(storageWorld)?.tile ?? storageWorld.tileAt(37, 3);
+  Object.assign(storageLock, { fg: 242, extra: createWorldLockExtra({ ownerUserID: 2 }) });
+  for (const [x, id] of [[38, 6286], [39, 4516]]) {
+    Object.assign(storageWorld.tileAt(x, 3), { fg: id, extra: createStorageExtra() });
+  }
+  const storagePlayer = storageFixture.loadPlayerState();
+  storagePlayer.inventory.set(2, 20);
+  storagePlayer.inventory.set(736, 1);
+  storageFixture.saveWorldAndPlayerState(storageWorld, storagePlayer);
+  c = await connect();
+  let storageMark = c.received.length;
+  c.tile(32, 38, 3);
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Only the World Lock owner"));
+  await stopServer();
+  const ownerStore = freshStore(), ownerWorld = ownerStore.loadWorld("HEADLESS");
+  worldLockTile(ownerWorld).tile.extra.ownerUserID = 1;
+  ownerStore.saveWorld(ownerWorld);
+  c = await connect();
+  async function openStorage(x) {
+    const start = c.received.length;
+    c.tile(32, x, 3);
+    return variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes("end_dialog|storage_edit")))[1];
+  }
+  const storageResponse = (x, action, id, amount) => TextPacket.from(2, `action|dialog_return\ndialog_name|storage_edit\ntilex|${x}|\ntiley|3|\nbuttonClicked|storage_${action}|\nstorage_item_id|${id}|\nstorage_amount|${amount}|`);
+  assert.match(await openStorage(38), /Untradeable items cannot be deposited/);
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "deposit", 736, 1));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-untradeable-item"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(736), 1);
+  await openStorage(38);
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "deposit", 2, 7));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 13);
+  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("x7 (ID 2)"));
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "withdraw", 2, 3));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 16);
+  await c.waitVariant("OnDialogRequest", storageMark, (values) => values[1].includes("x4 (ID 2)"));
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "withdraw", 2, 7));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("storage-missing-item"));
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "withdraw", 2, 3));
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("editor expired"));
+  assert.match(await openStorage(39), /Untradeable items can be stored/);
+  storageMark = c.received.length;
+  c.send(storageResponse(39, "deposit", 736, 1));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).has(736), false);
+  await stopServer();
+  c = await connect();
+  assert.match(await openStorage(38), /x4 \(ID 2\)/);
+  assert.equal(freshStore().loadPlayerState().inventory.get(2), 16);
+  assert.match(await openStorage(39), /x1 \(ID 736\)/);
+  storageMark = c.received.length;
+  c.send(storageResponse(39, "withdraw", 736, 1));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(736), 1);
+  assert.equal(freshStore().loadPlayerState().gems, 218);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(39, 3).extra.contents, []);
+  checks.push("storage enforces World Lock ownership and untradeable deposit rules, refreshes dialog counts after transfers, rejects stale quantities and expired dialogs, and conserves inventory/contents across restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

@@ -837,7 +837,7 @@ test("native Spotlight wrench returns are routed through the guarded local handl
   );
 
   const interactiveEnd = serverSource.indexOf(
-    "const result = applyInteractiveDialogReturn(",
+    "const result = stageInteractiveDialogReturn(",
     interactiveStart,
   );
   const guardedDispatch = serverSource.slice(interactiveStart, interactiveEnd);

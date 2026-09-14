@@ -1,3 +1,4 @@
+import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
 import process from "node:process";
 import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
@@ -49,7 +50,6 @@ import {
   stageLocalEventCommand,
 } from "./local-events.mjs";
 import {
-  applyInteractiveDialogReturn,
   applyMannequinClothingSelection,
   buildAudioGearDialog,
   buildBulletinDialog,
@@ -2849,6 +2849,10 @@ function handleTileChange(session, tank) {
         ),
       );
     } else if (isStorageTile(tile)) {
+      if (!isLocallyOwnedWorld(session.world)) {
+        sendConsole(session, "Only the World Lock owner can use this storage.");
+        return;
+      }
       dialog = buildStorageDialog(
         tile,
         x,
@@ -3316,7 +3320,7 @@ function handleInteractiveDialog(session, fields) {
     handleSpotlightDialog(session, fields, context);
     return;
   }
-  const result = applyInteractiveDialogReturn(session.world, fields, {
+  const result = stageInteractiveDialogReturn(session.world, fields, {
     inventory: session.inventory,
     itemLookup,
     isInventorySafeItem: isClientInventorySafeItem,
@@ -3343,15 +3347,25 @@ function handleInteractiveDialog(session, fields) {
     );
     return;
   }
-  if (result.clothingChanged) {
-    session.clothing = createClothingSlots(result.playerClothing);
-  }
   const playerChanged = result.inventoryChanged || result.clothingChanged;
   if (result.changed && playerChanged) {
-    saveSessionAndWorld(session);
+    const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      inventory: result.inventory,
+      clothing: result.playerClothing,
+      controls: session.controls,
+      respawn: session.respawn,
+      profile: session.profile,
+    });
+    session.world = committed.world;
   } else {
-    if (result.changed) sandboxStore.saveWorld(session.world);
-    if (playerChanged) saveSessionPlayer(session);
+    if (result.changed) session.world = sandboxStore.saveWorld(result.world);
+    if (playerChanged) sandboxStore.savePlayerState(
+      result.inventory, result.playerClothing, session.controls, session.respawn, session.profile,
+    );
+  }
+  if (playerChanged) {
+    session.inventory = result.inventory;
+    session.clothing = result.playerClothing;
   }
   if (playerChanged) {
     sendInventory(session.peer, session);

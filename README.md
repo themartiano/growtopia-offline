@@ -627,6 +627,10 @@ Interactive local items currently include:
   receives the exact proven empty storage string; the contents are a local JSON
   sidecar, so no unaudited client blob is emitted. A nonempty (or malformed)
   local sidecar is break-protected until every stored item is withdrawn.
+  Transfers require World Lock ownership; only Untrade-a-Box accepts
+  untradeable deposits. Changes are staged before saving and recover together
+  after an interrupted write. See [storage transfers](docs/storage-transfers.md)
+  for checks and remaining native behavior gaps.
 - Audio Gear and Audio Rack use their exact discriminator-56 notes/u32 record.
   Wrench one to enter up to five validated three-character notes and the raw
   0-100 volume/attenuation value. Their map state is persistent; actual music

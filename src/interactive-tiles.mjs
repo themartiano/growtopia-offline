@@ -1,3 +1,4 @@
+import { isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
   BULLETIN_ITEM_IDS,
   clearMannequinSlot,
@@ -33,6 +34,8 @@ import {
 import {
   applyAreaLockOwnership,
   isAreaLockItemID,
+  LOCAL_OWNER_USER_ID,
+  worldLockTile,
 } from "./lock-behavior.mjs";
 import {
   sanitizeVendingExtra,
@@ -450,7 +453,10 @@ export function buildStorageDialog(
     `add_text_input|storage_amount|Amount|1|${String(MAX_LOCAL_STORAGE_AMOUNT).length}|`,
     "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
     "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
-    "add_smalltext|The client receives the proven empty storage record; contents are managed by this local-only dialog.|",
+    "add_smalltext|Only the World Lock owner can use this storage.|",
+    tile.fg === 4516
+      ? "add_smalltext|Untradeable items can be stored here.|"
+      : "add_smalltext|Untradeable items cannot be deposited here.|",
     "end_dialog|storage_edit|Close||",
   ].join("\n");
 }
@@ -956,6 +962,7 @@ export function applyStorageDialogReturn(
     isInventorySafeItem = () => false,
     maximumInventoryEntries = 250,
     protectedItemIDs = new Set([18, 32]),
+    playerUserID = LOCAL_OWNER_USER_ID,
   } = {},
 ) {
   const { tile, x, y } = dialogTile(world, fields);
@@ -981,6 +988,9 @@ export function applyStorageDialogReturn(
       x,
       y,
     };
+  }
+  if (worldLockTile(world)?.tile.extra?.ownerUserID !== playerUserID || !playerUserID) {
+    return { changed: false, accepted: false, reason: "storage-owner-only", x, y };
   }
   const itemID = uint32DialogField(fields?.storage_item_id, 0xffff);
   const amount = uint32DialogField(
@@ -1017,6 +1027,10 @@ export function applyStorageDialogReturn(
       x,
       y,
     };
+  }
+
+  if (action === "storage_deposit" && tile.fg !== 4516 && isUntradeableInventoryItem(item)) {
+    return { changed: false, accepted: false, reason: "storage-untradeable-item", x, y };
   }
 
   const storage = sanitizeStorageExtra(tile.extra);
