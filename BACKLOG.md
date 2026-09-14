@@ -1,7 +1,8 @@
 # Offline Sandbox Backlog
 
-This list records work deliberately deferred after safer/high-value behavior is
-complete. Items are ordered by expected sandbox value.
+This list tracks the remaining work required for full offline parity, including
+UI interactions, gameplay, item behaviors, effects, sounds and timed events.
+Passing headless tests alone does not establish rendering or audio fidelity.
 
 1. **Exact v5.55 item catalogue.** The pinned v5.33 Mac catalogue is stable but
    provisional; the v5.55 app has newer resources and 109 media-hash
@@ -84,6 +85,10 @@ complete. Items are ordered by expected sandbox value.
    Network activation/dialog paths, duplicate activation, capacity, persistence,
    and failed writes are tested; token earning/spending and balloon combat remain
    missing, and visual/audio behavior beyond the existing lock cue is unverified.
+   Native ENet tests now exercise the actual inventory Drop/Trash dialogs,
+   quantity confirmation, collection, cancel/replay handling, protected tools,
+   trash.wav instruction and restart persistence. Recycling and its UI/reward
+   flow remain missing and are part of the required interaction scope.
    Native Drop protects Fist,
    Wrench, and equipped wearables while atomically publishing both the reduced
    player stack and new world object. Successful ordinary Fist removals now
@@ -163,13 +168,23 @@ complete. Items are ordered by expected sandbox value.
    and one Highly Combustible Box per 100 fires with the removed fire.
    Schema-6 saves retain progress across ordinary saves/restarts and migrate
    older player saves/journals with zero initial fires while preserving gems.
-   Full box stacks follow the reference's capped reward behavior: extinguish
-   and advance the counter without adding another box; the local backpack
-   entry cap also applies. Native tests extinguish 100 fires and continue
+   Full box stacks/backpacks now drop the earned box at the extinguished tile,
+   following the more complete GTopia PutOutFire implementation. Fallback
+   drops share the fire/counter transaction; save interruptions are tested. Native tests extinguish 100 fires and continue
    at 101 after restart; repeated requests, full stacks, migrations and
    journal/world/player write failures are covered. Firefighting XP and
    achievement/quest credit remain missing. Spread timing, Firehouse
-   automation, box tempering recipes and visual/audio fidelity remain open.
+   automation and visual/audio fidelity remain open. Highly Combustible Box
+   now converts the 33 documented recipes from dropped objects in its tile,
+   including 20:1 Obsidian and 200:1 Fedora, preserving remainders, unrelated
+   objects and neighboring tiles. Contents, tile, new remainder IDs and lighter
+   consumption commit together. Native tests cover all recipes and restart;
+   private-binary checks pin subtype-14 modification, UID lookup, fields and
+   client-owned object_spawn2.wav feedback. Smoke uses reference effect 1.
+   Sources: https://growtopiawiki.com/w/Guide%3AHighly_Combustible_Box and
+   GTopia caaddd843efc5e8b295979a7dd3eb5eb9f005202 World.cpp/ParticleEffect.h.
+   Recipes present only in community code, closed-chest pickup/visibility,
+   and actual rendering/playback remain unverified.
    Love Potion #8 now converts only foreground Rock into Heartstone, following
    the pinned community handler. Enchanted Spatula flips the exact native
    shared facing bit only when an existing layer is catalogue-flippable.

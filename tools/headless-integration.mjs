@@ -11,7 +11,8 @@ import { Client, TextPacket, TankPacket, Variant } from "growtopia.js";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
-import { droppedObjectPickupToken } from "../src/dropped-objects.mjs";
+import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
+import { droppedObjectPickupToken, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
 import { TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { findDoorArrival } from "../src/interactive-tiles.mjs";
 
@@ -122,6 +123,14 @@ async function main() {
   for (const [id, x] of [[866, 2], [928, 4], [1044, 5]]) {
     applyBasicTileAction(world.tileAt(x, 2), itemLookup.byID.get(id), { world, nowMs: Date.now() - 4 * 86_400_000 });
   }
+  applyBasicTileAction(world.tileAt(17, 2), itemLookup.byID.get(3090), { world });
+  const combustionInputs = [];
+  for (const recipe of COMBUSTION_RECIPES) {
+    const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(recipe.sourceID), recipe.sourceID === 5042 ? 47 : 200, { x: 17 * 32 + 8, y: 72 });
+    world.droppedObjects = dropped.droppedObjects;
+    world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
+    combustionInputs.push({ ...dropped.object, targetID: recipe.targetID, inputCount: recipe.inputCount });
+  }
   fixture.saveWorld(world);
   const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
   let c = await connect();
@@ -148,6 +157,51 @@ async function main() {
   await c.waitVariant("OnConsoleMessage", gemMark, (values) => values[1].includes("Use /event"));
   assert.equal(freshStore().loadPlayerState().gems, 50);
   checks.push("gem object pickup credits signed balance, removes object atomically, and rejects replay");
+  async function inventoryDialog(action, itemID) {
+    const start = c.received.length;
+    c.send(TextPacket.from(2, `action|${action}\nitemID|${itemID}`));
+    return variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes(`local_inventory_${action}`)))[1];
+  }
+  const inventoryResponse = (action, amount, button = `inventory_${action}_confirm`) => TextPacket.from(2, `action|dialog_return\ndialog_name|local_inventory_${action}\nbuttonClicked|${button}\ninventory_amount|${amount}`);
+  let inventoryMark = c.received.length;
+  c.chat("/item 98 20");
+  await c.waitInventory(inventoryMark);
+  assert.match(await inventoryDialog("drop", 98), /inventory_drop_confirm/);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 7));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 13);
+  const nativeDrop = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1 && packet.readInt32LE(24) === 98, "inventory-menu dropped Pickaxes", inventoryMark);
+  assert.equal(nativeDrop.readFloatLE(20), 7);
+  const droppedPickaxes = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 98 && object.count === 7);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 7));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(98), 13);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: droppedPickaxes.x, yPos: droppedPickaxes.y }));
+  const pickupPickaxes = TankPacket.from({ type: 11, state: 0, info: droppedPickaxes.uid, xPos: droppedPickaxes.x, yPos: droppedPickaxes.y, xPunch: droppedObjectPickupToken(droppedPickaxes.x, droppedPickaxes.y) });
+  inventoryMark = c.received.length;
+  c.send(pickupPickaxes);
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 20);
+  await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(24) === droppedPickaxes.uid, "collected Pickaxes removed", inventoryMark);
+  await inventoryDialog("trash", 98);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash", 5));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 15);
+  await c.waitVariant("OnPlayPositioned", inventoryMark, (values) => values[1] === "audio/trash.wav");
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash", 5));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
+  await inventoryDialog("drop", 98);
+  c.send(inventoryResponse("drop", 3, "Cancel"));
+  await inventoryDialog("trash", 98);
+  c.send(inventoryResponse("trash", 3, "Cancel"));
+  inventoryMark = c.received.length;
+  c.send(TextPacket.from(2, "action|trash\nitemID|18"));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("cannot be removed"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
+  assert.equal(freshStore().loadPlayerState().gems, 50);
+  checks.push("native inventory Drop/Trash dialogs conserve selected quantities, collection restores the stack, replay/cancel/protected-item handling and trash.wav instruction");
   for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
     let conversionMark = c.received.length;
     c.chat(`/item ${small} 200`);
@@ -547,6 +601,36 @@ async function main() {
   }
   checks.push("Fire Hose keeps blocks, backgrounds, water, and loot unchanged under repeated punches with normal and instant break");
 
+  let combustionMark = c.received.length;
+  c.chat("/item 3062 1");
+  await c.waitInventory(combustionMark);
+  combustionMark = c.received.length;
+  c.tile(3062, 17, 2);
+  assert.equal((await c.waitTile(combustionMark, 17, 2)).readUInt16LE(60), 3128);
+  await c.waitVariant("OnConsoleMessage", combustionMark, (values) => values[1].includes("Fire started"));
+  const combustionPackets = c.received.slice(combustionMark);
+  const modifications = combustionPackets.filter((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -3);
+  assert.equal(modifications.length, 33);
+  for (const input of combustionInputs) {
+    const packet = modifications.find((packet) => packet.readInt32LE(12) === input.uid);
+    assert.ok(packet);
+    assert.equal(packet.readInt32LE(24), input.targetID);
+    assert.equal(packet.readFloatLE(20), Math.floor(input.count / input.inputCount));
+    assert.equal(packet.readFloatLE(28), input.x);
+    assert.equal(packet.readFloatLE(32), input.y);
+  }
+  const combustionEffects = combustionPackets.filter(isParticle);
+  assert.deepEqual(combustionEffects.map((packet) => packet.readFloatLE(40)), [1, 150]);
+  const remainderPacket = combustionPackets.find((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1 && packet.readInt32LE(24) === 5042);
+  assert.equal(remainderPacket.readFloatLE(20), 7);
+  const combustionSaved = structuredClone(freshStore().loadWorld("HEADLESS").droppedObjects);
+  combustionMark = c.received.length;
+  c.tile(3062, 17, 2);
+  await c.waitVariant("OnConsoleMessage", combustionMark, (values) => values[1].includes("need this item"));
+  assert.equal(c.received.slice(combustionMark).some(isParticle), false);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, combustionSaved);
+  checks.push("all 33 combustion recipes emit native object modifications, keep Obsidian remainder, consume one lighter and emit smoke/fire effects only once");
+
   mark = c.received.length;
   c.chat("/item 196 1");
   await c.waitInventory(mark);
@@ -564,6 +648,9 @@ async function main() {
   await stopServer();
   c = await connect();
   assert.equal(c.received.some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, combustionSaved);
+  assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(17, 2).fg, 3128);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).flags, 0x2c00);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(13, 2).flags, 0x20);

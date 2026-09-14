@@ -16,6 +16,7 @@ import {
 } from "./local-sandbox.mjs";
 import {
   buildDroppedObjectDeletePacket,
+  buildDroppedObjectModifyPacket,
   buildDroppedObjectSpawnPacket,
   creativeDroppedObjectPosition,
   isExactDroppedObjectPickupPacket,
@@ -30,10 +31,11 @@ import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-c
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
+import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
-import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID } from "./tile-fire.mjs";
+import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID } from "./tile-fire.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2067,7 +2069,7 @@ function activateLocalCheckpoint(session, x, y) {
 }
 
 function extinguishFireForSession(session, x, y) {
-  const result = stageFireExtinguish(session.world, session.inventory, sandboxStore.loadPlayerState().firesExtinguished, x, y, { itemLookup });
+  const result = stageFireExtinguish(session.world, session.inventory, sandboxStore.loadPlayerState().firesExtinguished, x, y, { itemLookup, positionSamples: [Math.random(), Math.random()] });
   if (!result.accepted) {
     sendTileUpdate(session, x, y);
     sendConsole(session, "This fire could not be extinguished safely.");
@@ -2084,12 +2086,13 @@ function extinguishFireForSession(session, x, y) {
   session.world = committed.world;
   session.inventory = result.inventory;
   if (result.reward?.accepted) sendInventory(session.peer, session);
+  if (result.rewardDrop) sendPacketToWorld(session.world.name, buildDroppedObjectSpawnPacket(result.rewardDrop));
   sendTileUpdate(session, x, y);
   sendPacketToWorld(session.world.name, encodeParticleEffectPacket(FIRE_EXTINGUISH_EFFECT_ID, x * 32, y * 32));
   sendConsole(session, "Fire extinguished.");
   if (result.milestone) sendConsole(session, result.reward.accepted
     ? "You rescued a Highly Combustible Box! You earn one for every 100 fires extinguished."
-    : "You extinguished another 100 fires, but the Highly Combustible Box reward could not fit in your backpack.");
+    : "Your backpack is full; the Highly Combustible Box reward was dropped beside the extinguished fire.");
 }
 
 function handleTileChange(session, tank) {
@@ -2112,7 +2115,7 @@ function handleTileChange(session, tank) {
   }
 
   if (isTargetedTileConsumable(item)) {
-    const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup });
+    const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup, positionSamples: tile.fg === HIGHLY_COMBUSTIBLE_BOX_ITEM_ID ? world.droppedObjects.flatMap(() => [Math.random(), Math.random()]) : null });
     if (result.accepted) {
       const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory,
@@ -2132,6 +2135,9 @@ function handleTileChange(session, tank) {
       // the tile origin. Publish once, only after the transaction is durable.
       sendPacketToWorld(world.name, encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, x * 32, y * 32));
     } else if (result.accepted && result.reason === "fire-started") {
+      for (const object of result.combustion?.changedObjects ?? []) sendPacketToWorld(world.name, buildDroppedObjectModifyPacket(object));
+      for (const object of result.combustion?.spawnedObjects ?? []) sendPacketToWorld(world.name, buildDroppedObjectSpawnPacket(object));
+      if (result.combustion?.changedObjects.length) sendPacketToWorld(world.name, encodeParticleEffectPacket(COMBUSTION_SMOKE_EFFECT_ID, x * 32 + 16, y * 32 + 16));
       sendPacketToWorld(world.name, encodeParticleEffectPacket(FIRE_IGNITION_EFFECT_ID, x * 32, y * 32));
     }
     sendConsole(session, result.reason === "fire-started" ? "Fire started. One Pocket Lighter was used."

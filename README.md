@@ -232,8 +232,7 @@ Interactive local items currently include:
 - Pocket Lighter ignites occupied foreground or background tiles, consumes
   one lighter atomically with the saved fire, and rejects empty, wet, already
   burning tiles and worlds at the documented 150-fire limit. Empty Highly
-  Combustible Boxes become Combusted Boxes; unknown saved contents are
-  protected until tempering recipes are supported. Fire persists as a tile
+  Combustible Boxes become Combusted Boxes. Fire persists as a tile
   layer through building, breaking, tree operations, Door Mover, and reload.
   Water Bucket and equipped Fire Hose extinguish without adding water or
   damaging blocks. Ignition/extinguishing send native particle IDs 150/149
@@ -242,11 +241,25 @@ Interactive local items currently include:
   transaction recovery. Reference: [Fire](https://growtopiawiki.com/w/Fire).
   Every 100 fires extinguished earns one Highly Combustible Box. The fire,
   lifetime counter and reward share a recoverable world/player transaction;
-  ordinary saves and restart preserve progress. As in the pinned reference,
-  a full box stack still permits extinguishing and advances the counter but
-  cannot receive another box. The local backpack entry cap also applies.
-  Spread timing, Firehouse automation, firefighting XP/achievements, tempering
-  recipes, and visual/audio fidelity remain unfinished.
+  ordinary saves and restart preserve progress. If the backpack or box stack
+  is full, the reward becomes a persistent dropped object at the extinguished
+  tile, following GTopia's complete `PutOutFire` path. The fallback shares the
+  same transaction, so interrupted saves cannot lose or duplicate it.
+  Spread timing, Firehouse automation, firefighting XP/achievements and
+  visual/audio fidelity remain unfinished.
+- Highly Combustible Box processes all 33 recipes in the
+  [documented recipe list](https://growtopiawiki.com/w/Guide%3AHighly_Combustible_Box).
+  Drop the ingredients inside its tile and ignite it with a Pocket Lighter.
+  Each dropped stack converts independently: 20 Obsidian makes one Dragon
+  Glass, 200 Fedora makes one Flare Fedora, and other recipes are 1:1.
+  Incomplete batches, leftovers, unrelated items and neighboring tiles remain.
+  Converted objects keep their IDs and use the exact native modify packet;
+  leftovers receive new persistent IDs. Tile, contents, leftovers and lighter
+  consumption are journaled together. Smoke effect 1 accompanies successful
+  conversions. The private binary verifies object updates and its own
+  `audio/object_spawn2.wav` cue; no duplicate server sound is sent. Additional
+  recipes found only in community server code, chest pickup/visibility rules,
+  and actual rendered/audio fidelity still need verification.
 - Door Mover relocates the White Door and its bedrock footing in a world owned
   by the local player. Both destination foreground cells must be empty;
   backgrounds remain in place. The complete move is saved before reloading
@@ -651,7 +664,12 @@ single emission, rejection, and absence of replay after restart.
 Fire tests cover lighter consumption/rejection, foreground/background ignition,
 empty box combustion, Water Bucket/Fire Hose extinguishing, exact particle
 frames, and persistence without replaying ignition on restart. The native
-suite extinguishes 100 fires, checks the single box reward and rejects repeat
+suite converts all 33 combustion recipes, checks object updates and remainders,
+and preserves them across restart. Inventory Drop/Trash dialogs are exercised
+through their real text actions and confirmation responses, covering quantity
+conservation, collection, cancellation, replay protection, protected tools and
+the trash sound instruction. Recycling is still missing. The suite also
+extinguishes 100 fires, checks the single box reward and rejects repeat
 punch credit, then restarts and continues at 101 without renewing the milestone.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are

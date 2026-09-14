@@ -1,6 +1,7 @@
+import { stageCombustibleContents } from "./combustible-box.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { isFlippableItem, TILE_FLAG_FLIPPED_X } from "./placement-facing.mjs";
-import { POCKET_LIGHTER_ITEM_ID, validateFireIgnition, igniteTile } from "./tile-fire.mjs";
+import { POCKET_LIGHTER_ITEM_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID, validateFireIgnition, igniteTile } from "./tile-fire.mjs";
 
 export const ENCHANTED_SPATULA_ITEM_ID = 2966;
 export const LOVE_POTION_ITEM_ID = 3400;
@@ -14,7 +15,7 @@ export function isTargetedTileConsumable(item) {
 // Catalogue FLIPPABLE and native FLIPPED_X describe the shared orientation
 // of a tile's layers. Love Potion's exact 10 -> 392 conversion is corroborated
 // by Gurotopia 74603b427823dea5ebe0bc35aa1efdd0311ae80e tile_change.cpp.
-export function stageTargetedTileConsumable(world, inventory, item, x, y, { itemLookup = world?.itemLookup } = {}) {
+export function stageTargetedTileConsumable(world, inventory, item, x, y, { itemLookup = world?.itemLookup, positionSamples = null } = {}) {
   const reject = (reason) => ({ accepted: false, reason });
   if (!isTargetedTileConsumable(item)) return reject("unsupported-consumable");
   const amount = inventory?.get?.(item.id);
@@ -32,11 +33,20 @@ export function stageTargetedTileConsumable(world, inventory, item, x, y, { item
   }
   const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
   const afterTile = afterWorld.tileAt(x, y);
-  if (item.id === POCKET_LIGHTER_ITEM_ID) igniteTile(afterTile);
+  let combustion = null;
+  if (item.id === POCKET_LIGHTER_ITEM_ID) {
+    if (afterTile.fg === HIGHLY_COMBUSTIBLE_BOX_ITEM_ID) {
+      combustion = stageCombustibleContents(afterWorld, x, y, { itemLookup, positionSamples });
+      if (!combustion.accepted) return reject(combustion.reason);
+      afterWorld.droppedObjects = combustion.droppedObjects;
+      afterWorld.lastDroppedObjectUID = combustion.lastDroppedObjectUID;
+    }
+    igniteTile(afterTile);
+  }
   else if (item.id === LOVE_POTION_ITEM_ID) afterTile.fg = HEARTSTONE_ITEM_ID;
   else afterTile.flags ^= TILE_FLAG_FLIPPED_X;
   const afterInventory = new Map(inventory);
   if (amount === 1) afterInventory.delete(item.id);
   else afterInventory.set(item.id, amount - 1);
-  return { accepted: true, reason: item.id === POCKET_LIGHTER_ITEM_ID ? "fire-started" : item.id === LOVE_POTION_ITEM_ID ? "rock-transformed" : "tile-turned", world: afterWorld, inventory: afterInventory };
+  return { accepted: true, reason: item.id === POCKET_LIGHTER_ITEM_ID ? "fire-started" : item.id === LOVE_POTION_ITEM_ID ? "rock-transformed" : "tile-turned", world: afterWorld, inventory: afterInventory, combustion };
 }

@@ -490,6 +490,17 @@ export function buildDroppedObjectSpawnPacket(object) {
   return packet;
 }
 
+// Native v5.55 0x100acbb14 selects netID -3, then 0x100acbb48
+// looks up the existing UID at packet+12. Object ID/count/position/flags
+// are updated in place. The client owns object_spawn2.wav feedback.
+export function buildDroppedObjectModifyPacket(object) {
+  if (!Number.isInteger(object?.uid) || object.uid < 1 || object.uid > MAX_DROPPED_OBJECT_UID) throw new Error("Invalid dropped-object modify UID");
+  const packet = buildDroppedObjectSpawnPacket(object);
+  packet.writeInt32LE(-3, 8);
+  packet.writeInt32LE(object.uid, 12);
+  return packet;
+}
+
 export function buildDroppedObjectDeletePacket(uid) {
   if (!Number.isInteger(uid) || uid < 1 || uid > MAX_DROPPED_OBJECT_UID) {
     throw new Error("Invalid dropped-object delete UID");

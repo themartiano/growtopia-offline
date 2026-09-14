@@ -36,7 +36,7 @@ test("each 100th extinguished fire awards one box, and repeated requests earn no
   assert.equal(newStack.inventory.get(3090), 1);
 });
 
-test("full reward stacks and backpacks still extinguish without overflow or invented extra stacks", () => {
+test("full reward stacks and backpacks drop the earned box without inventory overflow", () => {
   const world = fixture();
   for (const [inventory, options, reason] of [[new Map([[3090, 200]]), {}, "stack-full"], [new Map([[3066, 1]]), { maximumEntries: 1 }, "inventory-full"]]) {
     const result = stage(world, inventory, 99, options);
@@ -46,6 +46,9 @@ test("full reward stacks and backpacks still extinguish without overflow or inve
     assert.equal(result.reward.reason, reason);
     assert.deepEqual(result.inventory, inventory);
     assert.equal(result.world.tileAt(3, 3).flags, 0x2800);
+    assert.deepEqual(result.rewardDrop, { uid: 1, itemID: 3090, count: 1, x: 112, y: 112, flags: 0 });
+    assert.deepEqual(result.world.droppedObjects, [result.rewardDrop]);
+    assert.equal(world.droppedObjects.length, 0);
   }
   const lastSpace = stage(world, new Map([[3090, 199]]), 199);
   assert.equal(lastSpace.inventory.get(3090), 200);
@@ -54,13 +57,13 @@ test("full reward stacks and backpacks still extinguish without overflow or inve
 });
 
 test("fire, milestone count and reward roll forward together after journal/world/player interruptions", () => {
-  for (const phase of ["journal", "world", "player"]) {
+  for (const phase of ["journal", "world", "player"]) for (const initialBoxes of [12, 200]) {
     const directory = mkdtempSync(join(tmpdir(), "growtopia-fire-reward-"));
     try {
       const store = new LocalSandboxStore(directory, { itemLookup: lookup });
       const world = fixture();
       store.saveWorld(world);
-      store.savePlayerState(new Map([[3090, 12]]), {}, {}, null, { displayName: "Fire Keeper" }, 45, 99);
+      store.savePlayerState(new Map([[3090, initialBoxes]]), {}, {}, null, { displayName: "Fire Keeper" }, 45, 99);
       const player = store.loadPlayerState();
       const result = stage(world, player.inventory, player.firesExtinguished);
       const blocked = `${phase === "journal" ? store.transactionJournalPath() : phase === "world" ? store.worldPath(world.name) : join(directory, "player.json")}.tmp`;
@@ -68,14 +71,15 @@ test("fire, milestone count and reward roll forward together after journal/world
       assert.throws(() => store.saveWorldAndPlayerState(result.world, { ...player, inventory: result.inventory, firesExtinguished: result.firesExtinguished }));
       assert.equal(world.tileAt(3, 3).flags, 0x3800);
       assert.equal(player.firesExtinguished, 99);
-      assert.equal(player.inventory.get(3090), 12);
+      assert.equal(player.inventory.get(3090), initialBoxes);
       rmSync(blocked, { recursive: true });
       const restored = new LocalSandboxStore(directory, { itemLookup: lookup });
       assert.equal(restored.recoverPendingTransaction().recovered, phase !== "journal");
       const recovered = restored.loadPlayerState();
       const completed = phase !== "journal";
       assert.equal(recovered.firesExtinguished, completed ? 100 : 99);
-      assert.equal(recovered.inventory.get(3090), completed ? 13 : 12);
+      assert.equal(recovered.inventory.get(3090), completed ? Math.min(200, initialBoxes + 1) : initialBoxes);
+      assert.equal(restored.loadWorld(world.name).droppedObjects.length, completed && initialBoxes === 200 ? 1 : 0);
       assert.equal(recovered.gems, 45);
       assert.equal(recovered.profile.displayName, "Fire Keeper");
       assert.equal(restored.loadWorld(world.name).tileAt(3, 3).flags, completed ? 0x2800 : 0x3800);
