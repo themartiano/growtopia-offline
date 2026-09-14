@@ -618,6 +618,9 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
+      textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
+    } : {}),
     ...(match[1] === "displayblock_edit" ? { displaySnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra) } : {}),
     ...(["mannequin_edit", "mannequin_put"].includes(match[1]) ? {
       mannequinSnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra),
@@ -3078,10 +3081,10 @@ function handleTileChange(session, tank) {
   if (item?.id === 32) {
     const itemName = itemLookup.byID.get(tile.fg)?.name;
     let dialog = null;
-    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName);
-    else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName);
+    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName, { world });
+    else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName, { world });
     else if (isPathMarkerTile(tile)) {
-      dialog = buildPathMarkerDialog(tile, x, y, itemName);
+      dialog = buildPathMarkerDialog(tile, x, y, itemName, { world });
     }
     else if (isPhoneBoothTile(tile)) {
       dialog = buildPhoneBoothDialog(
@@ -3641,6 +3644,14 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (["door_edit", "sign_edit", "path_marker_edit"].includes(fields.dialog_name)) {
+    if (["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
+    const tile = session.world.tileAt(context.x, context.y);
+    if (context.textTileSnapshot !== JSON.stringify({ fg: tile?.fg, extra: tile?.extra })) {
+      sendConsole(session, "That tile changed. Open its editor again.");
+      return;
+    }
+  }
   if (fields.dialog_name === "displayblock_edit") {
     if (fields.buttonClicked !== "Pick it up") return;
     if (context.displaySnapshot !== JSON.stringify(session.world.tileAt(context.x, context.y)?.extra)) {
@@ -3704,6 +3715,10 @@ function handleInteractiveDialog(session, fields) {
   if (!result.accepted) {
     if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
       sendTileUpdate(session, result.x, result.y);
+    }
+    if (result.reason === "tile-edit-access-required") {
+      sendConsole(session, "You need lock access to edit this tile.");
+      return;
     }
     if (fields.dialog_name === "displayblock_edit") {
       sendConsole(session, displayBlockMessage(result.reason));

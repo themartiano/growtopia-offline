@@ -882,7 +882,67 @@ async function runDisplayBlockChecks() {
   checks.push("Display Blocks require lock ownership and one owned item, unequip last copies, reject replacement and full backpacks, bind/cancel/replay-protect retrieval, return contents on break, keep public/admin visitors read-only, and preserve inventory, gems and contents across restart with deposit/recovery feedback");
 }
 
+async function runTextTileAccessChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const families=[
+    {id:12,x:2,name:"door",fields:"door_name|Saved Door\ndoor_target|:AWAY\ndoor_id|HOME\ncheckbox_locked|0",expected:{label:"Saved Door",destination:":AWAY",id:"HOME",flags:8}},
+    {id:20,x:3,name:"sign",fields:"sign_text|Saved Sign",expected:{text:"Saved Sign"}},
+    {id:1684,x:4,name:"path_marker",fields:"marker_id|AWAY",expected:{kind:"path-marker",id:"AWAY"}},
+  ];
+  for(const role of ["owner","admin","public","unlocked","private","area-private","area-admin"]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+    for(const f of families)applyBasicTileAction(world.tileAt(f.x,0),itemLookup.byID.get(f.id),{world});
+    if(role!=="unlocked") {
+      applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world});
+      const lock=world.tileAt(30,0);lock.extra.ownerUserID=role==="owner"||role.startsWith("area-")?1:2;
+      lock.extra.accessIDs=role==="admin"?[1]:[];lock.flags=role==="public"?0x80:0;
+      if(role.startsWith("area-")) {
+        applyBasicTileAction(world.tileAt(10,0),itemLookup.byID.get(202),{world});
+        world.tileAt(10,0).extra.ownerUserID=2;world.tileAt(10,0).extra.accessIDs=role==="area-admin"?[1]:[];
+        for(const f of families)world.tileAt(f.x,0).parent=10;
+      }
+    }
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,5]]),gems:456});
+    let c=await connect();await c.waitInventory(0);
+    const beforePlayer=freshStore().loadPlayerState();
+    const reply=(f,button="OK",x=f.x)=>TextPacket.from(2,`action|dialog_return\ndialog_name|${f.name}_edit\ntilex|${x}\ntiley|0\n${f.fields}\nbuttonClicked|${button}`);
+    const open=async(f,suffix="edit")=>{const m=c.received.length;c.tile(32,f.x,0);return variantValues(await c.waitVariant("OnDialogRequest",m,v=>v[1].includes(`${f.name}_${suffix}`)))[1];};
+    const sync=async()=>{const m=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Use /event"));};
+    const denied=role==="private"||role==="area-private";
+    for(const f of families) {
+      const before=structuredClone(freshStore().loadWorld("HEADLESS").tileAt(f.x,0));
+      if(denied) {
+        const view=await open(f,"view");assert.ok(!view.includes("add_text_input"));assert.ok(!view.includes("add_checkbox"));
+        const mark=c.received.length;c.send(reply(f));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+        assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(f.x,0),before);continue;
+      }
+      await open(f);c.send(reply(f,"Cancel|"));await sync();assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(f.x,0),before);
+      await open(f);let mark=c.received.length;c.send(reply(f,"OK",f.x+1));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+      assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(f.x,0),before);
+      await open(f);mark=c.received.length;c.send(reply(f));await c.waitTile(mark,f.x,0);
+      assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(f.x,0).extra,f.expected);
+      mark=c.received.length;c.send(reply(f));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+    }
+    if(role==="admin") {
+      const f=families[1];await open(f);let mark=c.received.length;c.chat("/unaccess");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access"));
+      mark=c.received.length;c.send(reply(f));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+      await open(f,"view");assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(f.x,0).extra,f.expected);
+    }
+    assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    const savedWorld=structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+    await stopServer();
+  }
+  checks.push("Sign, Door and Path Marker editors enforce owner/listed/public/unlocked access with area precedence, show private visitors read-only views, ignore Cancel and forged/replayed/revoked replies, and persist complete text/destination edits across restart without changing inventory or gems");
+}
+
 async function main() {
+  if (process.argv.includes("--text-access-only")) {
+    await runTextTileAccessChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--display-only")) {
     await runDisplayBlockChecks();
     console.log(JSON.stringify({ passed:true, checks, guiVerified:false, audioPlaybackVerified:false },null,2));
@@ -3339,6 +3399,7 @@ async function main() {
   await runBuilderChecks();
   await runMannequinChecks();
   await runDisplayBlockChecks();
+  await runTextTileAccessChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

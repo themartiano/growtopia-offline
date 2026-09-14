@@ -53,6 +53,12 @@ verification/checkpoint, then work from this order:
    commands separate. Audit existing integration fixtures that assumed free use.
 3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,
    settings, doors/world travel, respawn and the dialogs supporting these flows.
+   Signs, Doors, Portals and Path Markers now check lock access at open/submit,
+   show read-only visitor views, and make Cancel/Close discard changed fields.
+   See [text editor access](docs/text-tile-access.md). Next implement the missing
+   source-door lock check and password/special door gameplay. Current destination
+   selection skips closed IDs, matching the pinned GTopia reference; do not
+   change that rule based solely on an assumption about owner access.
 4. **Common progression and tools:** broadly used consumables, modifiers,
    storage, trading/economy and other frequently encountered gameplay systems.
 5. **Seasonal systems:** complete Carnival, WinterFest and other timed events,

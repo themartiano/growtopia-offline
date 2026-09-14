@@ -1,4 +1,4 @@
-import { ownsLock, hasDirectLockAccess } from "./lock-permissions.mjs";
+import { ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
 import { displayBlockPermission, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
 import { mannequinAccess, planMannequinTransfer } from "./mannequin-inventory.mjs";
@@ -221,9 +221,19 @@ function destinationIDForTile(tile) {
   return null;
 }
 
-export function buildDoorDialog(tile, x, y, itemName = "Door") {
+function buildProtectedTextTileView(tile, itemName, dialogName, text = "") {
+  return ["set_default_color|`o",
+    `add_label_with_icon|big|${dialogText(itemName)}|left|${tile.fg}|`,
+    ...(text ? [`add_textbox|${dialogText(text)}|left|`] : []),
+    "add_smalltext|You need lock access to edit this tile.|",
+    `end_dialog|${dialogName}|Close||`,
+  ].join("\n");
+}
+
+export function buildDoorDialog(tile, x, y, itemName = "Door", { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   if (!isDoorTile(tile) || MAIN_DOOR_ITEM_IDS.has(tile.fg)) return null;
   const door = sanitizeDoorExtra(tile.extra);
+  if (world && !tileEditPermission(world, tile, { playerUserID }).accepted) return buildProtectedTextTileView(tile, itemName, "door_view", door.label);
   const isOpen = (door.flags & TILE_EXTRA_DOOR_LOCKED) === 0;
   return [
     "set_default_color|`o",
@@ -288,9 +298,10 @@ export function buildWorldLockDialog(
   ].join("\n");
 }
 
-export function buildSignDialog(tile, x, y, itemName = "Sign") {
+export function buildSignDialog(tile, x, y, itemName = "Sign", { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   if (!isSignTile(tile)) return null;
   const sign = sanitizeSignExtra(tile.extra);
+  if (world && !tileEditPermission(world, tile, { playerUserID }).accepted) return buildProtectedTextTileView(tile, itemName, "sign_view", sign.text);
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wEdit ${dialogText(itemName)}\`\`|left|${tile.fg}|`,
@@ -514,8 +525,10 @@ export function buildPathMarkerDialog(
   x,
   y,
   itemName = "Path Marker",
+  { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {},
 ) {
   if (!isPathMarkerTile(tile)) return null;
+  if (world && !tileEditPermission(world, tile, { playerUserID }).accepted) return buildProtectedTextTileView(tile, itemName, "path_marker_view");
   const marker = sanitizePathMarkerExtra(tile.extra);
   return [
     "set_default_color|`o",
@@ -654,7 +667,7 @@ function dialogButton(value) {
   return typeof value === "string" ? value.replace(/\|+$/u, "") : "";
 }
 
-export function applyDoorDialogReturn(world, fields) {
+export function applyDoorDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (
     !tile ||
@@ -663,6 +676,9 @@ export function applyDoorDialogReturn(world, fields) {
     return { changed: false, accepted: false, reason: "door-gone", x, y };
   }
 
+  if (["Cancel", "Close"].includes(dialogButton(fields?.buttonClicked))) return { accepted: true, changed: false, reason: "tile-edit-cancelled", x, y };
+  const permission = tileEditPermission(world, tile, options);
+  if (!permission.accepted) return { ...permission, changed: false, x, y };
   const destination = normalizeDoorDestination(fields?.door_target ?? "");
   const id = normalizeDoorID(fields?.door_id ?? "");
   const open = boolField(fields?.checkbox_locked);
@@ -746,11 +762,14 @@ export function applyLockAccessDialogReturn(world, fields, { playerUserID = LOCA
   return { ...removeOwnLockAccess(tile, playerUserID), x, y };
 }
 
-export function applySignDialogReturn(world, fields) {
+export function applySignDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (!isSignTile(tile)) {
     return { changed: false, accepted: false, reason: "sign-gone", x, y };
   }
+  if (["Cancel", "Close"].includes(dialogButton(fields?.buttonClicked))) return { accepted: true, changed: false, reason: "tile-edit-cancelled", x, y };
+  const permission = tileEditPermission(world, tile, options);
+  if (!permission.accepted) return { ...permission, changed: false, x, y };
   const previous = sanitizeSignExtra(tile.extra);
   const next = sanitizeSignExtra({ text: normalizeSignText(fields?.sign_text ?? "") });
   tile.extra = next;
@@ -1221,7 +1240,7 @@ export function applyAudioGearDialogReturn(world, fields) {
   };
 }
 
-export function applyPathMarkerDialogReturn(world, fields) {
+export function applyPathMarkerDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (!isPathMarkerTile(tile)) {
     return {
@@ -1232,6 +1251,9 @@ export function applyPathMarkerDialogReturn(world, fields) {
       y,
     };
   }
+  if (["Cancel", "Close"].includes(dialogButton(fields?.buttonClicked))) return { accepted: true, changed: false, reason: "tile-edit-cancelled", x, y };
+  const permission = tileEditPermission(world, tile, options);
+  if (!permission.accepted) return { ...permission, changed: false, x, y };
   const id = normalizePathMarkerID(
     String(fields?.marker_id ?? "").replace(/\|+$/u, ""),
   );
@@ -1381,7 +1403,7 @@ export function applyXenoniteDialogReturn(world, fields) {
 
 export function applyInteractiveDialogReturn(world, fields, options = {}) {
   if (fields?.dialog_name === "door_edit") {
-    return applyDoorDialogReturn(world, fields);
+    return applyDoorDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "lock_edit") {
     return applyWorldLockDialogReturn(world, fields, options);
@@ -1390,7 +1412,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyLockAccessDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "sign_edit") {
-    return applySignDialogReturn(world, fields);
+    return applySignDialogReturn(world, fields, options);
   }
   if (["displayblock_edit", "displayblock_put"].includes(fields?.dialog_name)) {
     return applyDisplayBlockDialogReturn(world, fields, options);
@@ -1417,7 +1439,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyAudioGearDialogReturn(world, fields);
   }
   if (fields?.dialog_name === "path_marker_edit") {
-    return applyPathMarkerDialogReturn(world, fields);
+    return applyPathMarkerDialogReturn(world, fields, options);
   }
   if (
     fields?.dialog_name === "phone_booth_edit" ||

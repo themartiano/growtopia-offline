@@ -91,3 +91,6 @@ Public access and area locks do not grant world-role name colors.
 Area-lock Ignore empty air and explicit reapplication now preserve saved
 boundaries across entry and Door Mover. See [coverage settings](area-lock-settings.md)
 for connectivity, validation, testing and remaining shape-fidelity limits.
+
+Ordinary Sign, Door, Portal and Path Marker editors now recheck covering-lock
+owner/listed/public access and preserve cancellation; see [text editor access](text-tile-access.md).

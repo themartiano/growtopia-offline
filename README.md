@@ -588,7 +588,10 @@ Interactive local items currently include:
   Using a spray on a Display Block retains its separate display behavior.
   See [grow spray coverage](docs/grow-sprays.md) for evidence and remaining UI gaps.
 - Editable Signs from the conservative v5.33 allowlist. Wrench one to edit its
-  persistent local text.
+  persistent local text. Signs, Doors, Portals and Path Markers now enforce
+  owner/listed/public lock access for edits, show private visitors read-only
+  views, and discard Cancel/Close submissions. See
+  [text editor access](docs/text-tile-access.md) for coverage and remaining travel gaps.
 - The eight pinned type-32 objects (including Treasure Chest, Refrigerator,
   Giant Clam, Cooler, and related props). Punching toggles the official
   open/closed tile state; these are not inventory containers.

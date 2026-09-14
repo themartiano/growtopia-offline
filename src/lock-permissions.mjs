@@ -19,6 +19,17 @@ export function hasDirectLockAccess(lock, playerUserID = LOCAL_OWNER_USER_ID) {
   return ownsLock(lock, playerUserID) || (Number.isInteger(playerUserID) && playerUserID > 0 && (Array.isArray(lock?.extra?.accessIDs) && lock.extra.accessIDs.includes(playerUserID)));
 }
 
+// Ordinary sign/door settings follow owner, listed access and public editing.
+// Keep this separate from placement/breaking and owner-only storage controls.
+export function tileEditPermission(world, tile, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
+  if (!world || !tile || !Number.isInteger(playerUserID) || playerUserID <= 0) return { accepted: false, reason: "invalid-permission-context" };
+  const lock = governingLock(world, tile);
+  if (!lock) return { accepted: true, reason: "unlocked" };
+  if (hasDirectLockAccess(lock, playerUserID)) return { accepted: true, reason: "lock-access" };
+  if (lock.flags & TILE_FLAG_OPEN_TO_PUBLIC) return { accepted: true, reason: "public-lock" };
+  return { accepted: false, reason: "tile-edit-access-required" };
+}
+
 export function tileBuildPermission(world, tile, {
   playerUserID = LOCAL_OWNER_USER_ID, operation = "place", item = null,
   itemLookup = world?.itemLookup,
