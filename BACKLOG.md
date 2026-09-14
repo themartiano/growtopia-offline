@@ -192,10 +192,16 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    share a 24-hour Doctor Repulsion record and temporarily suppress Dr. and
    Legendary presentation without changing the selected title preferences.
    Their duration/title behavior is catalogue- and community-derived, not an
-   exact live-server capture. All seven supported temporary consumables now
+   exact live-server capture. All eight supported temporary consumables now
    consume one item and journal inventory/effects together; recovery tests
    cover each write boundary. Headless tests verify Apple/Golden Apple use,
    exhausted stacks, title-dialog behavior, restart and automatic expiry.
+   Gemmin' Juice now consumes one item for its catalogue-exact 30-minute,
+   10% chance to double block gems. The roll doubles the complete gem reward
+   only on eligible block breaks, preserves fruit/seed and tree rewards, and
+   follows Xenonite temporary-powerup suppression. Player Info shows the
+   readable effect and time remaining. Tests cover hit/miss boundaries, failed
+   writes, restart, empty-stack refresh rejection, expiry and native collection.
    Surgery prevention and Golden Apple's use on other players remain tied to
    the unfinished surgery/multiplayer systems. Other type-8 consumables remain
    inert until their effects and expiry behavior are mapped conservatively.

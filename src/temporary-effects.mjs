@@ -7,6 +7,7 @@ export const TEMPORARY_POWER = Object.freeze({
   SPIKE_JUICE_IMMUNITY: "spikeJuiceImmunity",
   BLUE_SKIN: "blueSkin",
   DOCTOR_REPULSION: "doctorRepulsion",
+  DOUBLE_BLOCK_GEMS: "doubleBlockGems",
 });
 
 // Catalogue ID 196 specifies blue skin for one hour. GTopia's pinned
@@ -38,6 +39,11 @@ export const TEMPORARY_EFFECTS_BY_ITEM_ID = Object.freeze({
     itemID: 2002,
     power: TEMPORARY_POWER.DOCTOR_REPULSION,
     durationMs: 24 * 60 * 60 * 1000,
+  }),
+  4348: Object.freeze({
+    itemID: 4348,
+    power: TEMPORARY_POWER.DOUBLE_BLOCK_GEMS,
+    durationMs: 30 * 60 * 1000,
   }),
   5984: Object.freeze({
     itemID: 5984,

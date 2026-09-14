@@ -1422,6 +1422,64 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(({ x, y }) => x < 0 || y < 0), false);
   checks.push("left-edge inventory drops emit native negative sprite origins; top-row gem rewards and edge item drops survive map serialization/restart and collect from in-world avatar positions");
   await stopServer();
+  const juiceStore = freshStore();
+  const juiceWorld = juiceStore.loadWorld("HEADLESS");
+  for (const x of [30, 31, 32]) {
+    Object.assign(juiceWorld.tileAt(x, 0), { fg: 340, bg: 0, flags: 0 });
+    delete juiceWorld.tileAt(x, 0).extra;
+  }
+  juiceStore.saveWorld(juiceWorld);
+  const juiceEntropyModule = join(root, "juice-entropy.mjs");
+  // First block gets a 20-gem base reward and a successful doubling roll;
+  // subsequent samples are 0.99. Production has no deterministic test mode.
+  writeFileSync(juiceEntropyModule, "const samples = [0.99, 0.99, 0.99, 0.99, 0.99, 0]; Math.random = () => samples.shift() ?? 0.99;\n");
+  c = await connect({ randomModule: juiceEntropyModule });
+  let juiceMark = c.received.length;
+  c.chat("/item 4348 1");
+  await c.waitInventory(juiceMark);
+  const juiceStartedAt = Date.now();
+  juiceMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 4348 }));
+  assert.equal(inventoryEntries(await c.waitInventory(juiceMark)).has(4348), false);
+  await c.waitVariant("OnConsoleMessage", juiceMark, (values) => values[1].includes("a 10% chance of double block gems for 30 minutes"));
+  const juiceEffect = freshStore().loadTemporaryEffects().get("doubleBlockGems");
+  assert.ok(juiceEffect.expiresAt >= juiceStartedAt + 1_800_000 && juiceEffect.expiresAt <= Date.now() + 1_800_000);
+  assert.match(await playerInfo(), /10% chance of double block gems - Gemmin' Juice/);
+  await stopServer();
+  c = await connect({ randomModule: juiceEntropyModule });
+  assert.deepEqual(freshStore().loadTemporaryEffects().get("doubleBlockGems"), juiceEffect);
+  c.send(TankPacket.from({ type: 10, info: 4348 }));
+  await syncActions();
+  assert.deepEqual(freshStore().loadTemporaryEffects().get("doubleBlockGems"), juiceEffect, "an exhausted stack cannot refresh the effect");
+  const juiceGemsAt = (x) => freshStore().loadWorld("HEADLESS").droppedObjects.filter((object) => object.itemID === 112 && Math.floor((object.x + 8) / 32) === x && Math.floor((object.y + 8) / 32) === 0);
+  for (const [x, expected] of [[30, 40], [31, 20]]) {
+    juiceMark = c.received.length;
+    c.tile(18, x, 0);
+    await c.waitTile(juiceMark, x, 0);
+    assert.equal(juiceGemsAt(x).reduce((sum, object) => sum + object.count, 0), expected);
+  }
+  await stopServer();
+  const expiryStore = freshStore();
+  const expiryEffects = expiryStore.loadTemporaryEffects();
+  const juiceExpiresAt = Date.now() + 4000;
+  expiryEffects.set("doubleBlockGems", { ...juiceEffect, expiresAt: juiceExpiresAt });
+  expiryStore.saveTemporaryEffects(expiryEffects);
+  c = await connect({ randomModule: juiceEntropyModule });
+  await until(() => Date.now() > juiceExpiresAt + 50, "shortened test-only juice deadline", 10_000);
+  assert.doesNotMatch(await playerInfo(), /Gemmin' Juice/);
+  juiceMark = c.received.length;
+  c.tile(18, 32, 0);
+  await c.waitTile(juiceMark, 32, 0);
+  assert.equal(juiceGemsAt(32).reduce((sum, object) => sum + object.count, 0), 20, "expired juice cannot double a successful chance roll");
+  for (const object of [30, 31, 32].flatMap(juiceGemsAt)) {
+    c.send(TankPacket.from({ type: 0, state: 0, xPos: object.x, yPos: object.y }));
+    juiceMark = c.received.length;
+    c.send(TankPacket.from({ type: 11, state: 0, info: object.uid, xPos: object.x, yPos: object.y, xPunch: droppedObjectPickupToken(object.x, object.y) }));
+    await c.waitVariant("OnSetBux", juiceMark);
+  }
+  assert.equal(freshStore().loadPlayerState().gems, 218);
+  checks.push("Gemmin' Juice consumes one item, exposes its exact 30-minute effect, preserves its deadline across restart, rejects empty-stack refresh, doubles only successful 10% block rolls, expires and credits the conserved rewards on collection");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

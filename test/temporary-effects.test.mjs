@@ -31,11 +31,12 @@ test("the strict consumable allowlist is pinned by catalogue descriptions", () =
     676,
     1662,
     2002,
+    4348,
     5984,
     12152,
     12156,
   ]);
-  for (const itemID of [196, 676, 1662, 2002, 5984, 12152, 12156]) {
+  for (const itemID of [196, 676, 1662, 2002, 4348, 5984, 12152, 12156]) {
     assert.equal(byID.get(itemID)?.type, TEMPORARY_EFFECT_ITEM_TYPE);
     assert.ok(temporaryEffectForItem(byID.get(itemID)));
   }

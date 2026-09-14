@@ -624,6 +624,10 @@ export function resolveWearableEffects({
   profile.temporaryPowerupsAllowed =
     baseProfile.temporaryPowerupsAllowed && !policy.blockTemporaryPowerups;
   if (profile.temporaryPowerupsAllowed) {
+    if (requestedTemporaryPowers.has(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS)) {
+      powers.add(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS);
+      effectiveTemporaryPowers.add(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS);
+    }
     if (requestedTemporaryPowers.has(TEMPORARY_POWER.BLUE_SKIN)) {
       profile.skinColor = BLUEBERRY_SKIN_COLOR;
       powers.add(TEMPORARY_POWER.BLUE_SKIN);

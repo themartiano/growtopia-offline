@@ -400,7 +400,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample } = {},
+  { sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -447,7 +447,7 @@ export function stageOrdinaryFistBreak(
       rewardCount: loot.rewards.length,
     });
   }
-  const gemAmount = blockGemAmount(removedItem, { sample, bonusSample: gemBonusSample, amountSample: gemAmountSample });
+  const gemAmount = blockGemAmount(removedItem, { sample, bonusSample: gemBonusSample, amountSample: gemAmountSample, doubleChanceActive: gemDoubleChanceActive, doubleSample: gemDoubleSample });
   const gems = stageTileGems(afterWorld, x, y, gemAmount, itemLookup, { positionSample: gemPositionSample });
   if (!gems.accepted) return rejected("break-object-stage-rejected", { stageReason: gems.reason });
   adoptObjectBatch(afterWorld, gems);

@@ -14,6 +14,25 @@ from zero through `range - 1`; below rarity 31, first replace that range with
 seeds, treasure items and rarity 999 are excluded. Lucky multipliers and
 special-item exceptions remain unimplemented.
 
+Gemmin' Juice (4348) adds a separately rolled 10% chance to double the complete
+eligible block gem reward, including its possible one-gem bonus. Its exact
+chance, 30-minute duration and consumption are present in the pinned
+catalogue description. One item is consumed through the existing world/player/
+effect journal. The server checks both the resolved temporary power and its
+current expiration deadline when breaking a block; Xenonite's temporary-powerup
+restriction suppresses it without extending the deadline. It does not double
+tree harvests or gem collection, and it cannot generate gems in the block/seed
+branch. The maximum supported reward is now 498, twice the base maximum of
+249, split into the same native denominations. No additional client movement
+or skin flags are attached to this server reward effect.
+
+Tests exercise the chance boundary, exact consumed inventory and duration,
+rejection without a held item, power suppression, maximum reward conservation,
+failed writes, native activation, deadline preservation across restart, an
+unsuccessful roll, expiry and collection. Consumption uses the existing optional
+`eat.wav` instruction; actual playback and the effect's original online visual
+presentation remain unverified.
+
 Mature trees use `range = floor(rarity / 4)`, apply the same low-rarity scaling,
 then enforce a minimum range of two. The reward is a uniform integer from zero
 through `range - 1`. Rarity 999 and gemless flags on either seed or fruit suppress

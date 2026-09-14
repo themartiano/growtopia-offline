@@ -2906,6 +2906,9 @@ function handleTileChange(session, tank) {
         gemBonusSample: nextLootEntropy(),
         gemAmountSample: nextLootEntropy(),
         gemPositionSample: nextLootEntropy,
+        gemDoubleChanceActive: session.characterProfile?.temporaryPowers?.includes(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS) === true &&
+          (session.temporaryEffects.get(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS)?.expiresAt ?? 0) > Date.now(),
+        gemDoubleSample: nextLootEntropy(),
       },
     );
     if (!stagedBreak.changed) {
@@ -3942,7 +3945,7 @@ function handleItemActivation(session, tank) {
     playFeedbackSound(session, "eat.wav");
     sendConsole(
       session,
-      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. ${activated.remaining} remain.\`\``,
+      `\`2${safeVariantText(item.name, 96)} activated ${activated.power === TEMPORARY_POWER.DOUBLE_BLOCK_GEMS ? "a 10% chance of double block gems" : safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. ${activated.remaining} remain.\`\``,
     );
     console.log(
       `[offline-lab] consumable item=${item.id} power=${activated.power} expiresAt=${activated.expiresAt}`,

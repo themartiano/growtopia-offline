@@ -399,7 +399,7 @@ Interactive local items currently include:
   actions retain their existing behavior on non-burning tiles. Punching a
   burning tile extinguishes it first and advances the shared firefighting
   milestone counter. Firefighting XP and the full fire lifecycle remain unfinished.
-- Seven audited consumables now have locally timed powers:
+- Eight audited consumables now have locally timed powers:
   Blueberry turns the avatar blue for exactly one hour, then restores the skin
   from the current profile/clothing; it never overwrites either saved appearance.
   Chocolate Bunny grants High Jump for 30 minutes, Janeway's Coffee grants
@@ -411,6 +411,10 @@ Interactive local items currently include:
   their saved selections and all other title/badge flags. Expiry restores the
   currently selected titles automatically. The title dialog explains the
   temporary suppression; saving its checkboxes cannot bypass the timer.
+  Gemmin' Juice grants its description-exact 10% chance of double block gems
+  for 30 minutes. It doubles the complete eligible gem reward; it does not
+  change block/seed item drops, tree harvesting or gem pickup values. Player
+  Info shows its chance and remaining duration.
   Each activation consumes one held item. Exhausted stacks cannot refresh an
   effect or produce another eat sound instruction.
   Xenonite's `Block Use of Powerups` policy suppresses them. The mappings come
