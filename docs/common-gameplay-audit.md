@@ -100,7 +100,9 @@ remain unchanged.
 Growth sprays now share atomic inventory/growth saves, with confirmation for
 world use. See [growth spray coverage](grow-sprays.md). Paint, varnish and
 Block Glue also use the shared transaction, with free glue removal while a
-bottle is owned. See [tile finish coverage](tile-finishes.md).
+bottle is owned. See [tile finish coverage](tile-finishes.md). Door Mover
+now saves its one-device debit with the entrance relocation before reloading
+players; see [Door Mover coverage](door-mover.md).
 
 This establishes owned ordinary placement and splicing, not complete lock or
 inventory parity. Remaining common work includes special item-use debits, access-list behavior and

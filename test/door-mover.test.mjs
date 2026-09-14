@@ -7,7 +7,7 @@ import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction, sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
 import { findDoorArrival, resolveDoorActivation } from "../src/interactive-tiles.mjs";
-import { stageDoorMove } from "../src/door-mover.mjs";
+import { stageDoorMove, stageOwnedDoorMove } from "../src/door-mover.mjs";
 
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 const item = (id) => lookup.byID.get(id);
@@ -115,4 +115,37 @@ test("staged door moves survive disk reload and failed writes leave live and sav
     assert.equal(restored.serializeTile(10, 10).toString("hex"), "06000000000001000104004558495400");
     assert.equal(restored.serializeTile(10, 11).toString("hex"), "0800000000000000");
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+
+test("owned Door Mover consumes once, rejects failures and leaves source inventory and world unchanged", () => {
+  const world=fixture(), inventory=new Map([[1404,2]]), before=structuredClone(world.toJSON());
+  const result=stageOwnedDoorMove(world,inventory,item(1404),10,10);
+  assert.equal(result.accepted,true);assert.equal(result.inventory.get(1404),1);
+  assert.deepEqual(world.toJSON(),before);assert.equal(inventory.get(1404),2);
+  const duplicate=stageOwnedDoorMove(result.world,result.inventory,item(1404),10,10);
+  assert.equal(duplicate.reason,"door-needs-two-empty-cells");assert.equal(duplicate.inventory,undefined);
+  const last=stageOwnedDoorMove(result.world,result.inventory,item(1404),12,10);
+  assert.equal(last.accepted,true);assert.equal(last.inventory.has(1404),false);
+  assert.equal(stageOwnedDoorMove(last.world,last.inventory,item(1404),14,10).reason,"item-not-owned");
+  for(const count of [0,-1,1.5,201,NaN])assert.equal(stageOwnedDoorMove(world,new Map([[1404,count]]),item(1404),10,10).reason,"item-not-owned");
+  assert.equal(stageOwnedDoorMove(fixture(0),inventory,item(1404),10,10).reason,"world-lock-required");
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0x40});
+  assert.equal(stageOwnedDoorMove(world,inventory,item(1404),10,10).reason,"consumables-blocked");
+});
+
+test("failed Door Mover transaction preserves entry and supply; retry commits both through restart", () => {
+  const directory=mkdtempSync(join(tmpdir(),"growtopia-owned-door-mover-"));
+  try {
+    const store=new LocalSandboxStore(directory,{itemLookup:lookup}),world=fixture(),inventory=new Map([[1404,1]]);
+    store.saveWorldAndPlayerState(world,{inventory,gems:123});
+    const before=structuredClone(world.toJSON()),result=stageOwnedDoorMove(world,inventory,item(1404),10,10);
+    const blocked=store.transactionJournalPath()+".tmp";mkdirSync(blocked);
+    assert.throws(()=>store.saveWorldAndPlayerState(result.world,{inventory:result.inventory}));
+    assert.deepEqual(store.loadWorld(world.name).toJSON(),before);assert.equal(store.loadPlayerState().inventory.get(1404),1);
+    rmSync(blocked,{recursive:true});store.saveWorldAndPlayerState(result.world,{inventory:result.inventory});
+    const reopened=new LocalSandboxStore(directory,{itemLookup:lookup});reopened.recoverPendingTransaction();
+    assert.deepEqual(findDoorArrival(reopened.loadWorld(world.name)),{x:10,y:10,source:"main-door"});
+    assert.equal(reopened.loadPlayerState().inventory.has(1404),false);assert.equal(reopened.loadPlayerState().gems,123);
+  } finally {rmSync(directory,{recursive:true,force:true});}
 });

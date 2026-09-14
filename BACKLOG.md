@@ -20,7 +20,8 @@ verification/checkpoint, then work from this order:
    blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
    Remove remaining free-use behavior from normal
-   water, Door Mover and other special handlers. Paint/varnish and glue now
+   water and other special handlers. Door Mover now consumes one device with
+   its relocation transaction. Paint/varnish and glue now
    save successful application debits with the tile; glue removal retains the
    required owned bottle. Owned growth sprays
    now consume one item with their growth transaction and world confirmation.
@@ -276,7 +277,8 @@ possible, and track visual/audio gaps explicitly.
    Real network/restart and failure tests pass; application particles/sounds,
    visual color blending/edge refresh, and Paintball Power Popper remain open.
    Door Mover now moves the White Door and footing after checking local world
-   ownership and two empty foreground cells, saves before reloading peers,
+   ownership and two empty foreground cells, consumes one owned device,
+   saves the inventory debit and four-cell change before reloading peers,
    and restores the relocated entry after restart. Missing/duplicate/alternate
    entrances or changed/permanent footings fail without overwriting blocks.
    The map and spawn paths are network-tested; transition visuals/audio and

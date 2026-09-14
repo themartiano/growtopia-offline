@@ -324,7 +324,47 @@ async function runTileFinishChecks() {
   await stopServer();
 }
 
+async function runDoorMoverChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(3,0),itemLookup.byID.get(242),{world});
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0x40});
+  const inventory=new Map([[18,1],[32,1],[1404,2]]);
+  store.saveWorldAndPlayerState(world,{inventory,gems:123});
+  let c=await connect();await c.waitInventory(0);
+  let mark=c.received.length;c.tile(1404,10,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(1404),2);
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  for(const [x,count] of [[10,1],[12,0]]) {
+    mark=c.received.length;c.tile(1404,x,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1404)??0,count);
+    await c.waitVariant("OnSpawn",mark,v=>v[1].includes(`posXY|${x*32}|0\n`));
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("One Door Mover was used"));
+    assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")),{x,y:0,source:"main-door"});
+    assert.equal(freshStore().loadPlayerState().inventory.get(1404)??0,count);
+    const before=freshStore().loadWorld("HEADLESS").toJSON();
+    mark=c.received.length;c.tile(1404,x,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(count?"two empty foreground":"Door Mover in your backpack"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),before);
+  }
+  const savedWorld=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+  assert.equal(savedPlayer.gems,123);
+  await stopServer();c=await connect();
+  assert.equal(inventoryEntries(await c.waitInventory(0)).has(1404),false);
+  await c.waitVariant("OnSpawn",0,v=>v[1].includes("posXY|384|0\n"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("Door Mover consumes one owned device per relocation, including last stack item, rejects Guardian/occupied targets/exhausted inventory, preserves gems and persists relocated entrance and debit through restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--door-mover-only")) {
+    await runDoorMoverChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--finishes-only")) {
     await runTileFinishChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -1001,10 +1041,11 @@ async function main() {
   assert.equal(movedWorld.tileAt(10, 11).fg, 8);
   assert.equal(movedWorld.tileAt(10, 10).flags, 0x400);
   assert.deepEqual(findDoorArrival(movedWorld), { x: 10, y: 10, source: "main-door" });
-  assert.equal(freshStore().loadPlayerState().inventory.get(1404), 1);
+  assert.equal(freshStore().loadPlayerState().inventory.has(1404), false);
+  assert.equal(inventoryEntries(await c.waitInventory(doorMark)).has(1404), false);
   doorMark = c.received.length;
   c.tile(1404, 10, 10);
-  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("two empty foreground"));
+  await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("Door Mover in your backpack"));
   assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), { x: 10, y: 10, source: "main-door" });
   checks.push("Door Mover ownership/space rejection, relocated door and footing, complete native map reload and entry position");
   let mark = c.received.length;
@@ -2714,6 +2755,7 @@ async function main() {
   await runPlacementTargetChecks();
   await runGrowSprayChecks();
   await runTileFinishChecks();
+  await runDoorMoverChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

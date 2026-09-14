@@ -352,7 +352,8 @@ Interactive local items currently include:
   by the local player. Both destination foreground cells must be empty;
   backgrounds remain in place. The complete move is saved before reloading
   connected peers at the new entrance, which also becomes the entry after a
-  restart. Creative Door Movers are retained. Missing/duplicate/alternate
+  restart. A successful move consumes one owned Door Mover; the entrance and
+  inventory debit save together before peers reload. Missing/duplicate/alternate
   entrances, changed footings, and permanent boundary footings are rejected
   without erasing blocks. Movement follows the pinned catalogue and community
   implementation; the transition's visual/audio fidelity remains unverified.

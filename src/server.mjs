@@ -44,7 +44,7 @@ import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
 import { isTileFinishItem } from "./tile-finishes.mjs";
-import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
+import { isDoorMoverItem, stageOwnedDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
@@ -2437,10 +2437,15 @@ function handleTileChange(session, tank) {
   }
 
   if (isDoorMoverItem(item)) {
-    if (!(session.inventory.get(item.id) > 0)) return;
-    const result = stageDoorMove(world, item, x, y, { itemLookup });
+    const result = stageOwnedDoorMove(world, session.inventory, item, x, y, { itemLookup });
     if (result.accepted) {
-      sandboxStore.saveWorld(result.world);
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
       // Reload only after the full four-cell change is durable. Every local
       // peer receives the same map and relocated entry point.
       for (const candidate of sessions.values()) {
@@ -2448,10 +2453,12 @@ function handleTileChange(session, tank) {
           enterWorld(candidate.peer, world.name, { arrival: result.arrival });
         }
       }
-      sendConsole(session, "White Door moved; creative Door Mover retained.");
+      sendConsole(session, "White Door moved. One Door Mover was used.");
     } else {
       sendTileUpdate(session, x, y);
-      sendConsole(session, result.reason === "world-lock-required"
+      sendConsole(session, result.reason === "item-not-owned"
+        ? "You need a Door Mover in your backpack."
+        : result.reason === "world-lock-required"
         ? "Place your World Lock here before using a Door Mover."
         : result.reason === "door-needs-two-empty-cells" || result.reason === "door-position-out-of-bounds"
           ? "Door Mover needs two empty foreground spaces vertically."

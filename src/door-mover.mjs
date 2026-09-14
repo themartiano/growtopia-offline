@@ -3,11 +3,27 @@ import { LOCAL_OWNER_USER_ID, repairLockOwnership, worldLockTile } from "./lock-
 import { MAIN_DOOR_ITEM_ID, MAIN_DOOR_ITEM_IDS, createDoorExtra } from "./tile-extra.mjs";
 import { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile } from "./strong-tiles.mjs";
 import { tileEnvironmentFlags } from "./tile-water.mjs";
+import { guardianBlocksConsumable } from "./player-consumables.mjs";
 
 export const DOOR_MOVER_ITEM_ID = 1404;
 
 export function isDoorMoverItem(item) {
   return item?.id === DOOR_MOVER_ITEM_ID && item.type === 8;
+}
+
+export function stageOwnedDoorMove(world, inventory, item, x, y, { itemLookup = world?.itemLookup } = {}) {
+  const reject = reason => ({ accepted: false, reason });
+  const canonical = itemLookup?.byID?.get(item?.id);
+  if (!isDoorMoverItem(canonical) || canonical.maxAmount !== 200) return reject("not-door-mover");
+  if (guardianBlocksConsumable(world, canonical)) return reject("consumables-blocked");
+  const count = inventory?.get?.(canonical.id);
+  if (!(inventory instanceof Map) || !Number.isInteger(count) || count < 1 || count > canonical.maxAmount) return reject("item-not-owned");
+  const result = stageDoorMove(world, canonical, x, y, { itemLookup });
+  if (!result.accepted) return result;
+  const afterInventory = new Map(inventory);
+  if (count === 1) afterInventory.delete(canonical.id);
+  else afterInventory.set(canonical.id, count - 1);
+  return { ...result, inventory: afterInventory, consumedAmount: 1 };
 }
 
 // Catalogue description supplies ownership and two empty foreground cells.
