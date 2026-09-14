@@ -29,8 +29,8 @@ export function applyTileFinish(tile, item, { equippedHandItem = null } = {}) {
   if (!isTileFinishItem(item)) return { handled: false, changed: false, reason: "not-tile-finish" };
   const rejected = (reason) => ({ handled: true, changed: false, reason });
   if (!tile || [tile.fg, tile.bg, tile.flags].some((value) => !Number.isInteger(value) || value < 0 || value > 0xffff)) return rejected("invalid-tile");
-  if (tile.fg === 0 && tile.bg === 0) return rejected("finish-needs-block");
-  if (item.id === BLOCK_GLUE_ITEM_ID && (tile.fg === 0 || tile.fg % 2 !== 0)) return rejected("glue-needs-foreground");
+  if (tile.fg === 0 && tile.bg === 0 && item.id !== BLOCK_GLUE_ITEM_ID) return rejected("finish-needs-block");
+  if (item.id === BLOCK_GLUE_ITEM_ID && tile.fg % 2 !== 0) return rejected("glue-needs-foreground");
   const before = tile.flags;
   if (item.id === BLOCK_GLUE_ITEM_ID) {
     tile.flags ^= TILE_FLAG_GLUED;

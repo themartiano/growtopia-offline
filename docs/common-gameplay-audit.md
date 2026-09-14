@@ -98,7 +98,9 @@ restart. The 951-recipe catalogue coverage and existing growth/reward limits
 remain unchanged.
 
 Growth sprays now share atomic inventory/growth saves, with confirmation for
-world use. See [growth spray coverage](grow-sprays.md).
+world use. See [growth spray coverage](grow-sprays.md). Paint, varnish and
+Block Glue also use the shared transaction, with free glue removal while a
+bottle is owned. See [tile finish coverage](tile-finishes.md).
 
 This establishes owned ordinary placement and splicing, not complete lock or
 inventory parity. Remaining common work includes special item-use debits, access-list behavior and

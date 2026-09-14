@@ -20,7 +20,9 @@ verification/checkpoint, then work from this order:
    blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
    Remove remaining free-use behavior from normal
-   paint/glue, water, Door Mover and other special handlers. Owned growth sprays
+   water, Door Mover and other special handlers. Paint/varnish and glue now
+   save successful application debits with the tile; glue removal retains the
+   required owned bottle. Owned growth sprays
    now consume one item with their growth transaction and world confirmation.
    Keep explicitly invoked creative
    commands separate. Audit existing integration fixtures that assumed free use.
@@ -264,7 +266,13 @@ possible, and track visual/audio gaps explicitly.
    native tile flags and targeted use. Paint requires the exact hand-slot
    Paintbrush; channels accumulate using the pinned community implementation's
    policy. Glue toggles the flag read by native adjacency routines. These paths
-   preserve other tile state and stage world saves before publishing updates.
+   preserve other tile state and atomically save world/inventory before publishing
+   updates. Paint and varnish consume one bucket on a changed tile; glue
+   consumes one on application and preserves the required bottle on removal.
+   Empty/background-only glue now survives sanitization and restart. Whether
+   identical-color paint or clean-tile varnish consumes online remains unverified;
+   the existing local no-op rule retains those supplies. See
+   [owned finish coverage](docs/tile-finishes.md).
    Real network/restart and failure tests pass; application particles/sounds,
    visual color blending/edge refresh, and Paintball Power Popper remain open.
    Door Mover now moves the White Door and footing after checking local world

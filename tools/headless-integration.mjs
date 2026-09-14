@@ -281,7 +281,55 @@ async function runGrowSprayChecks() {
   await stopServer();
 }
 
+async function runTileFinishChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  Object.assign(world.tileAt(3,0),{fg:2,bg:14,flags:0});
+  Object.assign(world.tileAt(5,0),{fg:0,bg:14,flags:0});
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0});
+  const inventory=new Map([[18,1],[32,1],[3494,1],[1866,3],...[3478,3480,3482,3484,3486,3488,3490].map(id=>[id,1]),[3492,7]]);
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory,clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  let c=await connect();await c.waitInventory(0);
+  let mark=c.received.length;c.tile(3478,3,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Equip a Paintbrush"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(3478),1);
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:3494}));await c.waitVariant("OnSetClothing",mark);
+  for(const id of [3478,3480,3482,3484,3486,3488,3490]) {
+    mark=c.received.length;c.tile(id,3,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);await c.waitTile(mark,3,0);
+    mark=c.received.length;c.tile(id,3,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("in your backpack"));
+    mark=c.received.length;c.tile(3492,3,0);await c.waitInventory(mark);
+    assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0);
+  }
+  assert.equal(freshStore().loadPlayerState().inventory.has(3492),false);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3494),1);
+  for(const [x,expected,count] of [[4,0x800,2],[4,0,2],[4,0x800,1],[5,0x800,0]]) {
+    mark=c.received.length;c.tile(1866,x,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1866)??0,count);
+    assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(66),expected);
+  }
+  mark=c.received.length;c.tile(1866,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).flags,0x800);
+  mark=c.received.length;c.chat("/item 1866 1");await c.waitInventory(mark);
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(1866,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).flags,0x800);
+  assert.equal(freshStore().loadPlayerState().inventory.get(1866),1);
+  const savedWorld=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("all paints and varnish consume owned buckets, keep Paintbrush, reject exhausted inventory; empty/background glue consumes on application and is free to remove with an owned bottle, obeys Guardian and survives restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--finishes-only")) {
+    await runTileFinishChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--sprays-only")) {
     await runGrowSprayChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -860,7 +908,7 @@ async function main() {
   await c.waitTile(finishMark, 6, 2);
   for (const id of [1866, 3494, 3478, 3480, 3482, 3484, 3486, 3488, 3490, 3492]) {
     finishMark = c.received.length;
-    c.chat(`/item ${id} 1`);
+    c.chat(`/item ${id} ${id === 1866 ? 3 : id === 3492 ? 7 : id === 3494 ? 1 : 2}`);
     await c.waitInventory(finishMark);
   }
   finishMark = c.received.length;
@@ -2665,6 +2713,7 @@ async function main() {
   await runItemRecoveryChecks();
   await runPlacementTargetChecks();
   await runGrowSprayChecks();
+  await runTileFinishChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

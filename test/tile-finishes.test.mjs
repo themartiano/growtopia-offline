@@ -33,7 +33,7 @@ test("glue toggles one flag and preserves tile contents, ownership, facing, and 
   assert.deepEqual(tile, { ...original, flags: original.flags | TILE_FLAG_GLUED });
   assert.equal(paint(tile, 1866).reason, "block-unglued");
   assert.deepEqual(tile, original);
-  for (const target of [{ fg: 0, bg: 0, flags: 0 }, { fg: 0, bg: 14, flags: 0 }, { fg: 3, bg: 0, flags: 0 }]) {
+  for (const target of [{ fg: 3, bg: 0, flags: 0 }]) {
     const before = structuredClone(target);
     assert.equal(paint(target, 1866).changed, false);
     assert.deepEqual(target, before);
@@ -101,7 +101,7 @@ test("tile finishes survive sanitization, wire encoding, and disk reload; failed
     const empty = restored.tileAt(4, 3);
     empty.flags = TILE_PAINT_MASK | TILE_FLAG_GLUED;
     assert.equal(sanitizeBasicWorld(restored, lookup), 1);
-    assert.equal(empty.flags, 0);
+    assert.equal(empty.flags, TILE_FLAG_GLUED);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 

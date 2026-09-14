@@ -4,9 +4,11 @@ import { applyBasicTileAction, isPlainBackgroundItem } from "./sandbox-protocol.
 export function stageOwnedPlacement(world, inventory, item, x, y, {
   itemLookup = world?.itemLookup,
   allowOccupiedForeground = false,
+  consumeAmount = 1,
   applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld }),
 } = {}) {
   const reject = reason => ({ changed: false, supported: false, reason });
+  if (![0,1].includes(consumeAmount)) return reject("invalid-use-consumption");
   const canonical = itemLookup?.byID?.get(item?.id);
   if (!canonical || [18,32].includes(canonical.id)) return reject("unsupported-owned-placement");
   const owned = inventory?.get?.(canonical.id);
@@ -22,6 +24,6 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
     return reject("placement-needs-empty-foreground");
   }
   const afterInventory = new Map(inventory);
-  if (owned === 1) afterInventory.delete(canonical.id); else afterInventory.set(canonical.id,owned-1);
-  return { ...action, world: afterWorld, inventory: afterInventory };
+  if (owned === consumeAmount) afterInventory.delete(canonical.id); else afterInventory.set(canonical.id,owned-consumeAmount);
+  return { ...action, world: afterWorld, inventory: afterInventory, consumedAmount: consumeAmount };
 }

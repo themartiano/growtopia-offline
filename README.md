@@ -356,13 +356,16 @@ Interactive local items currently include:
   entrances, changed footings, and permanent boundary footings are rejected
   without erasing blocks. Movement follows the pinned catalogue and community
   implementation; the transition's visual/audio fidelity remains unverified.
-- Block Glue toggles the native adjacency flag on foreground blocks. Seven
+- Block Glue toggles the native adjacency flag on blocks and empty tiles. Seven
   Paint Bucket colors set the client's paint channels while a Paintbrush is
   equipped in the hand slot; Varnish clears just those channels. Paint channels
   accumulate, following the pinned community implementation, and apply through
   the shared tile record. Glue, paint, facing, lock ownership, and tile contents
   persist together. Removing/replacing a foreground clears its finishes;
-  empty cells do not retain them. Creative glue/paint supplies are retained.
+  empty cells retain glue. Successful paint/varnish use consumes one bucket.
+  Applying glue consumes one; removing it requires an owned bottle and keeps
+  that bottle. World and inventory save together. See
+  [finish coverage and remaining fidelity gaps](docs/tile-finishes.md).
   The exact flag values and glue adjacency branch are checked against the
   private client binary; visual blending, edge refresh, application particles,
   sounds, and Paintball Power Popper behavior still need verification/work.

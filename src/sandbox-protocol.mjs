@@ -1332,7 +1332,7 @@ export function sanitizeBasicWorld(
     }
     let allowedFlagMask = TILE_FLAG_IS_WET | (tile.flags & TILE_FLAG_IS_WET ? 0 : TILE_FLAG_ON_FIRE);
     if (tile.fg !== 0 || tile.bg !== 0) allowedFlagMask |= TILE_PAINT_MASK;
-    if (tile.fg !== 0 && tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
+    if (tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
     if (isSwitcheroo) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (

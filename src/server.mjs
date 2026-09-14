@@ -1,4 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
+import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
 import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_DIALOG } from "./grow-sprays.mjs";
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
@@ -42,7 +43,7 @@ import { encodeGemBalanceVariant } from "./gems.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
-import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
+import { isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
@@ -2480,22 +2481,31 @@ function handleTileChange(session, tank) {
   }
 
   if (isTileFinishItem(item)) {
-    if (!(session.inventory.get(item.id) > 0)) return;
-    const afterWorld = cloneWorldAfterImage(world);
-    const result = applyTileFinish(afterWorld.tileAt(x, y), item, {
-      equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+    const result = stageOwnedTileFinish(world, session.inventory, item, x, y, {
+      itemLookup, equippedHandItem: itemLookup.byID.get(session.clothing.hand),
     });
-    if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
+    if (result.changed) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+        respawn: session.respawn, profile: session.profile, gems: session.gems,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+    }
     sendTileUpdate(session, x, y);
-    const message = result.reason === "paintbrush-required"
-      ? "Equip a Paintbrush before applying paint or varnish."
-      : result.reason === "finish-needs-block" || result.reason === "glue-needs-foreground"
-        ? "Use this on a block; glue requires a foreground block."
-        : result.reason === "block-glued" ? "Block glued. Use glue again to remove it."
-          : result.reason === "block-unglued" ? "Block glue removed."
-            : result.reason === "paint-removed" ? "Paint removed; creative varnish retained."
-              : result.reason === "block-painted" ? "Paint applied; creative paint retained."
-                : "This tile could not be changed.";
+    const message = result.reason === "item-not-owned"
+      ? "You need this item in your backpack."
+      : result.reason === "paintbrush-required"
+        ? "Equip a Paintbrush before applying paint or varnish."
+        : result.reason === "finish-needs-block" || result.reason === "glue-needs-foreground"
+          ? "This item cannot be used on that target."
+          : result.reason === "block-glued" ? "Glue applied. One Block Glue was used."
+            : result.reason === "block-unglued" ? "Glue removed. No Block Glue was consumed."
+              : !result.changed ? "This tile already has that finish."
+                : result.reason === "paint-removed" ? "Paint removed. One bucket of varnish was used."
+                  : result.reason === "block-painted" ? "Paint applied. One paint bucket was used."
+                    : "This tile could not be changed.";
     sendConsole(session, message);
     return;
   }
