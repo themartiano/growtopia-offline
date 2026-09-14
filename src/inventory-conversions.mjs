@@ -47,6 +47,8 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   [3330, 100, 3348, 8, false], // Silk Thread - Yellow -> matching Silk Bolt
   [3332, 100, 3350, 8, false], // Silk Thread - Purple -> matching Silk Bolt
   [3334, 100, 3352, 8, false], // Silk Thread - Aqua -> matching Silk Bolt
+  [3890, 100, 3892, 8, false], // Wool -> Wool Bolt
+  [3122, 16, 3120, 20, true], // Teeny Wing Fragment -> Teeny Devil Wings
 ].map(([sourceID, sourceAmount, targetID, targetType, equip]) =>
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 

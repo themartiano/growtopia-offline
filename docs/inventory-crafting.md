@@ -31,6 +31,8 @@ result are saved together before the client receives an update.
 | Silk Thread - Yellow | 100 | Silk Bolt - Yellow | No |
 | Silk Thread - Purple | 100 | Silk Bolt - Purple | No |
 | Silk Thread - Aqua | 100 | Silk Bolt - Aqua | No |
+| Wool | 100 | Wool Bolt | No |
+| Teeny Wing Fragment | 16 | Teeny Devil Wings | Back |
 
 The pinned [GTopia consumable definitions](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Configs/consumable_data.txt)
 provide the first nine ingredient/result IDs, batch quantities and four `EQUIP`
@@ -64,7 +66,7 @@ free the backpack slot needed for the result. The existing activation debounce
 prevents an immediate duplicate request from producing a second batch.
 
 Unit tests cover every recipe, capacity boundaries, invalid target definitions,
-immutable staging and failed saves. Silent ENet integration exercises all twenty-five
+immutable staging and failed saves. Silent ENet integration exercises all twenty-seven
 through their real activation packets, checks inventory/appearance and verifies
 restart persistence. Original game rendering and crafting sound/effect cues
 remain unverified; these tests never launch a game window or audio engine.
@@ -120,3 +122,17 @@ The headless integration test equips and removes every Hazmat piece through
 native activation packets, rejects each incomplete outfit, crafts all three
 recipes and checks output/outfit persistence after restart. Radioactive fishing
 itself and client crafting effects/sounds are not established by these checks.
+
+[Wool](https://growtopia.fandom.com/wiki/Wool) consumes 100 into a Wool Bolt.
+[Teeny Devil Wings](https://growtopia.fandom.com/wiki/Teeny_Devil_Wings) explicitly
+states that consuming 16 Teeny Wing Fragments immediately equips the wings.
+Both were checked on 2026-09-14 and their batch sizes match the pinned catalogue.
+The same atomic inventory/outfit save handles the wing craft; failure preserves
+both ingredients and the current back item, while repeated successful crafting
+keeps the wings equipped. Exact crafting text/effects remain unverified locally.
+
+Map Fragment conversion remains a gap: the
+[Treasure Hunting guide](https://growtopia.fandom.com/wiki/Guide%3ATreasure_Hunting)
+states that consuming 100 fragments can produce multiple random maps. A fixed
+Treasure Map-only conversion would be incorrect. The reward distribution and
+map progression require further evidence.

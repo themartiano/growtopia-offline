@@ -1295,7 +1295,7 @@ async function main() {
   await c.waitInventory(craftMark);
   const craftedPlayer = freshStore().loadPlayerState();
   assert.equal(craftedPlayer.clothing.hand, 1190);
-  assert.equal(craftedPlayer.clothing.back, 1166);
+  assert.equal(craftedPlayer.clothing.back, 3120);
   assert.equal(craftedPlayer.gems, 50);
   assert.equal(craftedPlayer.firesExtinguished, 101);
   assert.deepEqual(craftedPlayer.profile, savedProfile);
@@ -1307,13 +1307,13 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
   const craftedAppearance = variantValues(await c.waitVariant("OnSetClothing"));
   assert.ok(craftedAppearance.slice(1, 4).flat().includes(1190));
-  assert.ok(craftedAppearance.slice(1, 4).flat().includes(1166));
+  assert.ok(craftedAppearance.slice(1, 4).flat().includes(3120));
   const craftedInfo = await playerInfo();
   assert.match(craftedInfo, /Hand: Black Cat Leash/);
-  assert.match(craftedInfo, /Back: Vampire Cape/);
+  assert.match(craftedInfo, /Back: Teeny Devil Wings/);
   assert.match(craftedInfo, /Gems: 50/);
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
-  checks.push("twenty-five inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
+  checks.push("twenty-seven inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip five crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   const gemStore = freshStore();
   const gemWorld = gemStore.loadWorld("HEADLESS");
