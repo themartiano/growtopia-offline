@@ -534,7 +534,63 @@ async function runLockPermissionChecks() {
   checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting, reject the first unauthorized hit with tile resync, allow listed water editing but reject public-only water editing, and permit strangers to extinguish fire; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
 }
 
+async function runUnaccessChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  for(const [x,id,owner] of [[2,242,2],[20,202,3],[30,202,1]]) {
+    applyBasicTileAction(world.tileAt(x,0),itemLookup.byID.get(id),{world});
+    Object.assign(world.tileAt(x,0).extra,{ownerUserID:owner,accessIDs:owner===1?[7,-120]:[1,7,-120]});
+  }
+  const other=LocalWorld.fromJSON({...structuredClone(world.toJSON()),name:"OTHERACCESS"},{itemLookup});store.saveWorld(other);
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2]]),
+    controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  let c=await connect();await c.waitInventory(0);
+  let mark=c.received.length;c.tile(32,2,0);
+  const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
+  assert.ok(dialog.includes("lock_remove_access"));assert.ok(dialog.includes("embed_data|tilex|2"));
+  const reply="action|dialog_return\ndialog_name|lock_view\ntilex|2\ntiley|0\nbuttonClicked|lock_remove_access\nuserID|7\nownerUserID|1\ncheckbox_public|1";
+  mark=c.received.length;c.send(TextPacket.from(2,reply));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access from this lock"));
+  await c.waitTile(mark,2,0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.accessIDs,[7,-120]);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(20,0).extra.accessIDs,[1,7,-120]);
+  mark=c.received.length;c.send(TextPacket.from(2,reply));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  mark=c.received.length;c.tile(2,10,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));
+  // An open area-lock dialog must expire when the command removes access.
+  mark=c.received.length;c.tile(32,20,0);
+  await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_remove_access"));
+  mark=c.received.length;c.chat("/unaccess");
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access from 1 lock(s)"));
+  await c.waitTile(mark,20,0);
+  mark=c.received.length;c.send(TextPacket.from(2,reply.replace("tilex|2\n","tilex|20\n")));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  mark=c.received.length;c.tile(2,21,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));
+  mark=c.received.length;c.chat("/unaccess");
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Removed your access from 0 lock(s)"));
+  const expected=structuredClone(world.toJSON());for(const i of [2,20])expected.tiles[i].extra.accessIDs=[7,-120];
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
+  assert.deepEqual(freshStore().loadWorld("OTHERACCESS").toJSON(),other.toJSON());
+  const savedPlayer=freshStore().loadPlayerState();assert.equal(savedPlayer.inventory.get(2),2);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  mark=c.received.length;c.tile(32,2,0);
+  const afterDialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
+  assert.ok(!afterDialog.includes("lock_remove_access"));
+  await stopServer();
+  checks.push("lock dialog and /unaccess remove only the local player's listed access, preserve owners, other entries and other worlds, expire stale/duplicate replies, immediately revoke building and persist after restart");
+}
+
 async function main() {
+  if (process.argv.includes("--unaccess-only")) {
+    await runUnaccessChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--lock-permissions-only")) {
     await runLockPermissionChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -2955,6 +3011,7 @@ async function main() {
   await runWaterBucketChecks();
   await runSeedSupportChecks();
   await runLockPermissionChecks();
+  await runUnaccessChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

@@ -17,7 +17,8 @@ verification/checkpoint, then work from this order:
    precedence and owner-only lock placement/removal/settings. Unauthorized
    ordinary punches now reject before damage accumulation and resync the tile.
    Water edits honor listed access, while public-only access is insufficient
-   and firefighting retains its stranger exception. Continue auditing
+   and firefighting retains its stranger exception. Self-removal now works through
+   the lock dialog and `/unaccess`, with ownership and other access preserved. Continue auditing
    specialized punch, wrench and consumable paths; access invitations and
    multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,

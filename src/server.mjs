@@ -1,4 +1,5 @@
 import { tileBuildPermission } from "./lock-permissions.mjs";
+import { stageWorldUnaccess } from "./lock-access.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
@@ -366,6 +367,7 @@ const LOGIN_PATHS = new Set([
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   "door_edit",
   "lock_edit",
+  "lock_view",
   "xenonite_edit",
   "sign_edit",
   "displayblock_edit",
@@ -1754,6 +1756,20 @@ function handleChatInput(session, text) {
       session.lastEmoteActionMs = emote.lastActionMs;
       sendPacketToWorld(session.world.name, Variant.from({ netID: 1 }, "OnAction", emote.action));
     }
+    return;
+  }
+
+  if (command === "unaccess") {
+    if (!session.inWorld || !session.world) {
+      sendConsole(session, "Enter a world to remove your lock access.");
+      return;
+    }
+    const result = stageWorldUnaccess(session.world);
+    if (result.changed) session.world = sandboxStore.saveWorld(result.world);
+    session.interactiveDialogContext = null;
+    session.breakProgress.clear();
+    sendTileUpdates(session, result.affectedTileIndices);
+    sendConsole(session, `Removed your access from ${result.affectedTileIndices.length} lock(s) in this world. Locks you own are unchanged.`);
     return;
   }
 
@@ -3608,6 +3624,7 @@ function handleInteractiveDialog(session, fields) {
     handleTransmutaboothDialog(session, fields, context);
     return;
   }
+  if (fields.dialog_name === "lock_view" && fields.buttonClicked !== "lock_remove_access") return;
   if (fields.dialog_name === SPOTLIGHT_DIALOG_NAME) {
     handleSpotlightDialog(session, fields, context);
     return;
@@ -3683,6 +3700,10 @@ function handleInteractiveDialog(session, fields) {
   }
   sendTileUpdate(session, result.x, result.y);
   sendTileUpdates(session, result.affectedTileIndices);
+  if (result.reason === "lock-access-removed") {
+    session.breakProgress.clear();
+    sendConsole(session, "Removed your access from this lock.");
+  }
   if (
     fields.dialog_name === "lock_edit" &&
     Array.isArray(result.lockedTileIndices)

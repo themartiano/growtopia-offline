@@ -115,6 +115,7 @@ The local creative commands are:
 /repairdoor                     # canonical Main Door + Bedrock; undoable
 /zoom <100-10000|reset>
 /weather <name|ID|reset|list>
+/unaccess                        # remove your access from nonowned locks in this world
 /events                          # local event timing status
 /event <carnival|winterfest|lunarnewyear> <start [hours]|stop|items>
 /event <carnival|winterfest> auto

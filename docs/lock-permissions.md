@@ -15,9 +15,9 @@ owner exemption and the existing public/access distinction.
 Lock removal, placing a background behind a lock and lock settings require its
 owner. Public or listed access does not authorize placing additional locks in
 the controlled area. Placing a world lock also rejects other players' existing
-locks anywhere in the world. Nonowners get a read-only lock dialog without the
-public checkbox; the mutation handler independently rejects forged settings or
-area-reapply replies. Successful settings still use the existing staged save.
+locks anywhere in the world. Nonowners get a lock dialog without the public
+checkbox. Listed players can remove their own access from that lock. The
+mutation handler independently rejects forged settings or area-reapply replies. Successful settings still use the existing staged save.
 
 These rules follow the pinned GTopia [tile handler](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Event/UDP/GamePacket/TileChangeRequest.cpp),
 [parent-lock resolution](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldTileManager.cpp)
@@ -50,3 +50,31 @@ first rejected hit clears local break progress and resends the unchanged tile
 to reset predicted cracks; rendered lock boundaries and the visual reset still
 need GUI review. Explicit creative commands retain their separate behavior. Headless tests do not prove visual or
 audio fidelity.
+
+## Removing your own access
+
+A listed nonowner can wrench any supported lock and choose **Remove my access**.
+`/unaccess` removes the active player's listed access from every foreign lock in
+the current world. Ownership, other players' access, legacy negative music-tempo
+entries, lock settings and other worlds are preserved. Both paths stage the
+world before saving; the command commits all removals in one atomic world save.
+Inventory and player profile are untouched. Successful removal immediately
+changes subsequent permission checks and clears pending break progress. Public
+building still follows the lock’s public and Builder settings.
+
+Dialog submissions are bound to the opened world/tile, ignore submitted user IDs
+and recheck ownership and membership. Closing the dialog does nothing. The
+command invalidates an open editor, and repeated requests cannot remove anyone
+else's access. Only listed nonowners see the removal button.
+
+The [chat command reference](https://growtopiawiki.com/w/Chat) documents
+`/unaccess` for all nonowned locks in the current world. The
+[World Lock reference](https://growtopiawiki.com/w/World_Lock) also describes
+self-removal by wrench. Button wording and feedback are local presentation;
+exact online dialog layout and rendered access indicators remain unverified.
+
+`test/lock-access.test.mjs` covers selective removal, forged fields, owner and
+negative-ID protection, no-ops, permission changes, failed-save isolation and
+retry persistence. `npm run test:integration -- --unaccess-only` exercises the
+real ENet dialog and command, duplicate/stale replies, immediate build rejection,
+other-world isolation and restart. It is included in the full integration suite.

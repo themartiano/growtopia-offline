@@ -1,4 +1,5 @@
-import { ownsLock } from "./lock-permissions.mjs";
+import { ownsLock, hasDirectLockAccess } from "./lock-permissions.mjs";
+import { removeOwnLockAccess } from "./lock-access.mjs";
 import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
   BULLETIN_ITEM_IDS,
@@ -247,7 +248,11 @@ export function buildWorldLockDialog(
   if (!ownsLock(tile, playerUserID)) return [
     "set_default_color|`o",
     `add_label_with_icon|big|${dialogText(itemName)}|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`,
+    `embed_data|tiley|${y}`,
     "add_textbox|Only the owner can change this lock's settings.|left|",
+    ...(hasDirectLockAccess(tile, playerUserID)
+      ? ["add_button|lock_remove_access|Remove my access|noflags|0|0|"] : []),
     "add_quick_exit|", "end_dialog|lock_view||Close|",
   ].join("\n");
   const isPublic = (tile.flags & TILE_FLAG_OPEN_TO_PUBLIC) !== 0;
@@ -715,6 +720,14 @@ export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL
     y,
     affectedTileIndices: [],
   };
+}
+
+export function applyLockAccessDialogReturn(world, fields, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
+  const { tile, x, y } = dialogTile(world, fields);
+  if (fields?.buttonClicked !== "lock_remove_access") {
+    return { accepted: false, changed: false, reason: "lock-access-cancelled", x, y };
+  }
+  return { ...removeOwnLockAccess(tile, playerUserID), x, y };
 }
 
 export function applySignDialogReturn(world, fields) {
@@ -1352,6 +1365,9 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
   }
   if (fields?.dialog_name === "lock_edit") {
     return applyWorldLockDialogReturn(world, fields, options);
+  }
+  if (fields?.dialog_name === "lock_view") {
+    return applyLockAccessDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "sign_edit") {
     return applySignDialogReturn(world, fields);
