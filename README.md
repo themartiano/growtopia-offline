@@ -452,8 +452,9 @@ Interactive local items currently include:
   Each activation consumes one held item. Exhausted stacks cannot refresh an
   effect or produce another eat sound instruction.
   Xenonite's `Block Use of Powerups` policy suppresses them. The mappings come
-  from the pinned catalogue; Bunny, Coffee, and Biscuits durations remain provisional
-  because items.dat does not encode their expiry times.
+  from the pinned catalogue; Bunny, Janeway's Coffee, and Biscuits durations are
+  corroborated by [community references](docs/temporary-effect-evidence.md).
+  Exact official visual effects and movement magnitudes still need verification.
   Inventory removal and active powers in `data/temporary-effects.json` commit
   through the same recoverable world/player journal before the client is
   updated. Its schema-2 form includes effect after-images; older schema-1

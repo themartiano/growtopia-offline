@@ -25,6 +25,26 @@ const catalogue = decodeItemCatalog(
 );
 const byID = new Map(catalogue.items.map((item) => [item.id, item]));
 
+test("documented Bunny, Janeway and Biscuit durations retain exact deadlines across reload", () => {
+  const nowMs=1700000000000;
+  for(const [id,minutes,power] of [[5984,30,"highJump"],[12152,10,"speedy"],[12156,10,"punchDamage"]]) {
+    const inventory=new Map([[id,2]]);
+    const activated=stageTemporaryConsumable(inventory,new Map(),byID.get(id),{nowMs});
+    const expectedEnd=nowMs+minutes*60000;
+    assert.equal(activated.accepted,true);
+    assert.equal(activated.expiresAt,expectedEnd);
+    assert.equal(activated.inventory.get(id),1);
+    assert.equal(inventory.get(id),2);
+    const saved=JSON.parse(JSON.stringify(temporaryEffectsToJSON(activated.effects)));
+    const reloaded=temporaryEffectsFromJSON(saved,{nowMs:expectedEnd-1});
+    assert.equal(reloaded.get(power).expiresAt,expectedEnd);
+    assert.deepEqual(activeTemporaryPowers(reloaded,{nowMs:expectedEnd-1}),[power]);
+    assert.equal(nextTemporaryEffectExpiry(reloaded,{nowMs:expectedEnd-1}),expectedEnd);
+    assert.deepEqual(pruneTemporaryEffects(reloaded,{nowMs:expectedEnd}).expiredPowers,[power]);
+    assert.equal(temporaryEffectsFromJSON(saved,{nowMs:expectedEnd}).size,0);
+  }
+});
+
 test("the strict consumable allowlist is pinned by catalogue descriptions", () => {
   assert.deepEqual(Object.keys(TEMPORARY_EFFECTS_BY_ITEM_ID).map(Number), [
     196,

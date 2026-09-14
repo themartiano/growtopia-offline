@@ -17,8 +17,9 @@ export const TEMPORARY_POWER = Object.freeze({
 export const BLUEBERRY_SKIN_COLOR = 0x0000ffff;
 
 // The item-to-power mapping is pinned by the v22 catalogue descriptions.
-// Blueberry and Spike Juice encode duration in their descriptions. The other
-// three durations remain provisional community-observed behavior.
+// Blueberry and Spike Juice encode duration in their descriptions. Community
+// references corroborate Bunny (30 minutes), Janeway's Coffee and Biscuits
+// (10 minutes each); see docs/temporary-effect-evidence.md.
 export const TEMPORARY_EFFECTS_BY_ITEM_ID = Object.freeze({
   196: Object.freeze({
     itemID: 196,
