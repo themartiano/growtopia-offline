@@ -11,10 +11,13 @@ Normal water use now stages inventory with the tile change:
 
 All uses require an owned Water Bucket (822). Failed targets, missing supplies
 and Guardian protection leave tile and inventory unchanged. Normal filling and
-scooping reject Main Doors and type-15 strong tiles. Local owner checks reject
-tiles owned by another avatar through a world or area lock. Fire extinguishing
-precedes the tile-ownership restriction, matching the reference firefighting
-path. Access lists and public-lock permissions still need broader implementation.
+scooping reject Main Doors and type-15 strong tiles. Owners and listed players
+can edit water in the governing world/area lock.
+Area-lock access takes precedence over world-lock access. A public build flag
+alone does not grant water-edit access, matching the pinned
+`PlayerHasAccessOnTile` path. Fire extinguishing precedes the tile-ownership restriction, matching the reference firefighting
+path. Access invitation/acceptance UI and multiple local identities remain
+unfinished.
 
 The [Water Bucket reference](https://growtopiawiki.com/w/Water_Bucket) documents
 scoop recovery, spill chance, the 200-bucket cap, ownership restrictions and

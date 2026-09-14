@@ -1,3 +1,4 @@
+import { tileBuildPermission } from "./lock-permissions.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
@@ -2963,6 +2964,16 @@ function handleTileChange(session, tank) {
     // foreground/background damage, including through creative instant break.
     sendTileUpdate(session, x, y);
     return;
+  }
+
+  if (item?.id === 18 && (tile.fg !== 0 || tile.bg !== 0)) {
+    const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+    if (!permission.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to break this tile.");
+      return;
+    }
   }
 
   if (

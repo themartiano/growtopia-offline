@@ -34,13 +34,19 @@ owner-only public changes and reapplication without changing the input world.
 owned by other IDs to exercise the real native local avatar's private, public
 and access-list paths. It checks ordinary block/tree changes, area overrides,
 protected lock operations, read-only dialogs, forged replies and restart.
-The scenario is also included in the full native suite.
+The scenario is also included in the full native suite. It now uses normal
+durability: authorized Dirt removal takes its normal hit count, while the first
+unauthorized hit receives an unchanged tile reply. It also checks water edits
+for listed players, public-only refusal, area precedence and the exception
+allowing any supplied player to extinguish fire.
 
 This is not complete lock or multiplayer parity. The active avatar remains
 local UID 1. Inviting/accepting access, multiple local profiles, exact online
 dialog layout, admin name colors, permissions on specialized punch/wrench and
 consumable handlers, VIP/other per-item rules and admin lock-placement options
-remain to implement or verify. Client damage feedback before the final generic
-break decision and rendered lock boundaries still need review. Explicit creative
-commands retain their separate behavior. Headless tests do not prove visual or
+remain to implement or verify. Ordinary break permission is now checked before
+damage accumulation. The
+first rejected hit clears local break progress and resends the unchanged tile
+to reset predicted cracks; rendered lock boundaries and the visual reset still
+need GUI review. Explicit creative commands retain their separate behavior. Headless tests do not prove visual or
 audio fidelity.

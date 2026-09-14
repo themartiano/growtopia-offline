@@ -94,3 +94,23 @@ test("water, supply, fire count and reward recover together after interrupted wr
     } finally {rmSync(directory,{recursive:true,force:true});}
   }
 });
+
+test("water honors listed access and area precedence without granting access from a public flag",()=>{
+  const world=fixture(),inventory=new Map([[822,2]]);
+  applyBasicTileAction(world.tileAt(4,0),itemLookup.byID.get(242),{world});
+  const lock=world.tileAt(4,0);lock.extra.ownerUserID=2;lock.extra.accessIDs=[1];
+  const filled=use(world,inventory);
+  assert.equal(filled.accepted,true);assert.equal(filled.inventory.get(822),1);
+  assert.equal(use(filled.world,filled.inventory,{scoopRoll:0}).inventory.get(822),2);
+  lock.extra.accessIDs=[];lock.flags=0x80;
+  assert.equal(use(world,inventory).reason,"water-access-required");
+  lock.extra.accessIDs=[1];
+  applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(202),{world});
+  const area=world.tileAt(2,0);area.extra.ownerUserID=3;area.extra.accessIDs=[];area.flags=0x80;
+  assert.equal(world.tileAt(3,0).parent,2);
+  assert.equal(use(world,inventory).reason,"water-access-required");
+  area.extra.accessIDs=[1];assert.equal(use(world,inventory).accepted,true);
+  area.extra.accessIDs=[];world.tileAt(3,0).flags=0x1000;
+  const fire=use(world,inventory,{firesExtinguished:0});
+  assert.equal(fire.accepted,true);assert.equal(fire.inventory.get(822),1);assert.equal(fire.firesExtinguished,1);
+});

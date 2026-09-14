@@ -1,8 +1,9 @@
+import { governingLock, hasDirectLockAccess } from "./lock-permissions.mjs";
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { applyWaterBucket, isWaterBucketItem, WATER_BUCKET_ITEM_ID, TILE_FLAG_IS_WET, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { guardianBlocksConsumable } from "./player-consumables.mjs";
-import { ownerForTile, LOCAL_OWNER_USER_ID } from "./lock-behavior.mjs";
+import { LOCAL_OWNER_USER_ID } from "./lock-behavior.mjs";
 import { MAIN_DOOR_ITEM_IDS } from "./tile-extra.mjs";
 import { STRONG_ITEM_TYPE } from "./strong-tiles.mjs";
 
@@ -31,8 +32,8 @@ export function stageOwnedWaterBucket(world, inventory, item, x, y, {
     else result.inventory.set(WATER_BUCKET_ITEM_ID, count - 1);
     return { ...result, changed: true, consumedAmount: 1 };
   }
-  const owner = ownerForTile(world, tile);
-  if (owner !== null && owner !== playerUserID) return reject("water-access-required");
+  const lock = governingLock(world, tile);
+  if (lock && !hasDirectLockAccess(lock, playerUserID)) return reject("water-access-required");
   if (MAIN_DOOR_ITEM_IDS.has(tile.fg) || itemLookup.byID.get(tile.fg)?.type === STRONG_ITEM_TYPE) return reject("water-target-protected");
   const scooping = Boolean(tile.flags & TILE_FLAG_IS_WET);
   if (scooping && (!Number.isInteger(scoopRoll) || scoopRoll < 0 || scoopRoll > 100)) return reject("invalid-scoop-roll");

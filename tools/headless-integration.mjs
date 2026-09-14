@@ -471,11 +471,12 @@ async function runLockPermissionChecks() {
     applyBasicTileAction(world.tileAt(20,0),itemLookup.byID.get(202),{world});
     world.tileAt(20,0).extra.ownerUserID=3;
     Object.assign(world.tileAt(11,0),{fg:2});
+    Object.assign(world.tileAt(22,0),{fg:2,flags:0x1000});
     Object.assign(world.tileAt(12,0),{fg:3,extra:{kind:"seed",placedAtMs:0,fruitCount:3,willSpawnSeed:true}});
     assert.equal(world.tileAt(21,0).parent,20);
     const player=store.loadPlayerState();
-    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2],[202,1]]),
-      controls:{...player.controls,instantBreak:true},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2],[202,1],[822,2]]),
+      controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
     let c=await connect();await c.waitInventory(0);
     const accepted=mode!=="private";
     let mark=c.received.length;c.tile(2,10,0);
@@ -483,17 +484,40 @@ async function runLockPermissionChecks() {
     else {await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));assert.equal(freshStore().loadPlayerState().inventory.get(2),2);}
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(10,0).fg,accepted?2:0);
     for(const x of [11,12]) {
-      mark=c.received.length;c.tile(18,x,0);
+      mark=c.received.length;
+      const punches=accepted&&x===11?itemLookup.byID.get(2).breakHits:1;
+      for(let hit=0;hit<punches;hit++)c.tile(18,x,0);
       if(accepted) await c.waitTile(mark,x,0);
       else await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(x===11?"permission to break":"permission to harvest"));
+      if(!accepted)assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(60),x===11?2:3);
       assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x,0).fg,accepted?0:x===11?2:3);
     }
     for(const [id,x] of [[2,21],[202,14],[18,2],[18,20]]) {
       mark=c.received.length;c.tile(id,x,0);
       await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(id===18?"permission to break":"permission to build"));
+      if(id===18)assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(60),x===2?242:202);
     }
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(21,0).fg,0);
     assert.equal(freshStore().loadPlayerState().inventory.get(202),1);
+    mark=c.received.length;c.tile(822,16,0);
+    if(mode==="access") {
+      assert.equal(inventoryEntries(await c.waitInventory(mark)).get(822),1);
+      assert.equal((await c.waitTile(mark,16,0)).readUInt16LE(66),0x400);
+    } else {
+      await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change water"));
+      assert.equal(freshStore().loadPlayerState().inventory.get(822),2);
+      assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16,0).flags,0);
+    }
+    mark=c.received.length;c.tile(822,21,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change water"));
+    const previousFireCount=freshStore().loadPlayerState().firesExtinguished;
+    mark=c.received.length;c.tile(822,22,0);
+    const afterFireInventory=inventoryEntries(await c.waitInventory(mark));
+    assert.equal(afterFireInventory.get(822)??0,mode==="access"?0:1);
+    assert.equal((await c.waitTile(mark,22,0)).readUInt16LE(66)&0x1400,0);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(22,0).flags,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Fire extinguished"));
+    assert.equal(freshStore().loadPlayerState().firesExtinguished,previousFireCount+1);
     mark=c.received.length;c.tile(32,2,0);
     const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
     assert.ok(!dialog.includes("checkbox_public"));
@@ -507,7 +531,7 @@ async function runLockPermissionChecks() {
     assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
     await stopServer();
   }
-  checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
+  checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting, reject the first unauthorized hit with tile resync, allow listed water editing but reject public-only water editing, and permit strangers to extinguish fire; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
 }
 
 async function main() {

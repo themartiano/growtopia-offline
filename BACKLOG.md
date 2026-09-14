@@ -14,7 +14,10 @@ verification/checkpoint, then work from this order:
    access permissions, area-lock boundaries, removal and persistence.
    Shared checks now enforce owner/access-list/public permissions for ordinary
    placement, generic breaking and mature-tree harvesting, with area-lock
-   precedence and owner-only lock placement/removal/settings. Continue auditing
+   precedence and owner-only lock placement/removal/settings. Unauthorized
+   ordinary punches now reject before damage accumulation and resync the tile.
+   Water edits honor listed access, while public-only access is insufficient
+   and firefighting retains its stranger exception. Continue auditing
    specialized punch, wrench and consumable paths; access invitations and
    multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
