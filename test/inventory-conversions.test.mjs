@@ -14,7 +14,7 @@ const lookup = buildItemLookup(items);
 const item = (id) => lookup.byID.get(id);
 const convert = (inventory, id, options) => stageInventoryConversion(inventory, item(id), lookup, options);
 
-test("nine pinned crafting recipes consume one batch and produce the correct catalogue item", () => {
+test("thirteen evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
   assert.deepEqual(INVENTORY_CRAFT_RECIPES.map(({ sourceID, sourceAmount, targetID }) => [item(sourceID).name, sourceAmount, item(targetID).name]), [
     ["Dragon Bone", 20, "Skeletal Dragon Claw"],
     ["Lock of Black Fur", 25, "Black Cat Leash"],
@@ -25,6 +25,10 @@ test("nine pinned crafting recipes consume one batch and produce the correct cat
     ["Comet Dust", 200, "Starseed"],
     ["Antimatter Dust", 200, "Galactic Starseed"],
     ["Cape Tatters", 25, "Vampire Cape"],
+    ["Zorbnik DNA", 10, "Zorbnik Leash"],
+    ["Blarney Pebble", 10, "Pet Leprechaun"],
+    ["Extractium Shard", 10, "Extractium Ore"],
+    ["Vaccine Drop", 100, "UV Vaccine"],
   ]);
   for (const { sourceID, sourceAmount, targetID, targetType, equip } of INVENTORY_CRAFT_RECIPES) {
     assert.equal(item(sourceID).type, 8);
@@ -50,7 +54,7 @@ test("nine pinned crafting recipes consume one batch and produce the correct cat
     assert.deepEqual([...freed.inventory], [[targetID, 1]]);
     if (sourceAmount < 200) assert.equal(convert(new Map([[sourceID, sourceAmount + 1]]), sourceID, { maximumEntries: 1 }).reason, "inventory-full");
   }
-  for (const [id, expression] of [[2000, /twenty/], [1212, /25/], [1234, /four/], [2410, /200/], [4426, /200/], [3110, /25/]]) {
+  for (const [id, expression] of [[2000, /twenty/], [1212, /25/], [1234, /four/], [2410, /200/], [4426, /200/], [3110, /25/], [1152, /10/], [1510, /ten/]]) {
     assert.match(item(id).description, expression);
   }
 });

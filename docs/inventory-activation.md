@@ -3,7 +3,7 @@
 The server handles the type-10 item-activation packet used by inventory double
 clicks. Its existing dispatch covers ordinary wearable equip/unequip, the
 supported temporary consumables, World/Diamond/Blue Gem Lock conversion,
-six token-currency pairs, three war-balloon buckets and nine crafting recipes.
+six token-currency pairs, three war-balloon buckets and thirteen crafting recipes.
 These remain distinct behaviors: wearable toggles do not consume ordinary
 clothes, consumables remove one item, and conversions require the whole source
 batch and enough room for the complete result.

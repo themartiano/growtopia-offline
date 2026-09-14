@@ -17,7 +17,7 @@ export const WAR_BALLOON_BUCKET_PAIRS = Object.freeze([
 ].map((pair) => Object.freeze(pair)));
 
 // Pinned GTopia caaddd843efc5e8b295979a7dd3eb5eb9f005202,
-// Configs/consumable_data.txt. Quantities named by catalogue descriptions
+// Configs/consumable_data.txt supplies the first nine recipes. Quantities named by catalogue descriptions
 // independently agree; dust/confetti quantities come from that reference.
 export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   [2000, 20, 1998, 20, true], // Dragon Bone -> Skeletal Dragon Claw
@@ -29,6 +29,12 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   [2034, 200, 2035, 19, false], // Comet Dust -> Starseed
   [2036, 200, 2037, 19, false], // Antimatter Dust -> Galactic Starseed
   [3110, 25, 1166, 20, true], // Cape Tatters -> Vampire Cape
+  // Additional catalogue/community recipes; provenance and equip uncertainty
+  // are recorded in docs/inventory-crafting.md.
+  [1152, 10, 1150, 20, false], // Zorbnik DNA -> Zorbnik Leash
+  [1510, 10, 1512, 20, false], // Blarney Pebble -> Pet Leprechaun
+  [4236, 10, 4234, 37, false], // Extractium Shard -> Extractium Ore
+  [8534, 100, 8536, 20, false], // Vaccine Drop -> UV Vaccine
 ].map(([sourceID, sourceAmount, targetID, targetType, equip]) =>
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 

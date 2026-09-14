@@ -1251,6 +1251,14 @@ async function main() {
   const craftedCounts = new Map();
   for (const { sourceID, sourceAmount, targetID, equip } of INVENTORY_CRAFT_RECIPES) {
     let craftMark = c.received.length;
+    c.chat(`/item ${sourceID} ${sourceAmount - 1}`);
+    assert.equal(inventoryEntries(await c.waitInventory(craftMark)).get(sourceID), sourceAmount - 1);
+    const insufficientCraft = freshStore().loadPlayerState();
+    craftMark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: sourceID }));
+    await c.waitVariant("OnConsoleMessage", craftMark, (values) => values[1].includes(`You need ${sourceAmount} ${itemLookup.byID.get(sourceID).name}`));
+    assert.deepEqual(freshStore().loadPlayerState(), insufficientCraft);
+    craftMark = c.received.length;
     c.chat(`/item ${sourceID} 200`);
     assert.equal(inventoryEntries(await c.waitInventory(craftMark)).get(sourceID), 200);
     const beforeCraft = freshStore().loadPlayerState();
@@ -1305,7 +1313,7 @@ async function main() {
   assert.match(craftedInfo, /Back: Vampire Cape/);
   assert.match(craftedInfo, /Gems: 50/);
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
-  checks.push("nine inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
+  checks.push("thirteen inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   const gemStore = freshStore();
   const gemWorld = gemStore.loadWorld("HEADLESS");
