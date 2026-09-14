@@ -202,6 +202,140 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
   assert.equal(freshStore().loadPlayerState().gems, 50);
   checks.push("native inventory Drop/Trash dialogs conserve selected quantities, collection restores the stack, replay/cancel/protected-item handling and trash.wav instruction");
+  async function syncActions() {
+    const start = c.received.length;
+    c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("Use /event"));
+  }
+  const profileResponse = (button, overrides = {}) => {
+    const fields = { profile_name: "Headless Scientist", profile_level: "73", profile_skin: "0xA1B2C3FF", ...overrides };
+    return TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|${button}\n${Object.entries(fields).map(([key, value]) => `${key}|${value}`).join("\n")}`);
+  };
+  let profileMark = c.received.length;
+  c.chat("/profile");
+  await c.waitVariant("OnDialogRequest", profileMark, (values) => values[1].includes("end_dialog|sandbox_profile"));
+  const originalProfile = freshStore().loadPlayerState().profile;
+  for (const button of ["Cancel", ""]) {
+    c.send(profileResponse(button));
+    await syncActions();
+    assert.deepEqual(freshStore().loadPlayerState().profile, originalProfile);
+  }
+  profileMark = c.received.length;
+  c.send(profileResponse("Save"));
+  await c.waitVariant("OnNameChanged", profileMark, (values) => values[1].includes("Headless Scientist"));
+  await c.waitVariant("SetHasGrowID", profileMark, (values) => values[2] === "Headless Scientist");
+  await c.waitVariant("OnSetClothing", profileMark, (values) => values.includes(0xa1b2c3ff));
+  const savedProfile = { displayName: "Headless Scientist", level: 73, skinColor: 0xa1b2c3ff };
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  profileMark = c.received.length;
+  c.send(profileResponse("Save", { profile_name: "Should Not Save", profile_level: "126" }));
+  await c.waitVariant("OnConsoleMessage", profileMark, (values) => values[1].includes("Profile not saved"));
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  profileMark = c.received.length;
+  c.send(TextPacket.from(2, "action|setSkin\ncolor|2190853119"));
+  await c.waitVariant("OnSetClothing", profileMark, (values) => values.includes(0x8295c3ff));
+  savedProfile.skinColor = 0x8295c3ff;
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  profileMark = c.received.length;
+  c.send(TextPacket.from(2, "action|setSkin\ncolor|-1"));
+  await c.waitVariant("OnConsoleMessage", profileMark, (values) => values[1].includes("invalid local skin"));
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  checks.push("profile Save publishes name and skin packets; Cancel/close/invalid input preserve state; native skin picker persists valid unsigned colors");
+
+  async function controlsDialog() {
+    const start = c.received.length;
+    c.chat("/controls");
+    const dialog = variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes("end_dialog|sandbox_controls")))[1];
+    return Object.fromEntries(dialog.split("\n").filter((line) => /^(add_text_input|add_checkbox)\|/.test(line)).map((line) => {
+      const parts = line.split("|");
+      return [parts[1], parts[3]];
+    }));
+  }
+  const controlsResponse = (button, fields) => TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_controls\nbuttonClicked|${button}\n${Object.entries(fields).map(([key, value]) => `${key}|${value}`).join("\n")}`);
+  const controlsFields = { ...await controlsDialog(), control_zoom: "4500", control_feedback_sounds: "0" };
+  const originalControls = freshStore().loadPlayerState().controls;
+  for (const button of ["Cancel", ""]) {
+    c.send(controlsResponse(button, controlsFields));
+    await syncActions();
+    assert.deepEqual(freshStore().loadPlayerState().controls, originalControls);
+  }
+  let controlsMark = c.received.length;
+  c.send(controlsResponse("Apply", controlsFields));
+  await c.waitVariant("OnConsoleMessage", controlsMark, (values) => values[1].includes("Sandbox controls saved"));
+  assert.equal(freshStore().loadPlayerState().controls.feedbackSounds, false);
+  assert.equal(freshStore().loadPlayerState().controls.cameraZoom, 4500);
+
+  inventoryMark = c.received.length;
+  c.chat("/item 1486 20");
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(1486), 20);
+  inventoryMark = c.received.length;
+  c.send(TextPacket.from(2, "action|drop\nitemID|1486"));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("Untradeable items cannot be dropped"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(1486), 20);
+  async function untradeableTrashWarning(amount) {
+    await inventoryDialog("trash", 1486);
+    const start = c.received.length;
+    c.send(inventoryResponse("trash", amount));
+    const warning = variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes("end_dialog|local_inventory_trash_confirm")))[1];
+    assert.match(warning, new RegExp(`permanently trash ${amount} Growtoken`));
+    return start;
+  }
+  await untradeableTrashWarning(7);
+  assert.equal(freshStore().loadPlayerState().inventory.get(1486), 20);
+  c.send(inventoryResponse("trash_confirm", 200, "Cancel"));
+  await syncActions();
+  assert.equal(freshStore().loadPlayerState().inventory.get(1486), 20);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash_confirm", 200, "inventory_trash_final_confirm"));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  await inventoryDialog("trash", 1486);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash_confirm", 7, "inventory_trash_final_confirm"));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(1486), 20, "cannot skip the first confirmation");
+  inventoryMark = await untradeableTrashWarning(7);
+  c.send(TextPacket.from(2, "action|dialog_return\ndialog_name|local_inventory_trash_confirm\nbuttonClicked|inventory_trash_final_confirm\ninventory_amount|200\nitemID|98"));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(1486), 13, "final confirmation uses the server's selected item and quantity");
+  await syncActions();
+  assert.equal(c.received.slice(inventoryMark).some((packet) => variantValues(packet)[0] === "OnPlayPositioned"), false, "feedback setting suppresses trash sound instructions");
+  assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash_confirm", 7, "inventory_trash_final_confirm"));
+  await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(1486), 13);
+  assert.equal(freshStore().loadPlayerState().gems, 50);
+  checks.push("untradeable Drop denied; extra Trash confirmation binds quantity/item, rejects skipped/replayed confirmation, honors Cancel and muted feedback");
+
+  inventoryMark = c.received.length;
+  c.chat("/item 3000 37");
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 37);
+  for (const action of ["drop", "trash"]) {
+    assert.match(await inventoryDialog(action, 3000), /Amount\|37\|2\|/);
+    inventoryMark = c.received.length;
+    c.send(inventoryResponse(action, 36));
+    await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("full weight"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(3000), 37);
+  }
+  await inventoryDialog("drop", 3000);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 37));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(3000), false);
+  const droppedFish = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 3000);
+  assert.equal(droppedFish.count, 37);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: droppedFish.x, yPos: droppedFish.y }));
+  inventoryMark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: droppedFish.uid, xPos: droppedFish.x, yPos: droppedFish.y, xPunch: droppedObjectPickupToken(droppedFish.x, droppedFish.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 37);
+  await inventoryDialog("trash", 3000);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("trash", 37));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(3000), false);
+  checks.push("fish Drop/Trash reject partial weight; complete drop, collection and trash preserve the whole fish");
+  controlsMark = c.received.length;
+  c.send(controlsResponse("Apply", { ...controlsFields, control_feedback_sounds: "1" }));
+  await c.waitVariant("OnConsoleMessage", controlsMark, (values) => values[1].includes("Sandbox controls saved"));
+  assert.equal(freshStore().loadPlayerState().controls.feedbackSounds, true);
+  checks.push("settings Cancel/close leave saved values intact; Apply changes camera zoom and sound feedback");
   for (const [small, large] of TOKEN_CURRENCY_PAIRS) {
     let conversionMark = c.received.length;
     c.chat(`/item ${small} 200`);
@@ -647,6 +781,12 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
+  assert.equal(freshStore().loadPlayerState().controls.cameraZoom, 4500);
+  const restoredSpawn = variantValues(await c.waitVariant("OnSpawn"))[1];
+  assert.match(restoredSpawn, /Headless Scientist/);
+  assert.match(restoredSpawn, /(?:^|\n)level\|73(?:\n|$)/);
+  checks.push("restart restores profile name, level, base skin color and camera setting while temporary skin retains its override");
   assert.equal(c.received.some((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17), false);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, combustionSaved);
   assert.equal(freshStore().loadPlayerState().inventory.get(98), 15);

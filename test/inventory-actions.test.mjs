@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   buildLocalInventoryDropDialog,
   buildLocalInventoryTrashDialog,
+  buildLocalInventoryTrashConfirmationDialog,
   buildLocalItemInfoDialog,
   parseInventoryActionItemID,
   parseLocalInventoryAmount,
@@ -58,7 +59,7 @@ test("builds readable local Info from canonical catalogue fields", () => {
 
 test("builds bounded local Drop and Trash confirmation dialogs", () => {
   const drop = buildLocalInventoryDropDialog(dirt, 200);
-  assert.match(drop, /persistent local object/);
+  assert.match(drop, /Drop items beside your player/);
   assert.match(drop, /Use the \/drop command/);
   assert.match(drop, /add_text_input\|inventory_amount\|Amount\|1\|3\|/);
   assert.match(drop, /inventory_drop_confirm/);
@@ -69,6 +70,35 @@ test("builds bounded local Drop and Trash confirmation dialogs", () => {
   assert.match(trash, /add_text_input\|inventory_amount\|Amount\|200\|3\|/);
   assert.match(trash, /inventory_trash_confirm/);
   assert.match(trash, /end_dialog\|local_inventory_trash\|Cancel\|\|/);
+});
+
+test("untradeable inventory items cannot drop and require an explicit trash warning", () => {
+  const token = { ...dirt, id: 1486, name: "Growtoken", flags: 0x8014 };
+  const inventory = new Map([[1486, 20]]);
+  const world = { width: 40, height: 24, lastDroppedObjectUID: 0, droppedObjects: [] };
+  assert.equal(stageLocalInventoryDrop(world, inventory, token, 1, { x: 96, y: 96 }).reason, "untradeable-item");
+  assert.equal(inventory.get(1486), 20);
+  assert.deepEqual(world.droppedObjects, []);
+  const warning = buildLocalInventoryTrashConfirmationDialog(token, 7);
+  assert.match(warning, /permanently trash 7 Growtoken/);
+  assert.match(warning, /inventory_trash_final_confirm/);
+  assert.doesNotMatch(warning, /add_text_input/);
+  assert.equal(buildLocalInventoryTrashConfirmationDialog(dirt, 7), null);
+});
+
+test("fish weight cannot be partially dropped or trashed", () => {
+  const fish = { ...dirt, id: 3000, name: "Goldfish", type: 64 };
+  const inventory = new Map([[3000, 37]]);
+  const world = { width: 40, height: 24, lastDroppedObjectUID: 0, droppedObjects: [] };
+  assert.equal(stageLocalInventoryDrop(world, inventory, fish, 36, { x: 96, y: 96 }).reason, "whole-fish-required");
+  assert.equal(stageLocalInventoryTrash(inventory, 3000, 36, { item: fish }).reason, "whole-fish-required");
+  assert.equal(stageLocalInventoryTrash(inventory, 3000, 37, { item: fish }).inventory.has(3000), false);
+  const dropped = stageLocalInventoryDrop(world, inventory, fish, 37, { x: 96, y: 96 });
+  assert.equal(dropped.inventory.has(3000), false);
+  assert.equal(dropped.object.count, 37);
+  assert.equal(inventory.get(3000), 37);
+  assert.deepEqual(world.droppedObjects, []);
+  assert.match(buildLocalInventoryDropDialog(fish, 37), /Amount\|37\|2\|/);
 });
 
 test("stages partial and complete Trash removals without early mutation", () => {

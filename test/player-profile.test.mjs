@@ -59,6 +59,7 @@ test("profile normalization has deterministic defaults while persisted profiles 
 test("profile dialog applies all fields atomically and never rewrites invalid input", () => {
   const initial = createLocalProfile();
   const applied = applyLocalProfileDialog(initial, {
+    buttonClicked: "Save",
     profile_name: "Grace Hopper|",
     profile_level: "73|",
     profile_skin: "0xA1B2C3FF|",
@@ -75,6 +76,7 @@ test("profile dialog applies all fields atomically and never rewrites invalid in
   });
   assert.deepEqual(
     applyLocalProfileDialog(initial, {
+      buttonClicked: "Save",
       profile_name: "bad|name|",
       profile_level: "73|",
       profile_skin: "0xA1B2C3FF|",
@@ -89,4 +91,17 @@ test("profile dialog applies all fields atomically and never rewrites invalid in
   assert.match(dialog, /Level \(1-125\)\|73\|3\|/u);
   assert.match(dialog, /0xA1B2C3FF/u);
   assert.match(dialog, /Saved locally /u);
+});
+
+test("profile Cancel, close, and navigation cannot save submitted input fields", () => {
+  const initial = createLocalProfile();
+  for (const buttonClicked of ["Cancel", "", undefined, "profile_back_controls", "unknown"]) {
+    assert.deepEqual(applyLocalProfileDialog(initial, {
+      buttonClicked,
+      profile_name: "Unwanted Change",
+      profile_level: "1",
+      profile_skin: "0",
+    }), { accepted: false, changed: false, reason: "not-submitted" });
+  }
+  assert.deepEqual(initial, DEFAULT_LOCAL_PROFILE);
 });

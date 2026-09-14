@@ -221,7 +221,9 @@ import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import {
   buildLocalInventoryDropDialog,
   buildLocalInventoryTrashDialog,
+  buildLocalInventoryTrashConfirmationDialog,
   buildLocalItemInfoDialog,
+  isUntradeableInventoryItem,
   parseInventoryActionItemID,
   parseLocalInventoryAmount,
   stageLocalInventoryDrop,
@@ -365,6 +367,7 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
   "local_inventory_info",
   "local_inventory_drop",
   "local_inventory_trash",
+  "local_inventory_trash_confirm",
   "local_inventory_favorites",
   "sandbox_player_dashboard",
   "sandbox_help",
@@ -1471,6 +1474,7 @@ function handleOfflineFeatureNotice(session, fields) {
 
 function handleInventoryItemAction(session, action, rawItemID) {
   if (!session.inWorld || !session.world) return;
+  session.inventoryActionContext = null;
   const itemID = parseInventoryActionItemID(rawItemID);
   const item = itemID === null ? null : itemLookup.byID.get(itemID);
   const count = itemID === null ? null : session.inventory.get(itemID);
@@ -1479,7 +1483,6 @@ function handleInventoryItemAction(session, action, rawItemID) {
     return;
   }
 
-  session.inventoryActionContext = null;
   if (action === "info") {
     const dialog = buildLocalItemInfoDialog(item, count);
     if (dialog) session.peer.send(Variant.from("OnDialogRequest", dialog));
@@ -1494,6 +1497,10 @@ function handleInventoryItemAction(session, action, rawItemID) {
       session,
       "`6Fist, Wrench, and currently equipped wearables cannot be removed.``",
     );
+    return;
+  }
+  if (action === "drop" && isUntradeableInventoryItem(item)) {
+    sendConsole(session, "`6Untradeable items cannot be dropped.``");
     return;
   }
   const dialog = action === "drop"
@@ -1514,15 +1521,17 @@ function handleLocalInventoryDialog(session, fields) {
   if (fields.dialog_name === "local_inventory_info") return;
   const context = session.inventoryActionContext;
   session.inventoryActionContext = null;
+  const finalConfirmation = fields.dialog_name === "local_inventory_trash_confirm";
   const expectedAction = fields.dialog_name === "local_inventory_drop"
     ? "drop"
-    : fields.dialog_name === "local_inventory_trash"
+    : fields.dialog_name === "local_inventory_trash" || finalConfirmation
       ? "trash"
       : null;
   if (
     !context ||
     expectedAction === null ||
     context.action !== expectedAction ||
+    finalConfirmation !== (context.phase === "confirm-untradeable") ||
     context.worldName !== session.worldName
   ) {
     sendConsole(session, "`6That local inventory action expired.``");
@@ -1530,12 +1539,15 @@ function handleLocalInventoryDialog(session, fields) {
   }
   const expectedButton = expectedAction === "drop"
     ? "inventory_drop_confirm"
-    : "inventory_trash_confirm";
+    : finalConfirmation ? "inventory_trash_final_confirm" : "inventory_trash_confirm";
   if (cleanDialogButton(fields.buttonClicked) !== expectedButton) return;
 
   const item = itemLookup.byID.get(context.itemID);
   const current = session.inventory.get(context.itemID);
-  const amount = parseLocalInventoryAmount(fields.inventory_amount, current);
+  const amount = parseLocalInventoryAmount(
+    finalConfirmation ? String(context.amount) : fields.inventory_amount,
+    current,
+  );
   if (!isClientInventorySafeItem(item) || amount === null) {
     sendConsole(session, "`6That amount no longer matches the local backpack stack.``");
     return;
@@ -1557,7 +1569,9 @@ function handleLocalInventoryDialog(session, fields) {
           ? "This world's local dropped-object ID space is exhausted."
           : staged.reason === "protected-item"
             ? "Fist, Wrench, and currently equipped wearables cannot be dropped."
-            : "That inventory stack could not be dropped safely.";
+            : staged.reason === "whole-fish-required"
+              ? "A fish must be dropped at its full weight."
+              : "That inventory stack could not be dropped safely.";
       sendConsole(session, `\`6${safeVariantText(message, 180)}\`\``);
       return;
     }
@@ -1591,10 +1605,17 @@ function handleLocalInventoryDialog(session, fields) {
     session.inventory,
     context.itemID,
     amount,
-    { protectedItemIDs: protectedInventoryItemIDs(session) },
+    { protectedItemIDs: protectedInventoryItemIDs(session), item },
   );
   if (!staged.accepted) {
-    sendConsole(session, "`6That item could not be removed safely.``");
+    sendConsole(session, staged.reason === "whole-fish-required"
+      ? "`6A fish must be trashed at its full weight.``"
+      : "`6That item could not be removed safely.``");
+    return;
+  }
+  if (isUntradeableInventoryItem(item) && !finalConfirmation) {
+    session.inventoryActionContext = { ...context, phase: "confirm-untradeable", amount };
+    session.peer.send(Variant.from("OnDialogRequest", buildLocalInventoryTrashConfirmationDialog(item, amount)));
     return;
   }
   sandboxStore.savePlayerState(
@@ -3399,6 +3420,7 @@ function handleCreativeItemBrowserDialog(session, fields) {
 
 function handleSandboxControlsDialog(session, fields) {
   const buttonClicked = cleanDialogButton(fields.buttonClicked);
+  if (buttonClicked === "Cancel" || !buttonClicked) return;
   if (buttonClicked === "open_creative_items") {
     showCreativeItemBrowser(session, session.itemBrowser);
     return;
@@ -3483,6 +3505,7 @@ function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
 
 function handleSandboxProfileDialog(session, fields) {
   const buttonClicked = cleanDialogButton(fields.buttonClicked);
+  if (buttonClicked === "Cancel" || !buttonClicked) return;
   if (buttonClicked === "profile_back_controls") {
     session.peer.send(
       Variant.from(
@@ -3613,7 +3636,8 @@ function handleCreativeDialog(session, fields) {
   } else if (
     fields.dialog_name === "local_inventory_info" ||
     fields.dialog_name === "local_inventory_drop" ||
-    fields.dialog_name === "local_inventory_trash"
+    fields.dialog_name === "local_inventory_trash" ||
+    fields.dialog_name === "local_inventory_trash_confirm"
   ) {
     handleLocalInventoryDialog(session, fields);
   } else if (fields.dialog_name === "creative_item_browser") {

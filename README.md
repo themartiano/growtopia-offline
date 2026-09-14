@@ -138,7 +138,13 @@ uses the saved local checkpoint (or Main Door fallback), while `Exit World`
 returns to the saved local-world selector. The stock inventory `Info`, `Drop`,
 and `Trash` actions are also handled locally: Info shows pinned-catalogue
 metadata, Drop moves a chosen amount into a persistent world object, and Trash
-removes a chosen amount from the backpack. `FAV`/`UNFAV` now maintains the
+removes a chosen amount from the backpack. Untradeable catalogue items cannot
+be dropped; trashing them requires a second confirmation bound to the selected
+item and amount. Fish counts represent weight, so Drop and Trash require the
+whole fish. These compatibility rules follow the pinned community references
+[GTopia](https://github.com/keichira/GTopia/tree/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Player)
+and [GTOSLatest](https://github.com/zKaan/GTOSLatest/blob/d2108f6e6c60f69f6e02cf1ae4cff98b375352bf/Main.cpp);
+they do not establish current online recycling payouts. `FAV`/`UNFAV` now maintains the
 client's native 20-item favorites list in `data/favorite-items.json`, restores
 it after a restart, and serves the stock favorites-list trigger locally.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
@@ -478,7 +484,9 @@ Interactive local items currently include:
   the next world entry. The client's normal skin picker is handled locally too.
   The base color feeds the existing wearable resolver, so skin-changing
   equipment can still override it without changing movement, Xenonite, or
-  temporary effects.
+  temporary effects. Profile and controls dialogs require Save or Apply;
+  Cancel and closing a dialog discard edited fields. Titles and the remaining
+  native profile/settings options still need implementation and verification.
 - Audited mechanical tiles: Gateways render with wrench-toggleable public
   collision, SwitcherROOs toggle on punch, Dice and Roshambo persist a bounded
   random result with a three-second roll cooldown, and Checkpoints persist the
@@ -667,8 +675,13 @@ frames, and persistence without replaying ignition on restart. The native
 suite converts all 33 combustion recipes, checks object updates and remainders,
 and preserves them across restart. Inventory Drop/Trash dialogs are exercised
 through their real text actions and confirmation responses, covering quantity
-conservation, collection, cancellation, replay protection, protected tools and
-the trash sound instruction. Recycling is still missing. The suite also
+conservation, collection, cancellation, replay protection, protected tools,
+untradeable-item confirmation, whole-fish weight, and the trash sound instruction.
+Profile tests exercise Save, Cancel, close, invalid values, immediate native
+name/skin packets, and the normal skin picker. Controls tests verify Cancel,
+Apply, camera zoom and suppression of sound instructions. Restart checks saved
+name, level, base skin and camera zoom beneath a temporary skin override.
+Recycling is still missing. The suite also
 extinguishes 100 fires, checks the single box reward and rejects repeat
 punch credit, then restarts and continues at 101 without renewing the milestone.
 It then restarts the server and checks persisted rewards, season, decorations,

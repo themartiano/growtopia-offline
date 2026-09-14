@@ -189,6 +189,7 @@ test("creative controls clamp persisted values and feed character physics", () =
 
 test("creative controls dialog validates every field and audited weather IDs", () => {
   const fields = {
+    buttonClicked: "Apply",
     control_zoom: "4500|",
     control_lock_zoom: "1",
     control_speed: "1400",
@@ -203,6 +204,11 @@ test("creative controls dialog validates every field and audited weather IDs", (
     control_weather: "11",
   };
   const applied = applyCreativeControlsDialog({}, fields);
+  for (const buttonClicked of ["Cancel", "", undefined, "open_sandbox_profile", "unknown"]) {
+    assert.deepEqual(applyCreativeControlsDialog({}, { ...fields, buttonClicked }), {
+      accepted: false, changed: false, reason: "not-submitted",
+    });
+  }
   assert.equal(applied.accepted, true);
   assert.equal(applied.controls.cameraZoom, 4_500);
   assert.equal(applied.controls.lockCameraZoom, true);

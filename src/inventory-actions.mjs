@@ -38,11 +38,15 @@ export function parseLocalInventoryAmount(value, maximum) {
   return amount >= 1 && amount <= maximum ? amount : null;
 }
 
+export function isUntradeableInventoryItem(item) {
+  return Boolean((item?.flags ?? 0) & 0x8000);
+}
+
 export function stageLocalInventoryTrash(
   inventory,
   itemID,
   amount,
-  { protectedItemIDs = new Set([18, 32]) } = {},
+  { protectedItemIDs = new Set([18, 32]), item = null } = {},
 ) {
   if (
     !(inventory instanceof Map) ||
@@ -64,6 +68,10 @@ export function stageLocalInventoryTrash(
   }
   if (amount > current) {
     return { accepted: false, changed: false, reason: "amount-exceeds-stack" };
+  }
+  // PETFISH counts encode the fish's weight, not independently removable fish.
+  if (item?.type === 64 && amount !== current) {
+    return { accepted: false, changed: false, reason: "whole-fish-required" };
   }
   const afterInventory = new Map(inventory);
   const remaining = current - amount;
@@ -95,8 +103,12 @@ export function stageLocalInventoryDrop(
   position,
   { protectedItemIDs = new Set([18, 32]) } = {},
 ) {
+  if (isUntradeableInventoryItem(item)) {
+    return { accepted: false, changed: false, reason: "untradeable-item" };
+  }
   const removal = stageLocalInventoryTrash(inventory, item?.id, amount, {
     protectedItemIDs,
+    item,
   });
   if (!removal.accepted) return removal;
 
@@ -157,9 +169,10 @@ export function buildLocalInventoryDropDialog(item, inventoryCount) {
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wDrop ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
-    "add_textbox|Move items from this backpack stack into a persistent local object beside your player. Walking over it picks up the complete stack.|left|",
+    "add_textbox|Drop items beside your player. Walk over them to collect them again.|left|",
     "add_smalltext|Need a free creative copy instead? Use the /drop command.|left|",
-    `add_text_input|inventory_amount|Amount|1|${String(held).length}|`,
+    ...(item.type === 64 ? ["add_smalltext|A fish must be dropped at its full weight.|left|"] : []),
+    `add_text_input|inventory_amount|Amount|${item.type === 64 ? held : 1}|${String(held).length}|`,
     "add_button|inventory_drop_confirm|`wDrop local object``|noflags|0|0|",
     "add_quick_exit|",
     "end_dialog|local_inventory_drop|Cancel||",
@@ -172,10 +185,23 @@ export function buildLocalInventoryTrashDialog(item, inventoryCount) {
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wRemove ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
-    `add_textbox|Remove some of this creative stack from the local backpack. You currently have ${held}.|left|`,
+    `add_textbox|Trash items from your backpack. You currently have ${held}. Trashed items cannot be recovered.|left|`,
+    ...(item.type === 64 ? ["add_smalltext|A fish must be trashed at its full weight.|left|"] : []),
     `add_text_input|inventory_amount|Amount|${held}|${String(held).length}|`,
     "add_button|inventory_trash_confirm|`4Remove from backpack``|noflags|0|0|",
     "add_quick_exit|",
     "end_dialog|local_inventory_trash|Cancel||",
+  ].join("\n");
+}
+
+export function buildLocalInventoryTrashConfirmationDialog(item, amount) {
+  if (!validItem(item) || heldCount(amount) === null || !isUntradeableInventoryItem(item)) return null;
+  return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|\`4Trash untradeable item?\`\`|left|${item.id}|`,
+    `add_textbox|You are about to permanently trash ${amount} ${dialogText(item.name, 80)}. This item is untradeable. You cannot recover it after confirming.|left|`,
+    "add_button|inventory_trash_final_confirm|`4Yes, permanently trash``|noflags|0|0|",
+    "add_quick_exit|",
+    "end_dialog|local_inventory_trash_confirm|Cancel||",
   ].join("\n");
 }

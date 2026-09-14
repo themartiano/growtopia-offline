@@ -163,6 +163,9 @@ function checkboxField(value) {
 }
 
 export function applyCreativeControlsDialog(source, fields = {}) {
+  if (fields.buttonClicked !== "Apply" && fields.buttonClicked !== "controls_reset") {
+    return { accepted: false, changed: false, reason: "not-submitted" };
+  }
   if (fields.buttonClicked === "controls_reset") {
     return {
       accepted: true,

@@ -87,8 +87,17 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    missing, and visual/audio behavior beyond the existing lock cue is unverified.
    Native ENet tests now exercise the actual inventory Drop/Trash dialogs,
    quantity confirmation, collection, cancel/replay handling, protected tools,
-   trash.wav instruction and restart persistence. Recycling and its UI/reward
+   trash.wav instruction and restart persistence. Untradeable catalogue items
+   cannot be dropped and require a second trash confirmation; the server binds
+   the item/amount, revalidates the current stack and rejects replay or a skipped
+   confirmation. Fish Drop/Trash require their full weight. These rules use
+   pinned community implementations, not an exact online-service capture.
+   Recycling and its UI/reward
    flow remain missing and are part of the required interaction scope.
+   The exact client's OnSetBux recycle-label flag is identified, but remains
+   disabled until eligible items and gem payouts are supported. Public server
+   references have incomplete/conflicting payout implementations; enabling the
+   label alone would advertise rewards the server does not provide.
    Native Drop protects Fist,
    Wrench, and equipped wearables while atomically publishing both the reduced
    player stack and new world object. Successful ordinary Fist removals now
@@ -257,9 +266,9 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    wheel dispatch and the server-driven `OnZoomCamera` path. An unlocked Mac UI
    pass still needs to confirm trackpad zoom stays fixed and long dialogs keep
    scrolling normally.
-11. **Optional online-like systems.** NPCs, combat, economy, the real online
-   store, accounts, moderation, and live events are intentionally low priority
-   for a local single-player sandbox. The pause menu's relabeled `Items` button
+11. **Remaining offline systems and events.** NPCs, combat, economy, store
+   purchases, account behaviors, and event gameplay still need local equivalents
+   within the full-parity goal. The pause menu's relabeled `Items` button
    is already the local creative browser and does not emulate store purchases.
    Carnival/WinterFest now have persistent manual/future/recurring offline
    schedules, exact boundary handling, restart recovery, item-browser shortcuts,
@@ -284,3 +293,13 @@ Passing headless tests alone does not establish rendering or audio fidelity.
     was found. Plasma's separate `PlasmaGlobeHeartLocalHour` action changes only
     its 0-23 local hour. These cosmetic states remain deferred rather than being
     exposed through a custom UI the native client cannot faithfully round-trip.
+13. **Profile, titles and remaining settings.** Local name, level and base skin
+    color persist; native setSkin updates appearance without overwriting
+    temporary effects. Headless ENet tests now verify saved profile and camera
+    zoom after restart, native name/skin packets, invalid input, Cancel/close,
+    and feedback-sound suppression. Profile/controls Cancel previously applied
+    edited values; only explicit Save/Apply/reset can now change them. Title
+    ownership, title selection/display, richer player info, and the remaining
+    native game settings still require verified local implementations. Rendered
+    dialogs, title effects, skin appearance and audio playback remain unverified
+    until the user explicitly requests a GUI check.

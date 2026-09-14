@@ -110,6 +110,9 @@ export function buildLocalProfileDialog(source = {}, status = null) {
 }
 
 export function applyLocalProfileDialog(source, fields = {}) {
+  if (fields.buttonClicked !== "Save" && fields.buttonClicked !== "profile_reset") {
+    return { accepted: false, changed: false, reason: "not-submitted" };
+  }
   if (fields.buttonClicked === "profile_reset") {
     return {
       accepted: true,
