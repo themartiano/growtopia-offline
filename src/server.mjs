@@ -28,6 +28,7 @@ import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
+import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
@@ -1518,6 +1519,7 @@ function handleInventoryItemAction(session, action, rawItemID) {
     sendConsole(session, "`6Untradeable items cannot be dropped.``");
     return;
   }
+  if (action === "drop" && !checkInventoryDropPosition(session).accepted) return;
   const dialog = action === "drop"
     ? buildLocalInventoryDropDialog(item, count)
     : action === "trash"
@@ -1530,6 +1532,20 @@ function handleInventoryItemAction(session, action, rawItemID) {
     worldName: session.worldName,
   };
   session.peer.send(Variant.from("OnDialogRequest", dialog));
+}
+
+function checkInventoryDropPosition(session) {
+  const result = inventoryDropPosition(session.world, session.x, session.y, {
+    tankState: session.movementState,
+    itemLookup,
+  });
+  if (!result.accepted) {
+    const message = inventoryDropPlacementMessage(result.reason);
+    session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, message, 0, 1));
+    sendConsole(session, `\`6${message}\`\``);
+    playFeedbackSound(session, "cant_place_tile.wav");
+  }
+  return result;
 }
 
 function handleLocalInventoryDialog(session, fields) {
@@ -1569,12 +1585,14 @@ function handleLocalInventoryDialog(session, fields) {
   }
 
   if (expectedAction === "drop") {
+    const placement = checkInventoryDropPosition(session);
+    if (!placement.accepted) return;
     const staged = stageLocalInventoryDrop(
       session.world,
       session.inventory,
       item,
       amount,
-      creativeDroppedObjectPosition(session.world, session.x, session.y),
+      placement.position,
       { protectedItemIDs: protectedInventoryItemIDs(session) },
     );
     if (!staged.accepted) {
@@ -4116,6 +4134,7 @@ server.on("connect", (netID) => {
     peer,
     loggedIn: false,
     inWorld: false,
+    movementState: 0,
     displayName: profile.displayName,
     countryCode: LOCAL_AVATAR_COUNTRY,
     profile,
@@ -4326,6 +4345,7 @@ server.on("raw", (netID, channelID, data) => {
       }
       session.x = tank.data.xPos;
       session.y = tank.data.yPos;
+      session.movementState = tank.data.state;
       const now = Date.now();
       const hazard = findDeadlyHazard(
         session.world,

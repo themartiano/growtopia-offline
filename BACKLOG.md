@@ -99,6 +99,13 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    the item/amount, revalidates the current stack and rejects replay or a skipped
    confirmation. Fish Drop/Trash require their full weight. These rules use
    pinned community implementations, not an exact online-service capture.
+   Native Drop now follows movement-facing with bounded scatter and the
+   reference's sprite-origin conversion, checks displayed-tile collision,
+   rejects the white Main Door and tiles already holding 20 objects, and
+   rechecks after a moved/turned confirmation. Headless tests cover rejection
+   without mutation, native talk bubbles, optional sound instructions and
+   collection after the twentieth stack. See `docs/inventory-drop-placement.md`
+   for reference details and the remaining edge-coordinate limitation.
    Recycling and its UI/reward
    flow remain missing and are part of the required interaction scope.
    The exact client's OnSetBux recycle-label flag is identified, but remains

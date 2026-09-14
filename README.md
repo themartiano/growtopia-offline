@@ -147,6 +147,13 @@ and [GTOSLatest](https://github.com/zKaan/GTOSLatest/blob/d2108f6e6c60f69f6e02cf
 they do not establish current online recycling payouts. `FAV`/`UNFAV` now maintains the
 client's native 20-item favorites list in `data/favorite-items.json`, restores
 it after a restart, and serves the stock favorites-list trigger locally.
+Native Drop now follows the player's latest facing direction with bounded
+scatter, checks collision and the white Main Door, and rejects a destination
+already holding 20 stacks. Both opening and confirming the dialog check the
+current destination. Rejections show a talk bubble and honor the feedback-sound
+setting; inventory and world objects stay unchanged. The
+[placement reference and remaining limits](docs/inventory-drop-placement.md)
+document the sprite-coordinate conversion and community-derived behavior.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

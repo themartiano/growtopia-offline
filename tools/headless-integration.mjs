@@ -125,6 +125,12 @@ async function main() {
     applyBasicTileAction(world.tileAt(x, 2), itemLookup.byID.get(id), { world, nowMs: Date.now() - 4 * 86_400_000 });
   }
   applyBasicTileAction(world.tileAt(17, 2), itemLookup.byID.get(3090), { world });
+  applyBasicTileAction(world.tileAt(28, 2), itemLookup.byID.get(2), { world });
+  for (let index = 0; index < 19; index += 1) {
+    const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(2), 200, { x: 30 * 32 + 8, y: 72 });
+    world.droppedObjects = dropped.droppedObjects;
+    world.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
+  }
   const combustionInputs = [];
   for (const recipe of COMBUSTION_RECIPES) {
     const dropped = stageCreativeDroppedObject(world, itemLookup.byID.get(recipe.sourceID), recipe.sourceID === 5042 ? 47 : 200, { x: 17 * 32 + 8, y: 72 });
@@ -167,6 +173,7 @@ async function main() {
   let inventoryMark = c.received.length;
   c.chat("/item 98 20");
   await c.waitInventory(inventoryMark);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 300, yPos: 64 }));
   assert.match(await inventoryDialog("drop", 98), /inventory_drop_confirm/);
   inventoryMark = c.received.length;
   c.send(inventoryResponse("drop", 7));
@@ -174,6 +181,8 @@ async function main() {
   const nativeDrop = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -1 && packet.readInt32LE(24) === 98, "inventory-menu dropped Pickaxes", inventoryMark);
   assert.equal(nativeDrop.readFloatLE(20), 7);
   const droppedPickaxes = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 98 && object.count === 7);
+  assert.ok(droppedPickaxes.x >= 319 && droppedPickaxes.x <= 332);
+  assert.ok(droppedPickaxes.y >= 68 && droppedPickaxes.y <= 73);
   inventoryMark = c.received.length;
   c.send(inventoryResponse("drop", 7));
   await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("action expired"));
@@ -208,6 +217,61 @@ async function main() {
     c.chat("/events");
     await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("Use /event"));
   }
+  async function rejectDropPosition(x, y, state, message, { confirm = false, sound = true } = {}) {
+    const beforePlayer = readFileSync(join(dataDirectory, "player.json"), "utf8");
+    const beforeObjects = freshStore().loadWorld("HEADLESS").droppedObjects;
+    c.send(TankPacket.from({ type: 0, state, xPos: x, yPos: y }));
+    const start = c.received.length;
+    c.send(confirm ? inventoryResponse("drop", 1) : TextPacket.from(2, "action|drop\nitemID|98"));
+    await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes(message));
+    const bubble = await c.waitVariant("OnTalkBubble", start);
+    assert.equal(bubble.readInt32LE(8), 1);
+    assert.deepEqual(Variant.toArray(bubble).map(({ type }) => type), [2, 5, 2, 5, 5]);
+    assert.deepEqual(variantValues(bubble), ["OnTalkBubble", 1, message === "white door" ? "You can't drop items on the white door." : message === "emptier spot" ? "You can't drop that here, find an emptier spot!" : "You can't drop that here, face somewhere with open space.", 0, 1]);
+    if (sound) await c.waitVariant("OnPlayPositioned", start, (values) => values[1] === "audio/cant_place_tile.wav");
+    await syncActions();
+    assert.equal(readFileSync(join(dataDirectory, "player.json"), "utf8"), beforePlayer);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, beforeObjects);
+    assert.equal(c.received.slice(start).some((packet) => variantValues(packet)[0] === "OnDialogRequest"), false);
+    if (!sound) assert.equal(c.received.slice(start).some((packet) => variantValues(packet)[0] === "OnPlayPositioned"), false);
+  }
+  // Open on an empty tile, then move to face the blocked tile before confirming.
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 300, yPos: 64 }));
+  await inventoryDialog("drop", 98);
+  await rejectDropPosition(878, 64, 0, "open space", { confirm: true });
+  await rejectDropPosition(878, 64, 0, "open space");
+  await rejectDropPosition(0, 64, 0x10, "open space");
+  const entranceIndex = world.tiles.findIndex((tile) => tile.fg === 6);
+  assert.ok(entranceIndex >= 0);
+  await rejectDropPosition((entranceIndex % world.width) * 32 - 18, Math.floor(entranceIndex / world.width) * 32, 0, "white door");
+  // The twentieth stack fits; the twenty-first is rejected before a dialog.
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 942, yPos: 64 }));
+  await inventoryDialog("drop", 98);
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 1));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 14);
+  const twentiethDrop = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 98 && object.count === 1);
+  assert.equal(Math.floor(twentiethDrop.x / 32), 30);
+  await rejectDropPosition(942, 64, 0, "emptier spot");
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: twentiethDrop.x, yPos: twentiethDrop.y }));
+  inventoryMark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: twentiethDrop.uid, xPos: twentiethDrop.x, yPos: twentiethDrop.y, xPunch: droppedObjectPickupToken(twentiethDrop.x, twentiethDrop.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 15);
+  // A facing change received after opening the dialog controls the actual drop.
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 300, yPos: 64 }));
+  await inventoryDialog("drop", 98);
+  c.send(TankPacket.from({ type: 0, state: 0x10, xPos: 300, yPos: 64 }));
+  inventoryMark = c.received.length;
+  c.send(inventoryResponse("drop", 1));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 14);
+  const leftDrop = freshStore().loadWorld("HEADLESS").droppedObjects.find((object) => object.itemID === 98 && object.count === 1);
+  assert.ok(leftDrop.x >= 271 && leftDrop.x <= 284);
+  assert.ok(leftDrop.y >= 68 && leftDrop.y <= 73);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: leftDrop.x, yPos: leftDrop.y }));
+  inventoryMark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: leftDrop.uid, xPos: leftDrop.x, yPos: leftDrop.y, xPunch: droppedObjectPickupToken(leftDrop.x, leftDrop.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(98), 15);
+  checks.push("native Drop follows movement-facing and scatter, rechecks moved confirmations, rejects solid/white-door/out-of-world/full-tile destinations without mutation, sends rejection sound, and allows collection after the twentieth stack");
   async function playerInfo(dialog = "sandbox_profile", button = "profile_info", extra = "") {
     const start = c.received.length;
     c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${dialog}\nbuttonClicked|${button}\n${extra}`));
@@ -419,6 +483,7 @@ async function main() {
   c.send(inventoryResponse("trash", 37));
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).has(3000), false);
   checks.push("fish Drop/Trash reject partial weight; complete drop, collection and trash preserve the whole fish");
+  await rejectDropPosition(878, 64, 0, "open space", { sound: false });
   controlsMark = c.received.length;
   c.send(controlsResponse("Apply", { ...controlsFields, control_feedback_sounds: "1" }));
   await c.waitVariant("OnConsoleMessage", controlsMark, (values) => values[1].includes("Sandbox controls saved"));

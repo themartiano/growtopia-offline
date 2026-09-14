@@ -1,0 +1,55 @@
+# Native inventory drop placement
+
+The native inventory action now uses the player's latest movement-facing bit
+instead of the creative `/drop` command's fixed two-tile offset. The server
+checks the destination both before opening the quantity dialog and after the
+player confirms it. A move, turn, tile change or new object can invalidate the
+destination while the dialog is open without consuming inventory.
+
+The compatibility reference is GTopia commit
+`caaddd843efc5e8b295979a7dd3eb5eb9f005202`:
+
+- [GamePlayer::DropItem](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Player/GamePlayer.cpp#L1090)
+  chooses the 20x30 avatar's center, offsets it 24 pixels in the facing
+  direction, adds scatter, checks collision and a 20-object limit, rejects
+  the white Main Door, and clamps the chosen point 2–29 pixels into its tile.
+- [GetRandomPlayerItemDropOffset](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Utils/GrowUtils.cpp#L14)
+  uses integer X scatter −7 through 6 and Y scatter −3 through 2.
+  [RandomRangeInt](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Math/Random.cpp#L37)
+  includes both endpoints. The offline implementation uses `crypto.randomInt`
+  with an exclusive upper endpoint adjusted accordingly.
+- [TileInfo::IsCollidable](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/TileInfo.cpp#L190)
+  checks the displayed foreground, or background when no foreground exists.
+  Collision types 0 and 5 pass; types 4 and 9 depend on tile flag `0x40`;
+  other types block drops. This is separate from player movement permissions.
+- [World::DropObjectOnTile](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/World/World.cpp#L3400)
+  converts the center-relative offset to an object sprite origin eight pixels
+  before the chosen point. That conversion is included, not just the caller's
+  intermediate coordinates.
+- [WorldObjectManager::GetCounfOfObjestsInRect](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldObjectManager.cpp#L154)
+  counts object positions, regardless of item or stack size. Adjacent tiles
+  do not count against the destination's limit.
+
+Rejections send a native talk bubble with the
+[reference's argument layout](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Packet/VariantPacket.cpp#L113)
+(`OnTalkBubble`, unsigned avatar ID, message, unsigned 0, unsigned 1) and a
+console message. They send the reference's `cant_place_tile.wav` sound
+instruction when feedback sounds are enabled. The existing journal still commits inventory
+and world together before publishing a successful drop. The rejection sound
+asset exists in the installed read-only client; no playback was performed.
+Creative `/drop`
+continues to create a free copy at its explicit sandbox position.
+
+Unit tests cover facing, all scatter endpoints, sprite-origin conversion,
+tile boundaries, collision types 0–13, foreground/background precedence,
+switched blocks, Main Door rejection, and the 19/20-stack boundary. Native
+ENet tests cover moving and turning after opening the dialog, blocked and
+crowded rejection, unchanged saves, outgoing sound instructions, successful
+twentieth-stack creation, and collecting the result back into inventory.
+
+This is a pinned community compatibility model, not a current online capture.
+Reference object merging, Magic Egg absorption, and object decay remain
+unimplemented. Persisted object coordinates must remain inside the world;
+the reference's sprite-origin conversion can place an object outside the
+world near the top/left edge, and the existing transaction validator rejects
+such a spawn. Visual placement and actual sound playback remain unverified.
