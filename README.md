@@ -529,6 +529,14 @@ Run the non-UI checks with:
 npm test
 ```
 
+Run `npm run audit` for a silent, headless catalogue audit. It exercises every
+admitted item's placement and save/load serialization in isolated in-memory
+worlds, counts mapped wearable/temporary/provider effects, and checks referenced
+feedback sound files against the installed private client. `npm run audit --
+--json` adds every item and per-type totals. Placement support is not a claim of
+complete item behavior, and finding an audio file does not verify its playback.
+No game process, network listener, or sound playback is started by this audit.
+
 ## Deliberate limits
 
 Local event timing is now available through `/events` and `/event`. A manual
