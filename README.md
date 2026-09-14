@@ -544,6 +544,22 @@ feedback sound files against the installed private client. `npm run audit --
 complete item behavior, and finding an audio file does not verify its playback.
 No game process, network listener, or sound playback is started by this audit.
 
+Run `npm run test:integration` to exercise the actual server through a silent
+native ENet client. It creates temporary saves and random loopback ports, checks
+the one-use admission proof, login, world entry, inventory commands, Giving
+Tree placement/decorations and seasonal gating, provider rewards/cooldowns/full
+stacks, and Blueberry appearance/sound instructions. It then restarts the server
+and checks persisted rewards, season, decorations, and effect expiry. Test
+processes and temporary saves are removed afterward. This requires permission
+to bind loopback sockets, but opens no game window and plays no sound. Passing
+proves these server/network paths; it does not verify rendering or playback.
+
+For an isolated server instance, `--state-dir <directory>` puts saves in its
+`data` subdirectory and the startup ticket in `offline-patch-token` under that
+directory. `--port` and `--login-port` override the loopback ports; `0` requests
+an OS-assigned port printed at startup. Ordinary launches keep their existing
+paths and ports, and the admission gate applies to isolated instances too.
+
 ## Deliberate limits
 
 Local event timing is now available through `/events` and `/event`. A manual

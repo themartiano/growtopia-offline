@@ -1,0 +1,225 @@
+// Runs the real server and native ENet transport against throwaway state.
+// No game client, window, renderer, or audio engine is created.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { setTimeout as delay } from "node:timers/promises";
+import { Client, TextPacket, TankPacket, Variant } from "growtopia.js";
+import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
+import { LocalSandboxStore } from "../src/local-sandbox.mjs";
+import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
+
+const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
+const items = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items;
+const itemLookup = buildItemLookup(items);
+const root = mkdtempSync(join(tmpdir(), "growtopia-protocol-"));
+const dataDirectory = join(root, "data");
+let child = null;
+let serviceTimer = null;
+let logs = "";
+const checks = [];
+
+async function until(predicate, description, timeoutMs = 10_000) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const result = predicate();
+    if (result) return result;
+    if (child?.exitCode !== null && child?.exitCode !== undefined) {
+      throw new Error(`Server exited while waiting for ${description}\n${logs.slice(-4000)}`);
+    }
+    await delay(10);
+  }
+  throw new Error(`Timed out waiting for ${description}\n${logs.slice(-4000)}`);
+}
+
+async function stopServer() {
+  if (serviceTimer) { clearInterval(serviceTimer); serviceTimer = null; }
+  if (!child) return;
+  const running = child;
+  child = null;
+  if (running.exitCode !== null || running.signalCode !== null) return;
+  await new Promise((resolve) => {
+    const watchdog = setTimeout(() => running.kill("SIGKILL"), 2000);
+    running.once("exit", () => { clearTimeout(watchdog); resolve(); });
+    running.kill("SIGTERM");
+  });
+}
+
+function variantValues(packet) {
+  if (packet.length < 61 || packet.readUInt32LE(0) !== 4 || packet[4] !== 1) return [];
+  return Variant.toArray(packet).map((entry) => entry.value);
+}
+
+function inventoryEntries(packet) {
+  assert.equal(packet[4], 9);
+  const data = packet.subarray(60);
+  assert.equal(data[0], 0);
+  assert.equal(data.length, 6 + data[5] * 4);
+  return new Map(Array.from({ length: data[5] }, (_, index) => {
+    const offset = 6 + index * 4;
+    return [data.readUInt16LE(offset), data[offset + 2]];
+  }));
+}
+
+async function connect() {
+  logs = "";
+  child = spawn(process.execPath, [serverPath, "--state-dir", root, "--port", "0", "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
+  child.stdout.on("data", (chunk) => { logs += chunk; });
+  child.stderr.on("data", (chunk) => { logs += chunk; });
+  let launchError;
+  child.on("error", (error) => { launchError = error; });
+  const ports = await until(() => {
+    if (launchError) throw launchError;
+    const enet = /ENet listening on 127\.0\.0\.1:(\d+)/u.exec(logs);
+    const login = /login shim listening on http:\/\/127\.0\.0\.1:(\d+)/u.exec(logs);
+    return enet && login && { enet: Number(enet[1]), login: Number(login[1]) };
+  }, "isolated server startup");
+  assert.ok(ports.enet > 0 && ports.login > 0);
+  const proofURL = `http://127.0.0.1:${ports.login}/offline/patch-ready`;
+  const proof = (token) => fetch(proofURL, { method: "POST", headers: { "x-growtopia-patch-token": token }, signal: AbortSignal.timeout(3000) });
+  assert.equal((await proof("0".repeat(64))).status, 403);
+  const token = readFileSync(join(root, "offline-patch-token"), "utf8").trim();
+  assert.equal((await proof(token)).status, 204);
+  assert.equal((await proof(token)).status, 403);
+
+  const client = new Client({ enet: { ip: "127.0.0.1", port: 0, maxPeers: 2, channelLimit: 2, useNewPacket: { asClient: true } } });
+  const received = [];
+  let peerID;
+  client.host.setEmitter((event, ...args) => {
+    if (event === "connect") peerID = args[0];
+    if (event === "raw") received.push(Buffer.from(args[2]));
+  });
+  serviceTimer = setInterval(() => client.host.service(), 1);
+  assert.equal(client.connect("127.0.0.1", ports.enet), true);
+  const waitPacket = (predicate, description, after = 0) => until(() => received.slice(after).find(predicate), description);
+  const waitVariant = (name, after = 0, predicate = () => true) => waitPacket((packet) => {
+    const values = variantValues(packet);
+    return values[0] === name && predicate(values);
+  }, name, after);
+  await waitPacket((packet) => packet.readUInt32LE(0) === 1, "server hello");
+  const send = (packet) => client.send(peerID, 0, packet);
+  send(TextPacket.from(2, "protocol|225\ngame_version|5.55\ntankIDName|offline-headless"));
+  await waitVariant("OnSuperMainStartAcceptLogonHrdxs47254722215a");
+  send(TextPacket.from(3, "action|join_request\nname|HEADLESS"));
+  await waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 4, "world map");
+  await waitVariant("OnSetClothing");
+  const chat = (text) => send(TextPacket.from(2, `action|input\n|text|${text}`));
+  const tile = (itemID, x = 3, y = 2) => send(TankPacket.from({ type: 3, info: itemID, xPunch: x, yPunch: y }));
+  const waitTile = (after, x = 3, y = 2) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 5 && packet.readInt32LE(48) === x && packet.readInt32LE(52) === y, "tile update", after);
+  const waitInventory = (after) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 9, "inventory", after);
+  return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory };
+}
+
+async function main() {
+  const fixture = new LocalSandboxStore(dataDirectory, { itemLookup });
+  const world = fixture.loadWorld("HEADLESS");
+  for (const [id, x] of [[866, 2], [928, 4], [1044, 5]]) {
+    applyBasicTileAction(world.tileAt(x, 2), itemLookup.byID.get(id), { world, nowMs: Date.now() - 4 * 86_400_000 });
+  }
+  fixture.saveWorld(world);
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c = await connect();
+  checks.push("real ENet login, world map, inventory, appearance, one-use admission proof");
+  let mark = c.received.length;
+  c.chat("/item 3200 1");
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);
+  mark = c.received.length;
+  c.tile(3200);
+  assert.equal((await c.waitTile(mark)).readUInt16LE(60), 3200);
+  mark = c.received.length;
+  c.chat("/item 3204 1");
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3204), 1);
+  mark = c.received.length;
+  c.tile(3204);
+  await c.waitVariant("OnConsoleMessage", mark, (values) => values[1].includes("seasonal"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 0);
+  mark = c.received.length;
+  c.chat("/event winterfest start");
+  await c.waitVariant("OnConsoleMessage", mark, (values) => values[1].includes("WinterFest") && values[1].includes("active"));
+  mark = c.received.length;
+  c.tile(3204);
+  const decorated = await c.waitTile(mark);
+  assert.equal(decorated.length, 75);
+  assert.equal(decorated[68], 28);
+  assert.equal(decorated[74], 1);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
+  checks.push("network placement, seasonal rejection, event command, decoration packet and disk save");
+
+  mark = c.received.length;
+  c.tile(18, 2, 2);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(868), 1);
+  const harvestedAt = freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs;
+  assert.ok(Date.now() - harvestedAt < 5000);
+  mark = c.received.length;
+  c.tile(18, 2, 2);
+  await c.waitTile(mark, 2, 2);
+  assert.equal(freshStore().loadPlayerState().inventory.get(868), 1);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs, harvestedAt);
+  mark = c.received.length;
+  c.tile(18, 4, 2);
+  const afterScience = inventoryEntries(await c.waitInventory(mark));
+  assert.equal([914, 916, 918, 920, 924].reduce((count, id) => count + (afterScience.get(id) ?? 0), 0), 1);
+  checks.push("journaled Cow and Science Station rewards and repeat-punch cooldown");
+
+  mark = c.received.length;
+  c.chat("/item 868 200");
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(868), 200);
+  const buffaloBefore = freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra;
+  mark = c.received.length;
+  c.tile(18, 5, 2);
+  await c.waitTile(mark, 5, 2);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra, buffaloBefore);
+  assert.equal(freshStore().loadPlayerState().inventory.get(868), 200);
+  mark = c.received.length;
+  c.chat("/take 868");
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(868), false);
+  mark = c.received.length;
+  c.tile(18, 5, 2);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(868), 1);
+  assert.ok(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra.placedAtMs > buffaloBefore.placedAtMs);
+  checks.push("full reward stack rejects harvest without losing charge; retry succeeds after freeing capacity");
+
+  mark = c.received.length;
+  c.chat("/item 196 1");
+  await c.waitInventory(mark);
+  mark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 196 }));
+  const appearance = variantValues(await c.waitVariant("OnSetClothing", mark));
+  assert.ok(appearance.includes(0x0000ffff));
+  const sound = await c.waitVariant("OnPlayPositioned", mark, (values) => values[1] === "audio/eat.wav");
+  assert.equal(sound.readInt32LE(8), 1);
+  const temporary = freshStore().loadTemporaryEffects();
+  assert.ok(temporary.size > 0);
+  const temporaryJSON = readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8");
+  checks.push("Blueberry activation, outgoing blue skin, eat.wav instruction and durable expiry timestamp");
+
+  await stopServer();
+  c = await connect();
+  const restoredInventory = inventoryEntries(await c.waitInventory(0));
+  assert.equal(restoredInventory.get(868), 1);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
+  assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), temporaryJSON);
+  assert.ok(variantValues(await c.waitVariant("OnSetClothing")).includes(0x0000ffff));
+  mark = c.received.length;
+  c.tile(3204);
+  assert.equal((await c.waitTile(mark))[74], 2);
+  checks.push("server restart restores rewards, season, decorations and temporary skin without renewing expiry");
+  await stopServer();
+  console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+}
+
+try {
+  await main();
+} catch (error) {
+  console.error(error);
+  process.exitCode = 1;
+} finally {
+  await stopServer();
+  rmSync(root, { recursive: true, force: true });
+}
+// The native ENet callback retains a libuv reference; all children and service
+// timers are already stopped and temporary state is removed before exiting.
+process.exit(process.exitCode ?? 0);

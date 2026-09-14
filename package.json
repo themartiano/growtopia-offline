@@ -11,7 +11,8 @@
     "profile": "node tools/create-local-profile.mjs",
     "patch-profile": "node tools/patch-local-profile.mjs",
     "test": "node --test",
-    "audit": "node tools/audit-offline.mjs"
+    "audit": "node tools/audit-offline.mjs",
+    "test:integration": "node tools/headless-integration.mjs"
   },
   "dependencies": {
     "growtopia.js": "2.2.0"

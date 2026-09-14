@@ -24,6 +24,7 @@ import {
 } from "./dropped-objects.mjs";
 import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
+import { parseServerOptions } from "./server-options.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -252,9 +253,10 @@ import {
 
 const HOST = "127.0.0.1";
 const LOCAL_AVATAR_COUNTRY = "pt";
-const PORT = 16999;
-const LOGIN_PORT = 17000;
-const PROBE_ONLY = process.argv.includes("--probe");
+const serverOptions = parseServerOptions(process.argv.slice(2));
+const PORT = serverOptions.port;
+const LOGIN_PORT = serverOptions.loginPort;
+const PROBE_ONLY = serverOptions.probe;
 const PATCH_READY_PATH = "/offline/patch-ready";
 const PATCH_TICKET_TTL_MS = 30_000;
 const ITEM_DATA_EXPECTED_SIZE = 5_302_409;
@@ -286,7 +288,7 @@ const safeCreativeItems = itemCatalog.items.filter(isClientInventorySafeItem);
 const transmutableClothingItems = itemCatalog.items.filter(
   isTransmutableClothingItem,
 );
-const sandboxStore = new LocalSandboxStore(undefined, { itemLookup });
+const sandboxStore = new LocalSandboxStore(serverOptions.dataDirectory, { itemLookup });
 let localEvents = sandboxStore.loadLocalEvents();
 let localEventTimer = null;
 let announcedEvents = new Set(localEventSnapshot(localEvents).filter((event) => event.active).map((event) => event.id));
@@ -294,7 +296,7 @@ const patchTicketGate = createPatchedClientTicketGate({
   probeMode: PROBE_ONLY,
   ticketTtlMs: PATCH_TICKET_TTL_MS,
 });
-const patchTokenURL = new URL("../runtime/offline-patch-token", import.meta.url);
+const patchTokenURL = serverOptions.patchTokenPath;
 const DEFAULT_INVENTORY = [
   [18, 1], // Fist
   [32, 1], // Wrench
@@ -3714,8 +3716,8 @@ function announceReady() {
   // start must never overwrite the active process's launch capability.
   writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
   chmodSync(patchTokenURL, 0o600);
-  console.log(`[offline-lab] ENet listening on ${HOST}:${PORT} (${PROBE_ONLY ? "probe" : "prototype"} mode)`);
-  console.log(`[offline-lab] login shim listening on http://${HOST}:${LOGIN_PORT}`);
+  console.log(`[offline-lab] ENet listening on ${HOST}:${server.host.port} (${PROBE_ONLY ? "probe" : "prototype"} mode)`);
+  console.log(`[offline-lab] login shim listening on http://${HOST}:${loginServer.address().port}`);
   if (recovery.recovered) {
     console.log(
       `[offline-lab] recovered local transaction ${recovery.transactionID} for ${recovery.worldName}`,
