@@ -10,6 +10,7 @@ import {applyBasicTileAction, sanitizeBasicWorld} from "../src/sandbox-protocol.
 import {serializeTileExtra} from "../src/tile-extra.mjs";
 import {forgeTemperature, sanitizeForgeExtra, serializeForgeExtra} from "../src/forge-extra.mjs";
 import {SMITHING_RECIPES, SMITHING_OUTFIT, stageSmithing} from "../src/smithing.mjs";
+import {createLocalEventState, localEventSnapshot, parseLocalEventCommand, stageLocalEventCommand, HOUR_MS} from "../src/local-events.mjs";
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 const now = 1700000000000;
 function fixture() {
@@ -17,9 +18,24 @@ function fixture() {
   applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
   applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
   world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
-  return {world, inventory:new Map([[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+  return {world, inventory:new Map([[11656,100],[6330,100],[3302,100],[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
 }
-const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,...options});
+const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,lunarNewYearActive:true,...options});
+test("Lucky Golden Crest requires the active local Lunar New Year window without spending items or heat on rejection", () => {
+  const f=fixture(), beforeWorld=structuredClone(f.world.toJSON()), beforeInventory=new Map(f.inventory);
+  const state=stageLocalEventCommand(createLocalEventState(),parseLocalEventCommand("lunarnewyear start 1",now));
+  for(const clock of [now-1,now,now+HOUR_MS-1,now+HOUR_MS]) {
+    const active=localEventSnapshot(state,clock).find(event=>event.id==="lunarnewyear").active;
+    // Keep the fixture forge hot; only the event snapshot's clock varies here.
+    const result=use(f,11656,3,3,{lunarNewYearActive:active});
+    assert.equal(result.accepted,clock>=now&&clock<now+HOUR_MS);
+    if(result.accepted) {assert.equal(result.inventory.get(11658),1);assert.equal(result.inventory.has(11656),false);}
+    else assert.equal(result.reason,"lunar-new-year-required");
+    assert.deepEqual(f.world.toJSON(),beforeWorld);assert.deepEqual(f.inventory,beforeInventory);
+  }
+  for(const value of [false,undefined,1,"true"]) assert.equal(use(f,11656,3,3,{lunarNewYearActive:value}).reason,"lunar-new-year-required");
+  assert.equal(use(f,6330,3,3,{lunarNewYearActive:false}).accepted,true,"ordinary forging has no Lunar New Year requirement");
+});
 test("Forge codec preserves framing and uses the native one-degree-per-second countdown", () => {
   const f=fixture();
   assert.equal(sanitizeBasicWorld(f.world,lookup),0);
@@ -132,6 +148,7 @@ test("smithing recipes match named catalogue results and the Icy Axe consumes on
     ["Celestial Dust",100,"Celestial Blade"], ["Tempered Steel Spike",100,"Spiked Collar"],
     ["Tempered Axe Fragment",100,"Icy Axe Blade"],
     ["Embers",100,"Flaming Feathers"], ["Tempered Party Tunes",100,"80's Tape Deck"],
+    ["Lucky Golden Ingot",100,"Lucky Golden Crest"],
   ]);
   const f=fixture(), before=structuredClone(f.world.toJSON());
   for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {

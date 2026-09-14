@@ -14,8 +14,9 @@ export const SMITHING_RECIPES = Object.freeze([
   [3242, 100, 3244, 37, [[3210, 1, 37]]], // Tempered Axe Fragment + Icy Heart -> Icy Axe Blade
   [6330, 100, 6332, 37], // Embers -> Flaming Feathers
   [3302, 100, 3304, 37], // Tempered Party Tunes -> 80's Tape Deck
-].map(([sourceID, sourceAmount, targetID, targetType, additional = []]) => Object.freeze({
-  sourceID, sourceAmount, targetID, targetType,
+  [11656, 100, 11658, 37, [], "lunarnewyear"], // Lucky Golden Ingot -> Lucky Golden Crest
+].map(([sourceID, sourceAmount, targetID, targetType, additional = [], requiredEvent = null]) => Object.freeze({
+  sourceID, sourceAmount, targetID, targetType, requiredEvent,
   additionalIngredients: Object.freeze(additional.map(([itemID, amount, type]) => Object.freeze({itemID, amount, type}))),
 })));
 const recipes = new Map(SMITHING_RECIPES.map(recipe => [recipe.sourceID, recipe]));
@@ -23,7 +24,7 @@ export function isSmithingConsumable(item) {
   return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
 }
 
-export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = 250, itemLookup = world?.itemLookup} = {}) {
+export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = 250, itemLookup = world?.itemLookup, lunarNewYearActive = false} = {}) {
   const reject = (reason, details = {}) => ({accepted: false, reason, ...details});
   if (!isSmithingConsumable(item) || !Number.isSafeInteger(nowMs) || nowMs < 0) return reject("invalid-smithing-request");
   if (!(inventory instanceof Map) || !Number.isInteger(maximumEntries) || maximumEntries < 1 || inventory.size > maximumEntries) return reject("invalid-inventory");
@@ -44,6 +45,7 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
     if (temperature > 0xffffffff - 100) return reject("forge-temperature-full");
   } else {
     if (tile.fg !== ANVIL_ITEM_ID) return reject("ingredient-needs-anvil");
+    if (recipe.requiredEvent === "lunarnewyear" && lunarNewYearActive !== true) return reject("lunar-new-year-required");
     if (inventory.get(item.id) < recipe.sourceAmount) return reject("insufficient-ingredients");
     for (const ingredient of recipe.additionalIngredients) {
       const definition = itemLookup?.byID.get(ingredient.itemID);

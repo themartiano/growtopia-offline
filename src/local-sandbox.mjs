@@ -18,7 +18,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isFireCount } from "./firefighting-progress.mjs";
 import { createTitlePreferences, isExactTitlePreferences } from "./player-titles.mjs";
 import { isGemBalance } from "./gems.mjs";
-import { createLocalEventState, isExactLocalEventState } from "./local-events.mjs";
+import { createLocalEventState, isExactLocalEventState, localEventStateFromJSON } from "./local-events.mjs";
 import { temporaryEffectsFromJSON, temporaryEffectsToJSON } from "./temporary-effects.mjs";
 import {
   createDoorExtra,
@@ -619,8 +619,7 @@ export class LocalSandboxStore {
     const path = join(this.baseDirectory, "local-events.json");
     if (!existsSync(path)) return createLocalEventState();
     const state = JSON.parse(readFileSync(path, "utf8"));
-    if (!isExactLocalEventState(state)) throw new Error("Invalid local event save");
-    return state;
+    return localEventStateFromJSON(state);
   }
 
   loadTemporaryEffects(options = {}) {

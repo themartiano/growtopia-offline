@@ -116,8 +116,9 @@ The local creative commands are:
 /zoom <100-10000|reset>
 /weather <name|ID|reset|list>
 /events                          # local event timing status
-/event <carnival|winterfest> <start [hours]|stop|auto|items>
-/event <carnival|winterfest> schedule <YYYY-MM-DDTHH:MM:SSZ> [hours]
+/event <carnival|winterfest|lunarnewyear> <start [hours]|stop|items>
+/event <carnival|winterfest> auto
+/event <carnival|winterfest|lunarnewyear> schedule <YYYY-MM-DDTHH:MM:SSZ> [hours]
 /profile                         # persistent local name, level, and skin color
 /controls                        # persistent physics/camera/sound window
 /help                            # in-client sandbox guide and shortcuts
@@ -370,7 +371,8 @@ Interactive local items currently include:
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
 - Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
-  Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, and 80's Tape Deck. The Icy Axe recipe also
+  Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck, and Lucky Golden Crest
+  (during local Lunar New Year). The Icy Axe recipe also
   consumes one Icy Heart Of Winter.
   Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per
   second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
@@ -817,16 +819,20 @@ paths and ports, and the admission gate applies to isolated instances too.
 ## Deliberate limits
 
 Local event timing is now available through `/events` and `/event`. A manual
-Carnival run defaults to 72 hours and WinterFest to 14 days; either accepts a
+Carnival run defaults to 72 hours; WinterFest and Lunar New Year default to
+14 days. These local durations each accept a
 1–744 hour override. Runs can also be scheduled for a future UTC timestamp.
 The optional `auto` mode uses an explicit offline calendar: Carnival starts on
 the second Friday of each month, and WinterFest on December 15, both at midnight
-UTC. These are reproducible local dates, not official service dates. Events are
+UTC. Lunar New Year requires explicit start/schedule because its official dates
+vary; it has no automatic recurrence. These are reproducible local settings,
+not official service dates. Events are
 off until enabled. `/event <name> stop` disables both a pending run and recurring
 starts. `/event <name> items` opens the existing creative browser for that name.
 
-`data/local-events.json` stores the two independent schedules through flushed
-atomic writes. Start/end boundaries survive restarts and time spent with the
+`data/local-events.json` stores the three independent schedules through flushed
+atomic writes. Schema-1 saves migrate without changing Carnival or WinterFest
+deadlines, with Lunar New Year initially off. Start/end boundaries survive restarts and time spent with the
 server closed; expiration does not restart an event or replay missed runs.
 Connected players receive transition notices. This is the event timing layer:
 Carnival minigames, Growch, seasonal reward pools, and seasonal music are still

@@ -694,7 +694,7 @@ function refreshLocalEvents() {
 function handleLocalEventCommand(session, argument) {
   const command = parseLocalEventCommand(argument);
   if (!command.accepted) {
-    sendConsole(session, "`6Usage: /event <carnival|winterfest> <status|items|start [hours]|stop|auto|schedule YYYY-MM-DDTHH:MM:SSZ [hours]>``");
+    sendConsole(session, "`6Usage: /event <carnival|winterfest|lunarnewyear> <status|items|start [hours]|stop|schedule YYYY-MM-DDTHH:MM:SSZ [hours]>. Auto is available for carnival and winterfest only.``");
     return;
   }
   if (command.action === "items") {
@@ -709,7 +709,7 @@ function handleLocalEventCommand(session, argument) {
   }
   for (const line of localEventStatusLines(localEvents)) sendConsole(session, `\`w${line}\`\``);
   if (command.action === "auto") {
-    sendConsole(session, "`6Offline calendar: Carnival starts the second Friday each month for 72 hours; WinterFest starts December 15 for 14 days. All dates use UTC.``");
+    sendConsole(session, "`6Offline calendar: Carnival starts the second Friday each month for 72 hours; WinterFest starts December 15 for 14 days. Lunar New Year uses explicit start/schedule only. All dates use UTC.``");
   }
   sendConsole(session, "`6Event timing and item browsing are available. Event minigames, NPCs and reward pools are still being implemented.``");
 }
@@ -1720,7 +1720,7 @@ function handleChatInput(session, text) {
 
   if (command === "events") {
     for (const line of localEventStatusLines(localEvents)) sendConsole(session, `\`w${line}\`\``);
-    sendConsole(session, "`6Use /event <carnival|winterfest> start, stop, auto, schedule, or items.``");
+    sendConsole(session, "`6Use /event <carnival|winterfest|lunarnewyear> start, stop, schedule, or items. Auto is available for carnival and winterfest only.``");
     return;
   }
 
@@ -2206,7 +2206,11 @@ function handleTileChange(session, tank) {
   }
 
   if (isSmithingConsumable(item)) {
-    const result = stageSmithing(world, session.inventory, session.clothing, item, x, y, {itemLookup});
+    const nowMs = Date.now();
+    const result = stageSmithing(world, session.inventory, session.clothing, item, x, y, {
+      itemLookup, nowMs,
+      lunarNewYearActive: localEventSnapshot(localEvents, nowMs).some(event => event.id === "lunarnewyear" && event.active),
+    });
     if (result.accepted) {
       const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
@@ -2223,6 +2227,7 @@ function handleTileChange(session, tank) {
       "item-smithed": `Forged ${itemLookup.byID.get(result.recipe?.targetID)?.name}. One Crystal Smithing Tools used; forge cooled.`,
       "fuel-needs-forge": "Use Nuclear Fuel on a Forge.",
       "ingredient-needs-anvil": "Use this smithing ingredient on an Anvil.",
+      "lunar-new-year-required": "Lucky Golden Crest can only be forged during Lunar New Year. Use /event lunarnewyear start to enable the local season.",
       "insufficient-ingredients": "You need 100 of this ingredient for this smithing recipe.",
       "additional-ingredient-required": `This recipe also needs ${result.missingAmount} ${itemLookup.byID.get(result.missingItemID)?.name} in your backpack.`,
       "smithing-outfit-required": "Wear the Ring Of Smithing and Blacksmith's Apron first.",

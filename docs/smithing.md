@@ -16,6 +16,7 @@ Smithing Tools (3180) in the backpack.
 | Tempered Axe Fragment, plus Icy Heart Of Winter | 100 fragments + 1 heart | Icy Axe Blade |
 | Embers | 100 | Flaming Feathers |
 | Tempered Party Tunes | 100 | 80's Tape Deck |
+| Lucky Golden Ingot (Lunar New Year only) | 100 | Lucky Golden Crest |
 
 Each successful smith consumes one batch (including any additional ingredient)
 and one Crystal Smithing Tools,
@@ -69,12 +70,12 @@ and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
 audio; they verify packet data, gameplay state, and persistence.
 
 
-Tests exercise all seven recipes and extra-ingredient catalogue/quantity checks.
+Tests exercise all eight recipes and extra-ingredient catalogue/quantity checks.
 A missing heart or full result preserves the heart, fragments, tools, and Forge
 state. Consuming the final heart can free the slot for an Icy Axe Blade even
 when the fragment and tool stacks remain. Native packet tests attempt smithing
 without a heart, grant one, craft the blade, and verify consumed materials,
-outfit and results after restart. They also cover the other six smithing
+outfit and results after restart. They also cover the other seven smithing
 recipes, fuel heating, and Undo protection.
 
 Further recipe evidence checked on 2026-09-14:
@@ -84,7 +85,13 @@ Flaming Feathers; it must not be treated as an inventory-only conversion.
 likewise specifies forging 100 Tempered Party Tunes into an 80's Tape Deck.
 [Lunar New Year 2022](https://growtopia.fandom.com/wiki/Lunar_New_Year/2022)
 specifies 100 Lucky Golden Ingots into a Lucky Golden Crest during Lunar New
-Year only. The first two are implemented with the full smithing requirements. Lucky
-Golden Crest remains unimplemented pending an event guard and Lunar New Year
-scheduling. Unit and native tests cover both new recipes, consume one tool and
-100 ingredients each, reset forge heat, and preserve the results across restart.
+Year only. All three use the full smithing requirements. Lucky Golden Crest
+also requires an active local Lunar New Year schedule. Start it with
+`/event lunarnewyear start [hours]` or set a future UTC start using `schedule`;
+`stop` disables it immediately. The event is off by default.
+
+The server checks the event window on each craft, including exact expiration,
+before consuming ingredients, tools or heat. Tests cover the inactive, active
+and expired states. Native tests reject an out-of-season craft, start the
+event, craft the crest, restart without changing its deadline, stop the event
+and reject another craft. Existing recipes remain independent of this event.

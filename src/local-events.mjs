@@ -4,6 +4,7 @@ export const HOUR_MS = 3_600_000;
 export const LOCAL_EVENT_DEFINITIONS = Object.freeze({
   carnival: Object.freeze({ name: "Carnival", durationHours: 72, query: "carnival" }),
   winterfest: Object.freeze({ name: "WinterFest", durationHours: 336, query: "winterfest" }),
+  lunarnewyear: Object.freeze({ name: "Lunar New Year", durationHours: 336, query: "lucky" }),
 });
 const IDS = Object.keys(LOCAL_EVENT_DEFINITIONS);
 // Leave one year of headroom for the next automatic recurrence.
@@ -19,18 +20,33 @@ function keys(value, expected) {
 }
 
 export function createLocalEventState() {
-  return { schema: 1, events: Object.fromEntries(IDS.map((id) => [id, { mode: "off" }])) };
+  return { schema: 2, events: Object.fromEntries(IDS.map((id) => [id, { mode: "off" }])) };
 }
 
-export function isExactLocalEventState(state) {
-  return keys(state, ["schema", "events"]) && state.schema === 1 &&
-    keys(state.events, IDS) && IDS.every((id) => {
+function exactState(state, schema, ids) {
+  return keys(state, ["schema", "events"]) && state.schema === schema &&
+    keys(state.events, ids) && ids.every((id) => {
       const entry = state.events[id];
-      if (entry?.mode === "off" || entry?.mode === "auto") return keys(entry, ["mode"]);
+      if (entry?.mode === "off") return keys(entry, ["mode"]);
+      if (entry?.mode === "auto") return id !== "lunarnewyear" && keys(entry, ["mode"]);
       return entry?.mode === "scheduled" && keys(entry, ["mode", "startMs", "endMs"]) &&
         timestamp(entry.startMs) && timestamp(entry.endMs) && entry.endMs > entry.startMs &&
         entry.endMs - entry.startMs <= 31 * 24 * HOUR_MS;
     });
+}
+
+export function isExactLocalEventState(state) {
+  return exactState(state, 2, IDS);
+}
+
+export function localEventStateFromJSON(state) {
+  if (isExactLocalEventState(state)) return structuredClone(state);
+  if (exactState(state, 1, ["carnival", "winterfest"])) {
+    const migrated = createLocalEventState();
+    Object.assign(migrated.events, structuredClone(state.events));
+    return migrated;
+  }
+  throw new Error("Invalid local event save");
 }
 
 function automaticStart(id, year, month) {
@@ -79,6 +95,7 @@ export function parseLocalEventCommand(argument, nowMs = Date.now()) {
   const id = parts[0].toLowerCase();
   if (!Object.hasOwn(LOCAL_EVENT_DEFINITIONS, id)) return { accepted: false };
   const action = (parts[1] ?? "status").toLowerCase();
+  if (id === "lunarnewyear" && action === "auto") return { accepted: false };
   if (["status", "items", "stop", "auto"].includes(action) && parts.length <= 2) {
     return { accepted: true, id, action };
   }

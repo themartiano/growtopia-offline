@@ -21,10 +21,10 @@ test("event runs use exact half-open windows and independent persisted overrides
   const state = apply(carnival, "winterfest start");
   assert.equal(state.events.carnival.endMs, NOW + 72 * HOUR_MS);
   assert.equal(state.events.winterfest.endMs, NOW + 336 * HOUR_MS);
-  assert.deepEqual(localEventSnapshot(state, NOW - 1).map((e) => e.active), [false, false]);
-  assert.deepEqual(localEventSnapshot(state, NOW).map((e) => e.active), [true, true]);
-  assert.deepEqual(localEventSnapshot(state, NOW + 72 * HOUR_MS).map((e) => e.active), [false, true]);
-  assert.deepEqual(localEventSnapshot(state, NOW + 336 * HOUR_MS).map((e) => e.active), [false, false]);
+  assert.deepEqual(localEventSnapshot(state, NOW - 1).map((e) => e.active), [false, false, false]);
+  assert.deepEqual(localEventSnapshot(state, NOW).map((e) => e.active), [true, true, false]);
+  assert.deepEqual(localEventSnapshot(state, NOW + 72 * HOUR_MS).map((e) => e.active), [false, true, false]);
+  assert.deepEqual(localEventSnapshot(state, NOW + 336 * HOUR_MS).map((e) => e.active), [false, false, false]);
   assert.equal(nextLocalEventBoundary(state, NOW), NOW + 72 * HOUR_MS);
   assert.equal(nextLocalEventBoundary(state, NOW + 336 * HOUR_MS), null);
   assert.equal(apply(state, "carnival stop").events.winterfest.endMs, state.events.winterfest.endMs);
@@ -60,7 +60,7 @@ test("scheduled starts work across New Year and reject ambiguous/normalized date
 
 test("malformed event saves and forged command windows fail before persistence", () => {
   const state = createLocalEventState();
-  for (const invalid of [null, [], {}, { ...state, schema: 2 }, { ...state, extra: true },
+  for (const invalid of [null, [], {}, { ...state, schema: 99 }, { ...state, extra: true },
     { schema: 1, events: { carnival: { mode: "auto" } } },
     { ...state, events: { ...state.events, carnival: { mode: "scheduled", startMs: NOW, endMs: NOW } } },
     { ...state, events: { ...state.events, carnival: { mode: "off", startMs: NOW } } },
@@ -87,4 +87,38 @@ test("store reload preserves active/future/expired runs and does not reset their
     writeFileSync(join(directory, "local-events.json"), '{"schema":99}');
     assert.throws(() => first.loadLocalEvents(), /event save/);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("Lunar New Year scheduling has exact boundaries, independent stops and no guessed automatic date", () => {
+  let state = apply(createLocalEventState(), "winterfest start");
+  state = apply(state, "lunarnewyear schedule 2027-02-06T00:00:00Z 168");
+  const start = Date.parse("2027-02-06T00:00:00Z"), end = start + 168 * HOUR_MS;
+  const active = now => localEventSnapshot(state,now).find(e=>e.id==="lunarnewyear").active;
+  assert.equal(active(start-1),false);assert.equal(active(start),true);
+  assert.equal(active(end-1),true);assert.equal(active(end),false);
+  assert.equal(parseLocalEventCommand("lunarnewyear auto",NOW).accepted,false);
+  assert.throws(()=>stageLocalEventCommand(state,{accepted:true,id:"lunarnewyear",action:"auto"}),/window/);
+  assert.deepEqual(apply(state,"lunarnewyear stop").events.winterfest,state.events.winterfest);
+  assert.equal(apply(state,"lunarnewyear start").events.lunarnewyear.endMs,NOW+336*HOUR_MS);
+});
+
+test("event schema migration preserves existing deadlines and leaves Lunar New Year off", () => {
+  const directory = mkdtempSync(join(tmpdir(),"growtopia-event-migration-"));
+  try {
+    const legacy = {schema:1,events:{carnival:{mode:"auto"},winterfest:{mode:"scheduled",startMs:NOW,endMs:NOW+HOUR_MS}}};
+    const path=join(directory,"local-events.json"), original=JSON.stringify(legacy);
+    writeFileSync(path,original);
+    const store=new LocalSandboxStore(directory), migrated=store.loadLocalEvents();
+    assert.equal(migrated.schema,2);
+    assert.deepEqual(migrated.events.carnival,legacy.events.carnival);
+    assert.deepEqual(migrated.events.winterfest,legacy.events.winterfest);
+    assert.deepEqual(migrated.events.lunarnewyear,{mode:"off"});
+    assert.equal(readFileSync(path,"utf8"),original,"loading does not rewrite the old save");
+    const started=apply(migrated,"lunarnewyear start 1");
+    store.saveLocalEvents(started);
+    assert.deepEqual(new LocalSandboxStore(directory).loadLocalEvents(),started);
+    legacy.events.winterfest.endMs=NOW;
+    writeFileSync(path,JSON.stringify(legacy));
+    assert.throws(()=>store.loadLocalEvents(),/event save/);
+  } finally {rmSync(directory,{recursive:true,force:true});}
 });
