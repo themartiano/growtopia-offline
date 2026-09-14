@@ -105,6 +105,7 @@ export function buildLocalProfileDialog(source = {}, status = null) {
     "add_smalltext|The normal skin-color picker also saves here. Skin-changing wearables can temporarily override this base color.|",
     "add_button|profile_reset|`wReset local profile``|noflags|0|0|",
     "add_button|profile_titles|`wTitles``|noflags|0|0|",
+    "add_button|profile_info|`wPlayer Info``|noflags|0|0|",
     "add_button|profile_back_controls|`wBack to sandbox controls``|noflags|0|0|",
     "end_dialog|sandbox_profile|Cancel|Save|",
   ].filter(Boolean).join("\n");

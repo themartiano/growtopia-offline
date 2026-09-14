@@ -208,6 +208,11 @@ async function main() {
     c.chat("/events");
     await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("Use /event"));
   }
+  async function playerInfo(dialog = "sandbox_profile", button = "profile_info", extra = "") {
+    const start = c.received.length;
+    c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|${dialog}\nbuttonClicked|${button}\n${extra}`));
+    return variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes("end_dialog|sandbox_player_info")))[1];
+  }
   const profileResponse = (button, overrides = {}) => {
     const fields = { profile_name: "Headless Scientist", profile_level: "73", profile_skin: "0xA1B2C3FF", ...overrides };
     return TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|${button}\n${Object.entries(fields).map(([key, value]) => `${key}|${value}`).join("\n")}`);
@@ -242,6 +247,27 @@ async function main() {
   await c.waitVariant("OnConsoleMessage", profileMark, (values) => values[1].includes("invalid local skin"));
   assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
   checks.push("profile Save publishes name and skin packets; Cancel/close/invalid input preserve state; native skin picker persists valid unsigned colors");
+  const infoPlayerBefore = freshStore().loadPlayerState();
+  const initialInfo = await playerInfo("sandbox_profile", "profile_info", "profile_name|Must Not Save\nprofile_level|1\nprofile_skin|0");
+  assert.match(initialInfo, /Headless Scientist - Player Info/);
+  assert.match(initialInfo, /Level: 73 - World: HEADLESS/);
+  assert.match(initialInfo, /Gems: 50/);
+  assert.match(initialInfo, /Base skin RGBA: 0x8295C3FF/);
+  assert.match(initialInfo, /Fires extinguished: 0 - 100 until/);
+  assert.deepEqual(freshStore().loadPlayerState(), infoPlayerBefore);
+  const refreshedInfo = await playerInfo("sandbox_player_info", "info_refresh", "gems|999999\nfiresExtinguished|999\nprofile_name|Must Not Save");
+  assert.match(refreshedInfo, /Gems: 50/);
+  assert.deepEqual(freshStore().loadPlayerState(), infoPlayerBefore);
+  c.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_player_info\nbuttonClicked|Close\ngems|0"));
+  await syncActions();
+  assert.deepEqual(freshStore().loadPlayerState(), infoPlayerBefore);
+  for (const [button, destination] of [["info_profile", "sandbox_profile"], ["info_titles", "sandbox_titles"], ["info_dashboard", "sandbox_player_dashboard"]]) {
+    const start = c.received.length;
+    c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_player_info\nbuttonClicked|${button}`));
+    await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes(`end_dialog|${destination}`));
+  }
+  assert.match(await playerInfo("sandbox_player_dashboard", "dashboard_info"), /Headless Scientist - Player Info/);
+  checks.push("read-only player info shows authoritative gems, level and base skin; Refresh/Close ignore forged values; profile/title/dashboard navigation works");
 
   let titleMark = c.received.length;
   c.send(TextPacket.from(2, "action|wrench\nnetid|1"));
@@ -952,6 +978,12 @@ async function main() {
   assert.match(suppressedDialog, /Doctor Repulsion is temporarily hiding/);
   assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
   const appleEffectsJSON = readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8");
+  const appleInfo = await playerInfo();
+  assert.match(appleInfo, /Fires extinguished: 101 - 99 until/);
+  assert.match(appleInfo, /Temporarily hidden: of Legend, Dr\./);
+  assert.match(appleInfo, /Doctor Repulsion - Golden Apple - (?:24h 0s|23h 59m \d+s) remaining/);
+  assert.match(appleInfo, /Blue skin - Blueberry - /);
+  assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), appleEffectsJSON);
   await stopServer();
   c = await connect();
   const suppressedSpawn = variantValues(await c.waitVariant("OnSpawn"))[1];
@@ -960,6 +992,7 @@ async function main() {
   assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), appleEffectsJSON);
   assert.deepEqual(freshStore().loadTitlePreferences(), allTitlesSaved);
   checks.push("Apple and Golden Apple consume one item and persist the shared 24-hour title suppression; exhausted stacks and title Save cannot bypass it; restart preserves deadlines and selected titles");
+  assert.match(await playerInfo(), /Doctor Repulsion - Golden Apple - /);
 
   // Exercise the real expiry timer using a short-lived saved fixture. Only the
   // throwaway server is stopped; production durations remain exactly 24 hours.
@@ -977,6 +1010,10 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().inventory.has(676), false);
   assert.equal(freshStore().loadPlayerState().inventory.has(2002), false);
   checks.push("the live expiry timer restores selected Dr./Legendary name and country state while preserving Blueberry, raw profile, and consumed inventory");
+  const expiredInfo = await playerInfo("sandbox_player_info", "info_refresh");
+  assert.doesNotMatch(expiredInfo, /Temporarily hidden|Doctor Repulsion - /);
+  assert.match(expiredInfo, /Blue skin - Blueberry - /);
+  checks.push("player info reflects fire progress, temporary title suppression and remaining effect time across restart, then removes expired effects on Refresh without changing stored deadlines");
 
   const craftedCounts = new Map();
   for (const { sourceID, sourceAmount, targetID, equip } of INVENTORY_CRAFT_RECIPES) {
@@ -1030,6 +1067,11 @@ async function main() {
   const craftedAppearance = variantValues(await c.waitVariant("OnSetClothing"));
   assert.ok(craftedAppearance.slice(1, 4).flat().includes(1190));
   assert.ok(craftedAppearance.slice(1, 4).flat().includes(1166));
+  const craftedInfo = await playerInfo();
+  assert.match(craftedInfo, /Hand: Black Cat Leash/);
+  assert.match(craftedInfo, /Back: Vampire Cape/);
+  assert.match(craftedInfo, /Gems: 50/);
+  assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
   checks.push("nine inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));

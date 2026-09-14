@@ -330,6 +330,12 @@ Passing headless tests alone does not establish rendering or audio fidelity.
     Award-Winning, Pet Battle League, Royal Winter), richer player info, and the
     remaining native game settings still require verified implementations. The
     `euphoriaTitle` country flag is recognized but its gameplay meaning remains
-    unresolved; it is not mislabeled as one of those newer titles. Rendered
+    unresolved; it is not mislabeled as one of those newer titles. Player Info
+    now exposes authoritative profile, gem/backpack, equipment, selected and
+    suppressed titles, fire progress and timed-effect state through Profile or
+    self-Wrench. Refresh updates remaining time and removes expired effects;
+    navigation and forged read-only response fields cannot change saved values.
+    Network tests check gameplay changes, expiry and restart. Account age,
+    playtime, achievements and quest statistics remain unimplemented. Rendered
     dialogs, title effects, skin appearance and audio playback remain unverified
     until the user explicitly requests a GUI check.

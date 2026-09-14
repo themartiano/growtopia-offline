@@ -39,6 +39,7 @@ export function buildSandboxPlayerDialog({
     "add_button|dashboard_controls|`wSandbox Controls``|noflags|0|0|",
     "add_button|dashboard_profile|`wName, Level, and Skin``|noflags|0|0|",
     "add_button|dashboard_titles|`wTitles``|noflags|0|0|",
+    "add_button|dashboard_info|`wPlayer Info``|noflags|0|0|",
     "add_button|dashboard_favorites|`wFavorited Items``|noflags|0|0|",
     "add_button|dashboard_help|`wSandbox Help``|noflags|0|0|",
     "add_button|dashboard_repair_door|`wRepair Main Door``|noflags|0|0|",

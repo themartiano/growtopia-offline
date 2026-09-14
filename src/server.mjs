@@ -218,6 +218,7 @@ import {
   stageProviderHarvest,
 } from "./loot-transactions.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
+import { buildPlayerInfoDialog } from "./player-info.mjs";
 import {
   applyPlayerTitlesDialog,
   buildPlayerTitlesDialog,
@@ -370,6 +371,7 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
   "sandbox_controls",
   "sandbox_profile",
   "sandbox_titles",
+  "sandbox_player_info",
   "lock_currency",
   "world_reset",
   "local_inventory_info",
@@ -1408,6 +1410,8 @@ function handleSandboxPlayerDashboard(session, fields) {
     );
   } else if (button === "dashboard_titles") {
     showPlayerTitles(session);
+  } else if (button === "dashboard_info") {
+    showPlayerInfo(session);
   } else if (button === "dashboard_favorites") {
     showFavoriteItems(session);
   } else if (button === "dashboard_help") {
@@ -3531,6 +3535,29 @@ function showPlayerTitles(session) {
   })));
 }
 
+function showPlayerInfo(session) {
+  session.peer.send(Variant.from("OnDialogRequest", buildPlayerInfoDialog({
+    profile: session.profile,
+    inventory: session.inventory,
+    clothing: session.clothing,
+    titles: session.titles,
+    temporaryEffects: session.temporaryEffects,
+    effectiveTemporaryPowers: session.characterProfile?.temporaryPowers,
+    gems: session.gems,
+    firesExtinguished: sandboxStore.loadPlayerState().firesExtinguished,
+    worldName: session.worldName,
+    itemLookup,
+  })));
+}
+
+function handlePlayerInfoDialog(session, fields) {
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (button === "info_refresh") showPlayerInfo(session);
+  else if (button === "info_profile") session.peer.send(Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)));
+  else if (button === "info_titles") showPlayerTitles(session);
+  else if (button === "info_dashboard") showSandboxPlayerDashboard(session, "1");
+}
+
 function handlePlayerTitlesDialog(session, fields) {
   const buttonClicked = cleanDialogButton(fields.buttonClicked);
   if (buttonClicked === "Cancel" || !buttonClicked) return;
@@ -3557,6 +3584,10 @@ function handleSandboxProfileDialog(session, fields) {
   if (buttonClicked === "Cancel" || !buttonClicked) return;
   if (buttonClicked === "profile_titles") {
     showPlayerTitles(session);
+    return;
+  }
+  if (buttonClicked === "profile_info") {
+    showPlayerInfo(session);
     return;
   }
   if (buttonClicked === "profile_back_controls") {
@@ -3701,6 +3732,8 @@ function handleCreativeDialog(session, fields) {
     handleSandboxProfileDialog(session, fields);
   } else if (fields.dialog_name === "sandbox_titles") {
     handlePlayerTitlesDialog(session, fields);
+  } else if (fields.dialog_name === "sandbox_player_info") {
+    handlePlayerInfoDialog(session, fields);
   } else if (fields.dialog_name === "lock_currency") {
     handleLockCurrencyDialog(session, fields);
   } else if (fields.dialog_name === "world_reset") {

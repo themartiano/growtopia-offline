@@ -168,6 +168,16 @@ buttons now
 open a local explanation with shortcuts back to Items and the dashboard instead
 of silently doing nothing.
 
+Player Info is available from Profile and the self-Wrench dashboard. It shows
+the saved name/level/base skin, current gem balance and backpack item-type count,
+equipped items, title selections and temporary suppression, and fire progress
+toward the next Highly Combustible Box. Timed effects include their source item
+and remaining hours/minutes/seconds; blocked powers are marked. Refresh reads
+current state and drops expired effects from the display without changing any
+saved values or extending deadlines. Links return to Profile, Titles or the
+dashboard. Account age, playtime and unimplemented quest/achievement statistics
+are not invented.
+
 `/place` directly writes an audited item to exact tile coordinates, which is
 useful for large builds and records that are awkward to target normally. The
 exact-hash launcher now lets `/item Bedrock Seed` and the other structurally
