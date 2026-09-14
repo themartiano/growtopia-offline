@@ -27,6 +27,7 @@ invalid time and the exact cooldown boundary. Native tests send `/love`,
 target, and confirm unchanged player saves. These tests do not render animations
 or prove physical input and visual fidelity.
 
-Remaining work includes command aliases, Cuddly Bunny targeting and consumption,
-Ouija Board command reactions, and visual verification. The emote path alone
-does not implement the Cuddly Bunny consumable.
+Remaining work includes command aliases, Ouija Board command reactions, and
+visual verification. Cuddly Bunny targeting and consumption now use this action
+path; see [player consumable evidence](player-consumable-evidence.md) for its
+coverage and remaining presentation gaps.

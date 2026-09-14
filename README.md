@@ -187,6 +187,9 @@ Native emote commands, including `/love`, `/wave`, `/dance` and `/dance2`, now
 send the original client's `OnAction` instruction with a 200-ms cooldown.
 Animation rendering remains client-owned and has not been visually verified.
 See [emote evidence](docs/emote-evidence.md) for coverage and remaining gaps.
+Cuddly Bunny can be used on the local avatar: it consumes one owned bunny,
+shows “Awwww!” and sends `/love`. Empty targets and an active Guardian Pineapple
+preserve the item. See [player consumable evidence](docs/player-consumable-evidence.md).
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

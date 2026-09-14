@@ -1,4 +1,5 @@
 import { BUNNY_EGG_ID, MAGIC_EGG_ID, isBunnyEggItem } from "./magic-egg-extra.mjs";
+import { isGuardianPineapple } from "./player-consumables.mjs";
 import { isForgeItem, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { findItem } from "./item-catalog.mjs";
 import { TILE_FLAG_GLUED, TILE_PAINT_MASK } from "./tile-finishes.mjs";
@@ -1329,7 +1330,7 @@ export function sanitizeBasicWorld(
     if (isSwitcheroo) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (
-      isToggleableAnimated ||
+      isToggleableAnimated || isGuardianPineapple(item) ||
       isAudiovisualAction ||
       isClassicChest ||
       isWeatherMachine ||

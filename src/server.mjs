@@ -1,5 +1,6 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { planNativeEmote } from "./emotes.mjs";
+import { CUDDLY_BUNNY_ITEM_ID, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
@@ -2232,6 +2233,31 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (item?.id === 18 && isGuardianPineapple(tileItem)) {
+    tile.flags ^= 0x40;
+    sandboxStore.saveWorld(world);
+    sendTileUpdate(session, x, y);
+    sendConsole(session, `Guardian Pineapple ${tile.flags & 0x40 ? "activated" : "deactivated"}.`);
+    return;
+  }
+
+  if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
+    const result = stageCuddlyBunny(world, session.inventory, x, y, session.x, session.y, { itemLookup });
+    if (result.accepted) {
+      sandboxStore.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.inventory = result.inventory;
+      sendInventory(session.peer, session);
+      sendPacketToWorld(world.name, Variant.from({ netID: 1 }, "OnTalkBubble", 1, result.message, 0, 1));
+      sendPacketToWorld(world.name, Variant.from({ netID: 1 }, "OnAction", result.action));
+    } else {
+      sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
+        : result.reason === "consumables-blocked" ? "Can't use consumables here!"
+          : "You need a Cuddly Bunny in your backpack.");
+    }
+    sendTileUpdate(session, x, y);
+    return;
+  }
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
     extinguishFireForSession(session, x, y);

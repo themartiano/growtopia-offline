@@ -2319,6 +2319,35 @@ async function main() {
   assert.deepEqual(freshStore().loadPlayerState(),emotePlayer);
   checks.push("love, dance2 and wave chat commands emit slash-prefixed native OnAction packets for the local avatar without changing saved player state");
   await stopServer();
+  const cuddlyStore=freshStore(),cuddlyWorld=cuddlyStore.loadWorld("HEADLESS");
+  for(const x of [32,33]) {Object.assign(cuddlyWorld.tileAt(x,0),{fg:0,bg:0,flags:0});delete cuddlyWorld.tileAt(x,0).extra;}
+  Object.assign(cuddlyWorld.tileAt(34,0),{fg:3616,bg:0,flags:0x40});delete cuddlyWorld.tileAt(34,0).extra;
+  cuddlyStore.saveWorld(cuddlyWorld);
+  c=await connect();await c.waitInventory(0);
+  let cuddlyMark=c.received.length;c.chat("/item 616 1");await c.waitInventory(cuddlyMark);
+  c.send(TankPacket.from({type:0,state:0,xPos:1024,yPos:0}));
+  cuddlyMark=c.received.length;c.tile(616,32,0);
+  await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("Can't use consumables"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(616),1);
+  cuddlyMark=c.received.length;c.tile(18,34,0);await c.waitTile(cuddlyMark,34,0);
+  await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("Guardian Pineapple deactivated"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(34,0).flags & 0x40,0);
+  await stopServer();
+  c=await connect();await c.waitInventory(0);c.send(TankPacket.from({type:0,state:0,xPos:1024,yPos:0}));
+  cuddlyMark=c.received.length;c.tile(616,33,0);
+  await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("Must be used on a person"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(616),1);
+  assert.equal(c.received.slice(cuddlyMark).some(p=>variantValues(p)[0]==="OnAction"),false);
+  cuddlyMark=c.received.length;c.tile(616,32,0);
+  assert.equal(inventoryEntries(await c.waitInventory(cuddlyMark)).has(616),false);
+  await c.waitVariant("OnTalkBubble",cuddlyMark,v=>v[1]===1 && v[2]==="Awwww!");
+  await c.waitVariant("OnAction",cuddlyMark,v=>v[1]==="/love");
+  cuddlyMark=c.received.length;c.tile(616,32,0);
+  await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("need a Cuddly Bunny"));
+  assert.equal(c.received.slice(cuddlyMark).some(p=>variantValues(p)[0]==="OnAction"),false);
+  await stopServer();c=await connect();assert.equal(inventoryEntries(await c.waitInventory(0)).has(616),false);
+  checks.push("Cuddly Bunny rejects active Guardian and empty targets, consumes the last owned bunny on the local avatar, sends Awwww and love feedback, rejects unowned replay and preserves the debit after restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
