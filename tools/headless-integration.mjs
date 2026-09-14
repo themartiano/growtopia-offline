@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { Client, TextPacket, TankPacket, Variant } from "growtopia.js";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
-import { LocalSandboxStore } from "../src/local-sandbox.mjs";
+import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
 import { droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
@@ -175,7 +175,46 @@ async function runItemRecoveryChecks() {
   await stopServer();
 }
 
+async function runPlacementTargetChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(11,0),itemLookup.byID.get(12),{world});
+  world.tileAt(11,0).extra.label="Keep this door";
+  applyBasicTileAction(world.tileAt(12,0),itemLookup.byID.get(202),{world});
+  const inventory=new Map([[18,1],[32,1],[2,1],[12,1],[14,1]]);
+  store.saveWorldAndPlayerState(world,{inventory});
+  let c=await connect();await c.waitInventory(0);
+  const beforeWorld=freshStore().loadWorld("HEADLESS").toJSON(),beforePlayer=freshStore().loadPlayerState();
+  for(const [id,x] of [[2,11],[12,11],[2,12]]) {
+    const mark=c.received.length;c.tile(id,x,0);
+    await c.waitTile(mark,x,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Break the existing foreground"));
+    await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/cant_place_tile.wav");
+    assert.equal(c.received.slice(mark).some(p=>variantValues(p)[1]==="audio/tile_created.wav"),false);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),beforeWorld);
+    assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
+  }
+  const mark=c.received.length;c.tile(14,11,0);
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(14),false);
+  await c.waitTile(mark,11,0);
+  const after=freshStore().loadWorld("HEADLESS");
+  assert.equal(after.tileAt(11,0).fg,12);assert.equal(after.tileAt(11,0).bg,14);
+  assert.equal(after.tileAt(11,0).extra.label,"Keep this door");
+  assert.equal(after.tileAt(12,0).fg,202);
+  const savedWorld=after.toJSON(),savedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("ordinary foreground placement cannot overwrite blocks, reset Door data or release area locks; rejected attempts retain inventory and use failure feedback, while background placement remains valid and persists across restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--placement-only")) {
+    await runPlacementTargetChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--recovery-only")) {
     await runItemRecoveryChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -2547,6 +2586,7 @@ async function main() {
   checks.push("ordinary seed splicing consumes owned ingredients in both orders, rejects exhausted stacks, invalid recipes, mature trees and third seeds without debit or sound, and preserves trees and inventory across restart");
   await stopServer();
   await runItemRecoveryChecks();
+  await runPlacementTargetChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

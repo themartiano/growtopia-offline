@@ -3205,6 +3205,7 @@ function handleTileChange(session, tank) {
   }
   sendTileUpdate(session, x, y);
   sendTileUpdates(session, result.affectedTileIndices);
+  if (result.reason === "placement-needs-empty-foreground") playFeedbackSound(session, "cant_place_tile.wav");
   if (world.weatherID !== previousWeatherID) sendWorldWeather(session);
   if (result.changed && item?.id !== 18 && item?.id !== 32) {
     playFeedbackSound(
@@ -3245,6 +3246,8 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "item-not-owned"
         ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
+        : result.reason === "placement-needs-empty-foreground"
+          ? "Break the existing foreground block before placing another one here."
         : result.reason === "guardian-pineapple-exists"
         ? "This world already has a Guardian Pineapple somewhere on it, installing two would be dangerous!"
         : result.reason === "world-lock-exists"

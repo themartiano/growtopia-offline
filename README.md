@@ -140,7 +140,9 @@ unequipped through activation, with capacity checks and atomic player saves.
 See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
 
 Ordinary foreground, background, seed, and lock placement requires a copy in
-the backpack and consumes one only when placement succeeds. The tile and
+the backpack and consumes one only when placement succeeds. Foreground placement
+requires an empty foreground; it cannot overwrite another block or reset an
+existing Door. Backgrounds can be placed behind foreground blocks. The tile and
 inventory debit save together and survive restart. Breaking a supported reusable
 item with the catalogue auto-pickup flag returns one copy directly to the backpack;
 full stacks or a full backpack preserve the block. Locks and empty storage use

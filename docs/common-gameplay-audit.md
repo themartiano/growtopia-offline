@@ -37,6 +37,22 @@ for free. Dedicated native checks cover the last Dirt, Cave Background and Dirt
 Seed, rejection after exhaustion, and restart persistence. Unit checks cover
 ordinary and extra-data placements, seed state, no-ops and untouched input state.
 
+Normal foreground placement also refuses an occupied foreground, including
+replacing an existing Door with the same item to reset its text. This check
+runs against the staged result, preserving earlier item-specific failures and
+never publishing the rejected tile or ownership/weather changes. Seed splicing
+explicitly opts into modifying its existing tree. Backgrounds can still be
+placed behind foreground blocks. Existing creative replacement commands remain
+separate.
+
+The occupied-foreground rule and `cant_place_tile.wav` failure cue match the
+pinned GTopia [placement handler](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Event/UDP/GamePacket/TileChangeRequest.cpp).
+Native checks reject replacement of a labelled Door and Small Lock without
+inventory loss, preserve area coverage, permit background placement, verify
+failure-only sound instructions and survive restart. They can run with
+`npm run test:integration -- --placement-only`. Ordinary seed support, broader
+permissions and specialized placement rules still need further work.
+
 ## Returning reusable items on break
 
 The generic Fist break transaction now recognizes catalogue `AUTO_PICKUP`

@@ -34,3 +34,31 @@ test("a no-op placement neither consumes inventory nor publishes an after-image"
   assert.equal(repeat.changed,false);assert.equal(repeat.inventory,undefined);
   assert.deepEqual(first.world.toJSON(),before);assert.equal(first.inventory.get(2),1);
 });
+
+
+test("normal foreground placement preserves existing blocks, extra data and area ownership", () => {
+  for (const [existingID, heldID] of [[2, 10], [202, 2], [12, 12]]) {
+    const world = LocalWorld.create("OCCUPIED", 40, 24, { itemLookup });
+    const placed = stageOwnedPlacement(world, new Map([[existingID, 1]]), itemLookup.byID.get(existingID), 3, 0);
+    assert.equal(placed.changed, true);
+    if (existingID === 12) placed.world.tileAt(3, 0).extra.label = "Keep this door";
+    const inventory = new Map([[heldID, 1]]), before = structuredClone(placed.world.toJSON());
+    const result = stageOwnedPlacement(placed.world, inventory, itemLookup.byID.get(heldID), 3, 0);
+    assert.equal(result.reason, "placement-needs-empty-foreground");
+    assert.equal(result.changed, false);
+    assert.equal(result.world, undefined);
+    assert.equal(result.inventory, undefined);
+    assert.deepEqual(placed.world.toJSON(), before);
+    assert.equal(inventory.get(heldID), 1);
+  }
+});
+
+test("background placement behind an existing foreground consumes only the background", () => {
+  const world = LocalWorld.create("BEHIND", 40, 24, { itemLookup });
+  world.tileAt(3, 0).fg = 2;
+  const result = stageOwnedPlacement(world, new Map([[14, 1]]), itemLookup.byID.get(14), 3, 0);
+  assert.equal(result.changed, true);
+  assert.equal(result.world.tileAt(3, 0).fg, 2);
+  assert.equal(result.world.tileAt(3, 0).bg, 14);
+  assert.equal(result.inventory.has(14), false);
+});
