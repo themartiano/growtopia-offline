@@ -70,8 +70,9 @@ updates and maps. Unit checks include the codec, full-world normalization,
 zero-based counts, bounds, ownership, source immutability, support rejection,
 and a failed world/player journal write. Native checks exercise inventory
 packets, discriminator/count bytes, restart, and the 1999-to-2000 boundary.
-Until rewards are implemented, punching, wrenching or replacing a Bunny Egg
-preserves its accumulated size and reports the limitation.
+Punching now hatches the fixed reward ranges below. Unresolved ranges preserve
+the egg and report the limitation. Wrenching and creative replacement cannot
+discard accumulated size.
 
 ## Growth effects
 
@@ -94,8 +95,57 @@ ordering, committed state and absence on missing-inventory/full-egg rejection.
 This verifies the instruction and native dispatch, not rendered particles or
 audible output; no game renderer or audio engine was launched.
 
-Remaining work: bulk drop absorption, current reward pools and burst
-probabilities, breaking rewards, full splicing fidelity, Egged effects and
-seasonal spawning. Visual and audible fidelity still require separate checks. Generic splicing remains a separate
+## Fixed hatching rewards
+
+The item-specific pages resolve several stale ranges in the older code:
+[Easter Week 2021](https://growtopiawiki.com/w/Update%3AEaster_Week/2021)
+confirms Wooly Eggs at 20–24%;
+[Bouncy Boxed Boiled Egg](https://growtopia.fandom.com/wiki/Bouncy_Boxed_Boiled_Egg)
+confirms five at 30–34%; and
+[Hip Hops](https://growtopia.fandom.com/wiki/Hip_Hops) confirms one at 160–169%.
+The current Magic Egg table and the older world code support the other fixed
+outcomes below, with the current table correcting the old code's 1199 lower
+boundary and its unreachable `itemID >= 2000` Cape condition.
+
+| Zero-based counter | Reward | Quantity |
+| --- | --- | ---: |
+| 200–249 | Easter Egg - Wooly | 1 |
+| 250–299 | Marshmallow | 7 |
+| 300–349 | Bouncy Boxed Boiled Egg | 5 |
+| 700–799 | Pet Egg | 1 |
+| 800–899 | Egg-Hunting Basket | 1 |
+| 900–999 | Bubble Wings | 1 |
+| 1200–1399 | Loafers | 1 |
+| 1400–1599 | Cooking Recipe - Chocolate Easter Bilby | 1 |
+| 1600–1699 | Hip Hops | 1 |
+| 1700–1799 | Carrot on a Stick | 1 |
+| 1800–1999 | Chick Tricycle | 1 |
+| 2000 | Egg Champion Cape | 1 |
+
+These hatches pass through the ordinary Fist damage gate (or the user's
+creative instant-break setting). The complete reward is staged with the
+existing drop-merge rules before removing the egg. Removal and drops are saved
+as one world after-image; native tile/object/particle packets follow the save.
+No backpack credit, automatic equipping or extra ordinary block loot occurs.
+Drop scatter follows pinned `GetRandomItemDropOffset`: integer X −7…6 and
+Y −11…10 from tile origin +8. Negative top-row sprite origins remain valid.
+Hatching uses the same effect-67 instruction as the pinned `OnBunnyEggBreak`
+caller. The renderer owns its particles and sound.
+
+Unit coverage checks every fixed interval endpoint, rejected intervals,
+capacity rollback after partial merging, exact quantities, top-edge positions,
+repeat breaks and failed save/reload. Native coverage hatches all twelve rows,
+checks item counts and effect packets, rejects replay and compares the saved
+object footer after restart.
+
+The 0–199, 350–699 and 1000–1199 ranges still need Egged behavior or random
+pool evidence. The 2023
+[community observations](https://growtopia.fandom.com/f/p/4400000000000056801)
+report Rabbit in a Tutu at 100–104% and Pet Bunny at 110%, explicitly without
+confirming whether this is a range split or random selection. Those observations
+are leads, not an authoritative probability table.
+
+Remaining work: bulk drop absorption, unresolved reward pools and burst
+probabilities, full splicing fidelity, Egged effects and seasonal spawning. Visual and audible fidelity still require separate checks. Generic splicing remains a separate
 creative path. The headless tests do not verify visual size, animation or
 sound playback.

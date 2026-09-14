@@ -178,9 +178,9 @@ Magic Egg placement consumes one owned egg and creates a Bunny Egg with the
 exact persistent counter record. Further placements grow it by 0.1% up to
 200%, require solid support and debit inventory atomically. Successful growth
 sends the native particle instruction whose client handler supplies its sound.
-Breaking rewards
-and bulk absorption remain unfinished; accumulated eggs are preserved until
-those behaviors are implemented. See [Magic Egg evidence](docs/magic-egg-evidence.md).
+Twelve confirmed size ranges now hatch into their fixed rewards, with atomic
+world/drop saves. Unresolved reward ranges retain the egg; bulk absorption
+remains unfinished. See [Magic Egg evidence](docs/magic-egg-evidence.md).
 Wrenching the single local avatar opens a sandbox dashboard for Items,
 Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and

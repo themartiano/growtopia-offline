@@ -1,3 +1,4 @@
+import { BUNNY_EGG_FIXED_REWARDS } from "../src/bunny-egg-rewards.mjs";
 import { createWorldLockExtra } from "../src/tile-extra.mjs";
 import { worldLockTile } from "../src/lock-behavior.mjs";
 import { createStorageExtra } from "../src/storage-extra.mjs";
@@ -2201,6 +2202,33 @@ async function main() {
   assert.equal(c.received.slice(eggMark).some(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67),false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,2000);
   checks.push("owned Magic Eggs plant a native Bunny Egg, grow its zero-based count, consume exactly one egg, emit the native growth particle after saving, survive restart, reject missing inventory/200-percent overflow without effects and preserve unsupported break rewards");
+  await stopServer();
+  const eggRewardStore=freshStore(), eggRewardWorld=eggRewardStore.loadWorld("HEADLESS");
+  eggRewardWorld.droppedObjects=eggRewardWorld.droppedObjects.filter(o=>Math.floor((o.y+8)/32)!==0 || Math.floor((o.x+8)/32)<15 || Math.floor((o.x+8)/32)>26);
+  for(const [index,row] of BUNNY_EGG_FIXED_REWARDS.entries())Object.assign(eggRewardWorld.tileAt(15+index,0),{fg:610,bg:0,flags:0,extra:{kind:"bunny-egg",eggCount:row.min}});
+  eggRewardStore.saveWorld(eggRewardWorld);
+  const eggRewardInventory=eggRewardStore.loadPlayerState().inventory;
+  c=await connect();await c.waitInventory(0);
+  for(const [index,row] of BUNNY_EGG_FIXED_REWARDS.entries()) {
+    const x=15+index,mark=c.received.length;c.tile(18,x,0);
+    const changed=await c.waitTile(mark,x,0);assert.equal(changed.readUInt16LE(60),0);
+    const rewardPacket=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-1 && p.readInt32LE(24)===row.itemID,"Bunny Egg fixed reward",mark);
+    assert.equal(rewardPacket.readFloatLE(20),row.amount);
+    await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===17 && p.readFloatLE(40)===67,"Bunny Egg hatch effect",mark);
+    const saved=freshStore().loadWorld("HEADLESS");assert.equal(saved.tileAt(x,0).fg,0);
+    const object=saved.droppedObjects.find(o=>o.itemID===row.itemID && Math.floor((o.x+8)/32)===x && Math.floor((o.y+8)/32)===0);
+    assert.equal(object.count,row.amount);
+    c.tile(18,x,0);await syncActions();assert.equal(freshStore().loadWorld("HEADLESS").lastDroppedObjectUID,saved.lastDroppedObjectUID);
+  }
+  const eggRewardsSaved=freshStore().loadWorld("HEADLESS");
+  assert.deepEqual(freshStore().loadPlayerState().inventory,eggRewardInventory);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),eggRewardsSaved.toJSON());
+  const eggRewardsMap=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===4,"Bunny Egg reward map");
+  const eggRewardsFooter=serializeDroppedObjectFooter(eggRewardsSaved.droppedObjects,eggRewardsSaved.lastDroppedObjectUID);
+  const eggRewardsEnd=60+eggRewardsMap.readUInt32LE(56);
+  assert.deepEqual(eggRewardsMap.subarray(eggRewardsEnd-eggRewardsFooter.length,eggRewardsEnd),eggRewardsFooter);
+  checks.push("twelve confirmed Bunny Egg reward ranges remove eggs and spawn exact item quantities with hatch effects, reject replay, preserve backpack contents and survive native map/restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

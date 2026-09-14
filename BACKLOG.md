@@ -21,7 +21,8 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    discriminator-15/u32-counter evidence in [Magic Egg evidence](docs/magic-egg-evidence.md).
    Owned single-egg placement/growth and the persistent counter are implemented.
    Growth now emits the exact native particle instruction, including its client-owned
-   sound path. Bulk absorption, rewards and Egged effects remain outstanding; current wiki rewards
+   sound path. Twelve fixed hatching reward ranges are implemented. Bulk absorption,
+   random reward pools and Egged effects remain outstanding; current wiki rewards
    conflict with the older server table.
    Unsupported records continue to fail
    closed so one wrong variable-length record cannot desynchronize the rest of

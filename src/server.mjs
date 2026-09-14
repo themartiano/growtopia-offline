@@ -1,3 +1,4 @@
+import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageMagicEggPlacement } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
@@ -2247,9 +2248,9 @@ function handleTileChange(session, tank) {
             : "The egg could not be changed.");
     return;
   }
-  if (tile.fg === BUNNY_EGG_ID && [18, 32].includes(item?.id)) {
+  if (tile.fg === BUNNY_EGG_ID && item?.id === 32) {
     sendTileUpdate(session, x, y);
-    sendConsole(session, "Bunny Egg rewards are not implemented yet; the egg and its size are preserved.");
+    sendConsole(session, `Bunny Egg: ${(tile.extra.eggCount / 10).toFixed(1)}% grown. Punch to hatch; unresolved reward ranges preserve the egg.`);
     return;
   }
 
@@ -2889,6 +2890,26 @@ function handleTileChange(session, tank) {
     console.log(
       `[offline-lab] ${world.name} display block ${x},${y} action=${result.reason}`,
     );
+    return;
+  }
+
+  if (tile.fg === BUNNY_EGG_ID && item?.id === 18) {
+    const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()]});
+    if(result.accepted) {
+      session.world=sandboxStore.saveWorld(result.world);
+      clearLocalBreakProgressAt(session.breakProgress,world.name,x,y);
+      sendTileUpdate(session,x,y);
+      for(const object of result.removedObjects)sendPacketToWorld(world.name,buildDroppedObjectDeletePacket(object.uid));
+      for(const object of result.modifiedObjects)sendPacketToWorld(world.name,buildDroppedObjectModifyPacket(object));
+      for(const object of result.objects)sendPacketToWorld(world.name,buildDroppedObjectSpawnPacket(object));
+      sendPacketToWorld(world.name,encodeParticleEffectPacket(MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID,x*32+16,y*32+16));
+      sendConsole(session,`Bunny Egg hatched: ${result.reward.amount} ${itemLookup.byID.get(result.reward.itemID).name}.`);
+    } else {
+      sendTileUpdate(session,x,y);
+      sendConsole(session,result.reason==="egg-reward-unverified"
+        ? "This Bunny Egg's reward is not implemented yet; the egg and its size are preserved."
+        : "The Bunny Egg's complete reward could not be saved; the egg and its size are preserved.");
+    }
     return;
   }
 
