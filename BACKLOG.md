@@ -76,7 +76,13 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Gem objects now credit a durable signed-32-bit balance with the exact native
    OnSetBux types. Collection journals the balance and object removal together;
    overflow, repeat pickup, interrupted saves, and restart recovery are tested.
-   Automatic block/tree/ATM gem generation and gem spending remain missing.
+   Normal block/tree gem generation now uses pinned community rarity rolls.
+   Same-tile gems are redistributed into 1/5/10/50/100 denominations, preserving
+   value and reusing existing IDs before removing excess or spawning new objects.
+   Tile removal and reward objects persist together; native tests cover packet
+   updates, repeat punches, restart and later collection. See `docs/gem-loot.md`.
+   Lucky bonuses, exceptional gem generators, ATM generation and gem spending
+   remain missing; exact current online rates and rendered feedback are unverified.
    Growtoken, Caduceus, Wolf Ticket, Zombie Brain, Mac n' Cheese Star, and
    Buckazoid currencies now support both description-exact 100:1 conversion
    directions. The three war-balloon buckets open into 100 matching balloons.
@@ -153,7 +159,8 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    Sheep Shears in its exact hand slot now applies its description-pinned
    two-Wool reward atomically; other equipped-provider modifiers remain deferred.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
-   reward batch into a staged inventory clone and journals it with tree removal;
+   fruit/seed reward batch into a staged inventory clone and journals it with
+   tree removal and ground gem rewards;
    stack/backpack failure rolls back the whole harvest. Its unquantified online
    break chance is deliberately disabled in creative mode.
    Deterministic creative seed splicing itself is implemented for the stable

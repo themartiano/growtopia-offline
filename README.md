@@ -234,8 +234,13 @@ inventory/balance update because the client locally credits pickups; see
 Item-112 gem objects credit the gem balance instead of occupying
 backpack slots, and collection is rejected if the complete value would overflow
 the balance. The exact signed `OnSetBux` packet publishes the balance on login
-and collection. `/drop 112 <amount>` can create local gem objects for testing;
-automatic block/tree/ATM gem generation and gem spending remain missing.
+and collection. `/drop 112 <amount>` can create local gem objects for testing.
+Eligible block breaks and mature trees now roll rarity-based gem rewards and
+redistribute same-tile gems into 1/5/10/50/100 denominations. Tile removal and
+all gem object changes save together; subsequent collection credits the balance.
+Tea Basket collects fruit/seeds while leaving gems on the ground. See the
+[gem reward rules and evidence](docs/gem-loot.md). Lucky bonuses, ATM generation
+and gem spending remain missing.
 Actions that change both a world and the player - including inventory
 Drop, object pickup, storage transfers, provider rewards, Phone Booth swaps,
 checkpoint activation, and combined controls/weather changes - first publish a
@@ -440,7 +445,8 @@ Interactive local items currently include:
   persisted optional seed. The tree removal and complete object batch are
   saved as one after-image, so an unsafe reward or exhausted object capacity
   leaves the tree intact. With the exact back-slot Tea Basket equipped, that
-  same complete persisted reward batch goes directly to the backpack instead;
+  persisted fruit/seed batch goes directly to the backpack instead, while
+  rarity-based gems stay on the ground;
   a durable world/player journal commits both after-images before any client
   update. A full backpack or stack leaves the tree and inventory untouched.
   Mature Science Stations now produce one Chemical P, B, Y, R, or G after their
@@ -714,7 +720,8 @@ Run `npm run test:integration` to exercise the actual server through a silent
 native ENet client. It creates temporary saves and random loopback ports, checks
 the one-use admission proof, login, world entry, inventory commands, Giving
 Tree placement/decorations and seasonal gating, provider rewards/cooldowns/full
-stacks, gem collection/replay rejection, and Blueberry appearance/sound
+stacks, block/tree gem generation and redistribution, gem collection/replay
+rejection, and Blueberry appearance/sound
 instructions. It also checks all six token conversion round trips, three
 bucket openings, and all four lock conversions through native activation and
 Diamond Lock dialog responses. Glue toggling, every paint color, Varnish, and
@@ -799,7 +806,8 @@ own no-download completion path. Some newer items may therefore be missing or
 display incorrectly.
 
 This is still a focused local sandbox rather than a complete online-server
-reimplementation. Exact online block/tree rates, gem generation, farmability,
+reimplementation. Exact online block/tree rates, special gem generators and
+bonuses, farmability,
 server-only maximum-fruit tables, object merging/decay, remaining provider
 reward pools, the current service's exact drop-position distribution, native
 encoded container contents, richer special Mannequin state effects,

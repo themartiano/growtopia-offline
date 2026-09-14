@@ -69,9 +69,9 @@ function inventoryEntries(packet) {
   }));
 }
 
-async function connect() {
+async function connect({ randomModule = null } = {}) {
   logs = "";
-  child = spawn(process.execPath, [serverPath, "--state-dir", root, "--port", "0", "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(process.execPath, [...(randomModule ? ["--import", randomModule] : []), serverPath, "--state-dir", root, "--port", "0", "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => { logs += chunk; });
   child.stderr.on("data", (chunk) => { logs += chunk; });
   let launchError;
@@ -1302,6 +1302,80 @@ async function main() {
   assert.match(craftedInfo, /Gems: 50/);
   assert.deepEqual(freshStore().loadPlayerState(), craftedPlayer);
   checks.push("nine inventory crafting recipes consume exact batches, reject repeated activation/full results, auto-equip four crafted wearables and preserve inventory/equipment/profile through restart");
+  await stopServer();
+  const gemStore = freshStore();
+  const gemWorld = gemStore.loadWorld("HEADLESS");
+  Object.assign(gemWorld.tileAt(36, 2), { fg: 340, bg: 0, flags: 0 });
+  delete gemWorld.tileAt(36, 2).extra;
+  Object.assign(gemWorld.tileAt(37, 2), { fg: 341, bg: 0, flags: 0, extra: { kind: "seed", placedAtMs: Date.now() - 1_000_000_000, fruitCount: 2, willSpawnSeed: true } });
+  Object.assign(gemWorld.tileAt(38, 2), { fg: 341, bg: 0, flags: 0, extra: { kind: "seed", placedAtMs: Date.now() - 1_000_000_000, fruitCount: 2, willSpawnSeed: true } });
+  const oldGems = [];
+  for (let index = 0; index < 8; index += 1) {
+    const dropped = stageCreativeDroppedObject(gemWorld, itemLookup.byID.get(112), 1, { x: 36 * 32 + 8, y: 72 });
+    gemWorld.droppedObjects = dropped.droppedObjects;
+    gemWorld.lastDroppedObjectUID = dropped.lastDroppedObjectUID;
+    oldGems.push(dropped.object);
+  }
+  gemStore.saveWorld(gemWorld);
+  // Override entropy only in this throwaway child, without a production test
+  // endpoint: 0.99 selects the gem branch and a 20-gem rarity-87 reward.
+  const randomModule = join(root, "gem-entropy.mjs");
+  writeFileSync(randomModule, "Math.random = () => 0.99;\n");
+  c = await connect({ randomModule });
+  let gemLootMark = c.received.length;
+  c.tile(18, 36, 2);
+  await c.waitTile(gemLootMark, 36, 2);
+  for (const [index, value] of [10, 10, 5, 1, 1, 1].entries()) {
+    const update = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === -3 && packet.readInt32LE(12) === oldGems[index].uid, "block gem redistribution", gemLootMark);
+    assert.equal(update.readFloatLE(20), value);
+    assert.equal(update.readInt32LE(24), 112);
+    assert.equal(update.readFloatLE(28), oldGems[index].x);
+  }
+  for (const object of oldGems.slice(6)) await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 14 && packet.readInt32LE(8) === 0 && packet.readInt32LE(24) === object.uid, "excess gem object removed", gemLootMark);
+  gemLootMark = c.received.length;
+  c.tile(18, 37, 2);
+  await c.waitTile(gemLootMark, 37, 2);
+  await c.waitVariant("OnConsoleMessage", gemLootMark, (values) => values[1].includes("20 Gems"));
+  gemLootMark = c.received.length;
+  c.chat("/item 8908 1");
+  await c.waitInventory(gemLootMark);
+  gemLootMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 8908 }));
+  await c.waitVariant("OnSetClothing", gemLootMark, (values) => values.slice(1, 4).flat().includes(8908));
+  const basketInventory = freshStore().loadPlayerState().inventory;
+  gemLootMark = c.received.length;
+  c.tile(18, 38, 2);
+  await c.waitTile(gemLootMark, 38, 2);
+  const basketMessage = variantValues(await c.waitVariant("OnConsoleMessage", gemLootMark, (values) => values[1].includes("Mature tree harvested") && values[1].includes("Tea Basket")))[1];
+  assert.match(basketMessage, /put 2 Chandelier and 1 Chandelier Seed directly into the local backpack/);
+  assert.match(basketMessage, /dropped 20 Gems into the local world/);
+  const basketCollected = inventoryEntries(await c.waitInventory(gemLootMark));
+  assert.equal(basketCollected.get(340), (basketInventory.get(340) ?? 0) + 2);
+  assert.equal(basketCollected.get(341), (basketInventory.get(341) ?? 0) + 1);
+  const generatedGemWorld = freshStore().loadWorld("HEADLESS");
+  const generatedGems = generatedGemWorld.droppedObjects.filter((object) => object.itemID === 112 && [36, 37, 38].includes(Math.floor((object.x + 8) / 32)) && Math.floor((object.y + 8) / 32) === 2);
+  assert.equal(generatedGems.reduce((sum, object) => sum + object.count, 0), 68);
+  assert.equal(generatedGems.filter((object) => Math.floor((object.x + 8) / 32) === 37).length, 2);
+  assert.equal(generatedGemWorld.tileAt(36, 2).fg, 0);
+  assert.equal(generatedGemWorld.tileAt(37, 2).fg, 0);
+  assert.equal(generatedGemWorld.tileAt(38, 2).fg, 0);
+  c.tile(18, 36, 2);
+  c.tile(18, 37, 2);
+  c.tile(18, 38, 2);
+  await syncActions();
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, generatedGemWorld.droppedObjects, "repeated empty punches cannot reroll rewards");
+  await stopServer();
+  c = await connect();
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, generatedGemWorld.droppedObjects);
+  for (const object of generatedGems) {
+    c.send(TankPacket.from({ type: 0, state: 0, xPos: object.x, yPos: object.y }));
+    gemLootMark = c.received.length;
+    c.send(TankPacket.from({ type: 11, state: 0, info: object.uid, xPos: object.x, yPos: object.y, xPunch: droppedObjectPickupToken(object.x, object.y) }));
+    await c.waitVariant("OnSetBux", gemLootMark);
+  }
+  assert.equal(freshStore().loadPlayerState().gems, 118);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some((object) => generatedGems.some(({ uid }) => uid === object.uid)), false);
+  checks.push("block and mature-tree gem rolls generate exact denomination values, reuse/remove old gem objects, preserve Tea Basket fruit/seed collection and ground-gem feedback, persist with tile removal, reject repeat punches, survive restart and credit the conserved value on collection");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

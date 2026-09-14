@@ -1,4 +1,5 @@
 import { LocalWorld } from "./local-sandbox.mjs";
+import { blockGemAmount, stageTileGems, treeGemAmount } from "./gem-loot.mjs";
 import { applyProviderReward } from "./provider-rewards.mjs";
 import {
   applyBasicTileAction,
@@ -255,6 +256,8 @@ export function stageMatureTreeHarvest(
     dreamcatcherSample,
     harvesterSample,
     modifierSample = dreamcatcherSample,
+    gemSample = 0,
+    gemPositionSample,
   } = {},
 ) {
   if (!validTileCoordinate(world, x, y) || !(itemLookup?.byID instanceof Map)) {
@@ -326,6 +329,10 @@ export function stageMatureTreeHarvest(
       },
     );
   }
+  const gemAmount = treeGemAmount(item, itemLookup.byID.get(item.id - 1), { sample: gemSample });
+  const gems = stageTileGems(afterWorld, x, y, gemAmount, itemLookup, { positionSample: gemPositionSample });
+  if (!gems.accepted) return rejected("tree-object-stage-rejected", { stageReason: gems.reason });
+  adoptObjectBatch(afterWorld, gems);
   const fuelStage = loot.fuelConsumed > 0
     ? stageFuelPackConsumption(inventory, clothing, loot.fuelConsumed)
     : null;
@@ -340,7 +347,10 @@ export function stageMatureTreeHarvest(
     changed: true,
     reason: "tree-harvest-staged",
     afterWorld,
-    objects: staged.objects ?? [],
+    objects: [...(staged.objects ?? []), ...gems.objects],
+    modifiedObjects: gems.modifiedObjects,
+    removedObjects: gems.removedObjects,
+    gemAmount,
     rewards: loot.rewards,
     fruitItemID: loot.fruitItemID,
     seedItemID: loot.seedItemID,
@@ -390,7 +400,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { sample, positionSamples = null } = {},
+  { sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -437,6 +447,10 @@ export function stageOrdinaryFistBreak(
       rewardCount: loot.rewards.length,
     });
   }
+  const gemAmount = blockGemAmount(removedItem, { sample, bonusSample: gemBonusSample, amountSample: gemAmountSample });
+  const gems = stageTileGems(afterWorld, x, y, gemAmount, itemLookup, { positionSample: gemPositionSample });
+  if (!gems.accepted) return rejected("break-object-stage-rejected", { stageReason: gems.reason });
+  adoptObjectBatch(afterWorld, gems);
   return {
     handled: true,
     accepted: true,
@@ -444,8 +458,11 @@ export function stageOrdinaryFistBreak(
     reason: "fist-break-staged",
     action,
     afterWorld,
-    objects: staged.objects,
-    rewards: loot.rewards,
+    objects: [...staged.objects, ...gems.objects],
+    modifiedObjects: gems.modifiedObjects,
+    removedObjects: gems.removedObjects,
+    gemAmount,
+    rewards: gemAmount > 0 ? [...loot.rewards, { itemID: 112, amount: gemAmount, source: "block-gems" }] : loot.rewards,
     lootReason: loot.reason,
     removedItemID: removedItem.id,
   };

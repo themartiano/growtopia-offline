@@ -28,6 +28,7 @@ import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
+import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
@@ -2562,6 +2563,8 @@ function handleTileChange(session, tank) {
           clothing: session.clothing,
           dreamcatcherSample: nextLootEntropy(),
           harvesterSample: nextLootEntropy(),
+          gemSample: nextLootEntropy(),
+          gemPositionSample: nextLootEntropy,
         },
       );
       if (harvest.handled) {
@@ -2601,6 +2604,8 @@ function handleTileChange(session, tank) {
           if (collectedToInventory) {
             playFeedbackSound(session, "object_collect.wav");
           }
+          for (const object of harvest.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
+          for (const object of harvest.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
           for (const object of harvest.objects) {
             sendPacketToWorld(
               session.worldName,
@@ -2616,7 +2621,7 @@ function handleTileChange(session, tank) {
           const seed = harvest.rewards.find(
             (reward) => reward.source === "tree-seed",
           );
-          const rewardSummary = [
+          const itemRewardSummary = [
             fruit
               ? `${fruit.amount} ${safeVariantText(itemLookup.byID.get(fruit.itemID)?.name ?? "fruit", 80)}`
               : null,
@@ -2624,6 +2629,7 @@ function handleTileChange(session, tank) {
               ? `${seed.amount} ${safeVariantText(itemLookup.byID.get(seed.itemID)?.name ?? "seed", 80)}`
               : null,
           ].filter(Boolean).join(" and ");
+          const rewardSummary = [itemRewardSummary, harvest.gemAmount > 0 ? `${harvest.gemAmount} Gems` : null].filter(Boolean).join(" and ");
           const modifierSummary = Number.isInteger(harvest.modifierItemID)
             ? harvest.modifierKind === "extra-fruit-chance"
               ? ` with ${safeVariantText(itemLookup.byID.get(harvest.modifierItemID)?.name ?? "equipped tool", 80)} (+${harvest.fruitBonus} fruit from its 2% roll)`
@@ -2637,7 +2643,7 @@ function handleTileChange(session, tank) {
               ? ` and ${safeVariantText(itemLookup.byID.get(harvest.dreamcatcherModifierItemID)?.name ?? "Dreamcatcher Staff", 80)} (+${harvest.fruitBonus} fruit)`
               : "";
           const destinationSummary = collectedToInventory
-            ? `; ${safeVariantText(itemLookup.byID.get(harvest.collectionModifierItemID)?.name ?? "Tea Basket", 80)} put ${rewardSummary} directly into the local backpack (creative Basket retained)`
+            ? `; ${safeVariantText(itemLookup.byID.get(harvest.collectionModifierItemID)?.name ?? "Tea Basket", 80)} put ${itemRewardSummary || "no fruit or seeds"} directly into the local backpack (creative Basket retained)${harvest.gemAmount > 0 ? `; dropped ${harvest.gemAmount} Gems into the local world` : ""}`
             : `; dropped ${rewardSummary} into the local world`;
           sendConsole(
             session,
@@ -2897,6 +2903,9 @@ function handleTileChange(session, tank) {
       {
         sample: nextLootEntropy(),
         positionSamples: [nextLootEntropy(), nextLootEntropy()],
+        gemBonusSample: nextLootEntropy(),
+        gemAmountSample: nextLootEntropy(),
+        gemPositionSample: nextLootEntropy,
       },
     );
     if (!stagedBreak.changed) {
@@ -2925,6 +2934,8 @@ function handleTileChange(session, tank) {
     sendTileUpdate(session, x, y);
     sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
+    for (const object of stagedBreak.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
+    for (const object of stagedBreak.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
     for (const object of stagedBreak.objects) {
       sendPacketToWorld(
         session.worldName,
