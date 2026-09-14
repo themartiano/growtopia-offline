@@ -3,12 +3,18 @@
 The server handles the type-10 item-activation packet used by inventory double
 clicks. Its existing dispatch covers ordinary wearable equip/unequip, the
 supported temporary consumables, World/Diamond/Blue Gem Lock conversion,
-six token-currency pairs, three war-balloon buckets, thirteen ordinary crafting
+six token-currency pairs, three war-balloon buckets, twenty-eight ordinary crafting
 recipes and three Radioactive Bit recipes requiring the complete worn Hazmat
 outfit.
 These remain distinct behaviors: wearable toggles do not consume ordinary
 clothes, consumables remove one item, and conversions require the whole source
 batch and enough room for the complete result.
+
+World spray inventory activation now opens the same confirmation as tile use.
+The world and backpack remain unchanged until Use Spray is confirmed. Cancel,
+expired interactions and repeat replies cannot consume another item; confirmation
+rechecks ownership, inventory and Guardian protection. See
+[growth sprays](grow-sprays.md) for scope and remaining fidelity gaps.
 
 Diamond Horn (4746), Diamond Horns (4748), and Diamond Devil Horns (4750) now
 cycle in that order on explicit unequip through inventory activation. The first

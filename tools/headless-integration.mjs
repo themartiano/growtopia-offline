@@ -209,7 +209,84 @@ async function runPlacementTargetChecks() {
   await stopServer();
 }
 
+async function runGrowSprayChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup}),plantedAt=Date.now();
+  for(const x of [3,4])Object.assign(world.tileAt(x,0),{fg:543,extra:{kind:"seed",placedAtMs:plantedAt,fruitCount:4,willSpawnSeed:true}});
+  Object.assign(world.tileAt(5,0),{fg:3,extra:{kind:"seed",placedAtMs:0,fruitCount:2,willSpawnSeed:false}});
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0});
+  const inventory=new Map([[18,1],[32,1],[242,1],...[228,10672,1778,1062,12600,13574].map(id=>[id,1])]);
+  store.saveWorldAndPlayerState(world,{inventory});
+  let c=await connect();await c.waitInventory(0);
+  let age=plantedAt;
+  for(const [id,hours] of [[228,1],[10672,1],[1778,24],[1062,720]]) {
+    let mark=c.received.length;c.tile(id,5,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("already ready"));
+    assert.equal(freshStore().loadPlayerState().inventory.get(id),1);
+    assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+    mark=c.received.length;c.tile(id,3,0);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);
+    await c.waitTile(mark,3,0);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/spray.wav");
+    age-=hours*3_600_000;
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3,0).extra.placedAtMs,age);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).extra.placedAtMs,plantedAt);
+    mark=c.received.length;c.tile(id,3,0);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("spray in your backpack"));
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3,0).extra.placedAtMs,age);
+    assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+  }
+  let mark=c.received.length;c.tile(12600,3,0);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("World Lock owner"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(12600),1);
+  mark=c.received.length;c.tile(242,2,0);await c.waitTile(mark,2,0);
+  const confirmation=(button="use_spray")=>TextPacket.from(2,`action|dialog_return\ndialog_name|world_grow_spray\nbuttonClicked|${button}\nsprayItemID|228\nx|39\ny|23`);
+  const beforeCancel=freshStore().loadWorld("HEADLESS").toJSON(),playerBeforeCancel=freshStore().loadPlayerState();
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:12600}));
+  await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("world_grow_spray")&&v[1].includes("Use Spray"));
+  c.send(confirmation("Cancel"));mark=c.received.length;c.send(confirmation());
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("confirmation expired"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),beforeCancel);
+  assert.deepEqual(freshStore().loadPlayerState(),playerBeforeCancel);
+  // Starting another tile interaction invalidates the open confirmation.
+  mark=c.received.length;c.tile(12600,3,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("world_grow_spray"));
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.send(confirmation());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("confirmation expired"));
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:12600}));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(12600),1);
+  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  for(const [id,hours] of [[12600,720],[13574,24]]) {
+    const before=freshStore().loadWorld("HEADLESS"),previousPlayer=freshStore().loadPlayerState();
+    mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
+    await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("world_grow_spray"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),before.toJSON());
+    assert.deepEqual(freshStore().loadPlayerState(),previousPlayer);
+    mark=c.received.length;c.send(confirmation());
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);
+    await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/spray.wav");
+    const after=freshStore().loadWorld("HEADLESS");
+    for(const x of [3,4]) {
+      assert.equal(after.tileAt(x,0).extra.placedAtMs,before.tileAt(x,0).extra.placedAtMs-hours*3_600_000);
+      assert.equal(after.tileAt(x,0).extra.fruitCount,4);assert.equal(after.tileAt(x,0).extra.willSpawnSeed,true);
+    }
+    assert.deepEqual(after.tileAt(5,0),before.tileAt(5,0));
+    mark=c.received.length;c.send(confirmation());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("confirmation expired"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),after.toJSON());
+  }
+  const savedWorld=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+  checks.push("all six sprays consume one owned item with exact growth, preserve mature trees, reject empty supplies and nonowners, bind world-spray confirmation to current interaction, support Cancel and native inventory activation, block Guardian and replay, and persist all growth/debits across restart");
+  await stopServer();
+}
+
 async function main() {
+  if (process.argv.includes("--sprays-only")) {
+    await runGrowSprayChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--placement-only")) {
     await runPlacementTargetChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -2587,6 +2664,7 @@ async function main() {
   await stopServer();
   await runItemRecoveryChecks();
   await runPlacementTargetChecks();
+  await runGrowSprayChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

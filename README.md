@@ -560,8 +560,13 @@ Interactive local items currently include:
   Spray Fertilizer and My First Grow Spray advance a target by one hour,
   Deluxe advances it by 24 hours, and Ultra advances it by at most 30 days.
   Deluxe/Ultra World Spray apply the same day/30-day caps to every immature
-  tree in the world. None are consumed in creative mode, and using one on a
-  Display Block still displays it instead of spraying.
+  tree in the world. Successful normal use consumes exactly one owned spray and
+  saves the debit with the changed tree timestamps. Mature/invalid targets and
+  missing inventory consume nothing. World sprays require the local World Lock
+  owner and a confirmation dialog, available through tile use or inventory
+  activation; Cancel, expired confirmations and repeat replies consume nothing.
+  Using a spray on a Display Block retains its separate display behavior.
+  See [grow spray coverage](docs/grow-sprays.md) for evidence and remaining UI gaps.
 - Editable Signs from the conservative v5.33 allowlist. Wrench one to edit its
   persistent local text.
 - The eight pinned type-32 objects (including Treasure Chest, Refrigerator,

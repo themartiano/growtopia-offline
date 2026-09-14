@@ -97,6 +97,9 @@ success-only sound instructions, and complete world/player persistence across
 restart. The 951-recipe catalogue coverage and existing growth/reward limits
 remain unchanged.
 
+Growth sprays now share atomic inventory/growth saves, with confirmation for
+world use. See [growth spray coverage](grow-sprays.md).
+
 This establishes owned ordinary placement and splicing, not complete lock or
 inventory parity. Remaining common work includes special item-use debits, access-list behavior and
 broader public/private permission enforcement. Profile ownership is still the

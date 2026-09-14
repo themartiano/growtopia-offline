@@ -20,7 +20,9 @@ verification/checkpoint, then work from this order:
    blocks and seeds, and ordinary splicing. Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
    Remove remaining free-use behavior from normal
-   sprays and other special handlers. Keep explicitly invoked creative
+   paint/glue, water, Door Mover and other special handlers. Owned growth sprays
+   now consume one item with their growth transaction and world confirmation.
+   Keep explicitly invoked creative
    commands separate. Audit existing integration fixtures that assumed free use.
 3. **Everyday player UI:** clothing/equipment, profile and skin color, titles,
    settings, doors/world travel, respawn and the dialogs supporting these flows.

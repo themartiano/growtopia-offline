@@ -1,4 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
+import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_DIALOG } from "./grow-sprays.mjs";
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
@@ -121,8 +122,6 @@ import {
 import {
   applyDisplayBlockSelection,
   applyBasicTileAction,
-  applyGrowSprayToSeed,
-  applyWorldGrowSpray,
   applyTimedTilePunch,
   applyLocalBreakHit,
   clearLocalBreakProgressAt,
@@ -2224,6 +2223,65 @@ function extinguishFireForSession(session, x, y) {
     : "Your backpack is full; the Highly Combustible Box reward was dropped beside the extinguished fire.");
 }
 
+function handleGrowSprayUse(session, item, x, y, { confirmed = false } = {}) {
+  const result = stageOwnedGrowSpray(session.world, session.inventory, item, x, y, { itemLookup });
+  if (!result.changed) {
+    sendTileUpdate(session, x, y);
+    const messages = {
+      "item-not-owned": "You need that spray in your backpack.",
+      "world-spray-owner-required": "Only the World Lock owner can use this world spray.",
+      "consumables-blocked": "Can't use consumables here!",
+      "tree-already-mature": "That tree is already ready to harvest.",
+      "grow-spray-saturated": "This tree cannot be advanced any further.",
+      "world-grow-spray-saturated": "The growing trees cannot be advanced any further.",
+      "world-grow-spray-no-growing-trees": "This world has no growing trees to spray.",
+    };
+    sendConsole(session, messages[result.reason] ?? "Use this spray on a growing planted tree.");
+    return;
+  }
+  if (result.worldWide && !confirmed) {
+    session.interactiveDialogContext = {
+      dialogName: WORLD_GROW_SPRAY_DIALOG, worldName: session.worldName,
+      sprayItemID: item.id, x, y, openedAt: Date.now(),
+    };
+    const days = result.advanceMs / 86_400_000;
+    session.peer.send(Variant.from("OnDialogRequest", [
+      "set_default_color|`o",
+      `add_label_with_icon|big|${safeVariantText(item.name, 96)}|left|${item.id}|`,
+      `add_textbox|Use one spray to advance all growing trees in ${safeVariantText(session.worldName, 24)} by up to ${days} days? ${result.changedTileIndices.length} trees are currently growing.|left|`,
+      "add_button|use_spray|Use Spray|noflags|0|0|",
+      `end_dialog|${WORLD_GROW_SPRAY_DIALOG}|Cancel||`,
+    ].join("\n")));
+    return;
+  }
+  const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+    inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+    respawn: session.respawn, profile: session.profile, gems: session.gems,
+  });
+  session.world = committed.world;
+  session.inventory = result.inventory;
+  sendInventory(session.peer, session);
+  if (result.worldWide) sendTileUpdates(session, result.changedTileIndices);
+  else sendTileUpdate(session, x, y);
+  playFeedbackSound(session, "spray.wav");
+  sendConsole(session, result.worldWide
+    ? `One ${safeVariantText(item.name, 96)} advanced ${result.changedTileIndices.length} growing trees.`
+    : result.remainingSeconds > 0
+      ? `One ${safeVariantText(item.name, 96)} was used; ${result.remainingSeconds}s remain.`
+      : `One ${safeVariantText(item.name, 96)} made this tree ready to harvest.`);
+}
+
+function handleWorldGrowSprayConfirmation(session, fields) {
+  const context = session.interactiveDialogContext;
+  session.interactiveDialogContext = null;
+  if (cleanDialogButton(fields.buttonClicked) !== "use_spray") return;
+  if (!validWorldGrowSprayConfirmation(context, session.worldName)) {
+    sendConsole(session, "That spray confirmation expired. Use the item again.");
+    return;
+  }
+  handleGrowSprayUse(session, itemLookup.byID.get(context.sprayItemID), context.x, context.y, { confirmed: true });
+}
+
 function handleTileChange(session, tank) {
   let world = session.world;
   if (!world) return;
@@ -2472,48 +2530,7 @@ function handleTileChange(session, tank) {
     (isTargetedGrowSprayItem(item) || isWorldGrowSprayItem(item)) &&
     !isDisplayBlockTile(tile)
   ) {
-    if (isWorldGrowSprayItem(item)) {
-      const result = applyWorldGrowSpray(world, itemLookup, item.id);
-      if (result.changed) {
-        sandboxStore.saveWorld(world);
-        sendTileUpdates(session, result.changedTileIndices);
-        playFeedbackSound(session, "spray.wav");
-        sendConsole(
-          session,
-          `\`2${safeVariantText(item.name, 96)} advanced ${result.changedTileIndices.length} growing tree${result.changedTileIndices.length === 1 ? "" : "s"}; creative spray was not consumed.\`\``,
-        );
-      } else {
-        sendConsole(
-          session,
-          result.reason === "world-grow-spray-saturated"
-            ? "`6Every growing tree is already at the local timestamp limit.``"
-            : "`6This world has no immature planted trees to spray.``",
-        );
-      }
-      return;
-    }
-
-    const result = applyGrowSprayToSeed(tile, tileItem, {
-      sprayItemID: item.id,
-    });
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    if (result.supported && result.changed) {
-      playFeedbackSound(session, "spray.wav");
-      sendConsole(
-        session,
-        result.remainingSeconds > 0
-          ? `\`2${safeVariantText(item.name, 96)} advanced this tree; ${result.remainingSeconds}s remain. Creative spray was not consumed.\`\``
-          : `\`2${safeVariantText(item.name, 96)} made this tree ready to harvest. Creative spray was not consumed.\`\``,
-      );
-    } else if (result.reason === "tree-already-mature") {
-      sendConsole(session, "`6That tree is already ready to harvest.``");
-    } else {
-      sendConsole(
-        session,
-        `\`6${safeVariantText(item.name, 96)} must target a growing planted tree.\`\``,
-      );
-    }
+    handleGrowSprayUse(session, item, x, y);
     return;
   }
 
@@ -4104,10 +4121,18 @@ function handleDoorActivation(session, tank) {
 }
 
 function handleItemActivation(session, tank) {
+  session.interactiveDialogContext = null;
   const item = itemLookup.byID.get(tank.info);
   if (!item || !session.inventory.has(item.id)) return;
   if (guardianBlocksConsumable(session.world, item)) {
     sendConsole(session, "Can't use consumables here!");
+    return;
+  }
+
+  if (isWorldGrowSprayItem(item) && session.inWorld && session.world) {
+    const x = Math.max(0, Math.min(session.world.width - 1, Math.floor(session.x / 32)));
+    const y = Math.max(0, Math.min(session.world.height - 1, Math.floor(session.y / 32)));
+    handleGrowSprayUse(session, item, x, y);
     return;
   }
 
@@ -4608,7 +4633,9 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "dialog_return" && session.inWorld) {
-      if (LOCAL_INTERACTIVE_DIALOG_NAMES.has(fields.dialog_name)) {
+      if (fields.dialog_name === WORLD_GROW_SPRAY_DIALOG) {
+        handleWorldGrowSprayConfirmation(session, fields);
+      } else if (LOCAL_INTERACTIVE_DIALOG_NAMES.has(fields.dialog_name)) {
         handleInteractiveDialog(session, fields);
       } else if (LOCAL_CREATIVE_DIALOG_NAMES.has(fields.dialog_name)) {
         handleCreativeDialog(session, fields);
