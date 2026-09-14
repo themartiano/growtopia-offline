@@ -38,7 +38,7 @@ import {
   isAreaLockItemID,
   lockPlacementKind,
   releaseAreaLockOwnership,
-  repairLockOwnership,
+  validateAreaLockParents,
 } from "./lock-behavior.mjs";
 import {
   clearWeatherSourceForTile,
@@ -1364,7 +1364,7 @@ export function sanitizeBasicWorld(
     }
     if (changed) repairedTileIndices.add(index);
   }
-  for (const index of repairLockOwnership(world).changedTileIndices) {
+  for (const index of validateAreaLockParents(world).changedTileIndices) {
     repairedTileIndices.add(index);
   }
   const weatherFlagsBefore = world.tiles.map((tile) => tile.flags);

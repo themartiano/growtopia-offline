@@ -1,5 +1,5 @@
 import { LocalWorld } from "./local-sandbox.mjs";
-import { LOCAL_OWNER_USER_ID, repairLockOwnership, worldLockTile } from "./lock-behavior.mjs";
+import { LOCAL_OWNER_USER_ID, validateAreaLockParents, worldLockTile } from "./lock-behavior.mjs";
 import { MAIN_DOOR_ITEM_ID, MAIN_DOOR_ITEM_IDS, createDoorExtra } from "./tile-extra.mjs";
 import { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile } from "./strong-tiles.mjs";
 import { tileEnvironmentFlags } from "./tile-water.mjs";
@@ -56,6 +56,6 @@ export function stageDoorMove(world, item, x, y, { itemLookup } = {}) {
     delete tile.extra;
     if (fg === MAIN_DOOR_ITEM_ID) tile.extra = createDoorExtra({ mainDoor: true });
   }
-  repairLockOwnership(afterWorld);
+  validateAreaLockParents(afterWorld);
   return { accepted: true, reason: "door-moved", world: afterWorld, arrival: { x, y } };
 }

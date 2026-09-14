@@ -84,3 +84,7 @@ other-world isolation and restart. It is included in the full integration suite.
 World owner/admin name colors now use the World Lock owner/access list on entry
 and update when the lock or access changes; see [name presentation](player-titles.md).
 Public access and area locks do not grant world-role name colors.
+
+Area-lock Ignore empty air and explicit reapplication now preserve saved
+boundaries across entry and Door Mover. See [coverage settings](area-lock-settings.md)
+for connectivity, validation, testing and remaining shape-fidelity limits.

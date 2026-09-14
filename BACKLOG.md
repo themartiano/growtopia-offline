@@ -21,7 +21,9 @@ verification/checkpoint, then work from this order:
    the lock dialog and `/unaccess`, with ownership and other access preserved.
    Paint, Varnish and glue now honor owner/listed/public access and area overrides.
    World owner/admin name colors now update on entry, travel, lock changes and
-   access removal, with title formatting preserved. Continue auditing
+   access removal, with title formatting preserved. Area locks now expose Ignore
+   empty air; Re-apply follows connected foreground/background, while entry and
+   Door Mover preserve saved boundaries. See [coverage settings](docs/area-lock-settings.md). Continue auditing
    specialized punch, wrench and consumable paths; access invitations and
    multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,

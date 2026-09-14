@@ -37,6 +37,7 @@ import {
   applyAreaLockOwnership,
   isAreaLockItemID,
   LOCAL_OWNER_USER_ID,
+  LOCK_SETTING_IGNORE_EMPTY,
   worldLockTile,
 } from "./lock-behavior.mjs";
 import {
@@ -272,7 +273,8 @@ export function buildWorldLockDialog(
     "add_smalltext|This offline sandbox has one local owner and no remote players.|",
     `add_checkbox|checkbox_public|Allow anyone to build|${isPublic ? 1 : 0}|`,
     ...(areaLock
-      ? ["add_button|lock_reapply|`wRe-apply protected area``|noflags|0|0|"]
+      ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,
+        "add_button|lock_reapply|`wRe-apply protected area``|noflags|0|0|"]
       : []),
     "end_dialog|lock_edit|Cancel|OK|",
   ].join("\n");
@@ -687,13 +689,23 @@ export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL
     return { changed: false, accepted: false, reason: "lock-gone", x, y };
   }
   if (!ownsLock(tile, playerUserID)) return { changed: false, accepted: false, reason: "lock-owner-required", x, y };
-  if (fields?.buttonClicked === "lock_reapply") {
-    if (!isAreaLockItemID(tile.fg)) {
-      return { changed: false, accepted: false, reason: "not-area-lock", x, y };
-    }
+  if (["Cancel", "Close"].includes(fields?.buttonClicked)) return { changed: false, accepted: false, reason: "lock-edit-cancelled", x, y };
+  const areaLock = isAreaLockItemID(tile.fg);
+  const reapply = fields?.buttonClicked === "lock_reapply";
+  if (reapply && !areaLock) return { changed: false, accepted: false, reason: "not-area-lock", x, y };
+  const isPublic = Object.hasOwn(fields, "checkbox_public") ? boolField(fields.checkbox_public) : reapply ? Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC) : null;
+  const ignoreEmpty = Object.hasOwn(fields, "checkbox_ignore") ? boolField(fields.checkbox_ignore) : Boolean(tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY);
+  if (isPublic === null || (areaLock && ignoreEmpty === null)) return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
+  const previousFlags = tile.flags & 0xffff;
+  const previousSettings = tile.extra?.settings ?? 0;
+  tile.flags = isPublic ? previousFlags | TILE_FLAG_OPEN_TO_PUBLIC : previousFlags & ~TILE_FLAG_OPEN_TO_PUBLIC;
+  tile.extra = sanitizeWorldLockExtra(tile.extra);
+  if (areaLock) tile.extra.settings = ignoreEmpty ? tile.extra.settings | LOCK_SETTING_IGNORE_EMPTY : tile.extra.settings & ~LOCK_SETTING_IGNORE_EMPTY;
+  const settingsChanged = tile.flags !== previousFlags || tile.extra.settings !== previousSettings;
+  if (reapply) {
     const applied = applyAreaLockOwnership(world, x, y);
     return {
-      changed: applied.changedTileIndices.length > 0,
+      changed: settingsChanged || applied.changedTileIndices.length > 0,
       accepted: applied.accepted,
       reason: applied.reason,
       x,
@@ -702,18 +714,8 @@ export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL
       lockedTileIndices: applied.lockedTileIndices,
     };
   }
-  const isPublic = boolField(fields?.checkbox_public);
-  if (isPublic === null) {
-    return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
-  }
-
-  const previousFlags = tile.flags & 0xffff;
-  tile.flags = isPublic
-    ? previousFlags | TILE_FLAG_OPEN_TO_PUBLIC
-    : previousFlags & ~TILE_FLAG_OPEN_TO_PUBLIC;
-  tile.extra = sanitizeWorldLockExtra(tile.extra);
   return {
-    changed: tile.flags !== previousFlags,
+    changed: settingsChanged,
     accepted: true,
     reason: "lock-updated",
     x,

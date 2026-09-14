@@ -5,6 +5,7 @@ import {
 } from "./tile-extra.mjs";
 
 export const LOCAL_OWNER_USER_ID = 1;
+export const LOCK_SETTING_IGNORE_EMPTY = 0x01;
 
 // Exact capacities used by the ordinary Growtopia flood-fill locks. Other
 // type-3 objects are currency or special themed locks whose area semantics
@@ -50,6 +51,7 @@ export function calculateAreaLockIndices(world, lockX, lockY, capacity) {
   if (!world || !Number.isInteger(capacity) || capacity <= 0) return [];
   const lockIndex = tileIndex(world, lockX, lockY);
   if (lockIndex <= 0) return [];
+  const ignoreEmpty = Boolean(world.tiles[lockIndex].extra?.settings & LOCK_SETTING_IGNORE_EMPTY);
   const queue = [
     [lockX + 1, lockY],
     [lockX, lockY + 1],
@@ -65,6 +67,7 @@ export function calculateAreaLockIndices(world, lockX, lockY, capacity) {
     visited.add(index);
     const tile = world.tiles[index];
     if (!mayBeAreaLocked(tile, lockIndex)) continue;
+    if (ignoreEmpty && tile.fg === 0 && tile.bg === 0) continue;
     result.push(index);
     queue.push(
       [x + 1, y],
@@ -142,6 +145,25 @@ export function repairLockOwnership(world) {
     if (before[index] !== world.tiles[index].parent) changedTileIndices.push(index);
   }
   return { changedTileIndices, areaLocks };
+}
+
+// Saved coverage is state, not a fresh flood fill. Broken bridges and newly
+// placed blocks must not move boundaries merely because the world was loaded.
+export function validateAreaLockParents(world) {
+  const changedTileIndices = [];
+  const counts = new Map();
+  for (const [index, tile] of (world?.tiles ?? []).entries()) {
+    if (tile.parent === 0) continue;
+    const parent = tile.parent;
+    const capacity = Number.isInteger(parent) && parent > 0
+      ? AREA_LOCK_CAPACITY.get(world.tiles[parent]?.fg) : null;
+    const count = counts.get(parent) ?? 0;
+    if (!capacity || index === parent || !mayBeAreaLocked(tile, parent) || count >= capacity) {
+      tile.parent = 0;
+      changedTileIndices.push(index);
+    } else counts.set(parent, count + 1);
+  }
+  return { changedTileIndices };
 }
 
 export function worldLockTile(world) {

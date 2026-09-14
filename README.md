@@ -390,8 +390,10 @@ Interactive local items currently include:
   one to set an ID, then point a Door at it. Their ID persists locally while
   the exact client map record deliberately carries an empty string.
 - Small, Big, Huge, and Builder's area locks claim 10, 48, 200, and 200 tiles
-  respectively, persist their parent links, render their protected shape, and
-  expose owner/public/re-apply controls. The 21 audited world-lock styles own
+  respectively, persist their parent links, send their protected shape to the client, and
+  expose owner/public/re-apply and Ignore empty air controls. Saved boundaries
+  remain stable on entry; [coverage settings](docs/area-lock-settings.md) describes
+  connected-block reapplication and its remaining fidelity limits. The 21 audited world-lock styles own
   the remainder of the world and are limited to one per world. All local
   players use the same offline owner UID; Guild Lock still fails closed because
   v27 gives it an additional unaudited 16-byte guild tail. Clicking a full

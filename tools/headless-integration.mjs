@@ -658,7 +658,60 @@ async function runNameColorChecks() {
   checks.push("world owner/admin native names use dark/light green, public and area locks retain white, Legendary composes without renaming the profile, lock removal/replacement and both unaccess paths update immediately and restart preserves presentation");
 }
 
+async function runIgnoreAirChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const id of [202,204,206,4994]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+    applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(id),{world});
+    Object.assign(world.tileAt(3,0),{fg:2});Object.assign(world.tileAt(4,0),{bg:14});
+    Object.assign(world.tileAt(5,0),{fg:2});Object.assign(world.tileAt(7,0),{fg:2});
+    const player=store.loadPlayerState();
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2]]),
+      controls:{...player.controls,instantBreak:true},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    let c=await connect();await c.waitInventory(0);
+    const edit=async (ignore,button)=>{
+      let mark=c.received.length;c.tile(32,2,0);
+      const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_edit")))[1];
+      assert.ok(dialog.includes("checkbox_ignore|Ignore empty air|"));
+      mark=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|lock_edit\ntilex|2\ntiley|0\ncheckbox_public|0\ncheckbox_ignore|${ignore}\nbuttonClicked|${button}`));
+      await c.waitTile(mark,2,0);
+    };
+    const originalParents=world.tiles.map(t=>t.parent);
+    await edit(1,"OK");
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.settings&1,1);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").tiles.map(t=>t.parent),originalParents);
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").tiles.map(t=>t.parent),originalParents);
+    await edit(1,"lock_reapply");
+    let after=freshStore().loadWorld("HEADLESS");
+    assert.deepEqual(after.tiles.flatMap((tile,index)=>tile.parent===2?[index]:[]),[3,4,5]);
+    // Breaking the background bridge must preserve coverage until Re-apply.
+    let mark=c.received.length;c.tile(18,4,0);
+    await c.waitPacket(packet=>packet.readUInt32LE(0)===4&&packet[4]===5&&packet.readInt32LE(48)===4&&packet.readInt32LE(52)===0&&packet.readUInt16LE(62)===0,"background bridge removed",mark);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).bg,0);
+    await stopServer();c=await connect();await c.waitInventory(0);
+    after=freshStore().loadWorld("HEADLESS");assert.equal(after.tileAt(5,0).parent,2);assert.equal(after.tileAt(4,0).parent,2);
+    await edit(1,"lock_reapply");
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").tiles.flatMap((tile,index)=>tile.parent===2?[index]:[]),[3]);
+    await edit(0,"lock_reapply");
+    after=freshStore().loadWorld("HEADLESS");
+    assert.equal(after.tiles.filter(t=>t.parent===2).length,id===202?10:id===204?48:200);
+    assert.equal(after.tileAt(2,0).extra.settings&1,0);
+    const expected=after.toJSON(),savedPlayer=freshStore().loadPlayerState();
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
+    assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+    await stopServer();
+  }
+  checks.push("all four area-lock dialogs persist Ignore empty air without moving coverage on Save or entry; Re-apply follows connected foreground/background, cannot cross gaps, retains broken-bridge coverage until reapplication, restores normal capacity when disabled, and survives restart");
+}
+
 async function main() {
+  if (process.argv.includes("--ignore-air-only")) {
+    await runIgnoreAirChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--name-colors-only")) {
     await runNameColorChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -3091,6 +3144,7 @@ async function main() {
   await runLockPermissionChecks();
   await runUnaccessChecks();
   await runNameColorChecks();
+  await runIgnoreAirChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
