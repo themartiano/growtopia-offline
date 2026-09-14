@@ -1,3 +1,5 @@
+import { VENDING_ITEM_IDS } from "./vending-extra.mjs";
+import { governingLock, ownsLock } from "./lock-permissions.mjs";
 import { tileBuildPermission } from "./lock-permissions.mjs";
 import { planDisplayBlockTransfer } from "./display-block-inventory.mjs";
 import { DISPLAY_BLOCK_ITEM_ID, MANNEQUIN_ITEM_IDS } from "./tile-extra.mjs";
@@ -421,6 +423,7 @@ export function stageOrdinaryFistBreak(
   const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
   if (!permission.accepted) return rejected(permission.reason);
   if (MANNEQUIN_ITEM_IDS.has(tile.fg) && tile.extra?.clothing?.some(id => id > 0)) return rejected("mannequin-clothing-present");
+  if (VENDING_ITEM_IDS.has(tile.fg) && governingLock(world, tile) && !ownsLock(governingLock(world, tile), playerUserID)) return rejected("vending-owner-required");
   let displayReturn = null;
   if (tile.fg === DISPLAY_BLOCK_ITEM_ID && tile.extra?.displayedItemID) {
     displayReturn = planDisplayBlockTransfer(world, tile, inventory, { itemLookup, playerUserID });

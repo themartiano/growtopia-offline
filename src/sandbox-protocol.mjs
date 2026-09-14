@@ -67,6 +67,7 @@ import {
 } from "./special-weather-extra.mjs";
 import {
   createVendingExtra,
+  VENDING_ITEM_IDS,
   isVendingItem,
 } from "./vending-extra.mjs";
 import {
@@ -726,6 +727,7 @@ export function parseCreativeItemRequest(argumentsText, itemLookup) {
 }
 
 export function foregroundRemovalBlockReason(world, tile) {
+  if (VENDING_ITEM_IDS.has(tile.fg) && (tile.extra?.stock || tile.extra?.worldLockCount)) return "vending-not-empty";
   if (tile.fg === BUNNY_EGG_ID) return "bunny-egg-reward-unsupported";
   if (storageTileHasProtectedContents(tile)) return "storage-not-empty";
   if (

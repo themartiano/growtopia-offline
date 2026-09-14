@@ -18,9 +18,12 @@ export function sanitizeVendingExtra(value = {}) {
   const source = value && typeof value === "object" ? value : {};
   return {
     itemID: u32(source.itemID),
-    price: u32(source.price),
+    // Negative prices mean items per World Lock. Accept legacy unsigned
+    // representations of the same signed wire field when loading saves.
+    price: Number.isInteger(source.price) && source.price >= -0x8000_0000 && source.price <= 0xffff_ffff ? source.price | 0 : 0,
     stock: u32(source.stock),
     worldLockCount: u32(source.worldLockCount),
+    ...(Number.isSafeInteger(source.readyAt) && source.readyAt > 0 ? { readyAt: source.readyAt } : {}),
   };
 }
 
@@ -33,9 +36,8 @@ export function serializeVendingExtra(value = {}) {
   const data = Buffer.alloc(17);
   data.writeUInt8(TILE_EXTRA_TYPE_VENDING, 0);
   data.writeUInt32LE(vending.itemID, 1);
-  data.writeUInt32LE(vending.price, 5);
+  data.writeInt32LE(vending.price, 5);
   data.writeUInt32LE(vending.stock, 9);
   data.writeUInt32LE(vending.worldLockCount, 13);
   return data;
 }
-

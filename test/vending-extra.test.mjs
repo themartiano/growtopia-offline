@@ -2,10 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
-import {
-  applyVendingDialogReturn,
-  buildVendingDialog,
-} from "../src/interactive-tiles.mjs";
 import { LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import {
@@ -57,42 +53,16 @@ test("empty vending placement round-trips with complete v27 framing", () => {
   assert.deepEqual(restored.tileAt(1, 1).extra, createVendingExtra());
 });
 
-test("local vending dialog revalidates bounded display fields", () => {
-  const world = LocalWorld.create("VENDINGUI", 10, 10);
-  Object.assign(world.tileAt(2, 2), {
-    fg: 2978,
-    extra: createVendingExtra(),
-  });
-  assert.match(
-    buildVendingDialog(world.tileAt(2, 2), 2, 2, "Vending Machine", "Dirt"),
-    /Displayed item: `wDirt/,
-  );
-  const changed = applyVendingDialogReturn(world, {
-    tilex: "2|",
-    tiley: "2|",
-    vending_item_id: "2|",
-    vending_price: "7",
-    vending_stock: "200",
-    vending_wl_count: "1",
-  });
-  assert.equal(changed.accepted, true);
-  assert.equal(changed.changed, true);
-  assert.deepEqual(world.tileAt(2, 2).extra, {
-    itemID: 2,
-    price: 7,
-    stock: 200,
-    worldLockCount: 1,
-  });
-  assert.equal(
-    applyVendingDialogReturn(world, {
-      tilex: "2|",
-      tiley: "2|",
-      vending_item_id: "2|bad",
-      vending_price: "7",
-      vending_stock: "200",
-      vending_wl_count: "1",
-    }).accepted,
-    false,
-  );
+test("vending prices serialize signed inverse rates and retain private warm-up deadlines", () => {
+  const value = { itemID: 2, price: -200, stock: 201, worldLockCount: 5, readyAt: 123456 };
+  const wire = serializeVendingExtra(value);
+  assert.equal(wire.length, 17);
+  assert.equal(wire.readInt32LE(5), -200);
+  assert.deepEqual(createVendingExtra(value), value);
+  assert.equal(createVendingExtra({price: 0xffffff38}).price, -200);
+  const world = LocalWorld.create("VENDSAVE", 10, 10, {itemLookup:{byID}});
+  Object.assign(world.tileAt(2,2), {fg:2978, extra:value});
+  const restored = LocalWorld.fromJSON(world.toJSON(), {itemLookup:{byID}});
+  assert.deepEqual(restored.tileAt(2,2).extra, value);
+  assert.equal(restored.serializeTile(2,2).length, 25);
 });
-

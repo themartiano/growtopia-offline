@@ -1034,7 +1034,70 @@ async function runPasswordDoorChecks() {
   checks.push("Password and Haunted Doors expose password editors, preserve 24-byte passwords, prompt without exposing secrets, reject wrong/distant/forged/replayed/cancelled replies, recheck revoked access, handle unset/empty destinations, travel locally/across worlds only after a case-insensitive match and survive restart without changing inventory or gems");
 }
 
+async function runVendingOwnerChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const hat = [...itemLookup.byID.values()].find(i => i.type === 20 && i.bodyPart === 0 && !(i.flags & 0x8000)).id;
+  for (const id of [2978, 9268]) {
+    const store = freshStore(), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    for (const [x, itemID] of [[2, id], [30, 242]]) applyBasicTileAction(world.tileAt(x, 0), itemLookup.byID.get(itemID), { world });
+    const player = store.loadPlayerState();
+    store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [hat, 2], [2, 20]]), gems: 876,
+      controls: { ...player.controls, instantBreak: true, feedbackSounds: true }, clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(slot => [slot, 0])), hat } });
+    let c = await connect(); await c.waitInventory(0);
+    const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
+    const move = async (x = 2) => { c.send(TankPacket.from({ type: 0, state: 0, xPos: x * 32, yPos: 0 })); await sync(); };
+    const open = async () => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("vending_")))[1]; };
+    const reply = (fields, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|vending_edit\ntilex|${x}\ntiley|0\n${fields}`));
+    const extra = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra;
+    await move(5); let mark = c.received.length; c.tile(32, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Get closer"));
+    await move(); assert.match(await open(), /add_item_picker\|stockitem/);
+    mark = c.received.length; reply(`stockitem|${hat}`); assert.equal(inventoryEntries(await c.waitInventory(mark)).has(hat), false);
+    await c.waitVariant("OnSetClothing", mark); await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("pullstocks"));
+    assert.equal(extra().stock, 2); assert.equal(extra().itemID, hat); assert.ok(extra().readyAt > Date.now());
+    assert.equal(freshStore().loadPlayerState().clothing.hat, 0);
+    mark = c.received.length; reply(`stockitem|${hat}`); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Empty the machine"));
+    await open(); reply("buttonClicked|Close|\nsetprice|999\nchk_peritem|1\nchk_perlock|0"); await sync(); assert.equal(extra().price, 0);
+    await open(); mark = c.received.length; reply("buttonClicked|Update\nsetprice|2\nchk_peritem|1\nchk_perlock|0", 3); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await open(); await move(5); mark = c.received.length; reply("buttonClicked|Update\nsetprice|2\nchk_peritem|1\nchk_perlock|0"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Get closer"));
+    await move(); await open(); mark = c.received.length; reply("buttonClicked|Update\nsetprice|2\nchk_peritem|0\nchk_perlock|1");
+    const tilePacket = await c.waitTile(mark, 2, 0); assert.equal(tilePacket.readInt32LE(73), -2);
+    await c.waitVariant("OnTalkBubble", mark, v => v[2].includes("2 items per World Lock"));
+    await c.waitVariant("OnPlayPositioned", mark, v => v[1] === "audio/terraform.wav");
+    await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 17 && p.readFloatLE(40) === 44, "vending price particles", mark);
+    const deadline = extra().readyAt; assert.equal(extra().price, -2);
+    mark = c.received.length; c.tile(18, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Empty the machine and collect"));
+    await stopServer(); c = await connect(); await c.waitInventory(0); assert.equal(extra().readyAt, deadline); assert.equal(extra().price, -2);
+    await move(); await open(); mark = c.received.length; reply("buttonClicked|pullstocks"); assert.equal(inventoryEntries(await c.waitInventory(mark)).get(hat), 2);
+    assert.equal(extra().stock, 0); assert.equal(extra().price, 0); assert.equal(extra().readyAt, undefined);
+    mark = c.received.length; reply("buttonClicked|pullstocks"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await open(); mark = c.received.length; reply("stockitem|2"); await c.waitInventory(mark); await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("pullstocks"));
+    mark = c.received.length; c.chat("/item 2 200"); await c.waitInventory(mark);
+    await open(); mark = c.received.length; reply("buttonClicked|pullstocks"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("room in your backpack")); assert.equal(extra().stock, 20);
+    await open(); mark = c.received.length; reply("buttonClicked|addstocks"); await c.waitInventory(mark); await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("pullstocks")); assert.equal(extra().stock, 220);
+    await open(); mark = c.received.length; reply("buttonClicked|pullstocks"); assert.equal(inventoryEntries(await c.waitInventory(mark)).get(2), 200); assert.equal(extra().stock, 20);
+    await stopServer(); const ledgerWorld = freshStore().loadWorld("HEADLESS"); ledgerWorld.tileAt(2, 0).extra = { itemID: 0, price: 0, stock: 0, worldLockCount: 501 }; freshStore().saveWorld(ledgerWorld);
+    c = await connect(); await c.waitInventory(0); await move();
+    mark = c.received.length; c.tile(18, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("collect its earnings"));
+    await open(); mark = c.received.length; reply("buttonClicked|withdraw"); const paid = inventoryEntries(await c.waitInventory(mark)); assert.equal(paid.get(1796), 5); assert.equal(paid.get(242), 1); assert.equal(extra().worldLockCount, 0);
+    mark = c.received.length; reply("buttonClicked|withdraw"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    await stopServer(); const foreign = freshStore().loadWorld("HEADLESS"); foreign.tileAt(30, 0).extra.ownerUserID = 2; foreign.tileAt(30, 0).extra.accessIDs = [1]; foreign.tileAt(30, 0).flags = 0x80; freshStore().saveWorld(foreign);
+    c = await connect(); await c.waitInventory(0); await move(); const view = await open(); assert.match(view, /vending_view/); assert.doesNotMatch(view, /stockitem|setprice|pullstocks|withdraw/);
+    mark = c.received.length; reply("stockitem|2"); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    mark = c.received.length; c.tile(18, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Only the machine's owner"));
+    await stopServer(); foreign.tileAt(30, 0).extra.ownerUserID = 1; freshStore().saveWorld(foreign);
+    c = await connect(); await c.waitInventory(0); await move(); mark = c.received.length; c.tile(18, 2, 0); assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id), 1);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 0).fg, 0); assert.equal(freshStore().loadPlayerState().gems, 876);
+    await stopServer();
+  }
+  checks.push("Vending and DigiVend stock owned stacks, unequip last copies, persist signed prices and warm-up deadlines, reject cancellation/forged/replayed/distant owner edits, retrieve partial stock, pay conserved DL/WL earnings, protect filled machines and reject public/admin stock edits or breaking");
+}
+
 async function main() {
+  if (process.argv.includes("--vending-only")) {
+    await runVendingOwnerChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--password-doors-only")) {
     await runPasswordDoorChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3509,6 +3572,7 @@ async function main() {
   await runTextTileAccessChecks();
   await runDoorAccessChecks();
   await runPasswordDoorChecks();
+  await runVendingOwnerChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

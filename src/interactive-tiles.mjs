@@ -1,3 +1,4 @@
+import { planVendingOwnerAction, vendingOwnerPermission, vendingStanding, vendingStockLimit } from "./vending-inventory.mjs";
 import { governingLock, ownsLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
 import { displayBlockPermission, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
@@ -420,27 +421,33 @@ export function buildMannequinDialog(
 }
 
 export function buildVendingDialog(
-  tile,
-  x,
-  y,
-  itemName = "Vending Machine",
-  displayedItemName = "nothing",
+  tile, x, y, itemName = "Vending Machine", displayedItemName = "nothing",
+  { world = null, inventory = new Map(), playerUserID = 1 } = {},
 ) {
   if (!isVendingTile(tile)) return null;
   const vending = sanitizeVendingExtra(tile.extra);
-  return [
+  const owner = !vendingOwnerPermission(world, tile, playerUserID);
+  const lines = [
     "set_default_color|`o",
-    `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
-    `embed_data|tilex|${x}`,
-    `embed_data|tiley|${y}`,
-    `add_textbox|Displayed item: \`w${dialogText(displayedItemName)}\`\`|left|`,
-    `add_text_input|vending_item_id|Item ID|${vending.itemID}|5|`,
-    `add_text_input|vending_price|Price|${vending.price}|10|`,
-    `add_text_input|vending_stock|Local stock|${vending.stock}|10|`,
-    `add_text_input|vending_wl_count|World Lock count|${vending.worldLockCount}|10|`,
-    "add_smalltext|Display/configuration only: the local sandbox has no economy or purchases.|",
-    "end_dialog|vending_edit|Cancel|Update|",
-  ].join("\n");
+    `add_label_with_icon|big|${dialogText(itemName)}|left|${tile.fg}|`,
+    `embed_data|tilex|${x}`, `embed_data|tiley|${y}`,
+    `add_textbox|${vending.stock} ${dialogText(displayedItemName)} in the machine.|left|`,
+  ];
+  if (!owner) return [...lines,
+    "add_textbox|Purchases are not available yet in this offline version.|left|",
+    "end_dialog|vending_view|Close||"].join("\n");
+  if (!vending.itemID && !vending.stock) lines.push("add_item_picker|stockitem|Put an item in|Choose an item from your backpack!|");
+  else {
+    if ((inventory.get(vending.itemID) ?? 0) > 0 && vending.stock < vendingStockLimit(tile)) lines.push("add_button|addstocks|Add backpack stock|noflags|0|0|");
+    lines.push("add_button|pullstocks|Empty the machine|noflags|0|0|",
+      `add_text_input|setprice|Price|${Math.abs(vending.price)}|5|`,
+      `add_checkbox|chk_peritem|World Locks per Item|${vending.price >= 0 ? 1 : 0}|`,
+      `add_checkbox|chk_perlock|Items per World Lock|${vending.price < 0 ? 1 : 0}|`,
+      "add_smalltext|A price of 0 disables sales.|");
+  }
+  lines.push(`add_textbox|Earned: ${vending.worldLockCount} World Locks.|left|`);
+  if (vending.worldLockCount) lines.push("add_button|withdraw|Withdraw World Locks|noflags|0|0|");
+  return [...lines, `end_dialog|vending_edit|Close|${vending.itemID ? "Update" : ""}|`].join("\n");
 }
 
 export function buildDisplayShelfDialog(
@@ -954,33 +961,22 @@ export function applyMannequinDialogReturn(
   };
 }
 
-export function applyVendingDialogReturn(world, fields) {
+export function applyVendingDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
-  if (!isVendingTile(tile)) {
-    return { changed: false, accepted: false, reason: "vending-gone", x, y };
+  if (!isVendingTile(tile)) return { accepted: false, changed: false, reason: "vending-gone", x, y };
+  if (!["Cancel", "Close"].includes(String(fields.buttonClicked ?? "").replace(/\|+$/, "")) &&
+      options.requireStanding && !vendingStanding(x, y, options.playerX, options.playerY)) {
+    return { accepted: false, changed: false, reason: "vending-too-far", x, y };
   }
-  const itemID = uint32DialogField(fields?.vending_item_id, 15_795);
-  const price = uint32DialogField(fields?.vending_price);
-  const stock = uint32DialogField(fields?.vending_stock);
-  const worldLockCount = uint32DialogField(fields?.vending_wl_count);
-  if ([itemID, price, stock, worldLockCount].some((value) => value === null)) {
-    return {
-      changed: false,
-      accepted: false,
-      reason: "invalid-vending-fields",
-      x,
-      y,
-    };
+  const result = planVendingOwnerAction(world, tile, fields, options.inventory, options);
+  if (result.accepted && result.changed) {
+    tile.extra = result.extra;
+    if (result.inventoryChanged) {
+      options.inventory.clear();
+      for (const [id, count] of result.inventory) options.inventory.set(id, count);
+    }
   }
-  const previous = sanitizeVendingExtra(tile.extra);
-  tile.extra = sanitizeVendingExtra({ itemID, price, stock, worldLockCount });
-  return {
-    changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
-    accepted: true,
-    reason: "vending-updated",
-    x,
-    y,
-  };
+  return { ...result, x, y };
 }
 
 export function applyDisplayShelfDialogReturn(world, fields) {
@@ -1430,7 +1426,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyMannequinDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "vending_edit") {
-    return applyVendingDialogReturn(world, fields);
+    return applyVendingDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "display_shelf_edit") {
     return applyDisplayShelfDialogReturn(world, fields);

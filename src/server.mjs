@@ -1,5 +1,6 @@
+import { vendingMessage, vendingSnapshot, vendingStanding } from "./vending-inventory.mjs";
 import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorReply } from "./password-doors.mjs";
-import { tileBuildPermission } from "./lock-permissions.mjs";
+import { governingLock, ownsLock, tileBuildPermission } from "./lock-permissions.mjs";
 import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
@@ -620,6 +621,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === "vending_edit" ? { vendingSnapshot: vendingSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
       textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
@@ -3025,6 +3027,18 @@ function handleTileChange(session, tank) {
     return;
   }
 
+  if (item?.id === 18 && isVendingTile(tile)) {
+    const lock = governingLock(world, tile);
+    const reason = lock && !ownsLock(lock) ? "vending-owner-required"
+      : tile.extra?.stock || tile.extra?.worldLockCount ? "vending-not-empty" : null;
+    if (reason) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, vendingMessage(reason));
+      return;
+    }
+  }
+
   if (item?.id === 18 && (tile.fg !== 0 || tile.bg !== 0)) {
     const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
     if (!permission.accepted) {
@@ -3120,12 +3134,17 @@ function handleTileChange(session, tank) {
           itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
       });
     } else if (isVendingTile(tile)) {
+      if (!vendingStanding(x, y, session.x, session.y)) {
+        sendConsole(session, vendingMessage("vending-too-far"));
+        return;
+      }
       dialog = buildVendingDialog(
         tile,
         x,
         y,
         itemName,
         itemLookup.byID.get(tile.extra?.itemID)?.name ?? "nothing",
+        { world, inventory: session.inventory },
       );
     } else if (isDisplayShelfTile(tile)) {
       dialog = buildDisplayShelfDialog(
@@ -3215,6 +3234,8 @@ function handleTileChange(session, tank) {
       if (!stagedBreak.accepted) {
         const explanation = ["tile-access-required", "lock-owner-required", "builder-admin-limited", "builder-build-only"].includes(stagedBreak.reason)
           ? "You do not have permission to break this tile."
+          : ["vending-not-empty", "vending-owner-required"].includes(stagedBreak.reason)
+          ? vendingMessage(stagedBreak.reason)
           : stagedBreak.reason === "storage-not-empty"
           ? "This local storage box still contains items."
           : stagedBreak.reason === "break-inventory-full"
@@ -3647,6 +3668,13 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "vending_edit") {
+    if (["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (context.vendingSnapshot !== vendingSnapshot(session.world.tileAt(context.x, context.y))) {
+      sendConsole(session, "That vending machine changed. Open it again.");
+      return;
+    }
+  }
   if (fields.dialog_name === "password_reply") {
     const reply = validatePasswordDoorReply(session.world, fields, context, { playerX: session.x, playerY: session.y });
     if (reply.cancelled) return;
@@ -3721,10 +3749,14 @@ function handleInteractiveDialog(session, fields) {
     playerClothing: session.clothing,
     playerX: session.x,
     playerY: session.y,
-    requireStanding: fields.dialog_name === "phone_booth_swap",
+    requireStanding: ["phone_booth_swap", "vending_edit"].includes(fields.dialog_name),
     protectedItemIDs: new Set([18, 32]),
   });
   if (!result.accepted) {
+    if (fields.dialog_name === "vending_edit") {
+      sendConsole(session, vendingMessage(result.reason));
+      return;
+    }
     if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
       sendTileUpdate(session, result.x, result.y);
     }
@@ -3790,6 +3822,23 @@ function handleInteractiveDialog(session, fields) {
       tile?.fg,
       result.lockedTileIndices,
     );
+  }
+  if (fields.dialog_name === "vending_edit") {
+    sendConsole(session, vendingMessage(result.reason));
+    if (result.changed && result.reason === "vending-price-updated") {
+      const extra = session.world.tileAt(result.x, result.y).extra;
+      const price = extra.price === 0 ? "Sales disabled." : extra.price < 0 ? `${-extra.price} items per World Lock.` : `${extra.price} World Locks per item.`;
+      sendPacketToWorld(session.worldName, Variant.from({ netID: 1 }, "OnTalkBubble", 1,
+        `${safeVariantText(itemLookup.byID.get(extra.itemID)?.name ?? "Item", 96)}: ${price}`, 0, 0));
+      playFeedbackSound(session, "terraform.wav");
+      sendPacketToWorld(session.worldName, encodeParticleEffectPacket(44, result.x * 32 + 16, result.y * 32 + 16));
+    }
+    if (result.reason === "vending-deposited") {
+      const tile = session.world.tileAt(result.x, result.y);
+      sendLocalInteractiveDialog(session, buildVendingDialog(tile, result.x, result.y,
+        itemLookup.byID.get(tile.fg)?.name, itemLookup.byID.get(tile.extra.itemID)?.name,
+        { world: session.world, inventory: session.inventory }), result.x, result.y);
+    }
   }
   if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
   if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name) && result.inventoryChanged) {

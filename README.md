@@ -733,10 +733,13 @@ Interactive local items currently include:
   Monster Nian, Cactus Pot Block, and Portals retain their safe generic visual
   toggle only: Hunt, encounter, combat-damage, and beast-spawn behavior is not
   guessed locally.
-- Vending Machine and DigiVend use their exact four-field v27 record. Wrenching
-  one configures its displayed item, price, local stock, and World Lock count;
-  this is presentation-only because the offline sandbox has no economy or
-  purchase transaction path.
+- Vending Machine and DigiVend now transfer owned stock through the inventory
+  picker, retrieve stock within backpack limits, collect conserved WL/DL
+  earnings and set either signed price mode. Owner-only controls require a
+  World-Locked world, bind replies to the machine, and preserve contents across
+  restart or interrupted saves. Filled machines cannot be broken. Purchases,
+  DigiVend upgrades and hubs remain unfinished; see
+  [vending inventory coverage](docs/vending-inventory.md).
 - Display Shelf and its three audited variants use their exact four-item v27
   record. Wrench one to configure the four displayed item IDs locally.
 - The five audited storage-box variants have persistent local contents. Wrench

@@ -36,7 +36,13 @@ verification/checkpoint, then work from this order:
    items atomically instead of creating visual copies. Display Blocks now store
    one owned item, enforce covering-lock ownership, and return contents through
    wrench retrieval or destruction with capacity checks and atomic saves. See
-   [display transfers](docs/display-block-transfers.md).
+   [display transfers](docs/display-block-transfers.md). Vending/DigiVend owner
+   controls now transfer owned stock, retrieve partial stacks, collect WL/DL
+   earnings and save signed prices atomically. Raw stock/earnings edits are
+   removed, filled machines are protected, and replies are context-bound.
+   Next: buyer quantity/confirmation, currency payment/change and warm-up
+   enforcement, then DigiVend upgrades and hubs. See
+   [vending inventory coverage](docs/vending-inventory.md).
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Owned planting/splicing now checks
    supporting collision below, sharing the Magic Egg rule; see
