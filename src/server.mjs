@@ -3628,6 +3628,7 @@ function handleInteractiveDialog(session, fields) {
     return;
   }
   if (fields.dialog_name === "lock_view" && fields.buttonClicked !== "lock_remove_access") return;
+  if (fields.dialog_name === "lock_edit" && ["Cancel", "Close"].includes(fields.buttonClicked)) return;
   if (fields.dialog_name === SPOTLIGHT_DIALOG_NAME) {
     handleSpotlightDialog(session, fields, context);
     return;

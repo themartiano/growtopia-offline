@@ -34,8 +34,8 @@ export function tileBuildPermission(world, tile, {
   if (ownsLock(lock,playerUserID)) return { accepted: true, reason: "lock-owner" };
   const direct = hasDirectLockAccess(lock,playerUserID);
   if (lock.fg === 4994) {
-    if (direct && (lock.extra?.settings & 0x80)) return deny("builder-admin-limited");
-    if (!direct && Boolean(lock.extra?.settings & 0x40) !== (operation === "place")) return deny(operation === "break" ? "builder-build-only" : "builder-break-only");
+    const restricted = !direct || Boolean(lock.extra?.settings & 0x80);
+    if (restricted && Boolean(lock.extra?.settings & 0x40) !== (operation === "place")) return deny(operation === "break" ? "builder-build-only" : "builder-break-only");
   }
   if (direct) return { accepted: true, reason: "lock-access" };
   if (lock.flags & TILE_FLAG_OPEN_TO_PUBLIC) return { accepted: true, reason: "public-lock" };

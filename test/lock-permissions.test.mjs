@@ -52,7 +52,7 @@ test("Builder's Lock restricts public building/breaking and limited admins, whil
     assert.equal(permission(world,1,{operation:"break"}).accepted,settings===0);
   }
   lock.extra.accessIDs=[1];lock.extra.settings=0x80;
-  assert.equal(permission(world,1).reason,"builder-admin-limited");assert.equal(permission(world,2).accepted,true);
+  assert.equal(permission(world,1).reason,"builder-break-only");assert.equal(permission(world,1,{operation:"break"}).accepted,true);assert.equal(permission(world,2).accepted,true);
   lock.fg=242;lock.extra.accessIDs=[];lock.flags=0;
   const publicItem=[...itemLookup.byID.values()].find(item=>item.flags&0x1000 && item.type===17);
   assert.ok(publicItem);world.tileAt(10,0).fg=publicItem.id;

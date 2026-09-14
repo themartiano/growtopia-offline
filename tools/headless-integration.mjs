@@ -706,7 +706,58 @@ async function runIgnoreAirChecks() {
   checks.push("all four area-lock dialogs persist Ignore empty air without moving coverage on Save or entry; Re-apply follows connected foreground/background, cannot cross gaps, retains broken-bridge coverage until reapplication, restores normal capacity when disabled, and survives restart");
 }
 
+async function runBuilderChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const buildOnly of [0,1])for(const role of ["public","admin","limited","private"]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+    applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(4994),{world});
+    Object.assign(world.tileAt(4,0),{fg:2});
+    const player=store.loadPlayerState();
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2]]),controls:{...player.controls,instantBreak:true},
+      clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    let c=await connect();await c.waitInventory(0);
+    let mark=c.received.length;c.tile(32,2,0);
+    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_edit")))[1];
+    assert.ok(dialog.includes("checkbox_buildonly"));assert.ok(dialog.includes("checkbox_admins"));
+    const response=button=>TextPacket.from(2,`action|dialog_return\ndialog_name|lock_edit\ntilex|2\ntiley|0\ncheckbox_public|${role==="public"?1:0}\ncheckbox_ignore|0\ncheckbox_buildonly|${buildOnly}\ncheckbox_admins|${role==="limited"?1:0}\nbuttonClicked|${button}`);
+    mark=c.received.length;c.send(response("Cancel"));c.chat("/events");
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Use /event"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),world.toJSON());
+    assert.ok(!c.received.slice(mark).some(packet=>variantValues(packet)[1]?.includes?.("local edit was ignored")));
+    mark=c.received.length;c.tile(32,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_edit"));
+    mark=c.received.length;c.send(response("OK"));await c.waitTile(mark,2,0);
+    let saved=freshStore().loadWorld("HEADLESS");
+    assert.equal(saved.tileAt(2,0).extra.settings,(buildOnly?0x40:0)|(role==="limited"?0x80:0));
+    assert.equal(saved.tileAt(2,0).flags,role==="public"?0x80:0);
+    await stopServer();
+    // Imported saved ownership exercises the real local avatar as an admin or visitor.
+    Object.assign(saved.tileAt(2,0).extra,{ownerUserID:2,accessIDs:["admin","limited"].includes(role)?[1]:[]});
+    freshStore().saveWorld(saved);
+    c=await connect();await c.waitInventory(0);
+    const mayPlace=role==="admin"||(["public","limited"].includes(role)&&buildOnly===1);
+    const mayBreak=role==="admin"||(["public","limited"].includes(role)&&buildOnly===0);
+    mark=c.received.length;c.tile(2,3,0);
+    if(mayPlace) {await c.waitInventory(mark);await c.waitTile(mark,3,0);}
+    else await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3,0).fg,mayPlace?2:0);
+    mark=c.received.length;c.tile(18,4,0);await c.waitTile(mark,4,0);
+    if(!mayBreak)await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to break"));
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).fg,mayBreak?0:2);
+    const expected=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
+    assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+    await stopServer();
+  }
+  checks.push("Builder's Lock controls save build-only and limited-admin modes, Cancel is silent and unchanged; public visitors and limited admins get the selected action, unrestricted admins keep both, private strangers get neither, and settings/gameplay persist after restart");
+}
+
 async function main() {
+  if (process.argv.includes("--builder-only")) {
+    await runBuilderChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--ignore-air-only")) {
     await runIgnoreAirChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -3145,6 +3196,7 @@ async function main() {
   await runUnaccessChecks();
   await runNameColorChecks();
   await runIgnoreAirChecks();
+  await runBuilderChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

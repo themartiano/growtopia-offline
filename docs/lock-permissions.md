@@ -10,7 +10,10 @@ Public locks permit ordinary building and breaking by other players. Negative
 music-tempo entries in legacy access lists are never treated as players.
 Public catalogue blocks retain their public break exception. Builder's Lock
 uses settings bit `0x40` for build-only and `0x80` for limiting admins, with
-owner exemption and the existing public/access distinction.
+owner exemption and the existing public/access distinction. Listed admins with
+limits enabled follow the selected build-only/break-only action, rather than
+losing both actions. The [Builder controls](builder-lock.md) document the full
+ordinary permission matrix and its evidence.
 
 Lock removal, placing a background behind a lock and lock settings require its
 owner. Public or listed access does not authorize placing additional locks in

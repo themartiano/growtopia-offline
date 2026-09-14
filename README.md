@@ -391,7 +391,8 @@ Interactive local items currently include:
   the exact client map record deliberately carries an empty string.
 - Small, Big, Huge, and Builder's area locks claim 10, 48, 200, and 200 tiles
   respectively, persist their parent links, send their protected shape to the client, and
-  expose owner/public/re-apply and Ignore empty air controls. Saved boundaries
+  expose owner/public/re-apply and Ignore empty air controls. Builder’s Lock also
+  exposes [build-only and limited-admin controls](docs/builder-lock.md). Saved boundaries
   remain stable on entry; [coverage settings](docs/area-lock-settings.md) describes
   connected-block reapplication and its remaining fidelity limits. The 21 audited world-lock styles own
   the remainder of the world and are limited to one per world. All local

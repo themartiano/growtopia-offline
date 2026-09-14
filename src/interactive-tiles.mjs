@@ -271,11 +271,17 @@ export function buildWorldLockDialog(
       ? `add_smalltext|This area lock currently protects ${protectedCount} local tiles.|`
       : "add_smalltext|This lock owns the whole local world outside area-lock coverage.|",
     "add_smalltext|This offline sandbox has one local owner and no remote players.|",
-    `add_checkbox|checkbox_public|Allow anyone to build|${isPublic ? 1 : 0}|`,
+    `add_checkbox|checkbox_public|${tile.fg === 4994 ? "Allow anyone to build or break" : "Allow anyone to build"}|${isPublic ? 1 : 0}|`,
     ...(areaLock
       ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,
         "add_button|lock_reapply|`wRe-apply protected area``|noflags|0|0|"]
       : []),
+    ...(tile.fg === 4994 ? [
+      "add_smalltext|Public access allows one action below. Unchecked means breaking only.|",
+      `add_checkbox|checkbox_buildonly|Only allow building|${tile.extra?.settings & 0x40 ? 1 : 0}|`,
+      "add_smalltext|Players with access can build and break unless limited below. The owner can always do both.|",
+      `add_checkbox|checkbox_admins|Admins are limited|${tile.extra?.settings & 0x80 ? 1 : 0}|`,
+    ] : []),
     "end_dialog|lock_edit|Cancel|OK|",
   ].join("\n");
 }
@@ -695,12 +701,14 @@ export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL
   if (reapply && !areaLock) return { changed: false, accepted: false, reason: "not-area-lock", x, y };
   const isPublic = Object.hasOwn(fields, "checkbox_public") ? boolField(fields.checkbox_public) : reapply ? Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC) : null;
   const ignoreEmpty = Object.hasOwn(fields, "checkbox_ignore") ? boolField(fields.checkbox_ignore) : Boolean(tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY);
-  if (isPublic === null || (areaLock && ignoreEmpty === null)) return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
+  const builderSettings = tile.fg === 4994 ? [["checkbox_buildonly", 0x40], ["checkbox_admins", 0x80]].map(([field, bit]) => [bit, Object.hasOwn(fields, field) ? boolField(fields[field]) : Boolean(tile.extra?.settings & bit)]) : [];
+  if (isPublic === null || (areaLock && ignoreEmpty === null) || builderSettings.some(([, value]) => value === null)) return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
   const previousFlags = tile.flags & 0xffff;
   const previousSettings = tile.extra?.settings ?? 0;
   tile.flags = isPublic ? previousFlags | TILE_FLAG_OPEN_TO_PUBLIC : previousFlags & ~TILE_FLAG_OPEN_TO_PUBLIC;
   tile.extra = sanitizeWorldLockExtra(tile.extra);
   if (areaLock) tile.extra.settings = ignoreEmpty ? tile.extra.settings | LOCK_SETTING_IGNORE_EMPTY : tile.extra.settings & ~LOCK_SETTING_IGNORE_EMPTY;
+  for (const [bit, value] of builderSettings) tile.extra.settings = value ? tile.extra.settings | bit : tile.extra.settings & ~bit;
   const settingsChanged = tile.flags !== previousFlags || tile.extra.settings !== previousSettings;
   if (reapply) {
     const applied = applyAreaLockOwnership(world, x, y);
