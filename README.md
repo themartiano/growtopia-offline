@@ -376,6 +376,10 @@ Interactive local items currently include:
   second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
   smithing ring/apron, and one consumed Crystal Smithing Tools. Heat and
   ingredients commit together. [Rules and remaining gaps](docs/smithing.md).
+- Touching an Icy Heart Pickup grants one Icy Heart Of Winter, provided none
+  is already in the backpack and a slot is available. The marker remains;
+  storing or consuming a heart permits collection again. Rewards persist
+  across restart. [Evidence and remaining event gaps](docs/icy-heart-pickup.md).
 - Tiny, Small, and Large Radioactive Bits combine into Uranium Glowing Lures
   in batches of 50, 25, and 10. All four Hazmat pieces must be owned and worn
   in their catalogue slots. Missing equipment or insufficient space leaves

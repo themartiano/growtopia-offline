@@ -206,6 +206,7 @@ import {
   findDeadlyHazard,
   tryStartDeathCooldown,
 } from "./hazards.mjs";
+import { stageIcyHeartPickup } from "./icy-heart-pickup.mjs";
 import { createPatchedClientTicketGate } from "./capability-ticket.mjs";
 import {
   LOCAL_CONTACT_MAX_HEALTH,
@@ -4516,6 +4517,15 @@ server.on("raw", (netID, channelID, data) => {
           session,
           `\`6Local ${contactName} contact: ${contact.currentHealth}/${LOCAL_CONTACT_MAX_HEALTH} health${contact.recovered ? " (recovered before this hit)" : ""}.\`\``,
         );
+      }
+      const heartPickup = stageIcyHeartPickup(session.world, session.inventory, session.x, session.y, {
+        itemLookup, maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      });
+      if (heartPickup.accepted) {
+        sandboxStore.savePlayerState(heartPickup.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+        session.inventory = heartPickup.inventory;
+        sendInventory(session.peer, session);
+        sendConsole(session, "`2Collected 1 Icy Heart Of Winter.``");
       }
       if (
         session.controls.lockCameraZoom &&

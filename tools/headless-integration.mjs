@@ -1995,6 +1995,31 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(36,4).extra.temperature,0);
   checks.push("native Forge placement emits discriminator 27; fuel heats it, smithing rejects missing outfit/cold forge, five recipes consume 100 ingredients and one tool, Icy Axe also requires and consumes an Icy Heart, reset heat, and persist inventory/outfit across restart");
   await stopServer();
+  const heartStore=freshStore(), heartWorld=heartStore.loadWorld("HEADLESS");
+  heartWorld.tileAt(33,4).fg=3212;
+  heartWorld.tileAt(33,4).extra=null;
+  heartStore.saveWorld(heartWorld);
+  c=await connect();await c.waitInventory(0);
+  let heartMark=c.received.length;
+  c.send(TankPacket.from({type:0,state:0,xPos:33*32-20,yPos:4*32}));
+  await syncActions();
+  assert.equal(freshStore().loadPlayerState().inventory.has(3210),false,"touching the boundary is not overlap");
+  heartMark=c.received.length;
+  c.send(TankPacket.from({type:0,state:0,xPos:33*32,yPos:4*32}));
+  assert.equal(inventoryEntries(await c.waitInventory(heartMark)).get(3210),1);
+  await c.waitVariant("OnConsoleMessage",heartMark,values=>values[1].includes("Collected 1 Icy Heart Of Winter"));
+  const heartSaved=freshStore().loadPlayerState();
+  for(let i=0;i<3;i++) c.send(TankPacket.from({type:0,state:0,xPos:33*32,yPos:4*32}));
+  await syncActions();
+  assert.deepEqual(freshStore().loadPlayerState(),heartSaved);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(33,4).fg,3212);
+  await stopServer();c=await connect();
+  assert.equal(inventoryEntries(await c.waitInventory(0)).get(3210),1);
+  c.send(TankPacket.from({type:0,state:0,xPos:33*32,yPos:4*32}));
+  await syncActions();
+  assert.deepEqual(freshStore().loadPlayerState(),heartSaved);
+  checks.push("Icy Heart marker grants one persisted heart on avatar overlap, remains in world, and rejects duplicate contact before and after restart");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
