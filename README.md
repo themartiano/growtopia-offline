@@ -560,8 +560,13 @@ atomic writes. Start/end boundaries survive restarts and time spent with the
 server closed; expiration does not restart an event or replay missed runs.
 Connected players receive transition notices. This is the event timing layer:
 Carnival minigames, Growch, seasonal reward pools, and seasonal music are still
-missing. Starting an event currently activates its timing state, not those
-unimplemented systems.
+missing. Giving Tree placement now uses the exact client discriminator-28
+record and persists its age and 0–100 decorations. During local WinterFest,
+Tree Decorations add one percent per use (retained in creative inventory).
+Punch/Wrench reports the description's four-hour charge. Mature trees preserve
+their charge and decorations because gift pools and post-harvest lifecycle are
+still unimplemented. Serialization is checked against the private client
+binary; visual decoration, the native countdown, and playback await GUI checks.
 
 The local server supplies a pinned public v5.33 macOS catalogue as a
 compatibility bridge, not an exact v5.55 database. Growtopia 5.55 subsequently

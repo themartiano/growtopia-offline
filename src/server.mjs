@@ -24,6 +24,7 @@ import {
 } from "./dropped-objects.mjs";
 import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
+import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
   localEventSnapshot,
@@ -2056,6 +2057,32 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (isGivingTreeItem(tileItem)) {
+    const nowMs = Date.now();
+    const stagedWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
+    const result = applyGivingTreeAction(stagedWorld.tileAt(x, y), item, {
+      nowMs,
+      winterfestActive: localEventSnapshot(localEvents, nowMs).some((event) => event.id === "winterfest" && event.active),
+    });
+    if (result.handled) {
+      if (result.changed) session.world = sandboxStore.saveWorld(stagedWorld);
+      sendTileUpdate(session, x, y);
+      const message = result.reason === "giving-tree-out-of-season"
+        ? "Giving Trees are seasonal. Use /event winterfest start to enable the local season."
+        : result.reason === "giving-tree-decorated"
+          ? `Giving Tree is ${result.decorations}% decorated; creative decorations are retained.`
+          : result.reason === "giving-tree-fully-decorated"
+            ? "This Giving Tree is already 100% decorated."
+            : result.reason === "giving-tree-charging"
+              ? `Giving Tree: ${result.decorations}% decorated; ${result.remainingSeconds}s until charged.`
+              : result.reason === "giving-tree-reward-unsupported"
+                ? "This Giving Tree is charged. Gift rewards are not implemented yet; its charge and decorations are preserved."
+                : "Giving Tree state or clock is invalid; it was left unchanged.";
+      sendConsole(session, `\`6${message}\`\``);
+      return;
+    }
+  }
 
   if (
     (isTargetedGrowSprayItem(item) || isWorldGrowSprayItem(item)) &&

@@ -53,6 +53,7 @@ import {
   sanitizeCountryFlagExtra,
   serializeCountryFlagExtra,
 } from "./country-flag-extra.mjs";
+import { GIVING_TREE_ITEM_ID, sanitizeGivingTreeExtra, serializeGivingTreeExtra } from "./giving-tree-extra.mjs";
 import {
   sanitizeStormCloudExtra,
   serializeStormCloudExtra,
@@ -817,6 +818,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
     );
   }
   if (itemID === STORM_CLOUD_ITEM_ID) return serializeStormCloudExtra();
+  if (itemID === GIVING_TREE_ITEM_ID) return serializeGivingTreeExtra(value?.extra ?? value, options);
   const dynamic = value?.extra ?? value;
   if (
     itemTypeFrom(options, itemID) === 19 &&
@@ -891,6 +893,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return sanitizeStormCloudExtra(extra);
   }
+  if (foregroundID === GIVING_TREE_ITEM_ID) return sanitizeGivingTreeExtra(extra, options);
   if (itemTypeFrom(options, foregroundID) === 19 && extra?.kind === "seed") {
     return sanitizeSeedExtra(extra, options);
   }
@@ -959,6 +962,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return serializeStormCloudExtra();
   }
+  if (foregroundID === GIVING_TREE_ITEM_ID) return serializeGivingTreeExtra(extra, options);
   if (itemTypeFrom(options, foregroundID) === 19 && extra?.kind === "seed") {
     return serializeSeedExtra(extra, options);
   }
@@ -994,7 +998,8 @@ export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
     foregroundID === PAINTING_EASEL_ITEM_ID ||
     foregroundID === SPOTLIGHT_ITEM_ID ||
     foregroundID === COUNTRY_FLAG_ITEM_ID ||
-    foregroundID === STORM_CLOUD_ITEM_ID
+    foregroundID === STORM_CLOUD_ITEM_ID ||
+    foregroundID === GIVING_TREE_ITEM_ID
   ) {
     return TILE_FLAG_HAS_EXTRA_DATA;
   }

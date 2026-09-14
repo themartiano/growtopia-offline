@@ -39,6 +39,11 @@ complete. Items are ordered by expected sandbox value.
    discriminator-72 constructor record (`0, 1, 0`) through placement and
    persistence; its catalogue does not advertise a Wrench editor, and the
    server does not invent unquantified shock damage or timing.
+   Giving Tree now has its exact discriminator-28 frame, persistent age and
+   decoration percentage, and local WinterFest-gated decoration up to 100%.
+   Its four-hour server charge follows the pinned item description. Gift pools,
+   lifecycle flags, native countdown, and visual rendering remain unverified;
+   mature trees retain their charge and decorations until rewards are supported.
    Kranken's Galactic Block remains fail-closed even though its type-141
    discriminator-80 frame is narrowed to two u32 words with constructor values
    `0` and `0xffffffff`: its color/pattern mutation dialog is server-authored,

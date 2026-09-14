@@ -1,4 +1,5 @@
 import { findItem } from "./item-catalog.mjs";
+import { isGivingTreeItem, sanitizeGivingTreeExtra } from "./giving-tree-extra.mjs";
 import {
   BULLETIN_ITEM_IDS,
   createBulletinExtra,
@@ -1034,6 +1035,10 @@ export function applyBasicTileAction(
     );
   }
 
+  if (isGivingTreeItem(item)) {
+    return replaceForeground(item.id, sanitizeGivingTreeExtra({ placedAtMs: nowMs }, { nowMs }), "giving-tree");
+  }
+
   if (
     isGatewayItem(item) ||
     isCheckpointItem(item) ||
@@ -1172,6 +1177,7 @@ export function sanitizeBasicWorld(
     const isSpotlight = isSpotlightItem(item);
     const isCountryFlag = isCountryFlagItem(item);
     const isStormCloud = isStormCloudItem(item);
+    const isGivingTree = isGivingTreeItem(item);
     if (isWorldLockStyle && !isDuplicateWorldLock) foundWorldLock = true;
     if (isXenonite) foundXenonite = true;
 
@@ -1206,7 +1212,8 @@ export function sanitizeBasicWorld(
       !isPaintingEasel &&
       !isSpotlight &&
       !isCountryFlag &&
-      !isStormCloud
+      !isStormCloud &&
+      !isGivingTree
     ) {
       tile.fg = 0;
       delete tile.extra;
@@ -1232,7 +1239,8 @@ export function sanitizeBasicWorld(
       isPaintingEasel ||
       isSpotlight ||
       isCountryFlag ||
-      isStormCloud
+      isStormCloud ||
+      isGivingTree
     ) {
       let normalized = isSeed
         ? sanitizeSeedExtra(tile.extra, { nowMs })
