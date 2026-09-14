@@ -32,6 +32,8 @@ verification/checkpoint, then work from this order:
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
    Normal item use must consistently consume owned inventory, not only locks.
+   Mannequin dressing now transfers owned clothing and returns replaced/cleared
+   items atomically instead of creating visual copies.
    Atomic world/inventory placement now covers ordinary foreground/background
    blocks and seeds, and ordinary splicing. Owned planting/splicing now checks
    supporting collision below, sharing the Magic Egg rule; see
@@ -248,7 +250,10 @@ possible, and track visual/audio gaps explicitly.
    variants now support validated nine-slot dressing, persistence, wrench
    inspection/clearing, Snowtopian/Sandtopian restrictions, and the exact
    conditional two-word state tail required by Will of the Wild and Golem's
-   Gift. Those two state words intentionally stay zero until their behavior is
+   Gift. Owned dressing now confirms and atomically transfers one copy, returns
+   replaced/cleared items, unequips last copies and preserves full-backpack
+   outfits. Dressed mannequins cannot be destroyed by ordinary punches. See
+   [transfers](docs/mannequin-transfers.md). Those two state words intentionally stay zero until their behavior is
    understood. Guild Lock's guild payload and other special lock semantics
    remain disabled pending exact framing tests.
 5. **Special weather controller dialogs.** Their exact v5.55 discriminator

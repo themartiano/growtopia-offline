@@ -1,5 +1,6 @@
 import { ownsLock, hasDirectLockAccess } from "./lock-permissions.mjs";
 import { removeOwnLockAccess } from "./lock-access.mjs";
+import { mannequinAccess, planMannequinTransfer } from "./mannequin-inventory.mjs";
 import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
   BULLETIN_ITEM_IDS,
@@ -368,10 +369,13 @@ export function buildMannequinDialog(
   itemName = "Mannequin",
   {
     itemLookup = null,
+    world = null,
+    playerUserID = LOCAL_OWNER_USER_ID,
     itemNameForID = (itemID) => `item ${itemID}`,
   } = {},
 ) {
   if (!isMannequinTile(tile)) return null;
+  const canEdit = !world || mannequinAccess(world, tile, playerUserID);
   const mannequin = sanitizeMannequinExtra(tile.extra, {
     itemLookup,
     foregroundID: tile.fg,
@@ -384,7 +388,7 @@ export function buildMannequinDialog(
     }
     return [
       `add_label_with_icon|small|${slotName}: \`w${dialogText(itemNameForID(itemID))}\`\`|left|${itemID}|`,
-      `add_checkbox|mannequin_clear_${slot}|Clear ${slotName}|0|`,
+      ...(canEdit ? [`add_checkbox|mannequin_clear_${slot}|Clear ${slotName}|0|`] : []),
     ];
   });
   return [
@@ -392,11 +396,11 @@ export function buildMannequinDialog(
     `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
     `embed_data|tilex|${x}`,
     `embed_data|tiley|${y}`,
-    `add_text_input|mannequin_label|Label|${dialogText(mannequin.label)}|128|`,
+    canEdit ? `add_text_input|mannequin_label|Label|${dialogText(mannequin.label)}|128|` : `add_textbox|${dialogText(mannequin.label)}|left|`,
     ...outfitLines,
-    "add_checkbox|mannequin_clear_all|Clear all clothing|0|",
-    "add_smalltext|Use a clothing item on this Mannequin to dress its matching slot. Creative stacks are not consumed.|",
-    "end_dialog|mannequin_edit|Cancel|Update|",
+    ...(canEdit ? ["add_checkbox|mannequin_clear_all|Clear all clothing|0|",
+      "add_smalltext|Use a clothing item on this Mannequin to transfer one copy into its matching slot. Clearing returns clothing to your backpack.|",
+      "end_dialog|mannequin_edit|Cancel|Update|"] : ["add_smalltext|You need access to change this mannequin.|", "end_dialog|mannequin_view||Close|"]),
   ].join("\n");
 }
 
@@ -878,8 +882,9 @@ export function applyBulletinDialogReturn(world, fields) {
 export function applyMannequinDialogReturn(
   world,
   fields,
-  { itemLookup = world?.itemLookup ?? null } = {},
+  options = {},
 ) {
+  const { itemLookup = world?.itemLookup ?? null, inventory } = options;
   const { tile, x, y } = dialogTile(world, fields);
   if (!isMannequinTile(tile)) {
     return {
@@ -889,6 +894,16 @@ export function applyMannequinDialogReturn(
       x,
       y,
     };
+  }
+  if (!mannequinAccess(world, tile, options.playerUserID)) return { accepted: false, changed: false, reason: "mannequin-access-required", x, y };
+  if (["Cancel", "Close", "No"].includes(fields.buttonClicked)) return { accepted: false, changed: false, reason: "mannequin-cancelled", x, y };
+  if (fields.dialog_name === "mannequin_put") {
+    if (fields.buttonClicked !== "Yes") return { accepted: false, changed: false, reason: "mannequin-cancelled", x, y };
+    const result = planMannequinTransfer(world, tile, inventory, { ...options, putItemID: Number(fields.put) });
+    if (!result.accepted) return { ...result, x, y };
+    tile.extra = result.extra;
+    inventory.clear(); for (const [id, count] of result.inventory) inventory.set(id, count);
+    return { ...result, x, y };
   }
   const context = { itemLookup, foregroundID: tile.fg };
   const previous = sanitizeMannequinExtra(tile.extra, context);
@@ -905,9 +920,17 @@ export function applyMannequinDialogReturn(
     };
   }
   let next = previous;
+  const returns = [];
   for (let bodyPart = 0; bodyPart < CLOTHING_SLOTS.length; bodyPart += 1) {
     if (!clearAll && !clearSlots[bodyPart]) continue;
+    if (previous.clothing[bodyPart]) returns.push(bodyPart);
     next = clearMannequinSlot(next, bodyPart, context).extra;
+  }
+  if (returns.length) {
+    const result = planMannequinTransfer(world, tile, inventory, { ...options, clearSlots: returns });
+    if (!result.accepted) return { ...result, x, y };
+    next = result.extra;
+    inventory.clear(); for (const [id, count] of result.inventory) inventory.set(id, count);
   }
   tile.extra = sanitizeMannequinExtra({
     ...next,
@@ -917,6 +940,7 @@ export function applyMannequinDialogReturn(
     changed: JSON.stringify(previous) !== JSON.stringify(tile.extra),
     accepted: true,
     reason: "mannequin-updated",
+    inventoryChanged: returns.length > 0,
     x,
     y,
   };
@@ -1391,7 +1415,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
   if (fields?.dialog_name === "bulletin_edit") {
     return applyBulletinDialogReturn(world, fields);
   }
-  if (fields?.dialog_name === "mannequin_edit") {
+  if (["mannequin_edit", "mannequin_put"].includes(fields?.dialog_name)) {
     return applyMannequinDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "vending_edit") {

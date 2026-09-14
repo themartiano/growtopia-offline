@@ -302,7 +302,7 @@ test("using clothing dresses Mannequins while wrench controls inspect and clear 
   const world = LocalWorld.create("WARDROBE", 10, 10, { itemLookup });
   const mannequin = world.tileAt(1, 1);
   applyBasicTileAction(mannequin, byID.get(1420), { world });
-  const inventory = new Map([[66, 200], [48, 200]]);
+  const inventory = new Map([[66, 199], [48, 200]]);
   const inventoryBefore = [...inventory];
 
   const dressed = applyMannequinClothingSelection(
@@ -340,7 +340,7 @@ test("using clothing dresses Mannequins while wrench controls inspect and clear 
       mannequin_label: "MODEL",
       mannequin_clear_hat: "1",
     },
-    { itemLookup },
+    { itemLookup, inventory },
   );
   assert.equal(cleared.accepted, true);
   assert.equal(cleared.changed, true);

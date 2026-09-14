@@ -1,4 +1,5 @@
 import { tileBuildPermission } from "./lock-permissions.mjs";
+import { MANNEQUIN_ITEM_IDS } from "./tile-extra.mjs";
 import { droppedObjectChanges } from "./dropped-object-merging.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { blockGemAmount, stageTileGems, treeGemAmount } from "./gem-loot.mjs";
@@ -418,6 +419,7 @@ export function stageOrdinaryFistBreak(
   const tile = world.tileAt(x, y);
   const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
   if (!permission.accepted) return rejected(permission.reason);
+  if (MANNEQUIN_ITEM_IDS.has(tile.fg) && tile.extra?.clothing?.some(id => id > 0)) return rejected("mannequin-clothing-present");
   const removedItem = itemLookup.byID.get(tile.fg !== 0 ? tile.fg : tile.bg);
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return rejected("invalid-world-after-image");

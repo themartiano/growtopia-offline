@@ -1,4 +1,5 @@
 import { tileBuildPermission } from "./lock-permissions.mjs";
+import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
@@ -65,7 +66,6 @@ import {
   stageLocalEventCommand,
 } from "./local-events.mjs";
 import {
-  applyMannequinClothingSelection,
   buildAudioGearDialog,
   buildBulletinDialog,
   buildDisplayBlockDialog,
@@ -374,6 +374,7 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   "painting_easel_edit",
   "bulletin_edit",
   "mannequin_edit",
+  "mannequin_put",
   "vending_edit",
   "display_shelf_edit",
   "storage_edit",
@@ -617,6 +618,9 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(["mannequin_edit", "mannequin_put"].includes(match[1]) ? {
+      mannequinSnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra),
+    } : {}),
     ...(["storage_edit", "storage_quantity"].includes(match[1]) ? {
       storageSnapshot: storageDialogSnapshot(session.world?.tileAt(x, y)), storageSelection,
     } : {}),
@@ -2671,28 +2675,25 @@ function handleTileChange(session, tank) {
   }
 
   if (isMannequinTile(tile) && item?.type === CLOTHING_ITEM_TYPE) {
-    const result = applyMannequinClothingSelection(tile, item, { itemLookup });
-    if (result.changed) {
-      sandboxStore.saveWorld(world);
-      playFeedbackSound(session, "change_clothes.wav");
+    const result = planMannequinTransfer(world, tile, session.inventory, { itemLookup, putItemID: item.id, playerClothing: session.clothing });
+    if (!result.accepted || !result.changed) {
+      sendConsole(session, mannequinTransferMessage(result.reason));
+      sendTileUpdate(session, x, y);
+      return;
     }
-    sendTileUpdate(session, x, y);
-    if (!result.accepted) {
-      sendConsole(
-        session,
-        result.reason === "unsupported-mannequin-slot"
-          ? "`6This Mannequin variant cannot wear pants or shoes.``"
-          : "`6That clothing item does not match a safe Mannequin slot.``",
-      );
-    } else if (result.changed) {
-      sendConsole(
-        session,
-        `\`2${safeVariantText(item.name, 96)} copied onto the Mannequin; creative inventory was not consumed.\`\``,
-      );
-    }
-    console.log(
-      `[offline-lab] ${world.name} mannequin ${x},${y} action=${result.reason}`,
-    );
+    sendLocalInteractiveDialog(session, ["set_default_color|`o",
+      `add_label_with_icon|big|${safeVariantText(item.name, 96)}|left|${item.id}|`,
+      `add_textbox|Put one ${safeVariantText(item.name, 96)} on this mannequin? Any replaced item will return to your backpack.|left|`,
+      `embed_data|tilex|${x}`, `embed_data|tiley|${y}`, `embed_data|put|${item.id}`,
+      "end_dialog|mannequin_put|No|Yes|"].join("\n"), x, y);
+    session.interactiveDialogContext.mannequinPutItemID = item.id;
+    return;
+  }
+
+  if (item?.id === 18 && isMannequinTile(tile) && tile.extra?.clothing?.some(id => id > 0)) {
+    sendLocalInteractiveDialog(session, buildMannequinDialog(tile, x, y, tileItem.name, {
+      world, itemLookup, itemNameForID: id => itemLookup.byID.get(id)?.name ?? `item ${id}`,
+    }), x, y);
     return;
   }
 
@@ -3092,6 +3093,7 @@ function handleTileChange(session, tank) {
       dialog = buildBulletinDialog(tile, x, y, itemName);
     } else if (isMannequinTile(tile)) {
       dialog = buildMannequinDialog(tile, x, y, itemName, {
+        world,
         itemLookup,
         itemNameForID: (itemID) =>
           itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
@@ -3629,6 +3631,15 @@ function handleInteractiveDialog(session, fields) {
   }
   if (fields.dialog_name === "lock_view" && fields.buttonClicked !== "lock_remove_access") return;
   if (fields.dialog_name === "lock_edit" && ["Cancel", "Close"].includes(fields.buttonClicked)) return;
+  if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name)) {
+    if (["Cancel", "Close", "No"].includes(fields.buttonClicked)) return;
+    if (context.mannequinSnapshot !== JSON.stringify(session.world.tileAt(context.x, context.y)?.extra) ||
+        (fields.dialog_name === "mannequin_put" && (!/^\d{1,5}\|*$/.test(fields.put ?? "") || context.mannequinPutItemID !== Number.parseInt(fields.put, 10)))) {
+      sendConsole(session, "That mannequin selection expired. Open it again.");
+      return;
+    }
+    if (fields.dialog_name === "mannequin_put") fields = { ...fields, put: String(context.mannequinPutItemID) };
+  }
   if (fields.dialog_name === SPOTLIGHT_DIALOG_NAME) {
     handleSpotlightDialog(session, fields, context);
     return;
@@ -3670,6 +3681,10 @@ function handleInteractiveDialog(session, fields) {
   if (!result.accepted) {
     if (Number.isInteger(result.x) && Number.isInteger(result.y)) {
       sendTileUpdate(session, result.x, result.y);
+    }
+    if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name)) {
+      sendConsole(session, mannequinTransferMessage(result.reason));
+      return;
     }
     session.peer.send(
       Variant.from(
@@ -3723,6 +3738,10 @@ function handleInteractiveDialog(session, fields) {
     );
   }
   if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
+  if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name) && result.inventoryChanged) {
+    playFeedbackSound(session, "change_clothes.wav");
+    sendConsole(session, fields.dialog_name === "mannequin_put" ? "Clothing put on the mannequin. Any replaced item was returned to your backpack." : "Clothing returned to your backpack.");
+  }
   if (result.clothingChanged) {
     sendPlayerAppearance(session);
     if (fields.dialog_name === "phone_booth_swap") {

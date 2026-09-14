@@ -752,7 +752,85 @@ async function runBuilderChecks() {
   checks.push("Builder's Lock controls save build-only and limited-admin modes, Cancel is silent and unchanged; public visitors and limited admins get the selected action, unrestricted admins keep both, private strangers get neither, and settings/gameplay persist after restart");
 }
 
+async function runMannequinChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const hats=[...itemLookup.byID.values()].filter(item=>item.type===20&&item.bodyPart===0&&!(item.flags&0x8000));
+  const hat=hats[0].id,otherHat=hats[1].id;
+  const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(1420),{world});
+  const player=store.loadPlayerState();
+  store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[hat,1],[otherHat,1]]),controls:{...player.controls,instantBreak:true,feedbackSounds:true},
+    clothing:{...Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0])),hat}});
+  let c=await connect();await c.waitInventory(0);
+  const putPacket=(id,button="Yes")=>TextPacket.from(2,`action|dialog_return\ndialog_name|mannequin_put\ntilex|2\ntiley|0\nput|${id}|\nbuttonClicked|${button}`);
+  const beginPut=async id=>{const mark=c.received.length;c.tile(id,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("mannequin_put"));};
+  const sync=async()=>{const mark=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Use /event"));};
+  await beginPut(hat);c.send(putPacket(hat,"No"));await sync();
+  assert.equal(freshStore().loadPlayerState().inventory.get(hat),1);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],0);
+  await beginPut(hat);let mark=c.received.length;c.send(putPacket(otherHat));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("selection expired"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(hat),1);
+  await beginPut(hat);mark=c.received.length;c.send(putPacket(hat));
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).has(hat),false);
+  await c.waitVariant("OnSetClothing",mark);
+  await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/change_clothes.wav");
+  assert.equal(freshStore().loadPlayerState().clothing.hat,0);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],hat);
+  mark=c.received.length;c.send(putPacket(hat));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.equal(freshStore().loadPlayerState().inventory.has(hat),false);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],hat);
+  // Swapping must admit the old item before taking the new one.
+  mark=c.received.length;c.chat(`/item ${hat} 200`);await c.waitInventory(mark);
+  mark=c.received.length;c.tile(otherHat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("room in your backpack"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(otherHat),1);
+  mark=c.received.length;c.chat(`/item ${hat} 199`);await c.waitInventory(mark);
+  await beginPut(otherHat);mark=c.received.length;c.send(putPacket(otherHat));
+  const swapped=inventoryEntries(await c.waitInventory(mark));assert.equal(swapped.get(hat),200);assert.equal(swapped.has(otherHat),false);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],otherHat);
+  mark=c.received.length;c.tile(otherHat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("clothing item in your backpack"));
+  mark=c.received.length;c.chat(`/item ${otherHat} 200`);await c.waitInventory(mark);
+  mark=c.received.length;c.tile(otherHat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("two identical items"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(otherHat),200);
+  const clear=TextPacket.from(2,"action|dialog_return\ndialog_name|mannequin_edit\ntilex|2\ntiley|0\nmannequin_clear_all|1\nmannequin_label|MODEL\nbuttonClicked|Update");
+  mark=c.received.length;c.tile(18,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("mannequin_edit"));
+  mark=c.received.length;c.send(clear);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("room in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],otherHat);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.label,"");
+  mark=c.received.length;c.chat(`/item ${otherHat} 199`);await c.waitInventory(mark);
+  mark=c.received.length;c.tile(18,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("mannequin_edit"));
+  mark=c.received.length;c.send(clear);assert.equal(inventoryEntries(await c.waitInventory(mark)).get(otherHat),200);
+  await c.waitTile(mark,2,0);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],0);
+  mark=c.received.length;c.tile(18,2,0);
+  await c.waitPacket(packet=>packet.readUInt32LE(0)===4&&packet[4]===5&&packet.readInt32LE(48)===2&&packet.readInt32LE(52)===0&&packet.readUInt16LE(60)===0,"empty mannequin removed",mark);
+  assert.equal(freshStore().loadPlayerState().inventory.get(otherHat),200);
+  await stopServer();
+  const privateWorld=freshStore().loadWorld("HEADLESS");
+  applyBasicTileAction(privateWorld.tileAt(2,0),itemLookup.byID.get(1420),{world:privateWorld});
+  privateWorld.tileAt(2,0).extra.clothing[0]=otherHat;
+  applyBasicTileAction(privateWorld.tileAt(20,0),itemLookup.byID.get(242),{world:privateWorld});privateWorld.tileAt(20,0).extra.ownerUserID=2;
+  freshStore().saveWorld(privateWorld);
+  c=await connect();await c.waitInventory(0);
+  mark=c.received.length;c.tile(hat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this mannequin"));
+  for(const tool of [18,32]) {
+    mark=c.received.length;c.tile(tool,2,0);
+    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("mannequin_view")))[1];
+    assert.ok(!dialog.includes("mannequin_clear_all"));assert.ok(!dialog.includes("add_text_input"));
+  }
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),privateWorld.toJSON());
+  const finalPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),privateWorld.toJSON());
+  assert.deepEqual(freshStore().loadPlayerState(),finalPlayer);await stopServer();
+  checks.push("mannequin Yes/No and bound item confirmation transfer owned clothing, unequip last copies, return replaced/cleared items, reject full backpacks, exhausted supplies, forged/replayed replies and private-lock edits, preserve dressed mannequins on punch, emit clothing feedback and persist across restart");
+}
+
 async function main() {
+  if (process.argv.includes("--mannequin-only")) {
+    await runMannequinChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--builder-only")) {
     await runBuilderChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -3197,6 +3275,7 @@ async function main() {
   await runNameColorChecks();
   await runIgnoreAirChecks();
   await runBuilderChecks();
+  await runMannequinChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

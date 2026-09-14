@@ -619,10 +619,12 @@ Interactive local items currently include:
   Their single-player posts are stored only in the local world save and shown
   through a Wrench dialog.
 - All ten audited Mannequin variants with exact nine-slot clothing records.
-  Use a clothing item on one to copy it into the matching hat, shirt, pants,
-  shoes, face, hand, back, hair, or chest slot without consuming the creative
-  stack. Wrenching shows the outfit and can edit its label, clear individual
-  pieces, or clear everything. Snowtopian and Sandtopian Mannequins enforce
+  Use owned clothing on one and confirm to transfer a copy into its matching
+  slot. Swaps return the previous item, and the last equipped copy is unequipped.
+  Wrenching can edit the label or return selected/all clothing; full backpacks
+  preserve the complete outfit. Punching a dressed mannequin opens its clothing
+  controls. [Transfer checks and remaining fidelity](docs/mannequin-transfers.md)
+  cover access, confirmation, persistence and feedback. Snowtopian and Sandtopian Mannequins enforce
   their catalogue restriction against pants and shoes. Will of the Wild and
   Golem's Gift emit the exact conditional two-word state tail with safe zero
   defaults; richer state semantics remain uninterpreted.
