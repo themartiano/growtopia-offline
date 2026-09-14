@@ -22,6 +22,7 @@ export function stageOwnedSeedSplice(world, inventory, item, x, y, options = {})
     ...stageOwnedPlacement(world, inventory, item, x, y, {
       itemLookup,
       allowOccupiedForeground: true,
+      playerUserID: options.playerUserID ?? 1,
       applyPlacement: (tile, afterWorld, canonical) => applySeedSplice(tile, canonical, { ...options, itemLookup }),
     }),
   };

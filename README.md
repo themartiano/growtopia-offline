@@ -139,6 +139,12 @@ three Diamond Horn forms now transform their full held stack when explicitly
 unequipped through activation, with capacity checks and atomic player saves.
 See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
 
+Ordinary placement, generic breaking and mature-tree harvesting now enforce
+world/area lock ownership, saved access lists and public flags. Separate area
+locks take precedence. Removing/editing locks and placing additional locks
+requires ownership. Nonowners see a read-only lock dialog. See
+[permission coverage and remaining interaction gaps](docs/lock-permissions.md).
+
 Ordinary foreground, background, seed, and lock placement requires a copy in
 the backpack and consumes one only when placement succeeds. Foreground placement
 requires an empty foreground; it cannot overwrite another block or reset an

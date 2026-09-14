@@ -1,0 +1,44 @@
+import { LOCK_ITEM_IDS, TILE_FLAG_OPEN_TO_PUBLIC } from "./tile-extra.mjs";
+import { isAreaLockItemID, isWorldLockItemID, worldLockTile, LOCAL_OWNER_USER_ID } from "./lock-behavior.mjs";
+
+export function governingLock(world, tile) {
+  if (!world || !tile) return null;
+  if (LOCK_ITEM_IDS.has(tile.fg)) return tile;
+  if (Number.isInteger(tile.parent) && tile.parent > 0) {
+    const parent = world.tiles?.[tile.parent];
+    if (isAreaLockItemID(parent?.fg)) return parent;
+  }
+  return worldLockTile(world)?.tile ?? null;
+}
+
+export function ownsLock(lock, playerUserID = LOCAL_OWNER_USER_ID) {
+  return Number.isInteger(playerUserID) && playerUserID > 0 && lock?.extra?.ownerUserID === playerUserID;
+}
+
+export function hasDirectLockAccess(lock, playerUserID = LOCAL_OWNER_USER_ID) {
+  return ownsLock(lock, playerUserID) || (Number.isInteger(playerUserID) && playerUserID > 0 && (Array.isArray(lock?.extra?.accessIDs) && lock.extra.accessIDs.includes(playerUserID)));
+}
+
+export function tileBuildPermission(world, tile, {
+  playerUserID = LOCAL_OWNER_USER_ID, operation = "place", item = null,
+  itemLookup = world?.itemLookup,
+} = {}) {
+  const deny = reason => ({ accepted: false, reason });
+  if (!tile || !Number.isInteger(playerUserID) || playerUserID <= 0 || !["place","break"].includes(operation)) return deny("invalid-permission-context");
+  const lock = governingLock(world, tile);
+  if (operation === "place" && isWorldLockItemID(item?.id) && world.tiles.some(candidate => LOCK_ITEM_IDS.has(candidate.fg) && !ownsLock(candidate,playerUserID))) return deny("other-lock-owner");
+  if (!lock) return { accepted: true, reason: "unlocked" };
+  if (LOCK_ITEM_IDS.has(tile.fg) || (operation === "place" && item?.type === 3)) {
+    return ownsLock(lock,playerUserID) ? { accepted: true, reason: "lock-owner" } : deny("lock-owner-required");
+  }
+  if (ownsLock(lock,playerUserID)) return { accepted: true, reason: "lock-owner" };
+  const direct = hasDirectLockAccess(lock,playerUserID);
+  if (lock.fg === 4994) {
+    if (direct && (lock.extra?.settings & 0x80)) return deny("builder-admin-limited");
+    if (!direct && Boolean(lock.extra?.settings & 0x40) !== (operation === "place")) return deny(operation === "break" ? "builder-build-only" : "builder-break-only");
+  }
+  if (direct) return { accepted: true, reason: "lock-access" };
+  if (lock.flags & TILE_FLAG_OPEN_TO_PUBLIC) return { accepted: true, reason: "public-lock" };
+  if (operation === "break" && (itemLookup?.byID?.get(tile.fg || tile.bg)?.flags & 0x1000)) return { accepted: true, reason: "public-block" };
+  return deny("tile-access-required");
+}

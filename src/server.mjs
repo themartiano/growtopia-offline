@@ -2879,7 +2879,9 @@ function handleTileChange(session, tank) {
           } else {
             sendConsole(
               session,
-              harvest.reason === "tree-inventory-stage-rejected"
+              ["tile-access-required", "builder-admin-limited", "builder-build-only"].includes(harvest.reason)
+                ? "You do not have permission to harvest this tree."
+                : harvest.reason === "tree-inventory-stage-rejected"
                 ? `\`6Tea Basket left the tree intact because the complete fruit/seed harvest does not fit in the local backpack (${safeVariantText(harvest.stageReason ?? "inventory-rejected", 64)}).\`\``
                 : `\`6Tree left intact because its complete local reward could not be staged safely (${safeVariantText(harvest.stageReason ?? harvest.lootReason ?? harvest.reason, 64)}).\`\``,
             );
@@ -3157,7 +3159,9 @@ function handleTileChange(session, tank) {
     if (!stagedBreak.changed) {
       sendTileUpdate(session, x, y);
       if (!stagedBreak.accepted) {
-        const explanation = stagedBreak.reason === "storage-not-empty"
+        const explanation = ["tile-access-required", "lock-owner-required", "builder-admin-limited", "builder-build-only"].includes(stagedBreak.reason)
+          ? "You do not have permission to break this tile."
+          : stagedBreak.reason === "storage-not-empty"
           ? "This local storage box still contains items."
           : stagedBreak.reason === "break-inventory-full"
             ? "I better not break that, I have no room to pick it up!"
@@ -3296,6 +3300,8 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "item-not-owned"
         ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
+        : ["tile-access-required", "lock-owner-required", "other-lock-owner", "builder-admin-limited", "builder-break-only"].includes(result.reason)
+          ? "You do not have permission to build here."
         : result.reason === "seed-needs-support"
           ? "Can't plant here! The seed needs a supporting tile below it."
         : result.reason === "placement-needs-empty-foreground"

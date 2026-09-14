@@ -1,3 +1,4 @@
+import { tileBuildPermission } from "./lock-permissions.mjs";
 import { hasSeedSupport } from "./seed-support.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { applyBasicTileAction, isPlainBackgroundItem } from "./sandbox-protocol.mjs";
@@ -6,6 +7,7 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
   itemLookup = world?.itemLookup,
   allowOccupiedForeground = false,
   consumeAmount = 1,
+  playerUserID = 1,
   applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld }),
 } = {}) {
   const reject = reason => ({ changed: false, supported: false, reason });
@@ -15,6 +17,10 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
   const owned = inventory?.get?.(canonical.id);
   if (!(inventory instanceof Map) || !Number.isInteger(owned) || owned < 1 || owned > canonical.maxAmount) return reject("item-not-owned");
   if (!Number.isInteger(x) || !Number.isInteger(y) || !world?.tileAt?.(x,y)) return reject("invalid-placement-position");
+  if (canonical.type !== 8) {
+    const permission = tileBuildPermission(world, world.tileAt(x,y), { playerUserID, item: canonical, itemLookup });
+    if (!permission.accepted) return reject(permission.reason);
+  }
   if (canonical.type === 19 && !hasSeedSupport(world, itemLookup, x, y)) return reject("seed-needs-support");
   const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
   const action = applyPlacement(afterWorld.tileAt(x,y), afterWorld, canonical);

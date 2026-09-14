@@ -109,7 +109,10 @@ fire extinguishing now commit inventory with water/fire and milestone state;
 see [water bucket coverage](water-bucket.md).
 
 This establishes owned ordinary placement and splicing, not complete lock or
-inventory parity. Remaining common work includes special item-use debits, access-list behavior and
-broader public/private permission enforcement. Profile ownership is still the
+inventory parity. Ordinary build/break/harvest now enforces saved access lists
+and public flags, while lock control remains owner-only; see
+[permission coverage](lock-permissions.md). Remaining common work includes
+specialized interaction permissions and access invitation/acceptance UI.
+Profile ownership is still the
 single local avatar. GUI verification is authorized but has not been performed
 for this checkpoint; native packet tests do not prove rendered behavior.

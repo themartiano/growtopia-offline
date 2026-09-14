@@ -1,3 +1,4 @@
+import { ownsLock } from "./lock-permissions.mjs";
 import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import {
   BULLETIN_ITEM_IDS,
@@ -240,9 +241,15 @@ export function buildWorldLockDialog(
   x,
   y,
   itemName = "World Lock",
-  { world = null, ownerName = "OfflineScientist" } = {},
+  { world = null, ownerName = "OfflineScientist", playerUserID = LOCAL_OWNER_USER_ID } = {},
 ) {
   if (!isWorldLockTile(tile)) return null;
+  if (!ownsLock(tile, playerUserID)) return [
+    "set_default_color|`o",
+    `add_label_with_icon|big|${dialogText(itemName)}|left|${tile.fg}|`,
+    "add_textbox|Only the owner can change this lock's settings.|left|",
+    "add_quick_exit|", "end_dialog|lock_view||Close|",
+  ].join("\n");
   const isPublic = (tile.flags & TILE_FLAG_OPEN_TO_PUBLIC) !== 0;
   const areaLock = isAreaLockItemID(tile.fg);
   const protectedCount = areaLock && world?.tiles
@@ -669,11 +676,12 @@ export function applyDoorDialogReturn(world, fields) {
   return { changed, accepted: true, reason: "door-updated", x, y };
 }
 
-export function applyWorldLockDialogReturn(world, fields) {
+export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (!isWorldLockTile(tile)) {
     return { changed: false, accepted: false, reason: "lock-gone", x, y };
   }
+  if (!ownsLock(tile, playerUserID)) return { changed: false, accepted: false, reason: "lock-owner-required", x, y };
   if (fields?.buttonClicked === "lock_reapply") {
     if (!isAreaLockItemID(tile.fg)) {
       return { changed: false, accepted: false, reason: "not-area-lock", x, y };
@@ -1343,7 +1351,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyDoorDialogReturn(world, fields);
   }
   if (fields?.dialog_name === "lock_edit") {
-    return applyWorldLockDialogReturn(world, fields);
+    return applyWorldLockDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "sign_edit") {
     return applySignDialogReturn(world, fields);

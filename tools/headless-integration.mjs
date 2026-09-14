@@ -461,7 +461,61 @@ async function runSeedSupportChecks() {
   await stopServer();
 }
 
+async function runLockPermissionChecks() {
+  const freshStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const mode of ["private","public","access"]) {
+    const store=freshStore(),world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+    applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(242),{world});
+    Object.assign(world.tileAt(2,0).extra,{ownerUserID:2,accessIDs:mode==="access"?[1]:[]});
+    world.tileAt(2,0).flags=mode==="public"?0x80:0;
+    applyBasicTileAction(world.tileAt(20,0),itemLookup.byID.get(202),{world});
+    world.tileAt(20,0).extra.ownerUserID=3;
+    Object.assign(world.tileAt(11,0),{fg:2});
+    Object.assign(world.tileAt(12,0),{fg:3,extra:{kind:"seed",placedAtMs:0,fruitCount:3,willSpawnSeed:true}});
+    assert.equal(world.tileAt(21,0).parent,20);
+    const player=store.loadPlayerState();
+    store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2],[202,1]]),
+      controls:{...player.controls,instantBreak:true},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+    let c=await connect();await c.waitInventory(0);
+    const accepted=mode!=="private";
+    let mark=c.received.length;c.tile(2,10,0);
+    if(accepted) {assert.equal(inventoryEntries(await c.waitInventory(mark)).get(2),1);await c.waitTile(mark,10,0);}
+    else {await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));assert.equal(freshStore().loadPlayerState().inventory.get(2),2);}
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(10,0).fg,accepted?2:0);
+    for(const x of [11,12]) {
+      mark=c.received.length;c.tile(18,x,0);
+      if(accepted) await c.waitTile(mark,x,0);
+      else await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(x===11?"permission to break":"permission to harvest"));
+      assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x,0).fg,accepted?0:x===11?2:3);
+    }
+    for(const [id,x] of [[2,21],[202,14],[18,2],[18,20]]) {
+      mark=c.received.length;c.tile(id,x,0);
+      await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(id===18?"permission to break":"permission to build"));
+    }
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(21,0).fg,0);
+    assert.equal(freshStore().loadPlayerState().inventory.get(202),1);
+    mark=c.received.length;c.tile(32,2,0);
+    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
+    assert.ok(!dialog.includes("checkbox_public"));
+    const before=freshStore().loadWorld("HEADLESS").toJSON();
+    c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|lock_edit\ntilex|2\ntiley|0\ncheckbox_public|1\nbuttonClicked|OK"));
+    mark=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Use /event"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),before);
+    const savedPlayer=freshStore().loadPlayerState();
+    await stopServer();c=await connect();await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),before);
+    assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
+    await stopServer();
+  }
+  checks.push("private/public/access-list lock permissions gate ordinary placement, breaking and harvesting; area locks override world permission, nonowners cannot place/remove locks or edit settings, forged replies preserve state and permissions/results persist after restart");
+}
+
 async function main() {
+  if (process.argv.includes("--lock-permissions-only")) {
+    await runLockPermissionChecks();
+    console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
+    return;
+  }
   if (process.argv.includes("--seed-support-only")) {
     await runSeedSupportChecks();
     console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
@@ -2876,6 +2930,7 @@ async function main() {
   await runDoorMoverChecks();
   await runWaterBucketChecks();
   await runSeedSupportChecks();
+  await runLockPermissionChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

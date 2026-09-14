@@ -12,6 +12,11 @@ verification/checkpoint, then work from this order:
 
 1. **World locks and access:** placement, ownership, public/private settings,
    access permissions, area-lock boundaries, removal and persistence.
+   Shared checks now enforce owner/access-list/public permissions for ordinary
+   placement, generic breaking and mature-tree harvesting, with area-lock
+   precedence and owner-only lock placement/removal/settings. Continue auditing
+   specialized punch, wrench and consumable paths; access invitations and
+   multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

@@ -1,3 +1,4 @@
+import { tileBuildPermission } from "./lock-permissions.mjs";
 import { droppedObjectChanges } from "./dropped-object-merging.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { blockGemAmount, stageTileGems, treeGemAmount } from "./gem-loot.mjs";
@@ -253,6 +254,7 @@ export function stageMatureTreeHarvest(
     equippedFeetItem = null,
     equippedBackItem = null,
     inventory = null,
+    playerUserID = 1,
     clothing = null,
     dreamcatcherSample,
     harvesterSample,
@@ -269,6 +271,9 @@ export function stageMatureTreeHarvest(
   if (item?.type !== 19 || tile?.extra?.kind !== "seed") {
     return { handled: false, accepted: false, changed: false, reason: "not-tree" };
   }
+
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
+  if (!permission.accepted) return rejected(permission.reason);
 
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return rejected("invalid-world-after-image");
@@ -401,7 +406,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { inventory = null, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
+  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -411,6 +416,8 @@ export function stageOrdinaryFistBreak(
     return rejected("invalid-break-context");
   }
   const tile = world.tileAt(x, y);
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
+  if (!permission.accepted) return rejected(permission.reason);
   const removedItem = itemLookup.byID.get(tile.fg !== 0 ? tile.fg : tile.bg);
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return rejected("invalid-world-after-image");
