@@ -1620,6 +1620,55 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().gems, 218);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(39, 3).extra.contents, []);
   checks.push("storage enforces World Lock ownership and untradeable deposit rules, refreshes dialog counts after transfers, rejects stale quantities and expired dialogs, and conserves inventory/contents across restart");
+  const protectedLock = worldLockTile(freshStore().loadWorld("HEADLESS"));
+  assert.ok(protectedLock);
+  const beforeProtectedWorld = freshStore().loadWorld("HEADLESS").toJSON();
+  storageMark = c.received.length;
+  c.tile(18, protectedLock.x, protectedLock.y);
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Remove every Untrade-a-Box"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeProtectedWorld);
+  for (const command of [
+    `/place 2 ${protectedLock.x} ${protectedLock.y}`,
+    `/fill 2 ${protectedLock.x} ${protectedLock.y} ${protectedLock.x} ${protectedLock.y}`,
+    `/clear ${protectedLock.x} ${protectedLock.y} ${protectedLock.x} ${protectedLock.y}`,
+  ]) {
+    storageMark = c.received.length;
+    c.chat(command);
+    await c.waitVariant("OnConsoleMessage", storageMark, (values) => /Untrade-a-Box|untrade-a-box-lock-protected/.test(values[1]));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeProtectedWorld);
+  }
+  storageMark = c.received.length;
+  c.chat("/place 2 38 3");
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Withdraw every stored item"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(38, 3).extra.contents, [{ itemID: 2, amount: 4 }]);
+  // Save an undo while contents are unchanged, withdraw, then attempt to
+  // replay the old contents through undo. Only the withdrawal may take effect.
+  storageMark = c.received.length;
+  c.chat("/fill 14 38 3 38 3");
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Filled 1 changed tiles"));
+  await openStorage(38);
+  storageMark = c.received.length;
+  c.send(storageResponse(38, "withdraw", 2, 4));
+  assert.equal(inventoryEntries(await c.waitInventory(storageMark)).get(2), 20);
+  storageMark = c.received.length;
+  c.chat("/undo");
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("undo would change stored items"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(38, 3).extra.contents, []);
+  assert.equal(freshStore().loadPlayerState().inventory.get(2), 20);
+  await stopServer();
+  c = await connect();
+  storageMark = c.received.length;
+  c.tile(18, protectedLock.x, protectedLock.y);
+  await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Remove every Untrade-a-Box"));
+  storageMark = c.received.length;
+  c.tile(18, 39, 3);
+  await c.waitTile(storageMark, 39, 3);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(39, 3).fg, 0);
+  storageMark = c.received.length;
+  c.tile(18, protectedLock.x, protectedLock.y);
+  await c.waitTile(storageMark, protectedLock.x, protectedLock.y);
+  assert.equal(worldLockTile(freshStore().loadWorld("HEADLESS")), null);
+  checks.push("empty Untrade-a-Box protects World Lock removal across restart and native punch/place/fill/clear; storage replacement and stale-content undo are rejected; removing the final box releases the lock");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

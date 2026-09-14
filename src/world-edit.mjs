@@ -1,4 +1,5 @@
-import { applyBasicTileAction } from "./sandbox-protocol.mjs";
+import { storageTileHasProtectedContents } from "./storage-extra.mjs";
+import { applyBasicTileAction, foregroundRemovalBlockReason } from "./sandbox-protocol.mjs";
 import { repairLockOwnership } from "./lock-behavior.mjs";
 import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
 import { MAIN_DOOR_ITEM_ID } from "./tile-extra.mjs";
@@ -90,6 +91,24 @@ export function restoreWorldEditSnapshot(world, snapshot) {
           Number.isInteger(index) && index >= 0 && index < world.tiles.length,
       )
     : world.tiles.map((_, index) => index);
+  // Undo may be older than a later storage transfer. Validate the whole
+  // after-image first: never erase newly deposited items or restore items
+  // that have already been withdrawn into the backpack.
+  const afterTiles = world.tiles.slice();
+  for (const index of restoreIndices) afterTiles[index] = snapshot.tiles[index];
+  for (const index of restoreIndices) {
+    const current = world.tiles[index], target = afterTiles[index];
+    const changesForeground = current.fg !== target.fg;
+    const changesExtra = JSON.stringify(current.extra) !== JSON.stringify(target.extra);
+    if ((changesForeground || changesExtra) &&
+        (storageTileHasProtectedContents(current) || storageTileHasProtectedContents(target))) {
+      return { accepted: false, changedTileIndices: [], reason: "storage-not-empty" };
+    }
+    if (changesForeground || current.extra?.ownerUserID !== target.extra?.ownerUserID) {
+      const blockedReason = foregroundRemovalBlockReason({ ...world, tiles: afterTiles }, current);
+      if (blockedReason) return { accepted: false, changedTileIndices: [], reason: blockedReason };
+    }
+  }
   const changedTileIndices = [];
   for (const index of restoreIndices) {
     if (JSON.stringify(world.tiles[index]) !== JSON.stringify(snapshot.tiles[index])) {

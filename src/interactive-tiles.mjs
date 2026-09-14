@@ -50,6 +50,7 @@ import {
   MAX_LOCAL_STORAGE_STACKS,
   sanitizeStorageExtra,
   STORAGE_ITEM_IDS,
+  UNTRADE_A_BOX_ITEM_ID,
 } from "./storage-extra.mjs";
 import {
   AUDIO_GEAR_ITEM_IDS,
@@ -454,8 +455,8 @@ export function buildStorageDialog(
     "add_button|storage_deposit|`2Deposit from backpack``|noflags|0|0|",
     "add_button|storage_withdraw|`wWithdraw to backpack``|noflags|0|0|",
     "add_smalltext|Only the World Lock owner can use this storage.|",
-    tile.fg === 4516
-      ? "add_smalltext|Untradeable items can be stored here.|"
+    tile.fg === UNTRADE_A_BOX_ITEM_ID
+      ? "add_smalltext|Untradeable items can be stored here. Remove every Untrade-a-Box before removing the World Lock.|"
       : "add_smalltext|Untradeable items cannot be deposited here.|",
     "end_dialog|storage_edit|Close||",
   ].join("\n");
@@ -1029,7 +1030,7 @@ export function applyStorageDialogReturn(
     };
   }
 
-  if (action === "storage_deposit" && tile.fg !== 4516 && isUntradeableInventoryItem(item)) {
+  if (action === "storage_deposit" && tile.fg !== UNTRADE_A_BOX_ITEM_ID && isUntradeableInventoryItem(item)) {
     return { changed: false, accepted: false, reason: "storage-untradeable-item", x, y };
   }
 

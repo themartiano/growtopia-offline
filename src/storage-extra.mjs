@@ -1,4 +1,5 @@
-export const STORAGE_ITEM_IDS = new Set([4516, 6286, 6288, 6290, 10584]);
+export const UNTRADE_A_BOX_ITEM_ID = 4516;
+export const STORAGE_ITEM_IDS = new Set([UNTRADE_A_BOX_ITEM_ID, 6286, 6288, 6290, 10584]);
 export const STORAGE_ITEM_TYPE = 97;
 export const TILE_EXTRA_TYPE_STORAGE = 54;
 export const MAX_LOCAL_STORAGE_STACKS = 20;

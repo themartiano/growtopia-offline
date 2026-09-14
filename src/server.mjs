@@ -919,7 +919,11 @@ function placeAuditedWorldItem(session, argumentsText) {
     sendTileUpdate(session, x, y);
     const explanation = result.reason === "internal-data-bedrock"
       ? "That Data Bedrock record is an internal paired state carrier; placing it alone would desynchronize the exact client."
-      : `${safeVariantText(item.name, 96)} cannot yet be serialized safely in local world data (${result.reason}).`;
+      : result.reason === "untrade-a-box-lock-protected"
+        ? "Remove every Untrade-a-Box before removing the World Lock."
+        : result.reason === "storage-not-empty"
+          ? "Withdraw every stored item before replacing this box."
+          : `${safeVariantText(item.name, 96)} cannot yet be serialized safely in local world data (${result.reason}).`;
     sendConsole(
       session,
       `\`6${explanation}\`\``,
@@ -1043,7 +1047,12 @@ function undoWorldEdit(session) {
   const result = restoreWorldEditSnapshot(session.world, session.worldUndo);
   if (!result.accepted) {
     session.worldUndo = null;
-    sendConsole(session, "`6The saved undo belongs to a different local world.``");
+    const explanation = result.reason === "storage-not-empty"
+      ? "That undo would change stored items. The world and backpack were left unchanged."
+      : result.reason === "untrade-a-box-lock-protected"
+        ? "Remove every Untrade-a-Box before removing the World Lock."
+        : "The saved undo belongs to a different local world.";
+    sendConsole(session, `\`6${explanation}\`\``);
     return;
   }
   session.worldUndo = null;
@@ -2924,6 +2933,8 @@ function handleTileChange(session, tank) {
       if (!stagedBreak.accepted) {
         const explanation = stagedBreak.reason === "storage-not-empty"
           ? "This local storage box still contains items."
+          : stagedBreak.reason === "untrade-a-box-lock-protected"
+            ? "Remove every Untrade-a-Box before removing the World Lock."
           : stagedBreak.reason === "break-object-stage-rejected"
             ? `The block stayed intact because its complete reward could not be staged safely (${safeVariantText(stagedBreak.stageReason, 64)}).`
             : `The block stayed intact because local loot admission failed (${safeVariantText(stagedBreak.lootReason ?? stagedBreak.reason, 64)}).`;
@@ -3031,6 +3042,8 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "world-lock-exists"
         ? "This local world already has a World Lock."
+        : result.reason === "untrade-a-box-lock-protected"
+          ? "Remove every Untrade-a-Box before removing the World Lock."
         : result.reason === "xenonite-exists"
           ? "This local world already has a Xenonite Crystal."
           : result.reason === "bedrock-permanent"

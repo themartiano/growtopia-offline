@@ -629,7 +629,9 @@ Interactive local items currently include:
   local sidecar is break-protected until every stored item is withdrawn.
   Transfers require World Lock ownership; only Untrade-a-Box accepts
   untradeable deposits. Changes are staged before saving and recover together
-  after an interrupted write. See [storage transfers](docs/storage-transfers.md)
+  after an interrupted write. Untrade-a-Box prevents World Lock removal until
+  every box is gone; creative replacement and undo cannot erase or duplicate
+  stored items. See [storage transfers](docs/storage-transfers.md)
   for checks and remaining native behavior gaps.
 - Audio Gear and Audio Rack use their exact discriminator-56 notes/u32 record.
   Wrench one to enter up to five validated three-character notes and the raw

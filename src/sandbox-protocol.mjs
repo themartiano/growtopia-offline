@@ -75,6 +75,7 @@ import {
   isStorageItem,
   sanitizeStorageExtra,
   storageTileHasProtectedContents,
+  UNTRADE_A_BOX_ITEM_ID,
 } from "./storage-extra.mjs";
 import {
   createAudioGearExtra,
@@ -721,6 +722,15 @@ export function parseCreativeItemRequest(argumentsText, itemLookup) {
   return { item, amount };
 }
 
+export function foregroundRemovalBlockReason(world, tile) {
+  if (storageTileHasProtectedContents(tile)) return "storage-not-empty";
+  if (
+    WORLD_LOCK_STYLE_ITEM_IDS.has(tile.fg) &&
+    world?.tiles?.some((candidate) => candidate.fg === UNTRADE_A_BOX_ITEM_ID)
+  ) return "untrade-a-box-lock-protected";
+  return null;
+}
+
 export function applyBasicTileAction(
   tile,
   item,
@@ -770,6 +780,8 @@ export function applyBasicTileAction(
     reason,
     { keepParent = true, flags = 0 } = {},
   ) => {
+    const blockedReason = foregroundRemovalBlockReason(world, tile);
+    if (blockedReason) return { changed: false, supported: false, reason: blockedReason };
     const before = JSON.stringify(tile);
     const parent = keepParent ? tile.parent : 0;
     const preservedFlags = (tile.flags & TILE_FLAG_FLIPPED_X) | tileEnvironmentFlags(tile.flags);
@@ -798,13 +810,8 @@ export function applyBasicTileAction(
   };
 
   if (item.id === 18) {
-    if (storageTileHasProtectedContents(tile)) {
-      return {
-        changed: false,
-        supported: false,
-        reason: "storage-not-empty",
-      };
-    }
+    const blockedReason = foregroundRemovalBlockReason(world, tile);
+    if (blockedReason) return { changed: false, supported: false, reason: blockedReason };
     if (isPermanentBedrockBoundaryTile(world, tile)) {
       return {
         changed: false,
