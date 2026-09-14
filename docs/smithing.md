@@ -38,8 +38,9 @@ and [Icy Axe Blade](https://growtopia.fandom.com/wiki/Icy_Axe_Blade).
 Icy Axe Blade explicitly consumes the Icy Heart; ownership alone is insufficient.
 The heart's acquisition is seasonal, but these references do not impose an
 active WinterFest requirement on forging a previously acquired heart, so the
-recipe does not check the local event switch. Growch/heart acquisition remains
-separate work. Spiked Collar is added to inventory and the smithing apron stays
+recipe does not check the local event switch. The local
+[Icy Heart pickup marker](icy-heart-pickup.md) is implemented; official GROWCH
+worlds and progression remain separate work. Spiked Collar is added to inventory and the smithing apron stays
 equipped; official automatic equipment of this crafted wearable still needs
 verification.
 The local catalogue independently specifies the Anvil requirements and item
@@ -73,3 +74,13 @@ when the fragment and tool stacks remain. Native packet tests attempt smithing
 without a heart, grant one, craft the blade, and verify consumed materials,
 outfit and results after restart. They also cover the other four smithing
 recipes, fuel heating, and Undo protection.
+
+Further recipe evidence checked on 2026-09-14:
+[Embers](https://growtopia.fandom.com/wiki/Embers) requires forging 100 into
+Flaming Feathers; it must not be treated as an inventory-only conversion.
+[Anniversary Week 2016](https://growtopia.fandom.com/wiki/Anniversary_Week/2016)
+likewise specifies forging 100 Tempered Party Tunes into an 80's Tape Deck.
+[Lunar New Year 2022](https://growtopia.fandom.com/wiki/Lunar_New_Year/2022)
+specifies 100 Lucky Golden Ingots into a Lucky Golden Crest during Lunar New
+Year only. These recipes remain unimplemented; the last needs an event guard
+in addition to normal smithing requirements.

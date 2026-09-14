@@ -19,6 +19,9 @@ result are saved together before the client receives an update.
 | Blarney Pebble | 10 | Pet Leprechaun | No (provisional) |
 | Extractium Shard | 10 | Extractium Ore | No |
 | Vaccine Drop | 100 | UV Vaccine | No (provisional) |
+| Cloverleaf | 4 | Lucky Clover | No |
+| Mutated Cell | 200 | Mutated Seed | No |
+| Party Tunes | 100 | Party Boombox | No |
 
 The pinned [GTopia consumable definitions](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Configs/consumable_data.txt)
 provide the first nine ingredient/result IDs, batch quantities and four `EQUIP`
@@ -33,8 +36,8 @@ The additional recipe quantities/results are documented by the community wiki:
 [Extractium Shard](https://growtopia.fandom.com/wiki/Extractium_Shard), and
 [Vaccine Drop](https://growtopia.fandom.com/wiki/Vaccine_Drop).
 The pinned catalogue also explicitly gives ten for DNA and Pebbles.
-[GTPS3's conversion definitions](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/Base.h#L1898)
-and its [activation handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/World.h#L21963)
+[GTPS3's conversion definitions](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/Base.h#L1898)
+and its [activation handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L21963)
 corroborate DNA and Vaccine recipes, adding the result to inventory without
 explicitly equipping it. Automatic equipment for these three new wearable
 results has not been verified against the official client/server; this
@@ -52,10 +55,20 @@ free the backpack slot needed for the result. The existing activation debounce
 prevents an immediate duplicate request from producing a second batch.
 
 Unit tests cover every recipe, capacity boundaries, invalid target definitions,
-immutable staging and failed saves. Silent ENet integration exercises all thirteen
+immutable staging and failed saves. Silent ENet integration exercises all sixteen
 through their real activation packets, checks inventory/appearance and verifies
 restart persistence. Original game rendering and crafting sound/effect cues
 remain unverified; these tests never launch a game window or audio engine.
+
+The Cloverleaf, Mutated Cell, and Party Tunes recipes were checked against
+[Cloverleaf](https://growtopia.fandom.com/wiki/Cloverleaf),
+[Mutated Cell](https://growtopia.fandom.com/wiki/Mutated_Cell), and
+[Anniversary Week 2015](https://growtopia.fandom.com/wiki/Anniversary_Week/2015)
+on 2026-09-14. The pinned catalogue independently states four leaves and
+200 cells. Crafting retains the current outfit and does not activate the
+resulting Lucky Clover, plant the Mutated Seed, or place the Party Boombox.
+Those subsequent actions retain their own behavior paths and coverage gaps.
+No event date gate is imposed on crafting already-owned ingredients.
 
 
 ## Radioactive Bits and required equipment

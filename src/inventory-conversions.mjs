@@ -35,6 +35,9 @@ export const INVENTORY_CRAFT_RECIPES = Object.freeze([
   [1510, 10, 1512, 20, false], // Blarney Pebble -> Pet Leprechaun
   [4236, 10, 4234, 37, false], // Extractium Shard -> Extractium Ore
   [8534, 100, 8536, 20, false], // Vaccine Drop -> UV Vaccine
+  [2412, 4, 528, 8, false], // Cloverleaf -> Lucky Clover
+  [4490, 200, 4455, 19, false], // Mutated Cell -> Mutated Seed
+  [2290, 100, 2282, 12, false], // Party Tunes -> Party Boombox
 ].map(([sourceID, sourceAmount, targetID, targetType, equip]) =>
   Object.freeze({ sourceID, sourceAmount, targetID, targetType, equip })));
 

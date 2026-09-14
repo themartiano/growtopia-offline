@@ -14,7 +14,7 @@ const lookup = buildItemLookup(items);
 const item = (id) => lookup.byID.get(id);
 const convert = (inventory, id, options) => stageInventoryConversion(inventory, item(id), lookup, options);
 
-test("thirteen evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
+test("sixteen evidenced crafting recipes consume one batch and produce the correct catalogue item", () => {
   assert.deepEqual(INVENTORY_CRAFT_RECIPES.map(({ sourceID, sourceAmount, targetID }) => [item(sourceID).name, sourceAmount, item(targetID).name]), [
     ["Dragon Bone", 20, "Skeletal Dragon Claw"],
     ["Lock of Black Fur", 25, "Black Cat Leash"],
@@ -29,6 +29,9 @@ test("thirteen evidenced crafting recipes consume one batch and produce the corr
     ["Blarney Pebble", 10, "Pet Leprechaun"],
     ["Extractium Shard", 10, "Extractium Ore"],
     ["Vaccine Drop", 100, "UV Vaccine"],
+    ["Cloverleaf", 4, "Lucky Clover"],
+    ["Mutated Cell", 200, "Mutated Seed"],
+    ["Party Tunes", 100, "Party Boombox"],
   ]);
   for (const { sourceID, sourceAmount, targetID, targetType, equip } of INVENTORY_CRAFT_RECIPES) {
     assert.equal(item(sourceID).type, 8);
