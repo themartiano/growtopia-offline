@@ -249,15 +249,22 @@ Interactive local items currently include:
   Lava-family damage reduction without stacking below 50%. Xenonite supplies
   the local Long Punch policy. Clothing High Jump
   uses an explicitly experimental gravity target.
-- Four description-audited consumables now have session-local powers:
+- Five description-audited consumables now have locally timed powers:
+  Blueberry turns the avatar blue for exactly one hour, then restores the skin
+  from the current profile/clothing; it never overwrites either saved appearance.
   Chocolate Bunny grants High Jump for 30 minutes, Janeway's Coffee grants
   Speedy for 10 minutes, and Blood Truffle Biscuits with Sweet Radish Pie
   grants Punch Damage for 10 minutes. Spike Juice grants its description-exact
   five seconds of immunity to heat and Death Spikes, without masking pain or
   the other instant-death blocks. Creative stacks are not consumed.
   Xenonite's `Block Use of Powerups` policy suppresses them. The mappings come
-  from the pinned catalogue; the first three durations remain provisional
+  from the pinned catalogue; Bunny, Coffee, and Biscuits durations remain provisional
   because items.dat does not encode their expiry times.
+  Active powers persist in `data/temporary-effects.json` before the client is
+  updated. Reconnecting or restarting retains the original deadline, including
+  time spent offline; expired effects are pruned when loaded. Timed color
+  takes precedence over a clothing tint while active. Short duration messages
+  now show seconds, including Spike Juice's five seconds.
 - Seeds and the audited generic provider subset (23 of 41 pinned type-38
   items). Their placement time is persisted locally;
   each map/tile update converts it to the elapsed-seconds layout consumed by

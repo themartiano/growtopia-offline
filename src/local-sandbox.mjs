@@ -16,6 +16,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { createLocalEventState, isExactLocalEventState } from "./local-events.mjs";
+import { temporaryEffectsFromJSON, temporaryEffectsToJSON } from "./temporary-effects.mjs";
 import {
   createDoorExtra,
   MAIN_DOOR_ITEM_ID,
@@ -596,6 +597,16 @@ export class LocalSandboxStore {
     const state = JSON.parse(readFileSync(path, "utf8"));
     if (!isExactLocalEventState(state)) throw new Error("Invalid local event save");
     return state;
+  }
+
+  loadTemporaryEffects(options = {}) {
+    const path = join(this.baseDirectory, "temporary-effects.json");
+    if (!existsSync(path)) return new Map();
+    return temporaryEffectsFromJSON(JSON.parse(readFileSync(path, "utf8")), options);
+  }
+
+  saveTemporaryEffects(effects) {
+    atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), temporaryEffectsToJSON(effects));
   }
 
   saveLocalEvents(state) {

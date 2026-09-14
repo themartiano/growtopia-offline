@@ -5,7 +5,7 @@
  * an explicit local table so an unknown wearable can safely stay cosmetic.
  */
 
-import { TEMPORARY_POWER } from "./temporary-effects.mjs";
+import { BLUEBERRY_SKIN_COLOR, TEMPORARY_POWER } from "./temporary-effects.mjs";
 import {
   RING_OF_NATURE_ITEM_ID,
   RING_OF_NATURE_POWER,
@@ -622,6 +622,11 @@ export function resolveWearableEffects({
   profile.temporaryPowerupsAllowed =
     baseProfile.temporaryPowerupsAllowed && !policy.blockTemporaryPowerups;
   if (profile.temporaryPowerupsAllowed) {
+    if (requestedTemporaryPowers.has(TEMPORARY_POWER.BLUE_SKIN)) {
+      profile.skinColor = BLUEBERRY_SKIN_COLOR;
+      powers.add(TEMPORARY_POWER.BLUE_SKIN);
+      effectiveTemporaryPowers.add(TEMPORARY_POWER.BLUE_SKIN);
+    }
     if (requestedTemporaryPowers.has(TEMPORARY_POWER.HIGH_JUMP)) {
       profile.gravity = Math.min(profile.gravity, targets.highJumpGravity);
       powers.add("highJump");

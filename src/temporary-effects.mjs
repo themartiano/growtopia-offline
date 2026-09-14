@@ -5,12 +5,24 @@ export const TEMPORARY_POWER = Object.freeze({
   SPEEDY: "speedy",
   PUNCH_DAMAGE: "punchDamage",
   SPIKE_JUICE_IMMUNITY: "spikeJuiceImmunity",
+  BLUE_SKIN: "blueSkin",
 });
 
+// Catalogue ID 196 specifies blue skin for one hour. GTopia's pinned
+// caaddd843efc5e8b295979a7dd3eb5eb9f005202/Configs/playmods.txt corroborates
+// the 3600-second duration and RGBA 0,0,255,255, in the same packing used by
+// the existing Ninja Mask and native OnSetClothing path.
+export const BLUEBERRY_SKIN_COLOR = 0x0000ffff;
+
 // The item-to-power mapping is pinned by the v22 catalogue descriptions.
-// Durations are provisional community-observed behavior: items.dat names the
-// powers but does not encode their expiry times.
+// Blueberry and Spike Juice encode duration in their descriptions. The other
+// three durations remain provisional community-observed behavior.
 export const TEMPORARY_EFFECTS_BY_ITEM_ID = Object.freeze({
+  196: Object.freeze({
+    itemID: 196,
+    power: TEMPORARY_POWER.BLUE_SKIN,
+    durationMs: 60 * 60 * 1000,
+  }),
   1662: Object.freeze({
     itemID: 1662,
     power: TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY,
@@ -33,7 +45,43 @@ export const TEMPORARY_EFFECTS_BY_ITEM_ID = Object.freeze({
   }),
 });
 
+export function formatTemporaryEffectDuration(durationMs) {
+  if (!Number.isSafeInteger(durationMs) || durationMs <= 0) return "unknown duration";
+  for (const [unit, milliseconds] of [["hour", 3_600_000], ["minute", 60_000], ["second", 1_000]]) {
+    if (durationMs % milliseconds !== 0) continue;
+    const count = durationMs / milliseconds;
+    return `${count} ${unit}${count === 1 ? "" : "s"}`;
+  }
+  return `${durationMs} milliseconds`;
+}
+
 const KNOWN_POWERS = new Set(Object.values(TEMPORARY_POWER));
+
+export function temporaryEffectsToJSON(effects) {
+  if (!(effects instanceof Map)) throw new Error("Temporary effects must be a Map");
+  const rows = [...effects].sort(([left], [right]) => left.localeCompare(right)).map(([key, effect]) => {
+    const definition = TEMPORARY_EFFECTS_BY_ITEM_ID[effect?.itemID];
+    if (!definition || key !== definition.power || effect?.power !== key ||
+      !Number.isSafeInteger(effect.expiresAt) || effect.expiresAt <= 0 ||
+      effect.expiresAt > 8_640_000_000_000_000 ||
+      Object.keys(effect).sort().join(",") !== "expiresAt,itemID,power") {
+      throw new Error("Invalid temporary effect record");
+    }
+    return { itemID: effect.itemID, power: effect.power, expiresAt: effect.expiresAt };
+  });
+  return { schema: 1, effects: rows };
+}
+
+export function temporaryEffectsFromJSON(value, { nowMs = Date.now() } = {}) {
+  if (!value || typeof value !== "object" ||
+    Object.keys(value).sort().join(",") !== "effects,schema" ||
+    value.schema !== 1 || !Array.isArray(value.effects) ||
+    value.effects.length > KNOWN_POWERS.size) throw new Error("Invalid temporary effects save");
+  const effects = new Map(value.effects.map((effect) => [effect?.power, effect]));
+  if (effects.size !== value.effects.length) throw new Error("Duplicate temporary effect power");
+  temporaryEffectsToJSON(effects); // Validate expired records too, before pruning.
+  return pruneTemporaryEffects(effects, { nowMs }).effects;
+}
 
 export function temporaryEffectForItem(item) {
   if (

@@ -149,6 +149,7 @@ import {
 import {
   TEMPORARY_POWER,
   activateTemporaryEffect,
+  formatTemporaryEffectDuration,
   nextTemporaryEffectExpiry,
   pruneTemporaryEffects,
   temporaryEffectForItem,
@@ -3543,12 +3544,13 @@ function handleItemActivation(session, tank) {
       return;
     }
     const activated = activateTemporaryEffect(session.temporaryEffects, item);
+    sandboxStore.saveTemporaryEffects(activated.effects);
     session.temporaryEffects = activated.effects;
     sendPlayerAppearance(session);
     playFeedbackSound(session, "eat.wav");
     sendConsole(
       session,
-      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${Math.round(activated.durationMs / 60_000)} local minutes. Creative stacks are not consumed.\`\``,
+      `\`2${safeVariantText(item.name, 96)} activated ${safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. Creative stacks are not consumed.\`\``,
     );
     console.log(
       `[offline-lab] consumable item=${item.id} power=${activated.power} expiresAt=${activated.expiresAt}`,
@@ -3777,7 +3779,7 @@ server.on("connect", (netID) => {
     itemBrowser: { query: "", page: 0 },
     breakProgress: new Map(),
     mechanicalCooldowns: new Map(),
-    temporaryEffects: new Map(),
+    temporaryEffects: sandboxStore.loadTemporaryEffects(),
     temporaryEffectTimer: null,
     deathCooldownUntil: 0,
     contactHealth: null,

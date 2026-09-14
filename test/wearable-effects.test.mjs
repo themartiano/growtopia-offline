@@ -7,7 +7,7 @@ import {
   localContactDamageForState,
 } from "../src/contact-damage.mjs";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
-import { TEMPORARY_POWER } from "../src/temporary-effects.mjs";
+import { BLUEBERRY_SKIN_COLOR, TEMPORARY_POWER } from "../src/temporary-effects.mjs";
 import {
   CHARACTER_STATE,
   CLOTHING_SLOTS,
@@ -29,6 +29,24 @@ import {
   unequipAllWearables,
   wearableEffectForItem,
 } from "../src/wearable-effects.mjs";
+
+test("Blueberry layers temporary blue skin without changing saved profile or clothing", () => {
+  const base = { skinColor: 0x123456ff };
+  const equipped = { face: 290 };
+  const blue = resolveWearableEffects({ equipped, base, temporaryPowers: [TEMPORARY_POWER.BLUE_SKIN] });
+  assert.equal(blue.skinColor, BLUEBERRY_SKIN_COLOR);
+  assert.ok(blue.temporaryPowers.includes("blueSkin"));
+  assert.equal(base.skinColor, 0x123456ff);
+  assert.deepEqual(equipped, { face: 290 });
+  assert.equal(resolveWearableEffects({ equipped, base }).skinColor, 0x64646496);
+  assert.equal(resolveWearableEffects({ base }).skinColor, base.skinColor);
+  const blocked = resolveWearableEffects({
+    equipped, base, temporaryPowers: [TEMPORARY_POWER.BLUE_SKIN],
+    xenonite: { flags2: XENONITE_FLAGS_2.BLOCK_TEMPORARY_POWERUPS },
+  });
+  assert.equal(blocked.skinColor, 0x64646496);
+  assert.deepEqual(blocked.temporaryPowers, []);
+});
 import {
   RING_OF_NATURE_ITEM_ID,
   RING_OF_NATURE_POWER,
@@ -399,7 +417,7 @@ test("temporary consumable powers resolve before Xenonite and never stack blindl
   assert.deepEqual(blockedHighJump.temporaryPowers, ["punchDamage"]);
 });
 
-test("Spike Juice immunity is session-only and Xenonite heat block suppresses it", () => {
+test("Spike Juice immunity is temporary and Xenonite heat block suppresses it", () => {
   const active = resolveWearableEffects({
     temporaryPowers: [TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY],
   });

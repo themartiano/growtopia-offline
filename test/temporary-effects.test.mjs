@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import test from "node:test";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
+import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import {
   TEMPORARY_EFFECTS_BY_ITEM_ID,
   TEMPORARY_EFFECT_ITEM_TYPE,
   TEMPORARY_POWER,
   activateTemporaryEffect,
+  formatTemporaryEffectDuration,
   activeTemporaryPowers,
   nextTemporaryEffectExpiry,
   pruneTemporaryEffects,
   temporaryEffectForItem,
+  temporaryEffectsFromJSON,
+  temporaryEffectsToJSON,
 } from "../src/temporary-effects.mjs";
 
 const catalogue = decodeItemCatalog(
@@ -20,12 +26,13 @@ const byID = new Map(catalogue.items.map((item) => [item.id, item]));
 
 test("the strict consumable allowlist is pinned by catalogue descriptions", () => {
   assert.deepEqual(Object.keys(TEMPORARY_EFFECTS_BY_ITEM_ID).map(Number), [
+    196,
     1662,
     5984,
     12152,
     12156,
   ]);
-  for (const itemID of [1662, 5984, 12152, 12156]) {
+  for (const itemID of [196, 1662, 5984, 12152, 12156]) {
     assert.equal(byID.get(itemID)?.type, TEMPORARY_EFFECT_ITEM_TYPE);
     assert.ok(temporaryEffectForItem(byID.get(itemID)));
   }
@@ -34,6 +41,25 @@ test("the strict consumable allowlist is pinned by catalogue descriptions", () =
   assert.match(byID.get(12156).description, /punch damage/i);
   assert.match(byID.get(1662).description, /immune to Lava and Death Spikes for 5 seconds/i);
   assert.equal(temporaryEffectForItem(byID.get(5986)), null);
+});
+
+test("Blueberry lasts exactly one catalogue-described hour and refreshes from use time", () => {
+  assert.match(byID.get(196).description, /turn him blue for an hour/u);
+  const initial = activateTemporaryEffect(new Map(), byID.get(196), { nowMs: 10_000 });
+  assert.equal(initial.durationMs, 3_600_000);
+  assert.deepEqual(activeTemporaryPowers(initial.effects, { nowMs: initial.expiresAt - 1 }), ["blueSkin"]);
+  assert.deepEqual(activeTemporaryPowers(initial.effects, { nowMs: initial.expiresAt }), []);
+  const refreshed = activateTemporaryEffect(initial.effects, byID.get(196), { nowMs: 20_000 });
+  assert.equal(refreshed.expiresAt, 3_620_000);
+  assert.equal(initial.expiresAt, 3_610_000);
+});
+
+test("effect duration messages preserve short effects instead of rounding them to zero minutes", () => {
+  assert.equal(formatTemporaryEffectDuration(5_000), "5 seconds");
+  assert.equal(formatTemporaryEffectDuration(3_600_000), "1 hour");
+  assert.equal(formatTemporaryEffectDuration(600_000), "10 minutes");
+  assert.equal(formatTemporaryEffectDuration(1_500), "1500 milliseconds");
+  assert.equal(formatTemporaryEffectDuration(NaN), "unknown duration");
 });
 
 test("Spike Juice grants its description-exact five-second immunity window", () => {
@@ -95,4 +121,36 @@ test("unknown and malformed effect records fail closed", () => {
     { nowMs: 5000 },
   );
   assert.equal(pruned.effects.size, 0);
+});
+
+test("temporary powers keep their original deadlines across offline restarts", () => {
+  const directory = mkdtempSync(join(tmpdir(), "growtopia-temporary-powers-"));
+  try {
+    const store = new LocalSandboxStore(directory);
+    assert.equal(store.loadTemporaryEffects().size, 0);
+    const blueberry = activateTemporaryEffect(new Map(), byID.get(196), { nowMs: 10_000 });
+    const combined = activateTemporaryEffect(blueberry.effects, byID.get(1662), { nowMs: 10_000 });
+    store.saveTemporaryEffects(combined.effects);
+    const restored = new LocalSandboxStore(directory);
+    const beforeExpiry = restored.loadTemporaryEffects({ nowMs: 14_999 });
+    assert.deepEqual(beforeExpiry, combined.effects);
+    const afterJuice = restored.loadTemporaryEffects({ nowMs: 15_000 });
+    assert.deepEqual([...afterJuice.keys()], ["blueSkin"]);
+    assert.equal(afterJuice.get("blueSkin").expiresAt, 3_610_000);
+    assert.equal(restored.loadTemporaryEffects({ nowMs: 3_610_000 }).size, 0);
+    const saved = readFileSync(join(directory, "temporary-effects.json"), "utf8");
+    assert.throws(() => store.saveTemporaryEffects(new Map([["unknown", {}]])));
+    assert.equal(readFileSync(join(directory, "temporary-effects.json"), "utf8"), saved);
+    writeFileSync(join(directory, "temporary-effects.json"), '{"schema":2,"effects":[]}');
+    assert.throws(() => restored.loadTemporaryEffects(), /save/);
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("temporary effect persistence validates duplicates and expired malformed records", () => {
+  const good = { itemID: 196, power: "blueSkin", expiresAt: 3_610_000 };
+  assert.deepEqual(temporaryEffectsToJSON(new Map([["blueSkin", good]])), { schema: 1, effects: [good] });
+  for (const effects of [
+    [good, good], [{ ...good, expiresAt: -1 }], [{ ...good, itemID: 99999 }],
+    [{ ...good, power: "speedy" }], [{ ...good, extra: "field" }], [null],
+  ]) assert.throws(() => temporaryEffectsFromJSON({ schema: 1, effects }, { nowMs: 4_000_000 }));
 });

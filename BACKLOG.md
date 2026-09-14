@@ -105,7 +105,11 @@ complete. Items are ordered by expected sandbox value.
    tails are now implemented, so empty records and fixed-weather variants are
    map-safe. Epoch, Guild, and Infinity controller configuration semantics are
    deferred even though their zero/default records can be placed safely.
-6. **Remaining temporary consumables.** Chocolate Bunny, Janeway's Coffee,
+6. **Remaining temporary consumables.** Blueberry's catalogue-exact one-hour
+   blue tint now uses the pinned RGBA color without overwriting saved skin or
+   clothing, and all implemented temporary effects persist their original
+   expiration deadlines across restarts, including offline elapsed time.
+   Chocolate Bunny, Janeway's Coffee,
    Blood Truffle Biscuits, and the exact five-second Spike Juice immunity now
    use their pinned description-audited powers. Other type-8 consumables remain
    inert until their effects and expiry behavior are mapped conservatively.

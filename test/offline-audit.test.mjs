@@ -26,7 +26,7 @@ test("every admitted catalogue placement serializes identically after save/load"
 test("audio audit lists distinct literal WAV references without playing them", () => {
   assert.deepEqual(referencedFeedbackSounds([
     'play("eat.wav"); play("switch.wav");',
-    'play("eat.wav");',
-  ]), ["eat.wav", "switch.wav"]);
+    'play("eat.wav"); play("audio/door_open.wav");',
+  ]), ["door_open.wav", "eat.wav", "switch.wav"]);
   assert.deepEqual(referencedFeedbackSounds([]), []);
 });

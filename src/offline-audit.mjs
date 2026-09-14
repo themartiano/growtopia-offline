@@ -66,6 +66,6 @@ export function auditOfflineCatalog(items, { nowMs = Date.now() } = {}) {
 
 export function referencedFeedbackSounds(sources) {
   return [...new Set(sources.flatMap((source) =>
-    [...source.matchAll(/"([A-Za-z0-9_-]+\.wav)"/gu)].map((match) => match[1]),
+    [...source.matchAll(/"(?:audio\/)?([A-Za-z0-9_-]+\.wav)"/gu)].map((match) => match[1]),
   ))].sort();
 }
