@@ -151,6 +151,15 @@ complete. Items are ordered by expected sandbox value.
    the wet branch and client-owned bucket/transition splash effects. Survival
    scoop-yield probability, swimming controls/rendering/playback, and the
    Pocket Lighter/fire lifecycle remain open.
+   Love Potion #8 now converts only foreground Rock into Heartstone, following
+   the pinned community handler. Enchanted Spatula flips the exact native
+   shared facing bit only when an existing layer is catalogue-flippable.
+   Both journal one consumed item with the complete tile change, preserve
+   unrelated contents/flags, and reject invalid targets without consumption.
+   Native requests, restart, and interrupted-write recovery are tested.
+   Application particles/audio remain unverified (the community Love Potion
+   handler requests effect 44, but its generic particle framing has guessed
+   fields). Heartstone's Valentine rewards also remain missing.
 7. **Remaining tool and wearable modifiers.** Normal breaking now uses
    pinned item durability/Restore values and retains the client's progressive
    crack stages. Digger's Spade implements its description-audited one-hit Dirt

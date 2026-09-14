@@ -377,6 +377,54 @@ async function main() {
   assert.ok(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra.placedAtMs > buffaloBefore.placedAtMs);
   checks.push("full reward stack rejects harvest without losing charge; retry succeeds after freeing capacity");
 
+  let targetedMark = c.received.length;
+  for (const [id, amount] of [[3400, 2], [2966, 3], [218, 1], [1872, 1]]) {
+    targetedMark = c.received.length;
+    c.chat(`/item ${id} ${amount}`);
+    await c.waitInventory(targetedMark);
+  }
+  targetedMark = c.received.length;
+  c.tile(3400, 12, 2);
+  await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("Use Love Potion on a Rock"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(3400), 2);
+  for (const id of [10, 14, 822, 1866, 3478]) {
+    targetedMark = c.received.length;
+    c.tile(id, 12, 2);
+    await c.waitTile(targetedMark, 12, 2);
+  }
+  targetedMark = c.received.length;
+  c.tile(3400, 12, 2);
+  assert.equal(inventoryEntries(await c.waitInventory(targetedMark)).get(3400), 1);
+  const heartstone = await c.waitTile(targetedMark, 12, 2);
+  assert.equal(heartstone.readUInt16LE(60), 392);
+  assert.equal(heartstone.readUInt16LE(62), 14);
+  assert.equal(heartstone.readUInt16LE(66), 0x2c00);
+  targetedMark = c.received.length;
+  c.tile(3400, 12, 2);
+  await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("Use Love Potion on a Rock"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(3400), 1);
+  targetedMark = c.received.length;
+  c.tile(2966, 12, 2);
+  await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("no object that can face"));
+  assert.equal(freshStore().loadPlayerState().inventory.get(2966), 3);
+  for (const id of [218, 1872]) {
+    targetedMark = c.received.length;
+    c.tile(id, 13, 2);
+    await c.waitTile(targetedMark, 13, 2);
+  }
+  for (const [flags, amount] of [[0x20, 2], [0, 1], [0x20, undefined]]) {
+    targetedMark = c.received.length;
+    c.tile(2966, 13, 2);
+    assert.equal(inventoryEntries(await c.waitInventory(targetedMark)).get(2966), amount);
+    assert.equal((await c.waitTile(targetedMark, 13, 2)).readUInt16LE(66), flags);
+  }
+  targetedMark = c.received.length;
+  c.tile(2966, 13, 2);
+  await c.waitVariant("OnConsoleMessage", targetedMark, (values) => values[1].includes("need this item"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(13, 2).flags, 0x20);
+  assert.equal(freshStore().loadPlayerState().gems, 50);
+  checks.push("Love Potion Rock-to-Heartstone conversion and Spatula facing, exact consumption, invalid targets and exhausted supplies");
+
   let hoseMark = c.received.length;
   c.chat("/item 3066 1");
   await c.waitInventory(hoseMark);
@@ -429,6 +477,11 @@ async function main() {
 
   await stopServer();
   c = await connect();
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).fg, 392);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(12, 2).flags, 0x2c00);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(13, 2).flags, 0x20);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3400), 1);
+  assert.equal(freshStore().loadPlayerState().inventory.has(2966), false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(8, 2).flags, 0x400);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(8, 2).fg, 0);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(10, 10).flags, 0x400);

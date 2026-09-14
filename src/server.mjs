@@ -30,6 +30,7 @@ import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-c
 import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageDoorMove } from "./door-mover.mjs";
 import { applyWaterBucket, isWaterBucketItem } from "./tile-water.mjs";
+import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2075,6 +2076,32 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (isTargetedTileConsumable(item)) {
+    const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup });
+    if (result.accepted) {
+      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+        inventory: result.inventory,
+        clothing: session.clothing,
+        controls: session.controls,
+        respawn: session.respawn,
+        profile: session.profile,
+      });
+      session.world = committed.world;
+      session.inventory = result.inventory;
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendInventory(session.peer, session);
+    }
+    sendTileUpdate(session, x, y);
+    sendConsole(session, result.reason === "rock-transformed"
+      ? "Rock transformed into Heartstone. One Love Potion was used."
+      : result.reason === "tile-turned" ? "Object turned around. The Enchanted Spatula shattered."
+        : result.reason === "love-potion-needs-rock" ? "Use Love Potion on a Rock."
+          : result.reason === "target-not-flippable" ? "This tile has no object that can face the other way."
+            : result.reason === "consumable-not-owned" ? "You need this item in your backpack."
+              : "This target could not be changed safely.");
+    return;
+  }
 
   if (isDoorMoverItem(item)) {
     if (!(session.inventory.get(item.id) > 0)) return;

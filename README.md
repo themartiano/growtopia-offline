@@ -206,6 +206,15 @@ inspection and stops startup instead of guessing at either state.
 
 Interactive local items currently include:
 
+- Love Potion #8 converts a foreground Rock into Heartstone. Enchanted
+  Spatula reverses the shared native facing flag when a tile has a flippable
+  foreground or background. Both preserve other tile contents and flags,
+  including water, glue, and paint. Each successful use consumes one item in
+  the same durable world/player transaction; rejected targets consume none.
+  The conversion/facing and inventory changes survive restart, and pending
+  transactions recover without consuming a second item. Application particles
+  and sounds remain unverified; Heartstone's Valentine reward pool is still
+  missing.
 - Water Bucket adds/removes the exact native wet flag, including on empty
   cells. Water persists independently of foreground/background blocks through
   placement, breaking, planting, splicing, harvesting, Door Mover, and reload.
@@ -611,6 +620,8 @@ Water Bucket tests fill/scoop cycles, empty wet records, building and breaking
 in water, preservation through Door Mover, and the native water-speed field.
 Fire Hose checks repeated non-damaging punches with normal and instant break,
 restoration of the equipped hose after restart, and breaking after unequipping.
+Love Potion and Spatula tests cover transformed/facing tile records, consumption,
+invalid targets, exhausted stacks, and preservation after restart.
 It then restarts the server and checks persisted rewards, season, decorations,
 water/paint/glue flags, and effect expiry. Test processes and temporary saves are
 removed afterward. This requires permission
