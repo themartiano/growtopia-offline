@@ -259,7 +259,7 @@ test("Ring of Nature is wired into every local planting and splicing path", () =
     tileSource,
     /applySeedSplice\([\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)/u,
   );
-  const ordinaryStart = tileSource.indexOf("const ownedLockPlacement =");
+  const ordinaryStart = tileSource.indexOf("const ownedPlacement =");
   assert.match(
     tileSource.slice(ordinaryStart),
     /applyOrdinarySeedPlacement\([\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)/u,
@@ -973,7 +973,7 @@ test("every authoritative update of the active Spotlight coordinate clears its t
     /session\.world = sandboxStore\.saveWorld\(stagedBreak\.afterWorld\);[\s\S]*?clearSessionSpotlightAt\(session, x, y\)/u,
   );
   const ordinaryPlacement = tileSource.lastIndexOf(
-    "const ownedLockPlacement =",
+    "const ownedPlacement =",
   );
   const ordinarySource = tileSource.slice(ordinaryPlacement);
   assert.match(

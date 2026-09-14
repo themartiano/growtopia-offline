@@ -1,5 +1,5 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
-import { stageOwnedLockPlacement } from "./owned-lock-placement.mjs";
+import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
@@ -112,7 +112,6 @@ import {
   buildDiamondLockConversionDialog,
   stageLockCurrency,
   isAreaLockItemID,
-  isWorldLockItemID,
   LOCAL_OWNER_USER_ID,
   LOCK_CURRENCY_ACTION,
   lockConversionMessage,
@@ -3151,27 +3150,29 @@ function handleTileChange(session, tank) {
     return;
   }
 
-  const ownedLockPlacement = item?.type === 3 && (isAreaLockItemID(item.id) || isWorldLockItemID(item.id));
-  const result = ownedLockPlacement
-    ? stageOwnedLockPlacement(world, session.inventory, item, x, y, { itemLookup, tankState: tank.state })
-    : item?.type === 19
-    ? applyOrdinarySeedPlacement(tile, item, {
-        world,
+  const ownedPlacement = item && ![18,32].includes(item.id);
+  const result = ownedPlacement
+    ? stageOwnedPlacement(world, session.inventory, item, x, y, { itemLookup,
+      applyPlacement: (stagedTile, stagedWorld) => item.type === 19
+      ? applyOrdinarySeedPlacement(stagedTile, item, {
+        world: stagedWorld,
         itemLookup,
         sample: nextLootEntropy(),
         tankState: tank.state,
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
       })
-    : applyBasicTileAction(tile, item, {
-        world,
+      : applyBasicTileAction(stagedTile, item, {
+        world: stagedWorld,
         tankState: tank.state,
         placementCountry: session.countryCode,
-      });
+      }),
+    })
+    : applyBasicTileAction(tile, item, { world, tankState: tank.state });
   if (result.changed) {
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
   }
   if (result.changed) {
-    if (ownedLockPlacement) {
+    if (ownedPlacement) {
       const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
@@ -3225,8 +3226,8 @@ function handleTileChange(session, tank) {
   }
   if (!result.supported && item) {
     const explanation =
-      result.reason === "lock-not-owned"
-        ? "You need that lock in your backpack before placing it."
+      result.reason === "item-not-owned"
+        ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
         : result.reason === "guardian-pineapple-exists"
         ? "This world already has a Guardian Pineapple somewhere on it, installing two would be dangerous!"
         : result.reason === "world-lock-exists"

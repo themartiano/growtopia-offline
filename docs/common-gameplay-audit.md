@@ -21,8 +21,24 @@ Small Lock placement/coverage, `use_lock.wav` instructions and persistence after
 restart. The complete native suite also exercises the existing Door Mover and
 storage ownership paths with the changed inventory behavior.
 
-This establishes owned placement, not complete lock parity. Remaining common
-work includes ordinary block/background/seed consumption, non-creative splicing
+## Ordinary placement
+
+The same transaction now covers the ordinary placement dispatcher for foreground
+blocks, backgrounds, seeds and supported extra-data blocks. A successful change
+consumes exactly one owned item, including removing the final stack entry. No-op
+and rejected placements consume nothing. The world is copied before applying
+the placement, then the complete world/player transaction is saved before any
+inventory or tile acknowledgement. Seed placement retains the existing growth
+and seed-drop decision path; the transaction does not invent a new reward roll.
+Explicit `/place` and rectangle-building commands retain their creative role.
+
+Native fixture setup now obtains materials that earlier tests expected to reuse
+for free. Dedicated native checks cover the last Dirt, Cave Background and Dirt
+Seed, rejection after exhaustion, and restart persistence. Unit checks cover
+ordinary and extra-data placements, seed state, no-ops and untouched input state.
+
+This establishes owned ordinary placement, not complete lock or inventory parity.
+Remaining common work includes non-creative splicing
 and special item-use debits, lock recovery on removal, access-list behavior and
 broader public/private permission enforcement. Profile ownership is still the
 single local avatar. GUI verification is authorized but has not been performed

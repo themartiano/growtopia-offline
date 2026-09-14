@@ -139,6 +139,13 @@ three Diamond Horn forms now transform their full held stack when explicitly
 unequipped through activation, with capacity checks and atomic player saves.
 See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
 
+Ordinary foreground, background, seed, and lock placement requires a copy in
+the backpack and consumes one only when placement succeeds. The tile and
+inventory debit save together and survive restart. Explicit creative commands
+such as `/place` remain available for building test worlds. Some specialized
+item handlers and ordinary seed splicing still need the same inventory rules;
+see [common gameplay coverage](docs/common-gameplay-audit.md).
+
 The native pause menu keeps its useful local actions, relabels Store to Items,
 and hides the online-only account-security action. Its stock `Respawn` action
 uses the saved local checkpoint (or Main Door fallback), while `Exit World`

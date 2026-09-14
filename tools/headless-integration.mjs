@@ -846,7 +846,7 @@ async function main() {
   checks.push("full reward stack rejects harvest without losing charge; retry succeeds after freeing capacity");
 
   let targetedMark = c.received.length;
-  for (const [id, amount] of [[3400, 2], [2966, 3], [218, 1], [1872, 1]]) {
+  for (const [id, amount] of [[3400, 2], [2966, 3], [218, 1], [1872, 1], [2,20], [10,20], [14,20]]) {
     targetedMark = c.received.length;
     c.chat(`/item ${id} ${amount}`);
     await c.waitInventory(targetedMark);
@@ -955,9 +955,11 @@ async function main() {
   c.chat("/item 3066 1");
   await c.waitInventory(hoseMark);
   for (const id of [2, 14, 822]) {
+    if (id !== 822) {hoseMark=c.received.length;c.chat(`/item ${id} 1`);await c.waitInventory(hoseMark);}
     hoseMark = c.received.length;
     c.tile(id, 9, 2);
     await c.waitTile(hoseMark, 9, 2);
+    if (id === 2) assert.equal(freshStore().loadWorld("HEADLESS").tileAt(9,2).fg,2,`Fire Hose fixture Dirt placement: held=${freshStore().loadPlayerState().inventory.get(2)}, messages=${c.received.slice(hoseMark).map(variantValues).filter(v=>v[0]==="OnConsoleMessage").map(v=>v[1]).join("; ")}`);
   }
   hoseMark = c.received.length;
   c.send(TankPacket.from({ type: 10, info: 3066 }));
@@ -970,7 +972,7 @@ async function main() {
   await c.waitTile(fireMark, 14, 2);
   assert.equal(c.received.slice(fireMark).some(isParticle), false);
   assert.equal(freshStore().loadPlayerState().firesExtinguished, 2);
-  const boxesBeforeFireReward = freshStore().loadPlayerState().inventory.get(3090);
+  const boxesBeforeFireReward = freshStore().loadPlayerState().inventory.get(3090) ?? 0;
   fireMark = c.received.length;
   c.chat("/item 3062 98");
   await c.waitInventory(fireMark);
@@ -979,7 +981,7 @@ async function main() {
     const extinguishMark = c.received.length;
     await fireAction(18, 14, 0, 149, "Fire extinguished");
     assert.equal(freshStore().loadPlayerState().firesExtinguished, count);
-    assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + (count === 100 ? 1 : 0));
+    assert.equal(freshStore().loadPlayerState().inventory.get(3090) ?? 0, boxesBeforeFireReward + (count === 100 ? 1 : 0));
     if (count === 100) {
       assert.equal(inventoryEntries(await c.waitInventory(extinguishMark)).get(3090), boxesBeforeFireReward + 1);
       await c.waitVariant("OnConsoleMessage", extinguishMark, (values) => values[1].includes("You rescued a Highly Combustible Box"));
@@ -2431,6 +2433,30 @@ async function main() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),placedOwnedLocks);
   assert.deepEqual(freshStore().loadPlayerState(),placedOwnedLockPlayer);
   checks.push("normal World Lock and Small Lock placement consumes owned locks atomically with ownership and area coverage, rejects unowned and duplicate placement, emits lock feedback and persists across restart");
+  await stopServer();
+  const placementStore=freshStore(),placementWorld=placementStore.loadWorld("HEADLESS"),placementInventory=new Map(placementStore.loadPlayerState().inventory);
+  for (const id of [2,14,3])placementInventory.delete(id);
+  for (const x of [2,3,4,5]) {Object.assign(placementWorld.tileAt(x,1),{fg:0,bg:0,flags:0,parent:0});delete placementWorld.tileAt(x,1).extra;}
+  placementStore.saveWorldAndPlayerState(placementWorld,{inventory:placementInventory});
+  c=await connect();await c.waitInventory(0);
+  let placementMark=c.received.length;c.tile(2,2,1);
+  await c.waitVariant("OnConsoleMessage",placementMark,v=>v[1].includes("item in your backpack"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,1).fg,0);
+  for(const [id,x] of [[2,2],[14,3],[3,4]]) {
+    placementMark=c.received.length;c.chat(`/item ${id} 1`);await c.waitInventory(placementMark);
+    placementMark=c.received.length;c.tile(id,x,1);
+    assert.equal(inventoryEntries(await c.waitInventory(placementMark)).has(id),false);
+    await c.waitTile(placementMark,x,1);
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x,1)[id===14?"bg":"fg"],id);
+    placementMark=c.received.length;c.tile(id,5,1);
+    await c.waitVariant("OnConsoleMessage",placementMark,v=>v[1].includes("item in your backpack"));
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(5,1).fg,0);
+  }
+  const placedWorld=freshStore().loadWorld("HEADLESS").toJSON(),placedPlayer=freshStore().loadPlayerState();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),placedWorld);
+  assert.deepEqual(freshStore().loadPlayerState(),placedPlayer);
+  checks.push("normal foreground, background and seed placement requires owned inventory, consumes the final item, rejects further unowned placements and persists tiles and debits after restart");
   await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
