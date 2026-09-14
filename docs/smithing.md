@@ -11,8 +11,12 @@ Smithing Tools (3180) in the backpack.
 | --- | ---: | --- |
 | Tempered Steel Fragment | 100 | Sword Blade |
 | Demonic Skull | 100 | Death Metal Block |
+| Celestial Dust | 100 | Celestial Blade |
+| Tempered Steel Spike | 100 | Spiked Collar |
+| Tempered Axe Fragment, plus Icy Heart Of Winter | 100 fragments + 1 heart | Icy Axe Blade |
 
-Each successful smith consumes one batch and one Crystal Smithing Tools,
+Each successful smith consumes one batch (including any additional ingredient)
+and one Crystal Smithing Tools,
 produces one result, and resets the selected Forge's heat to zero. Equipment
 is retained. A missing requirement or full backpack/result stack leaves the
 entire action unchanged. A consumed ingredient/tool stack can free room for
@@ -27,8 +31,19 @@ required clothing, tools, adjacent Forge and minimum heat. The
 per fuel and heat reset on crafting. Recipe references are
 [Tempered Steel Fragment](https://growtopia.fandom.com/wiki/Tempered_Steel_Fragment)
 and [Demonic Skull](https://growtopia.fandom.com/wiki/Demonic_Skull).
+Additional recipes are documented by
+[Celestial Dust](https://growtopia.fandom.com/wiki/Celestial_Dust),
+[Tempered Steel Spike](https://growtopia.fandom.com/wiki/Tempered_Steel_Spike),
+and [Icy Axe Blade](https://growtopia.fandom.com/wiki/Icy_Axe_Blade).
+Icy Axe Blade explicitly consumes the Icy Heart; ownership alone is insufficient.
+The heart's acquisition is seasonal, but these references do not impose an
+active WinterFest requirement on forging a previously acquired heart, so the
+recipe does not check the local event switch. Growch/heart acquisition remains
+separate work. Spiked Collar is added to inventory and the smithing apron stays
+equipped; official automatic equipment of this crafted wearable still needs
+verification.
 The local catalogue independently specifies the Anvil requirements and item
-identities. The two quantities also agree with GTPS3's historical conversion
+identities. The original two quantities also agree with GTPS3's historical conversion
 metadata; its inventory-only handler omits the Forge requirements and is not
 used as the gameplay model.
 
@@ -49,3 +64,12 @@ priority with multiple hot forges still need direct verification. Other
 smithing recipes, seasonal requirements, exact success/failure presentation,
 and crafting sounds/particles remain gaps. Tests do not launch the GUI or play
 audio; they verify packet data, gameplay state, and persistence.
+
+
+Tests exercise all five recipes and extra-ingredient catalogue/quantity checks.
+A missing heart or full result preserves the heart, fragments, tools, and Forge
+state. Consuming the final heart can free the slot for an Icy Axe Blade even
+when the fragment and tool stacks remain. Native packet tests attempt smithing
+without a heart, grant one, craft the blade, and verify consumed materials,
+outfit and results after restart. They also cover the other four smithing
+recipes, fuel heating, and Undo protection.

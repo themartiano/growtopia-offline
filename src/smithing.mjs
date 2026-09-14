@@ -9,14 +9,20 @@ export const SMITHING_OUTFIT = Object.freeze({hand: 3174, chest: 3178});
 export const SMITHING_RECIPES = Object.freeze([
   [3186, 100, 3190, 37], // Tempered Steel Fragment -> Sword Blade
   [4172, 100, 4174, 17], // Demonic Skull -> Death Metal Block
-].map(([sourceID, sourceAmount, targetID, targetType]) => Object.freeze({sourceID, sourceAmount, targetID, targetType})));
+  [5282, 100, 5284, 37], // Celestial Dust -> Celestial Blade
+  [4178, 100, 4180, 20], // Tempered Steel Spike -> Spiked Collar
+  [3242, 100, 3244, 37, [[3210, 1, 37]]], // Tempered Axe Fragment + Icy Heart -> Icy Axe Blade
+].map(([sourceID, sourceAmount, targetID, targetType, additional = []]) => Object.freeze({
+  sourceID, sourceAmount, targetID, targetType,
+  additionalIngredients: Object.freeze(additional.map(([itemID, amount, type]) => Object.freeze({itemID, amount, type}))),
+})));
 const recipes = new Map(SMITHING_RECIPES.map(recipe => [recipe.sourceID, recipe]));
 export function isSmithingConsumable(item) {
   return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
 }
 
 export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = 250, itemLookup = world?.itemLookup} = {}) {
-  const reject = reason => ({accepted: false, reason});
+  const reject = (reason, details = {}) => ({accepted: false, reason, ...details});
   if (!isSmithingConsumable(item) || !Number.isSafeInteger(nowMs) || nowMs < 0) return reject("invalid-smithing-request");
   if (!(inventory instanceof Map) || !Number.isInteger(maximumEntries) || maximumEntries < 1 || inventory.size > maximumEntries) return reject("invalid-inventory");
   const owns = id => Number.isInteger(inventory.get(id)) && inventory.get(id) > 0 && inventory.get(id) <= 200;
@@ -37,6 +43,13 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
   } else {
     if (tile.fg !== ANVIL_ITEM_ID) return reject("ingredient-needs-anvil");
     if (inventory.get(item.id) < recipe.sourceAmount) return reject("insufficient-ingredients");
+    for (const ingredient of recipe.additionalIngredients) {
+      const definition = itemLookup?.byID.get(ingredient.itemID);
+      if (definition?.type !== ingredient.type || definition.maxAmount !== 200) return reject("catalogue-mismatch");
+      if (!owns(ingredient.itemID) || inventory.get(ingredient.itemID) < ingredient.amount) {
+        return reject("additional-ingredient-required", {missingItemID: ingredient.itemID, missingAmount: ingredient.amount});
+      }
+    }
     for (const [slot, id] of Object.entries(SMITHING_OUTFIT)) {
       if (clothingSlotForItem(itemLookup?.byID.get(id)) !== slot) return reject("catalogue-mismatch");
       if (clothing?.[slot] !== id || !owns(id)) return reject("smithing-outfit-required");
@@ -62,6 +75,7 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
   };
   consume(item.id, recipe?.sourceAmount ?? 1);
   if (recipe) {
+    for (const ingredient of recipe.additionalIngredients) consume(ingredient.itemID, ingredient.amount);
     consume(SMITHING_TOOLS_ITEM_ID, 1);
     afterInventory.set(recipe.targetID, (afterInventory.get(recipe.targetID) ?? 0) + 1);
   }

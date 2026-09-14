@@ -2223,6 +2223,7 @@ function handleTileChange(session, tank) {
       "fuel-needs-forge": "Use Nuclear Fuel on a Forge.",
       "ingredient-needs-anvil": "Use this smithing ingredient on an Anvil.",
       "insufficient-ingredients": "You need 100 of this ingredient for this smithing recipe.",
+      "additional-ingredient-required": `This recipe also needs ${result.missingAmount} ${itemLookup.byID.get(result.missingItemID)?.name} in your backpack.`,
       "smithing-outfit-required": "Wear the Ring Of Smithing and Blacksmith's Apron first.",
       "smithing-tools-required": "You need Crystal Smithing Tools in your backpack.",
       "hot-adjacent-forge-required": "The Anvil needs an adjacent Forge heated to at least 1,000 degrees.",

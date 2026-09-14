@@ -17,7 +17,7 @@ function fixture() {
   applyBasicTileAction(world.tileAt(3,3),lookup.byID.get(3176),{world});
   applyBasicTileAction(world.tileAt(4,3),lookup.byID.get(3194),{world});
   world.tileAt(4,3).extra = {kind:"forge",temperature:1100,updatedAtMs:now};
-  return {world, inventory:new Map([[3186,100],[4172,100],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
+  return {world, inventory:new Map([[3186,100],[4172,100],[5282,100],[4178,100],[3242,100],[3210,2],[3180,2],[3174,1],[3178,1],[3196,20]]), clothing:{...SMITHING_OUTFIT}};
 }
 const use = (f,id,x=3,y=3, options={}) => stageSmithing(f.world,f.inventory,f.clothing,lookup.byID.get(id),x,y,{nowMs:now,...options});
 test("Forge codec preserves framing and uses the native one-degree-per-second countdown", () => {
@@ -57,6 +57,7 @@ test("smithing consumes exact ingredients and one tool, empties only the selecte
     assert.equal(result.inventory.has(recipe.sourceID),false);
     assert.equal(result.inventory.get(recipe.targetID),1);
     assert.equal(result.inventory.get(3180),1);
+    for (const ingredient of recipe.additionalIngredients) assert.equal(result.inventory.get(ingredient.itemID)??0,f.inventory.get(ingredient.itemID)-ingredient.amount);
     assert.equal(result.world.tileAt(4,3).extra.temperature,0);
     assert.deepEqual(f.clothing,SMITHING_OUTFIT);
     assert.deepEqual(f.world.toJSON(),before);
@@ -122,4 +123,39 @@ test("Undo restores Forge construction without restoring consumed heat or erasin
   assert.equal(f.world.tileAt(4,3).fg,3194);
   assert.equal(f.world.tileAt(4,3).extra.temperature,0);
   assert.equal(hotSnapshot.tiles[3*f.world.width+4].extra.temperature,1100);
+});
+
+
+test("smithing recipes match named catalogue results and the Icy Axe consumes one additional heart atomically", () => {
+  assert.deepEqual(SMITHING_RECIPES.map(r=>[lookup.byID.get(r.sourceID).name,r.sourceAmount,lookup.byID.get(r.targetID).name]),[
+    ["Tempered Steel Fragment",100,"Sword Blade"], ["Demonic Skull",100,"Death Metal Block"],
+    ["Celestial Dust",100,"Celestial Blade"], ["Tempered Steel Spike",100,"Spiked Collar"],
+    ["Tempered Axe Fragment",100,"Icy Axe Blade"],
+  ]);
+  const f=fixture(), before=structuredClone(f.world.toJSON());
+  for(const count of [undefined,0,-1,1.5,201,NaN,"1"]) {
+    const inventory=new Map(f.inventory);
+    if(count===undefined) inventory.delete(3210); else inventory.set(3210,count);
+    const result=use({...f,inventory},3242);
+    assert.equal(result.reason,"additional-ingredient-required");
+    assert.equal(result.missingItemID,3210);
+    assert.equal(result.missingAmount,1);
+    assert.equal(inventory.get(3242),100);assert.equal(inventory.get(3180),2);
+    assert.deepEqual(f.world.toJSON(),before);
+  }
+  f.inventory.set(3210,1);f.inventory.set(3244,200);
+  assert.equal(use(f,3242).reason,"result-stack-full");
+  assert.equal(f.inventory.get(3210),1);
+  f.inventory.delete(3244);f.inventory.set(3242,101);
+  const crafted=use(f,3242,3,3,{maximumEntries:f.inventory.size});
+  assert.equal(crafted.accepted,true,"the consumed heart can free the result slot");
+  assert.equal(crafted.inventory.has(3210),false);
+  assert.equal(crafted.inventory.get(3242),1);
+  assert.equal(crafted.inventory.get(3244),1);
+  assert.equal(crafted.inventory.get(3180),1);
+  assert.equal(crafted.world.tileAt(4,3).extra.temperature,0);
+  assert.equal(f.inventory.get(3210),1);
+  const mismatched={byID:new Map(lookup.byID)};
+  mismatched.byID.set(3210,{...lookup.byID.get(3210),type:8});
+  assert.equal(use(f,3242,3,3,{itemLookup:mismatched}).reason,"catalogue-mismatch");
 });

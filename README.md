@@ -369,7 +369,9 @@ Interactive local items currently include:
   equipment unchanged; crafting an already equipped item keeps it equipped.
   [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
-- Forge and Anvil smithing now supports Sword Blade and Death Metal Block.
+- Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
+  Celestial Blade, Spiked Collar, and Icy Axe Blade. The Icy Axe recipe also
+  consumes one Icy Heart Of Winter.
   Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per
   second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
   smithing ring/apron, and one consumed Crystal Smithing Tools. Heat and
