@@ -2348,6 +2348,32 @@ async function main() {
   await stopServer();c=await connect();assert.equal(inventoryEntries(await c.waitInventory(0)).has(616),false);
   checks.push("Cuddly Bunny rejects active Guardian and empty targets, consumes the last owned bunny on the local avatar, sends Awwww and love feedback, rejects unowned replay and preserves the debit after restart");
   await stopServer();
+  const guardianStore=freshStore(),guardianWorld=guardianStore.loadWorld("HEADLESS");
+  Object.assign(guardianWorld.tileAt(35,0),{fg:10,bg:0,flags:0});delete guardianWorld.tileAt(35,0).extra;
+  guardianStore.saveWorld(guardianWorld);
+  c=await connect();await c.waitInventory(0);
+  let guardianMark=c.received.length;c.tile(18,34,0);
+  await c.waitVariant("OnConsoleMessage",guardianMark,v=>v[1].includes("Guardian Pineapple activated"));
+  for (const id of [196,3400]) {guardianMark=c.received.length;c.chat(`/item ${id} 2`);await c.waitInventory(guardianMark);}
+  const guardedPlayer=freshStore().loadPlayerState(),guardedEffects=freshStore().loadTemporaryEffects(),guardedWorld=freshStore().loadWorld("HEADLESS").toJSON();
+  for (const activate of [()=>c.send(TankPacket.from({type:10,info:196})),()=>c.tile(3400,35,0)]) {
+    guardianMark=c.received.length;activate();
+    await c.waitVariant("OnConsoleMessage",guardianMark,v=>v[1].includes("Can't use consumables"));
+    assert.deepEqual(freshStore().loadPlayerState(),guardedPlayer);
+    assert.deepEqual(freshStore().loadTemporaryEffects(),guardedEffects);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),guardedWorld);
+    assert.equal(c.received.slice(guardianMark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+  }
+  guardianMark=c.received.length;c.tile(18,34,0);
+  await c.waitVariant("OnConsoleMessage",guardianMark,v=>v[1].includes("Guardian Pineapple deactivated"));
+  guardianMark=c.received.length;c.tile(3400,35,0);
+  assert.equal(inventoryEntries(await c.waitInventory(guardianMark)).get(3400),1);
+  await c.waitTile(guardianMark,35,0);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(35,0).fg,392);
+  guardianMark=c.received.length;c.send(TankPacket.from({type:10,info:196}));
+  assert.equal(inventoryEntries(await c.waitInventory(guardianMark)).get(196),1);
+  await c.waitVariant("OnPlayPositioned",guardianMark,v=>v[1]==="audio/eat.wav");
+  checks.push("Guardian Pineapple blocks inventory and tile consumable actions without changing items, effects or world, while deactivation restores Blueberry and Love Potion use");
+  await stopServer();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

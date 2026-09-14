@@ -1,6 +1,6 @@
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { planNativeEmote } from "./emotes.mjs";
-import { CUDDLY_BUNNY_ITEM_ID, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
+import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
 import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
@@ -2234,6 +2234,12 @@ function handleTileChange(session, tank) {
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
 
+  if (guardianBlocksConsumable(world, item)) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, "Can't use consumables here!");
+    return;
+  }
+
   if (item?.id === 18 && isGuardianPineapple(tileItem)) {
     tile.flags ^= 0x40;
     sandboxStore.saveWorld(world);
@@ -4059,6 +4065,10 @@ function handleDoorActivation(session, tank) {
 function handleItemActivation(session, tank) {
   const item = itemLookup.byID.get(tank.info);
   if (!item || !session.inventory.has(item.id)) return;
+  if (guardianBlocksConsumable(session.world, item)) {
+    sendConsole(session, "Can't use consumables here!");
+    return;
+  }
 
   if (inventoryConversionSpec(item)) {
     const now = Date.now();

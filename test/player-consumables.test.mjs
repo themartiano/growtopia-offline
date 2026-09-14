@@ -3,9 +3,20 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld } from "../src/local-sandbox.mjs";
-import { stageCuddlyBunny } from "../src/player-consumables.mjs";
+import { guardianBlocksConsumable, stageCuddlyBunny } from "../src/player-consumables.mjs";
 import { sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
+
+test("Guardian blocks every catalogue consumable type and leaves other item types usable",()=>{
+  const world=LocalWorld.create("GUARD",10,10,{itemLookup});
+  Object.assign(world.tileAt(0,0),{fg:3616,flags:0x40});
+  for (const item of itemLookup.byID.values()) assert.equal(guardianBlocksConsumable(world,item),item.type===8,item.name);
+  assert.equal(guardianBlocksConsumable(world,undefined),false);
+  world.tileAt(0,0).flags=0;
+  assert.equal(guardianBlocksConsumable(world,itemLookup.byID.get(196)),false);
+  world.tileAt(0,0).fg=2;world.tileAt(0,0).flags=0x40;
+  assert.equal(guardianBlocksConsumable(world,itemLookup.byID.get(196)),false);
+});
 
 test("Cuddly Bunny targets avatar overlap, consumes one and rejects missing target, inventory or active Guardian",()=>{
   const world=LocalWorld.create("BUNNY",10,10,{itemLookup}),inventory=new Map([[616,2]]),before=structuredClone(world.toJSON());
