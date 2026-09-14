@@ -33,8 +33,9 @@ Tile membership uses the sprite center `(x + 8, y + 8)`. New sprite origins use
 the reference's tile-origin-plus-eight position and
 [integer scatter](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Utils/GrowUtils.cpp)
 of X `[-7, 6]` and Y `[-11, 10]`. Zero new gems leave existing objects alone.
-The local persistence format still rejects negative sprite origins: a top-row
-scatter outside that format rejects the whole action instead of losing value.
+The local persistence format accepts sprite origins down to -8 on either axis,
+so top-row scatter can save at Y -3 with its center still inside the world.
+These signed floats survive map serialization, restart and ordinary collection.
 
 Tile removal and the complete object list form one isolated world after-image.
 Object capacity, exhausted IDs or invalid entropy reject without changing the

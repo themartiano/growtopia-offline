@@ -88,7 +88,13 @@ to infer separate fish from an already-saved weight produced by the old bug.
 
 Persisted non-stacking flag support, merging for other spawning
 actions, Magic Egg absorption, and object decay remain unimplemented.
-Persisted object coordinates must remain inside the world;
-the reference's sprite-origin conversion can place an object outside the
-world near the top/left edge, and the existing transaction validator rejects
-such a spawn. Visual placement and actual sound playback remain unverified.
+Persisted sprite origins now admit the eight-pixel border before the top/left
+edge. For example, an avatar at (16, 0) facing left with zero scatter drops an
+object at (-6, 7); its center remains inside tile (0, 0). Staging and save/load
+validation use the same lower bound before and after float32 conversion.
+Coordinates below -8 remain invalid. Existing right/bottom coordinate limits
+are unchanged so prior schema-4 saves remain readable without migration.
+Pickup requests still describe an in-world avatar position; the object can be
+partially outside the edge. Tests verify native signed spawn/map floats,
+merging by center, restart, inventory debit and later pickup. Visual placement
+and actual sound playback remain unverified.

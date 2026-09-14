@@ -76,7 +76,7 @@ test("complete merges work at world/UID capacity; overflowing failures preserve 
   assert.equal(stageMergedDroppedObject(world([object(1, 190)], MAX_DROPPED_OBJECT_UID), item, 11, position).reason, "uid-exhausted");
   assert.deepEqual(source, before);
   for (const count of [0, 201, NaN]) assert.equal(stageMergedDroppedObject(source, item, count, position).accepted, false);
-  assert.equal(stageMergedDroppedObject(source, item, 10, { x: -1, y: 70 }).accepted, false);
+  assert.equal(stageMergedDroppedObject(source, item, 10, { x: -9, y: 70 }).accepted, false);
 });
 
 test("merging respects per-item capacity and conserves every unit across varied batches", () => {

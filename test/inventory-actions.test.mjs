@@ -196,7 +196,7 @@ test("rejected native Drop leaves both authoritative inputs untouched", () => {
 
   for (const rejected of [
     stageLocalInventoryDrop(world, inventory, dirt, 201, { x: 96, y: 96 }),
-    stageLocalInventoryDrop(world, inventory, dirt, 1, { x: -1, y: 96 }),
+    stageLocalInventoryDrop(world, inventory, dirt, 1, { x: -9, y: 96 }),
     stageLocalInventoryDrop(
       world,
       inventory,

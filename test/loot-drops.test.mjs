@@ -462,7 +462,7 @@ test("batch staging rejects malformed state, rewards, and positions before mutat
     [world, [{ itemID: 2, amount: 1.5 }], itemLookup, { x: 64, y: 64 }, "invalid-reward"],
     [world, [{ itemID: 2, amount: 1 }, { itemID: -1, amount: 1 }], itemLookup, { x: 64, y: 64 }, "invalid-reward"],
     [world, [{ itemID: 2, amount: Number.MAX_SAFE_INTEGER }], itemLookup, { x: 64, y: 64 }, "object-limit"],
-    [world, [{ itemID: 2, amount: 1 }], itemLookup, { x: -1, y: 64 }, "invalid-position"],
+    [world, [{ itemID: 2, amount: 1 }], itemLookup, { x: -9, y: 64 }, "invalid-position"],
     [world, [{ itemID: 2, amount: 1 }], itemLookup, { x: 64, y: 24 * 32 }, "invalid-position"],
   ];
   for (const [target, rewards, lookup, position, reason] of cases) {

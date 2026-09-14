@@ -111,7 +111,10 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    rechecks after a moved/turned confirmation. Headless tests cover rejection
    without mutation, native talk bubbles, optional sound instructions and
    collection after the twentieth stack. See `docs/inventory-drop-placement.md`
-   for reference details and the remaining edge-coordinate limitation.
+   for reference details. Top/left sprite origins down to -8 now survive
+   staging, save/load and map serialization, fixing rejected edge drops and
+   top-row gem rewards. Native tests verify signed coordinates, inventory debit,
+   restart and collection from an in-world avatar.
    Ordinary native Drop now compacts same-item objects by sprite-center tile,
    preserves surviving IDs/positions, deletes absorbed objects and allocates
    only a centered overflow stack. The inventory debit and all object changes
@@ -133,8 +136,11 @@ Passing headless tests alone does not establish rendering or audio fidelity.
    flow remain missing and are part of the required interaction scope.
    The exact client's OnSetBux recycle-label flag is identified, but remains
    disabled until eligible items and gem payouts are supported. Public server
-   references have incomplete/conflicting payout implementations; enabling the
-   label alone would advertise rewards the server does not provide.
+   references have incomplete/conflicting payout implementations. A further
+   pinned GTPS3 implementation depends on an absent external gem-range table;
+   its store overrides also include historical/custom values. See
+   `docs/recycling-evidence.md`. Enabling the label alone would advertise
+   rewards the server does not provide.
    Native Drop protects Fist,
    Wrench, and equipped wearables while atomically publishing both the reduced
    player stack and new world object. Successful ordinary Fist removals now

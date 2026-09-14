@@ -4,6 +4,9 @@ export const MAX_DROPPED_OBJECTS = 4_096;
 export const MAX_DROPPED_OBJECT_UID = 0x7fff_fffe;
 export const DROPPED_OBJECT_RECORD_SIZE = 16;
 export const DROPPED_OBJECT_FOOTER_BASE_SIZE = 36;
+// Object coordinates are sprite origins, eight pixels before their centers.
+// Native edge drops can have a negative origin while their center is in-world.
+export const MIN_DROPPED_OBJECT_COORDINATE = -8;
 export const TRANSIENT_DROPPED_ITEM_IDS = new Set([1_626, 5_996]);
 
 const ITEM_CHANGE_OBJECT_PACKET_TYPE = 14;
@@ -68,8 +71,8 @@ function validateObjectRecord(
     !Number.isInteger(value.count) ||
     !Number.isFinite(value.x) ||
     !Number.isFinite(value.y) ||
-    value.x < 0 ||
-    value.y < 0 ||
+    value.x < MIN_DROPPED_OBJECT_COORDINATE ||
+    value.y < MIN_DROPPED_OBJECT_COORDINATE ||
     value.x >= width * 32 ||
     value.y >= height * 32 ||
     value.flags !== 0
@@ -88,8 +91,8 @@ function validateObjectRecord(
   if (
     !Number.isFinite(x) ||
     !Number.isFinite(y) ||
-    x < 0 ||
-    y < 0 ||
+    x < MIN_DROPPED_OBJECT_COORDINATE ||
+    y < MIN_DROPPED_OBJECT_COORDINATE ||
     x >= width * 32 ||
     y >= height * 32
   ) {
@@ -220,8 +223,8 @@ export function stageCreativeDroppedObject(
   if (
     !Number.isFinite(x) ||
     !Number.isFinite(y) ||
-    x < 0 ||
-    y < 0 ||
+    x < MIN_DROPPED_OBJECT_COORDINATE ||
+    y < MIN_DROPPED_OBJECT_COORDINATE ||
     x >= world.width * 32 ||
     y >= world.height * 32
   ) {
@@ -232,8 +235,8 @@ export function stageCreativeDroppedObject(
   if (
     !Number.isFinite(normalizedX) ||
     !Number.isFinite(normalizedY) ||
-    normalizedX < 0 ||
-    normalizedY < 0 ||
+    normalizedX < MIN_DROPPED_OBJECT_COORDINATE ||
+    normalizedY < MIN_DROPPED_OBJECT_COORDINATE ||
     normalizedX >= world.width * 32 ||
     normalizedY >= world.height * 32
   ) {

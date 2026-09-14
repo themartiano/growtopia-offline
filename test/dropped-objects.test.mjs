@@ -152,7 +152,7 @@ test("stages creative objects without mutating the world and advances UIDs", () 
     "invalid-count",
   );
   assert.equal(
-    stageCreativeDroppedObject(world, dirt, 1, { x: -1, y: 64 }).reason,
+    stageCreativeDroppedObject(world, dirt, 1, { x: -9, y: 64 }).reason,
     "invalid-position",
   );
   assert.equal(
