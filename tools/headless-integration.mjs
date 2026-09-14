@@ -213,6 +213,37 @@ async function main() {
     await c.waitVariant("OnPlayPositioned", lockMark, (values) => values[1] === "audio/use_lock.wav");
   }
   checks.push("all four staged lock conversions through native activation and Diamond Lock dialog responses");
+  let finishMark = c.received.length;
+  c.tile(2, 6, 2);
+  await c.waitTile(finishMark, 6, 2);
+  for (const id of [1866, 3494, 3478, 3480, 3482, 3484, 3486, 3488, 3490, 3492]) {
+    finishMark = c.received.length;
+    c.chat(`/item ${id} 1`);
+    await c.waitInventory(finishMark);
+  }
+  finishMark = c.received.length;
+  c.tile(3478, 6, 2);
+  await c.waitVariant("OnConsoleMessage", finishMark, (values) => values[1].includes("Equip a Paintbrush"));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0);
+  finishMark = c.received.length;
+  c.send(TankPacket.from({ type: 10, info: 3494 }));
+  await c.waitVariant("OnSetClothing", finishMark);
+  for (const expected of [0x800, 0, 0x800]) {
+    finishMark = c.received.length;
+    c.tile(1866, 6, 2);
+    assert.equal((await c.waitTile(finishMark, 6, 2)).readUInt16LE(66), expected);
+  }
+  for (const [id, flags] of [[3478, 0x2000], [3480, 0x6000], [3482, 0x4000], [3484, 0xc000], [3486, 0x8000], [3488, 0xa000], [3490, 0xe000]]) {
+    finishMark = c.received.length;
+    c.tile(3492, 6, 2);
+    assert.equal((await c.waitTile(finishMark, 6, 2)).readUInt16LE(66), 0x800);
+    finishMark = c.received.length;
+    c.tile(id, 6, 2);
+    assert.equal((await c.waitTile(finishMark, 6, 2)).readUInt16LE(66), flags | 0x800);
+    assert.equal(freshStore().loadPlayerState().inventory.get(id), 1);
+  }
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
+  checks.push("Block Glue toggling, all seven paint colors, varnish, Paintbrush requirement and exact tile flags");
   let mark = c.received.length;
   c.chat("/item 3200 1");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);
@@ -299,6 +330,7 @@ async function main() {
     assert.equal(freshStore().loadPlayerState().inventory.get(balloon), 100);
   }
   const restoredInventory = inventoryEntries(await c.waitInventory(0));
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
   assert.equal(restoredInventory.get(868), 1);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
   assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), temporaryJSON);

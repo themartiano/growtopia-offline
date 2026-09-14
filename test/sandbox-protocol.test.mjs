@@ -825,7 +825,7 @@ test("world sanitizer repairs missing seed/provider timers without dropping tile
     fg: 3,
     bg: 14,
     parent: 0,
-    flags: 0,
+    flags: 0xe000,
     extra: {
       kind: "seed",
       placedAtMs: nowMs,
@@ -863,7 +863,7 @@ test("world sanitizer preserves Sign, Display Block, and classic chest state", (
     fg: 596,
     bg: 14,
     parent: 0,
-    flags: 0x40,
+    flags: 0xe840,
   });
 });
 

@@ -347,7 +347,7 @@ test("type-60 wind placement maps Tank facing into exact eight-byte tiles", () =
   );
 });
 
-test("wind sanitization preserves only flipped-X and keeps type 144 excluded", () => {
+test("wind sanitization preserves facing and finishes and keeps type 144 excluded", () => {
   const itemLookup = { byID };
   const world = LocalWorld.create("WINDSANITIZE", 10, 10, { itemLookup });
   const wind = world.tileAt(2, 1);
@@ -363,7 +363,7 @@ test("wind sanitization preserves only flipped-X and keeps type 144 excluded", (
     fg: 3232,
     bg: 14,
     parent: 0,
-    flags: TILE_FLAG_FLIPPED_X,
+    flags: TILE_FLAG_FLIPPED_X | 0xe800,
   });
 
   const provisional = world.tileAt(3, 1);

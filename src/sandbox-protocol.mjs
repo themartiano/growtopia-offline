@@ -1,4 +1,5 @@
 import { findItem } from "./item-catalog.mjs";
+import { TILE_FLAG_GLUED, TILE_PAINT_MASK } from "./tile-finishes.mjs";
 import { isGivingTreeItem, sanitizeGivingTreeExtra } from "./giving-tree-extra.mjs";
 import {
   BULLETIN_ITEM_IDS,
@@ -1216,6 +1217,7 @@ export function sanitizeBasicWorld(
       !isGivingTree
     ) {
       tile.fg = 0;
+      tile.flags &= ~(TILE_FLAG_GLUED | TILE_PAINT_MASK);
       delete tile.extra;
       changed = true;
     } else if (
@@ -1283,6 +1285,8 @@ export function sanitizeBasicWorld(
       changed = true;
     }
     let allowedFlagMask = 0;
+    if (tile.fg !== 0 || tile.bg !== 0) allowedFlagMask |= TILE_PAINT_MASK;
+    if (tile.fg !== 0 && tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
     if (isSwitcheroo) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (

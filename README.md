@@ -206,6 +206,16 @@ inspection and stops startup instead of guessing at either state.
 
 Interactive local items currently include:
 
+- Block Glue toggles the native adjacency flag on foreground blocks. Seven
+  Paint Bucket colors set the client's paint channels while a Paintbrush is
+  equipped in the hand slot; Varnish clears just those channels. Paint channels
+  accumulate, following the pinned community implementation, and apply through
+  the shared tile record. Glue, paint, facing, lock ownership, and tile contents
+  persist together. Removing/replacing a foreground clears its finishes;
+  empty cells do not retain them. Creative glue/paint supplies are retained.
+  The exact flag values and glue adjacency branch are checked against the
+  private client binary; visual blending, edge refresh, application particles,
+  sounds, and Paintball Power Popper behavior still need verification/work.
 - Door, all audited catalogue Door variants, and all seven type-26 Portals.
   Wrench one to set its label, destination, and unique ID. Use `WORLD:ID` for
   another world or `:ID` for the current world. Main Door variants return to
@@ -569,8 +579,10 @@ Tree placement/decorations and seasonal gating, provider rewards/cooldowns/full
 stacks, gem collection/replay rejection, and Blueberry appearance/sound
 instructions. It also checks all six token conversion round trips, three
 bucket openings, and all four lock conversions through native activation and
-Diamond Lock dialog responses. It then restarts the server
-and checks persisted rewards, season, decorations, and effect expiry. Test
+Diamond Lock dialog responses. Glue toggling, every paint color, Varnish, and
+the Paintbrush requirement run through native tile requests and replies too.
+It then restarts the server and checks persisted rewards, season, decorations,
+paint/glue flags, and effect expiry. Test
 processes and temporary saves are removed afterward. This requires permission
 to bind loopback sockets, but opens no game window and plays no sound. Passing
 proves these server/network paths; it does not verify rendering or playback.

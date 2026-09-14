@@ -131,6 +131,13 @@ complete. Items are ordered by expected sandbox value.
    Blood Truffle Biscuits, and the exact five-second Spike Juice immunity now
    use their pinned description-audited powers. Other type-8 consumables remain
    inert until their effects and expiry behavior are mapped conservatively.
+   Block Glue and the seven paint colors plus Varnish now have persistent
+   native tile flags and targeted use. Paint requires the exact hand-slot
+   Paintbrush; channels accumulate using the pinned community implementation's
+   policy. Glue toggles the flag read by native adjacency routines. These paths
+   preserve other tile state and stage world saves before publishing updates.
+   Real network/restart and failure tests pass; application particles/sounds,
+   visual color blending/edge refresh, and Paintball Power Popper remain open.
 7. **Remaining tool and wearable modifiers.** Normal breaking now uses
    pinned item durability/Restore values and retains the client's progressive
    crack stages. Digger's Spade implements its description-audited one-hit Dirt

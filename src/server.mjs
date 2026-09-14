@@ -27,6 +27,7 @@ import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
+import { applyTileFinish, isTileFinishItem } from "./tile-finishes.mjs";
 import { applyGivingTreeAction, isGivingTreeItem } from "./giving-tree-extra.mjs";
 import {
   LOCAL_EVENT_DEFINITIONS,
@@ -2071,6 +2072,27 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+
+  if (isTileFinishItem(item)) {
+    if (!(session.inventory.get(item.id) > 0)) return;
+    const afterWorld = cloneWorldAfterImage(world);
+    const result = applyTileFinish(afterWorld.tileAt(x, y), item, {
+      equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+    });
+    if (result.changed) session.world = sandboxStore.saveWorld(afterWorld);
+    sendTileUpdate(session, x, y);
+    const message = result.reason === "paintbrush-required"
+      ? "Equip a Paintbrush before applying paint or varnish."
+      : result.reason === "finish-needs-block" || result.reason === "glue-needs-foreground"
+        ? "Use this on a block; glue requires a foreground block."
+        : result.reason === "block-glued" ? "Block glued. Use glue again to remove it."
+          : result.reason === "block-unglued" ? "Block glue removed."
+            : result.reason === "paint-removed" ? "Paint removed; creative varnish retained."
+              : result.reason === "block-painted" ? "Paint applied; creative paint retained."
+                : "This tile could not be changed.";
+    sendConsole(session, message);
+    return;
+  }
 
   if (isGivingTreeItem(tileItem)) {
     const nowMs = Date.now();
