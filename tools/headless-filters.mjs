@@ -6,6 +6,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--checkpoint-recovery-only',
   '--checkpoints-only',
   '--chests-only',
+  '--consumable-xp-only',
   '--display-only',
   '--display-shelf-only',
   '--door-access-only',

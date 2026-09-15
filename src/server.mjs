@@ -5225,19 +5225,22 @@ function handleItemActivation(session, tank) {
     }
     const activated = stageTemporaryConsumable(session.inventory, session.temporaryEffects, item);
     if (!activated.accepted) return;
+    const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression, 1);
     session.store.saveWorldAndPlayerState(session.world, {
       inventory: activated.inventory,
       clothing: session.clothing,
       controls: session.controls,
       respawn: session.respawn,
-      profile: session.profile,
+      profile: xp.profile,
+      progression: xp.progression,
       gems: session.gems,
       temporaryEffects: activated.effects,
     });
     session.inventory = activated.inventory;
     session.temporaryEffects = activated.effects;
     sendInventory(session.peer, session);
-    sendPlayerAppearance(session);
+    publishPlayerXPAward(session, xp);
+    if (!xp.levels.length) sendPlayerAppearance(session);
     playFeedbackSound(session, "eat.wav");
     sendConsole(
       session,

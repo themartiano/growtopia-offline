@@ -2,7 +2,8 @@
 
 The runtime has configurable profile levels from 1 through 125, defaulting to
 125 for the creative sandbox. It persists tracked XP and now awards one base XP
-per extinguished fire or successful supported-provider harvest. Broader XP progression remains a common gameplay gap;
+per extinguished fire, successful supported-provider harvest, or consumed
+supported temporary-effect item. Broader XP progression remains a common gameplay gap;
 ordinary break/harvest awards, boosts and milestone items remain unimplemented.
 
 ## Conflicting progression representations
@@ -219,3 +220,28 @@ unit tests pass. The native wide-inventory fixture now performs both partial
 writes before login and still verifies equipped flags above slot 255, saved XP,
 profile edits and restart successfully. The isolated full run remains at the
 earlier `206dfbc` checkpoint and does not verify this follow-up yet.
+
+## Temporary consumables
+
+The existing temporary-effect consumption path now awards one base XP for each
+item actually consumed, following the community leveling table's consumable
+award. The inventory debit, effect/deadline, XP and profile level share the
+existing journal. Guardian and Xenonite rejection precede this award. Exhausted
+stacks cannot award XP. Ordinary consumption and level-up consumption each
+publish one appearance update after the committed inventory.
+
+All 1,001 unit tests pass. Native `--consumable-xp-only` checks Blueberry
+consumption across a level boundary, a second consumed item, stack exhaustion,
+one appearance update, restart and a failure writing the effect sidecar. Recovery
+completes the debit, XP and effect once before login; a second restart grants
+nothing again. This does not add XP to every consumable family yet, and XP
+bonuses and milestone item rewards remain separate gaps.
+The existing native `--guardian-only` regression also passes its blocked-use
+checks, including unchanged player inventory, XP and temporary effects.
+
+Experience Potion (1488) was also checked against the private catalogue and
+GTPS3's pinned handler at World.h line 21826. Both specify 10,000 XP and the
+catalogue restricts use to oneself. The reference consumes at the cap but uses
+the previously identified broken level-up loop; that does not establish correct
+official cap behavior. Experience Potion remains unimplemented pending those
+semantics and multi-level feedback/reward integration.

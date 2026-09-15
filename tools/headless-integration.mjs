@@ -2622,6 +2622,28 @@ async function runEmoteAliasChecks() {
   checks.push('emote aliases: eight aliases emit canonical actions, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression for every alias, unchanged player saves');
 }
 
+async function runConsumableXPChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState(),originalEffects=fresh().loadTemporaryEffects({nowMs:0});
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  fresh().savePlayerState(new Map([[18,1],[32,1],[196,2]]),{},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});fresh().saveTemporaryEffects(new Map());
+  let c=await connect();await c.waitInventory(0);
+  const activate=()=>c.send(TankPacket.from({type:10,info:196}));
+  let mark=c.received.length;activate();assert.equal(inventoryEntries(await c.waitInventory(mark)).get(196),1);await c.waitVariant('OnTalkBubble',mark,v=>v[2].includes('is now level 3!'));
+  await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('activated'));
+  assert.equal(c.received.slice(mark).filter(p=>variantValues(p)[0]==='OnSetClothing').length,1);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});assert.equal(fresh().loadTemporaryEffects().size,1);
+  mark=c.received.length;activate();assert.equal(inventoryEntries(await c.waitInventory(mark)).has(196),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  mark=c.received.length;activate();c.chat('/status');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('XP: 1 / 550'));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});assert.equal(fresh().loadTemporaryEffects().size,1);
+  mark=c.received.length;c.chat('/item 196 1');await c.waitInventory(mark);
+  const blocked=fresh().playerPath('temporary-effects.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;activate();await until(()=>child?.exitCode!==null,'failed consumable XP effect save');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().inventory.has(196),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadTemporaryEffects().size,1);await stopServer();
+  c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
+  checks.push('temporary consumable XP: one base XP per consumed item, level-up, exhaustion rejection, saved effect/debit/XP through restart, interrupted effect-save recovery and no replayed award');
+}
+
 async function runProviderXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -4232,6 +4254,10 @@ async function main() {
   }
   if (process.argv.includes("--provider-xp-only")) {
     await runProviderXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--consumable-xp-only")) {
+    await runConsumableXPChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--navigation-inventory-only")) {
@@ -6950,6 +6976,7 @@ async function main() {
   await runProfileSharingChecks();
   await runFireXPChecks();
   await runProviderXPChecks();
+  await runConsumableXPChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

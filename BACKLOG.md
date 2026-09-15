@@ -676,6 +676,9 @@ journal preservation, and Player Info/status display. Fire extinguishing awards
 one base XP with native level-up feedback after the transaction commits. Successful
 harvests of the eight supported provider reward mappings now award one base XP
 through the same transaction and feedback path.
+Supported temporary-effect consumables also award one base XP with their debit
+and effect transaction. Experience Potion and other consumable families remain
+unfinished.
 Ordinary breaking/harvesting formulas still conflict across references; boosts,
 milestone rewards and other earning actions remain unfinished. See
 [XP evidence and transaction requirements](docs/player-xp-evidence.md).
