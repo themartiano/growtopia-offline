@@ -80,11 +80,14 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite passes **873 tests**, and the complete native ENet regression
+The unit suite now passes **874 tests**, including silent FMOD initialization.
+The complete native ENet regression at checkpoint `92d0aad`
 passes **110 groups**, including login, gameplay, multiple local players,
 restart/recovery and the final fire protection changes. `npm run audit` passes placement/save checks;
 all 25 referenced sound files are present locally. Actual visuals and
-audio playback remain unverified for this checkpoint.
+audio playback remain unverified for this checkpoint. A subsequent silent GUI
+session verified only start-screen rendering, then GUI testing was paused at
+the user's request; see [silent launch verification](docs/silent-launch.md).
 
 The catalogue is a provisional v5.33 bridge used with the exact inspected
 v5.55 client. Newer items and some media can be missing or mismatched. The

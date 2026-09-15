@@ -8,6 +8,7 @@ readonly resources_path="$app_path/Contents/Resources"
 readonly profile_path="${0:A:h}/client-loopback.sb"
 readonly project_root="${0:A:h:h}"
 readonly override_path="$project_root/runtime/native/libgrowtopia_offline.dylib"
+readonly audio_override_path="$project_root/runtime/native/libgrowtopia_silent.dylib"
 typeset patch_token_path="$project_root/runtime/offline-patch-token"
 typeset -a launch_arguments=("$@")
 while (( $# )); do
@@ -41,6 +42,18 @@ fi
 if [[ ! -f "$override_path" || "$project_root/native/offline_override.c" -nt "$override_path" ]]; then
   "$project_root/tools/build-offline-override.sh" >/dev/null
 fi
+
+typeset injected_libraries="$override_path"
+case "${GROWTOPIA_OFFLINE_SILENT:-0}" in
+  0) ;;
+  1)
+    if [[ ! -f "$audio_override_path" || "$project_root/native/offline_audio.c" -nt "$audio_override_path" ]]; then
+      "$project_root/tools/build-offline-audio.sh" >/dev/null
+    fi
+    injected_libraries="$injected_libraries:$audio_override_path"
+    ;;
+  *) print -u2 "GROWTOPIA_OFFLINE_SILENT must be 0 or 1"; exit 2 ;;
+esac
 
 if [[ ! -r "$patch_token_path" ]]; then
   print -u2 "The local server patch capability is missing. Start it with npm start first."
@@ -85,4 +98,4 @@ exec /usr/bin/sandbox-exec -f "$profile_path" /bin/zsh -c '
   export DYLD_INSERT_LIBRARIES="$1"
   cd "$2"
   exec "$3"
-' growtopia-offline "$override_path" "$resources_path" "$executable_path"
+' growtopia-offline "$injected_libraries" "$resources_path" "$executable_path"

@@ -52,6 +52,12 @@ to select one directly. Closing
 the client or interrupting the runner stops only the exact server process it
 started. Server output is written to `runtime/offline-lab-server.log`.
 
+For a manually requested silent launch, use `GROWTOPIA_OFFLINE_SILENT=1 npm run play`.
+This selects FMOD's no-sound output inside this client process and leaves system
+volume and saved game volume settings unchanged. Normal launches retain audio.
+See [silent launch verification](docs/silent-launch.md). GUI testing is currently
+paused at the user's request; development checks stay headless.
+
 For separate terminals, the equivalent manual flow is:
 
 ```sh
