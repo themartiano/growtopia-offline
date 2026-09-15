@@ -36,6 +36,11 @@ test("XP survives ordinary saves, paired-player transactions and interrupted act
   const player = store.loadPlayerState();
   store.savePlayerState(player.inventory,player.clothing,player.controls,player.respawn,{...player.profile,displayName:'XP Keeper'});
   assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});
+  store.savePlayerState(player.inventory);
+  store.saveWorldAndPlayerState(world,{inventory:player.inventory});
+  assert.equal(fresh().loadPlayerState().profile.displayName,'XP Keeper');
+  assert.equal(fresh().loadPlayerState().profile.level,2);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});
   const peer = store.forPlayer(2);
   peer.savePlayerState(new Map([[18,1],[32,1]]),{}, {},null,{level:3},0,0,{level:3,xp:42});
   store.saveWorldAndPlayersState(world,[{userID:1,inventory:player.inventory},{userID:2,inventory:peer.loadInventory()}]);

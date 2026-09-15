@@ -196,3 +196,16 @@ The existing native provider-punch regression also passes its owner/listed/publi
 private permissions, Cow/Science Station damage, ATM recovery, instant-break and
 Fire Hose cases. The expanded fire-XP/Water Bucket recovery group passes after
 sharing the level-up publication helper.
+
+## Partial-save regression
+
+The complete run at `9fb79d5` stopped after 67 groups when an inventory-only
+world/player save omitted `profile`. Its default `{}` normalized to creative
+level 125 while saved progression retained a lower level, correctly triggering
+the XP/profile consistency check. Both partial save entry points now default to
+the existing saved profile. Explicit profile changes keep their existing rules.
+This also prevents inventory-only writes from resetting names or skin colors.
+
+The persistence test now exercises both omitted-profile paths with nonzero XP
+and a renamed level-2 profile. All 1,000 unit tests pass. A new complete native
+regression is still required; the failed run is terminal, not a passing baseline.

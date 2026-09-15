@@ -136,6 +136,9 @@ The next full run at `4639671` stopped after 114 groups during simultaneous
 disconnects: avatar removal attempted to send to a closed native peer. A
 server-wide live-connection guard now covers outbound sends; complete regression
 success remains pending.
+The full run at `9fb79d5` stopped after 67 groups on an inventory-only fixture
+save: omitting its profile reset the level while preserving XP. Partial saves
+now retain the saved profile by default; the XP consistency check remains strict.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).
