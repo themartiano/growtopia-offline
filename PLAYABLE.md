@@ -42,6 +42,7 @@ on the same ports. Detailed prerequisites and troubleshooting are in
 6. Open `/profile` and `/controls` for appearance and sandbox settings. Use
    self-Wrench for My Worlds, Player Info, titles, wardrobe and lock invitations.
    Player Info shows tracked connected playtime and its tracking start date.
+   Native checks verify its real periodic saves, disconnect and restart.
 7. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
 8. For two connected local players, Wrench each other and choose **Trade**,

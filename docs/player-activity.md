@@ -28,9 +28,12 @@ Three unit tests cover repeated checkpoints, disconnect idempotence, reconnect,
 formatting, tracking date, malformed state and failed writes. The native
 `--player-activity-only` check verifies two independent profile totals in Player
 Info, disconnect persistence, reconnect baseline, failed saves and corrupt-profile
-login rejection. The complete unit suite passes 970 tests. Periodic checkpoint
-arithmetic is unit-tested; the sixty-second timer was not waited out in the native
-check. No original-client GUI or audio playback was used.
+login rejection. `--activity-checkpoint-only` additionally waits for the real
+sixty-second server timer with both an in-world and lobby player. It verifies
+that both profiles are saved, subsequent disconnect does not double-count the
+checkpoint, and restart retains the total and tracking date. That check is also
+included in the complete regression runner. The complete unit suite passes 970
+tests. No original-client GUI or audio playback was used.
 
 Account creation age, historical playtime migration from external accounts,
 achievements and other progression statistics remain unfinished.

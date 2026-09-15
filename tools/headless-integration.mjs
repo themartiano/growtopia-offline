@@ -2530,6 +2530,24 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runActivityCheckpointChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","CheckpointActivity"],ids=names.map(name=>registry.resolve(name).identity.userID);
+  const paths=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).playerPath("player-activity.json"));
+  for(const path of paths)if(existsSync(path))rmSync(path);
+  const began=Date.now();let a=await connect();await a.waitInventory(0);const b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  let mark=b.received.length;b.send(TextPacket.from(2,"action|quit_to_exit"));await b.waitVariant("OnRequestWorldSelectMenu",mark);
+  const read=index=>JSON.parse(readFileSync(paths[index],"utf8"));
+  await until(()=>read(0).totalMs>0&&read(1).totalMs>0,"real sixty-second connected/lobby activity checkpoint",75000);
+  const snapshots=paths.map((_,index)=>read(index));
+  for(const value of snapshots){assert.ok(value.totalMs>=45000);assert.ok(value.totalMs<=Date.now()-began+5000);}
+  // Disconnect must save total session elapsed, not add the checkpoint twice.
+  a.disconnect();await until(()=>read(0).totalMs>snapshots[0].totalMs,"final elapsed activity save");
+  const final=read(0);assert.ok(final.totalMs<=Date.now()-began+5000);a.close();
+  await stopServer();
+  a=await connect();await a.waitInventory(0);assert.equal(read(0).totalMs,final.totalMs);assert.equal(read(0).trackingSince,final.trackingSince);await stopServer();
+  checks.push("real sixty-second activity timer saves world and lobby sessions; disconnect avoids double-counting the checkpoint; restart retains the last saved total and tracking date");
+}
+
 async function runPlayerActivityChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","ActivityOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID})),paths=stores.map(store=>store.playerPath("player-activity.json"));
@@ -3971,6 +3989,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--activity-checkpoint-only")) {
+    await runActivityCheckpointChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6663,6 +6686,7 @@ async function main() {
   await runPersonalNavigationChecks();
   await runHomeWorldChecks();
   await runPlayerActivityChecks();
+  await runActivityCheckpointChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
