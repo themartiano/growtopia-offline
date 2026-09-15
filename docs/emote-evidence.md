@@ -1,7 +1,7 @@
 # Native emote actions
 
 The local chat handler now forwards 23 recognized emote commands through an
-`OnAction` variant addressed to the local avatar (net ID 1). Actions include
+`OnAction` variant addressed to the speaking avatar. Actions include
 the leading slash. They are transient and do not change player saves.
 
 The pinned [Emotes.cpp](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Command/Emotes.cpp)
@@ -27,7 +27,23 @@ invalid time and the exact cooldown boundary. Native tests send `/love`,
 target, and confirm unchanged player saves. These tests do not render animations
 or prove physical input and visual fidelity.
 
-Remaining work includes command aliases, Ouija Board command reactions, and
+Remaining work includes additional command aliases, Ouija Board command reactions, and
 visual verification. Cuddly Bunny targeting and consumption now use this action
 path; see [player consumable evidence](player-consumable-evidence.md) for its
 coverage and remaining presentation gaps.
+
+
+`/fa` and `/foldarms` now map to the canonical `/fold` action. `/cry` uses the
+reference's `OnTalkBubble` payload with the speaking avatar ID and `:'(` rather
+than an invented OnAction animation. The pinned
+[GTPS3 command handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9541)
+contains these mappings and the cry bubble. All three use the local emote action
+cooldown and same-world recipient filter, including recipient-side friend mute.
+They neither save player state nor add sound cues.
+
+The additional unit test checks canonical mapping, bubble payload selection,
+lobby rejection and the exact shared cooldown boundary. The native
+`--emote-aliases-only` group verifies sender/peer delivery, speaking avatar,
+other-world exclusion, muted-recipient suppression, lobby rejection and unchanged
+player saves. The complete unit suite passes 985 tests. Original-client rendered
+poses and the bubble's presentation remain unverified.

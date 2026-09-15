@@ -2141,7 +2141,9 @@ function handleChatInput(session, text) {
       for (const recipient of sessions.values()) {
         if (recipient.inWorld && recipient.worldName === session.worldName &&
           !friendshipSettings(social, recipient.userID, session.userID)?.mute) {
-          recipient.peer.send(Variant.from({ netID: session.avatarNetID }, "OnAction", emote.action));
+          recipient.peer.send(emote.bubble
+            ? Variant.from("OnTalkBubble", session.avatarNetID, emote.bubble)
+            : Variant.from({ netID: session.avatarNetID }, "OnAction", emote.action));
         }
       }
     }

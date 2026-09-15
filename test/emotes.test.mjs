@@ -12,3 +12,14 @@ test("native emotes use slash-prefixed actions and the reference cooldown bounda
   assert.equal(planNativeEmote("invented",{inWorld:true}).handled,false);
   assert.equal(planNativeEmote("love",{inWorld:true,nowMs:NaN}).accepted,false);
 });
+
+test('fold aliases and cry share normal presence and cooldown checks',()=>{
+ for(const command of ['fa','foldarms','cry']){
+  const result=planNativeEmote(command,{inWorld:true,nowMs:1201,lastActionMs:1000});
+  assert.equal(result.accepted,true);
+  if(command==='cry'){assert.equal(result.bubble,":'(");assert.equal(result.action,undefined);}
+  else assert.equal(result.action,'/fold');
+  assert.equal(planNativeEmote(command,{inWorld:true,nowMs:1200,lastActionMs:1000}).accepted,false);
+  assert.equal(planNativeEmote(command,{inWorld:false,nowMs:1201}).accepted,false);
+ }
+});
