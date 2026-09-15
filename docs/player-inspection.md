@@ -51,6 +51,32 @@ do not settle actor-versus-target area checks or owner precedence across
 overlapping locks. Pull/Kick remain pending stronger evidence; do not treat
 either reference's partial implementation as verified official behavior.
 
+### Target-area follow-up (2026-09-15)
+
+The current community [lock guide](https://growtopiawiki.com/w/Lock_(block_category))
+explicitly gives lock owners and listed users Kick/Pull control over players
+standing inside that lock's area. The [command guide](https://growtopiawiki.com/w/Chat)
+also describes Pull in terms of the target's location, and says that only a
+World Lock controls players on the White Door or Bedrock. Kick returns its
+target to the White Door, bypassing a saved Checkpoint. These are community
+gameplay descriptions, not official-server captures or independently verified
+protocol implementations.
+
+This strengthens target-area checking over the actor-area predicate in GTopia's
+unfinished handler. The local `governingLock` helper can resolve the target's
+ordinary covering lock, but its general editing policy must not automatically
+grant player-control privileges to public visitors. Native integration must
+recheck the target's live world/position and current lock access when an action
+is submitted; an old Wrench menu cannot preserve revoked access or a departed
+avatar. Pull and Kick must also cancel any pending trade involving a moved player.
+
+Remaining rule questions include precedence for a world owner inside another
+owner's area, protections for owners/admins, Builder's Lock restrictions and
+avatar overlap at area boundaries. The special White Door/Bedrock rule also
+requires its own cases instead of blindly using a tile parent. Implementation
+and native action tests remain pending; this evidence does not turn the current
+inspection menu into functioning Pull/Kick controls.
+
 ## Verification
 
 - `npm test`: 882 passing tests. Inspection cases cover nine slots, empty clothing,
