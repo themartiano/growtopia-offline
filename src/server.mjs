@@ -2700,7 +2700,12 @@ function publishPlayerXPAward(session, xp) {
 
 function consumeCuddlyBunny(session, x, y) {
   const world = session.world;
-  const result = stageCuddlyBunny(world, session.inventory, x, y, session.x, session.y, { itemLookup });
+  const candidates = [session, ...sessions.values()].filter(candidate =>
+    candidate.inWorld && candidate.worldName === session.worldName &&
+    candidate.peer.native?.connected === true);
+  const target = candidates.find(candidate => overlappingAvatarTiles(world, candidate.x, candidate.y)
+    .some(tile => tile.x === x && tile.y === y));
+  const result = stageCuddlyBunny(world, session.inventory, x, y, target?.x, target?.y, { itemLookup });
   if (result.accepted) {
     const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression, 1);
     session.store.saveWorldAndPlayerState(world, {
@@ -2710,8 +2715,13 @@ function consumeCuddlyBunny(session, x, y) {
     session.inventory = result.inventory;
     sendInventory(session.peer, session);
     publishPlayerXPAward(session, xp);
-    sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, result.message, 0, 1));
-    sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", result.action));
+    sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnTalkBubble", target.avatarNetID, result.message, 0, 1));
+    sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnAction", result.action));
+    for (const recipient of sessions.values()) {
+      if (recipient.inWorld && recipient.worldName === world.name && recipient.controls.feedbackSounds !== false) {
+        recipient.peer.send(Variant.from({ netID: target.avatarNetID }, "OnPlayPositioned", "audio/eat.wav"));
+      }
+    }
   } else {
     sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
       : result.reason === "consumables-blocked" ? "Can't use consumables here!"

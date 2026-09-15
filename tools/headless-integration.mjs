@@ -2787,8 +2787,37 @@ async function runConsumableXPChecks() {
   assert.equal(fresh().loadPlayerState().inventory.has(616),false);
   assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
   c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
+  c=await connect();await c.waitInventory(0);
+  const bunnyRecipient=await connect({serverPorts:c.ports,localName:'BunnyRecipient'});await bunnyRecipient.waitInventory(0);
+  const bunnyElsewhere=await connect({serverPorts:c.ports,localName:'BunnyElsewhere',worldName:'BUNNYELSE'});await bunnyElsewhere.waitInventory(0);
+  const recipientID=new LocalIdentityRegistry(dataDirectory).resolve('BunnyRecipient').identity.userID;
+  const recipientStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:recipientID});
+  const recipientBefore=recipientStore().loadPlayerState();
+  const recipientSpawn=variantValues(bunnyRecipient.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1];
+  const recipientAvatar=Number(/netID\|(\d+)/.exec(recipientSpawn)[1]);
+  c.send(TankPacket.from({type:0,xPos:320,yPos:64}));
+  bunnyRecipient.send(TankPacket.from({type:0,xPos:640,yPos:64}));
+  let fenceMark=bunnyRecipient.received.length;bunnyRecipient.chat('/events');await bunnyRecipient.waitVariant('OnConsoleMessage',fenceMark,v=>v[1].includes('Use /event'));
+  mark=c.received.length;c.chat('/item 616 1');await c.waitInventory(mark);
+  const feedingClients=[c,bunnyRecipient,bunnyElsewhere],feedingMarks=feedingClients.map(client=>client.received.length);
+  c.send(TankPacket.from({type:3,info:616,netID:999,xPunch:20,yPunch:2}));
+  assert.equal(inventoryEntries(await c.waitInventory(feedingMarks[0])).has(616),false);
+  for(const [index,client] of [c,bunnyRecipient].entries()) {
+    await client.waitVariant('OnTalkBubble',feedingMarks[index],v=>v[1]===recipientAvatar&&v[2]==='Awwww!');
+    const action=await client.waitVariant('OnAction',feedingMarks[index],v=>v[1]==='/love');
+    assert.equal(action.readInt32LE(8),recipientAvatar);
+  }
+  fenceMark=bunnyElsewhere.received.length;bunnyElsewhere.chat('/events');await bunnyElsewhere.waitVariant('OnConsoleMessage',fenceMark,v=>v[1].includes('Use /event'));
+  assert.equal(bunnyElsewhere.received.slice(feedingMarks[2]).some(p=>['OnTalkBubble','OnAction'].includes(variantValues(p)[0])),false);
+  assert.deepEqual(recipientStore().loadPlayerState(),recipientBefore);
+  const eating=await bunnyRecipient.waitVariant('OnPlayPositioned',feedingMarks[1],v=>v[1]==='audio/eat.wav');
+  assert.equal(eating.readInt32LE(8),recipientAvatar);
+  assert.equal(c.received.slice(feedingMarks[0]).some(p=>variantValues(p)[0]==='OnPlayPositioned'&&variantValues(p)[1]==='audio/eat.wav'),false);
+  assert.equal(bunnyElsewhere.received.slice(feedingMarks[2]).some(p=>variantValues(p)[0]==='OnPlayPositioned'&&variantValues(p)[1]==='audio/eat.wav'),false);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:3});
+  await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
-  checks.push('temporary consumable and Cuddly Bunny XP: inventory activation/direct self-use, Guardian and air rejection, one base XP per consumed item, level-up, exhaustion rejection, saved effect/debit/XP through restart, interrupted effect-save recovery and no replayed award');
+  checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
 async function runProviderXPChecks() {

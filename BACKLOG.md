@@ -679,6 +679,9 @@ through the same transaction and feedback path.
 Supported temporary-effect consumables also award one base XP with their debit
 and effect transaction. Cuddly Bunny now awards one XP through both direct
 self-use and inventory activation, with native rejection and recovery checks.
+Direct use also targets another same-world avatar: the giver pays/earns XP,
+the recipient reacts, and each observer's eating sound cue respects mute.
+Flying-item animation and exact bubble typography still need verification.
 Experience Potion inventory activation awards 10,000 XP
 with its debit, and each crossed level receives staggered same-world feedback.
 Its at-cap consumption follows the reference provisionally; official cap

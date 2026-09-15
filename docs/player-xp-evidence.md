@@ -306,3 +306,19 @@ completes the debit and XP once, with no premature inventory or love action;
 a second restart grants nothing again. This does not establish the XP rules of
 every remaining consumable, and bonuses/milestone rewards remain unfinished.
 The full regression at `1edb911` does not include this follow-up.
+
+The next targeting audit inspected GTPS3's `616_0` cutewords mapping and
+[recipient handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L22672).
+It selects a clicked player, debits the giver, and directs the bubble, love
+action and eating cue to that recipient. The local handler now accepts other
+connected avatars in the same world, prioritizing the giver if avatars overlap.
+Avatar selection uses actual session positions, never the packet's claimed ID.
+Only the giver's inventory and XP change; the recipient receives presentation.
+
+The expanded native consumable check passes with three clients: giver, recipient
+and another world. It verifies giver debit/XP, unchanged recipient save,
+recipient-attributed bubble/action, exclusion of the other world and the
+`audio/eat.wav` cue positioned on the recipient. Muted observers receive no cue.
+The complete unit suite passes 1,004 tests; no audio was played. The reference's
+additional flying-item animation and exact bubble typography remain unaudited;
+this is not complete Cuddly Bunny presentation parity.
