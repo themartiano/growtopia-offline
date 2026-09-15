@@ -162,6 +162,10 @@ verification/checkpoint, then work from this order:
    Current destination
    selection skips closed IDs, matching the pinned GTopia reference; do not
    change that rule based solely on an assumption about owner access.
+   Personal `/sethome` and `/home` now persist per profile, use ordinary world
+   entry and enforce an identity-scoped 15-second cooldown. Native checks cover
+   restart and failed saves; [home world](docs/home-world.md). Public home-profile
+   personalization and related UI controls remain incomplete.
 4. **Common progression and tools:** broadly used consumables, modifiers,
    storage, trading/economy and other frequently encountered gameplay systems.
 5. **Seasonal systems:** complete Carnival, WinterFest and other timed events,

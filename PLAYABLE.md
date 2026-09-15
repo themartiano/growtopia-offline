@@ -36,21 +36,23 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    Collect dropped items and gems by moving over them. Wearables equip through
    inventory activation; supported consumables and conversions use that same
    native action, including 100 World Locks to one Diamond Lock.
-5. Open `/profile` and `/controls` for appearance and sandbox settings. Use
+5. Use `/sethome` to set or clear a personal home world, and `/home` to return
+   there (15-second cooldown).
+6. Open `/profile` and `/controls` for appearance and sandbox settings. Use
    self-Wrench for Player Info, titles, wardrobe and lock invitations.
-6. Place a World Lock to claim the world. Separate local profiles keep their
+7. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
-7. For two connected local players, Wrench each other and choose **Trade**,
+8. For two connected local players, Wrench each other and choose **Trade**,
    or use `/trade <local profile handle>` from each player.
    Activate inventory items to offer them, accept the offer, then both confirm.
-8. Wrench → **Add as friend** sends a local request; the other player accepts
+9. Wrench → **Add as friend** sends a local request; the other player accepts
    through the same action. Friends in the pause menu lists online/offline
    friends and lets you send messages, mute, block trade requests or remove a friend.
    Friend Options controls whether friends can see your world in that menu.
    Select a friend sharing their location to warp to their current world.
-9. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
+10. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
    a connected player; `/r <message>` replies to the last incoming sender.
-10. Quit and launch the same profile to continue. Saves are automatic.
+11. Quit and launch the same profile to continue. Saves are automatic.
 
 `/help` lists local tools. This is a creative economy: item grants and profile
 controls are available locally; earning all items, titles and levels through
@@ -90,7 +92,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **959 tests**, including silent FMOD initialization,
+The unit suite now passes **962 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

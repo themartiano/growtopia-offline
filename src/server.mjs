@@ -1,3 +1,4 @@
+import { LocalHomeWorldStore, createHomeCommands } from "./home-world.mjs";
 import { LocalWorldHistoryStore } from "./world-history-store.mjs";
 import { buildPersonalWorldMenu } from "./personal-worlds.mjs";
 import { hiddenDiscoveryWorlds } from "./world-discovery.mjs";
@@ -532,6 +533,7 @@ const server = new Client({
 
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const homeCommands = createHomeCommands({send: sendConsole, setFeedback: (player, text) => player.peer.send(Variant.from("OnTalkBubble", player.avatarNetID, text, 0, 0)), warp: (player, name) => enterWorld(player.peer, name)});
 const friendNotifications = createFriendNotifications({ store: friendshipStore,
   players: () => sessions.values(), connected: player => player.peer.native?.connected === true,
   send: (player, ...values) => player.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
@@ -656,6 +658,8 @@ function bindSessionIdentity(session, requestedName) {
   const store = sandboxStore.forPlayer(identity.userID);
   const worldHistory = new LocalWorldHistoryStore(store.playerDirectory());
   worldHistory.load();
+  const homeWorld = new LocalHomeWorldStore(store.playerDirectory());
+  homeWorld.load();
   const loadedPlayer = store.loadPlayerState(DEFAULT_INVENTORY);
   const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
   inventory.set(18, 1);
@@ -696,6 +700,7 @@ function bindSessionIdentity(session, requestedName) {
   Object.assign(session, {
     store,
     worldHistory,
+    homeWorld,
     userID: identity.userID,
     identityName: identity.name,
     connectionID: randomUUID(),
@@ -2160,6 +2165,8 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (homeCommands(session, command)) return;
+
   if (command === "world") {
     const parsed = parseWorldTravelArgument(argumentsText);
     if (!parsed.accepted) {
@@ -2294,7 +2301,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /item, /drop, /take, /items, /world, /worlds, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;

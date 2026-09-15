@@ -2530,6 +2530,26 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runHomeWorldChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","HomeOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
+  const paths=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).playerPath("home-world.json"));
+  let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1],worldName:"HOMEOTHER"});await b.waitInventory(0);
+  let mark=a.received.length;a.chat("/home");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("haven't set"));
+  const set=async c=>{const mark=c.received.length;c.chat("/sethome");return variantValues(await c.waitVariant("OnTalkBubble",mark))[2];};
+  assert.match(await set(a),/HEADLESS has been set/);assert.match(await set(b),/HOMEOTHER has been set/);
+  const travel=async(c,name)=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
+  await travel(a,"HOMEAWAY");mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HEADLESS"));
+  mark=a.received.length;a.chat("/home");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Cooldown active"));assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  mark=b.received.length;b.chat("/home");await b.waitInventory(mark);await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HOMEOTHER"));
+  await stopServer();a=await connect({worldName:"HOMEAWAY"});await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).world,"HEADLESS");assert.equal(JSON.parse(readFileSync(paths[1])).world,"HOMEOTHER");
+  mark=a.received.length;a.chat("/home");await a.waitInventory(mark);assert.match(await set(a),/HEADLESS has been removed/);assert.equal(JSON.parse(readFileSync(paths[0])).world,null);
+  await travel(a,"HOMEAWAY");assert.match(await set(a),/HOMEAWAY has been set/);
+  const before=readFileSync(paths[0],"utf8");mkdirSync(`${paths[0]}.tmp`);mark=a.received.length;a.chat("/sethome");await until(()=>child?.exitCode!==null,"failed home save terminates server");assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],"utf8"),before);assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnTalkBubble"),false);
+  await stopServer();rmSync(`${paths[0]}.tmp`,{recursive:true});a=await connect();await a.waitInventory(0);mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HOMEAWAY"));
+  mark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",mark);mark=a.received.length;a.chat("/sethome");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Enter a world"));assert.equal(JSON.parse(readFileSync(paths[0])).world,"HOMEAWAY");await stopServer();
+  checks.push("personal home commands: per-profile set/clear, native bubbles, direct home travel, cooldown, restart, isolated saves and failure without success feedback");
+}
+
 async function runPersonalNavigationChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","NavigationOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
@@ -3919,6 +3939,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--home-world-only")) {
+    await runHomeWorldChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6599,6 +6624,7 @@ async function main() {
   await runFriendBatchChecks();
   await runWorldDiscoveryChecks();
   await runPersonalNavigationChecks();
+  await runHomeWorldChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
