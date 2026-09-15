@@ -1,3 +1,4 @@
+import { MAX_LOCAL_USER_ID } from "./local-identities.mjs";
 import {
   closeSync,
   existsSync,
@@ -473,10 +474,13 @@ function cloneJSON(value) {
 }
 
 function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
-  const withEffects = value?.schema === 2;
+  const withActor = value?.schema === 3;
+  const playerUserID = withActor ? value.playerUserID : 1;
+  const withEffects = value?.schema === 2 || (withActor && Object.hasOwn(value, "temporaryEffects"));
   if (
-    !exactObjectKeys(value, ["schema", "transactionID", "world", "player", ...(withEffects ? ["temporaryEffects"] : [])]) ||
-    ![WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION, 2].includes(value.schema) ||
+    !exactObjectKeys(value, ["schema", "transactionID", "world", "player", ...(withActor ? ["playerUserID"] : []), ...(withEffects ? ["temporaryEffects"] : [])]) ||
+    ![WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION, 2, 3].includes(value.schema) ||
+    !Number.isSafeInteger(playerUserID) || playerUserID < 1 || playerUserID > MAX_LOCAL_USER_ID ||
     typeof value.transactionID !== "string" ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(
       value.transactionID,
@@ -600,6 +604,7 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
 
   return {
     transactionID: value.transactionID,
+    playerUserID,
     worldName,
     worldValue: normalizedWorldValue,
     playerValue: normalizedPlayerValue,
@@ -610,12 +615,33 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
 export class LocalSandboxStore {
   constructor(
     baseDirectory = fileURLToPath(new URL("../data", import.meta.url)),
-    { itemLookup = null } = {},
+    { itemLookup = null, playerUserID = 1, worlds = new Map() } = {},
   ) {
+    if (!Number.isSafeInteger(playerUserID) || playerUserID < 1 || playerUserID > MAX_LOCAL_USER_ID) {
+      throw new Error("Invalid local player identity");
+    }
+    if (!(worlds instanceof Map)) throw new Error("Invalid shared world cache");
     this.baseDirectory = baseDirectory;
+    this.playerUserID = playerUserID;
     this.itemLookup = itemLookup;
-    this.worlds = new Map();
+    this.worlds = worlds;
+    mkdirSync(this.playerDirectory(), { recursive: true });
     mkdirSync(join(baseDirectory, "worlds"), { recursive: true });
+  }
+
+  playerDirectory(playerUserID = this.playerUserID) {
+    if (!Number.isSafeInteger(playerUserID) || playerUserID < 1 || playerUserID > MAX_LOCAL_USER_ID) {
+      throw new Error("Invalid local player identity");
+    }
+    return playerUserID === 1 ? this.baseDirectory : join(this.baseDirectory, "players", String(playerUserID));
+  }
+
+  playerPath(filename, playerUserID = this.playerUserID) {
+    return join(this.playerDirectory(playerUserID), filename);
+  }
+
+  forPlayer(playerUserID) {
+    return new LocalSandboxStore(this.baseDirectory, { itemLookup: this.itemLookup, playerUserID, worlds: this.worlds });
   }
 
   transactionJournalPath() {
@@ -630,13 +656,13 @@ export class LocalSandboxStore {
   }
 
   loadTemporaryEffects(options = {}) {
-    const path = join(this.baseDirectory, "temporary-effects.json");
+    const path = this.playerPath("temporary-effects.json");
     if (!existsSync(path)) return new Map();
     return temporaryEffectsFromJSON(JSON.parse(readFileSync(path, "utf8")), options);
   }
 
   saveTemporaryEffects(effects) {
-    atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), temporaryEffectsToJSON(effects));
+    atomicWriteJSON(this.playerPath("temporary-effects.json"), temporaryEffectsToJSON(effects));
   }
 
   saveLocalEvents(state) {
@@ -757,11 +783,11 @@ export class LocalSandboxStore {
     });
     atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
     atomicWriteJSON(
-      join(this.baseDirectory, "player.json"),
+      this.playerPath("player.json", transaction.playerUserID),
       transaction.playerValue,
     );
     if (transaction.temporaryEffectsValue) {
-      atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), transaction.temporaryEffectsValue);
+      atomicWriteJSON(this.playerPath("temporary-effects.json", transaction.playerUserID), transaction.temporaryEffectsValue);
     }
     unlinkSync(path);
     syncDirectory(this.baseDirectory);
@@ -795,7 +821,8 @@ export class LocalSandboxStore {
       throw new Error("Invalid local world transaction target");
     }
     const journal = {
-      schema: temporaryEffects === undefined ? WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION : 2,
+      schema: this.playerUserID === 1 ? (temporaryEffects === undefined ? WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION : 2) : 3,
+      ...(this.playerUserID === 1 ? {} : { playerUserID: this.playerUserID }),
       transactionID: randomUUID(),
       world: {
         name: world.name,
@@ -813,11 +840,11 @@ export class LocalSandboxStore {
     atomicWriteJSON(path, journal);
     atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
     atomicWriteJSON(
-      join(this.baseDirectory, "player.json"),
+      this.playerPath("player.json", transaction.playerUserID),
       transaction.playerValue,
     );
     if (transaction.temporaryEffectsValue) {
-      atomicWriteJSON(join(this.baseDirectory, "temporary-effects.json"), transaction.temporaryEffectsValue);
+      atomicWriteJSON(this.playerPath("temporary-effects.json", transaction.playerUserID), transaction.temporaryEffectsValue);
     }
     unlinkSync(path);
     syncDirectory(this.baseDirectory);
@@ -847,7 +874,7 @@ export class LocalSandboxStore {
   }
 
   loadPlayerState(defaultEntries = []) {
-    const path = join(this.baseDirectory, "player.json");
+    const path = this.playerPath("player.json");
     if (!existsSync(path)) {
       return {
         inventory: new Map(defaultEntries),
@@ -909,7 +936,7 @@ export class LocalSandboxStore {
   }
 
   loadFavoriteItemIDs() {
-    const path = join(this.baseDirectory, FAVORITE_ITEMS_FILENAME);
+    const path = this.playerPath(FAVORITE_ITEMS_FILENAME);
     if (!existsSync(path)) return [];
     const value = JSON.parse(readFileSync(path, "utf8"));
     if (
@@ -928,7 +955,7 @@ export class LocalSandboxStore {
 
   saveFavoriteItemIDs(source = []) {
     const itemIDs = normalizeFavoriteItemIDs(source);
-    atomicWriteJSON(join(this.baseDirectory, FAVORITE_ITEMS_FILENAME), {
+    atomicWriteJSON(this.playerPath(FAVORITE_ITEMS_FILENAME), {
       schema: 1,
       itemIDs,
     });
@@ -936,7 +963,7 @@ export class LocalSandboxStore {
   }
 
   loadWardrobePresets() {
-    const path = join(this.baseDirectory, WARDROBE_PRESETS_FILENAME);
+    const path = this.playerPath(WARDROBE_PRESETS_FILENAME);
     if (!existsSync(path)) return createWardrobePresets();
     const value = JSON.parse(readFileSync(path, "utf8"));
     const presets = {
@@ -958,7 +985,7 @@ export class LocalSandboxStore {
       throw new Error("Invalid local wardrobe preset state");
     }
     const presets = createWardrobePresets(source);
-    atomicWriteJSON(join(this.baseDirectory, WARDROBE_PRESETS_FILENAME), {
+    atomicWriteJSON(this.playerPath(WARDROBE_PRESETS_FILENAME), {
       schema: 1,
       one: presets.one,
       two: presets.two,
@@ -967,7 +994,7 @@ export class LocalSandboxStore {
   }
 
   loadAnimationPreferences() {
-    const path = join(this.baseDirectory, ANIMATION_PREFERENCES_FILENAME);
+    const path = this.playerPath(ANIMATION_PREFERENCES_FILENAME);
     if (!existsSync(path)) return createAnimationPreferences();
     const value = JSON.parse(readFileSync(path, "utf8"));
     const preferences = {
@@ -985,7 +1012,7 @@ export class LocalSandboxStore {
   }
 
   loadTitlePreferences() {
-    const path = join(this.baseDirectory, "title-preferences.json");
+    const path = this.playerPath("title-preferences.json");
     if (!existsSync(path)) return createTitlePreferences();
     const value = JSON.parse(readFileSync(path, "utf8"));
     if (!exactObjectKeys(value, ["schema", "titles"]) || value.schema !== 1 || !isExactTitlePreferences(value.titles)) {
@@ -997,7 +1024,7 @@ export class LocalSandboxStore {
   saveTitlePreferences(titles) {
     if (!isExactTitlePreferences(titles)) throw new Error("Invalid local title preferences");
     const saved = createTitlePreferences(titles);
-    atomicWriteJSON(join(this.baseDirectory, "title-preferences.json"), { schema: 1, titles: saved });
+    atomicWriteJSON(this.playerPath("title-preferences.json"), { schema: 1, titles: saved });
     return saved;
   }
 
@@ -1006,7 +1033,7 @@ export class LocalSandboxStore {
       throw new Error("Invalid local animation preference state");
     }
     const preferences = createAnimationPreferences(source);
-    atomicWriteJSON(join(this.baseDirectory, ANIMATION_PREFERENCES_FILENAME), {
+    atomicWriteJSON(this.playerPath(ANIMATION_PREFERENCES_FILENAME), {
       schema: 1,
       death: preferences.death,
       respawn: preferences.respawn,
@@ -1015,7 +1042,7 @@ export class LocalSandboxStore {
   }
 
   loadTransmutationLinks() {
-    const path = join(this.baseDirectory, TRANSMUTATION_LINKS_FILENAME);
+    const path = this.playerPath(TRANSMUTATION_LINKS_FILENAME);
     if (!existsSync(path)) return new Map();
     const value = JSON.parse(readFileSync(path, "utf8"));
     if (
@@ -1038,7 +1065,7 @@ export class LocalSandboxStore {
     const links = normalizePermanentTransmutationLinks(source, {
       itemLookup: this.itemLookup,
     });
-    atomicWriteJSON(join(this.baseDirectory, TRANSMUTATION_LINKS_FILENAME), {
+    atomicWriteJSON(this.playerPath(TRANSMUTATION_LINKS_FILENAME), {
       schema: 1,
       links,
     });
@@ -1073,7 +1100,7 @@ export class LocalSandboxStore {
     firesExtinguished = this.loadPlayerState().firesExtinguished,
   ) {
     atomicWriteJSON(
-      join(this.baseDirectory, "player.json"),
+      this.playerPath("player.json"),
       playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
     );
   }

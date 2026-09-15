@@ -31,7 +31,10 @@ verification/checkpoint, then work from this order:
    see [provider punches](docs/provider-punches.md). Access invitations and
    multiple local identities remain unfinished and are the next shared-system
    priority before more individual jammer work. Each identity needs isolated
-   player saves and actor-bound transaction recovery while sharing worlds. See
+   player saves and actor-bound transaction recovery while sharing worlds. The
+   [storage foundation](docs/local-identities.md) now separates player files,
+   shares worlds and binds recovery journals to their actor; session selection
+   and access invitations still need runtime wiring. See
    [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
