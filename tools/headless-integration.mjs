@@ -2548,6 +2548,37 @@ async function runActivityCheckpointChecks() {
   checks.push("real sixty-second activity timer saves world and lobby sessions; disconnect avoids double-counting the checkpoint; restart retains the last saved total and tracking date");
 }
 
+async function runProfileSharingChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','SharingOther'],ids=names.map(n=>registry.resolve(n).identity.userID);
+  const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
+  const paths=stores.map(s=>s.playerPath('profile-sharing.json'));
+  for(const [i,path] of paths.entries()){mkdirSync(stores[i].playerDirectory(),{recursive:true});writeFileSync(path,JSON.stringify({schema:1,showAge:false,showHome:false}));writeFileSync(stores[i].playerPath('home-world.json'),JSON.stringify({schema:1,world:'SHAREHOME'}));}
+  let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  const avatar=c=>Number(/netID\|(\d+)/.exec(variantValues(c.received.find(p=>{const v=variantValues(p);return v[0]==='OnSpawn'&&v[1].includes('type|local');}))[1])[1]);
+  const page=async(c,send,predicate)=>{const mark=c.received.length;send();return variantValues(await c.waitVariant('OnDialogRequest',mark,v=>predicate(v[1])))[1];};
+  const inspect=()=>page(b,()=>b.send(TextPacket.from(2,`action|wrench\nnetid|${avatar(a)}`)),s=>s.includes('end_dialog|popup|'));
+  const open=()=>page(a,()=>a.send(TextPacket.from(2,'action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|open_personlize_profile')),s=>s.includes('end_dialog|personalize_profile|'));
+  const submit=(dialog,button,age='1',home='1',name='personalize_profile')=>a.send(TextPacket.from(2,`action|dialog_return\ndialog_name|${name}\npersonalize_token|${/personalize_token\|([^\n]+)/.exec(dialog)[1]}\nbuttonClicked|${button}\ncheckbox_show_account_age|${age}\ncheckbox_show_homeworld|${home}`));
+  assert.doesNotMatch(await inspect(),/Local account age|Home world/);
+  let dialog=await open();const before=readFileSync(paths[0],'utf8');
+  dialog=await page(a,()=>submit(dialog,'preview'),s=>s.includes('end_dialog|personalize_preview|'));
+  assert.match(dialog,/Local account age:/);assert.match(dialog,/Home world: SHAREHOME/);assert.equal(readFileSync(paths[0],'utf8'),before);assert.doesNotMatch(await inspect(),/Home world/);
+  dialog=await page(a,()=>submit(dialog,'back','1','1','personalize_preview'),s=>s.includes('end_dialog|personalize_profile|'));
+  await page(a,()=>submit(dialog,'save'),s=>s.includes('end_dialog|sandbox_player_dashboard|'));
+  assert.equal(JSON.parse(readFileSync(paths[0])).showHome,true);assert.equal(JSON.parse(readFileSync(paths[1])).showHome,false);
+  assert.match(await inspect(),/Home world: SHAREHOME/);
+  dialog=await open();await page(a,()=>submit(dialog,'discard','0','0'),s=>s.includes('end_dialog|sandbox_player_dashboard|'));assert.equal(JSON.parse(readFileSync(paths[0])).showHome,true);
+  // A previously issued home button cannot reveal a home after sharing is disabled.
+  await inspect();dialog=await open();await page(a,()=>submit(dialog,'save','0','0'),s=>s.includes('end_dialog|sandbox_player_dashboard|'));
+  let mark=b.received.length;b.send(TextPacket.from(2,`action|dialog_return\ndialog_name|popup\nnetID|${avatar(a)}\nbuttonClicked|visit_home_world`));b.chat('/who');await b.waitVariant('OnConsoleMessage',mark,v=>v[1].includes("Who's in"));assert.equal(b.received.slice(mark).some(p=>variantValues(p)[0]==='OnSpawn'),false);
+  dialog=await open();await page(a,()=>submit(dialog,'save'),s=>s.includes('end_dialog|sandbox_player_dashboard|'));await inspect();
+  mark=b.received.length;b.send(TextPacket.from(2,`action|dialog_return\ndialog_name|popup\nnetID|${avatar(a)}\nbuttonClicked|visit_home_world`));await b.waitInventory(mark);await b.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Welcome to SHAREHOME'));
+  await stopServer();a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);assert.match(await inspect(),/Home world: SHAREHOME/);
+  dialog=await open();const committed=readFileSync(paths[0],'utf8');mkdirSync(paths[0]+'.tmp');submit(dialog,'save','0','0');await until(()=>child?.exitCode!==null,'failed sharing save terminates server');assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],'utf8'),committed);await stopServer();rmSync(paths[0]+'.tmp',{recursive:true});
+  writeFileSync(paths[0],'{}');a=await connect({autoLogin:false});a.send(TextPacket.from(2,`protocol|225\ngame_version|5.55\ntankIDName|${names[0]}`));await a.waitVariant('OnConsoleMessage',0,v=>v[1].includes('could not be loaded'));await stopServer();writeFileSync(paths[0],committed);
+  checks.push('profile personalization: hidden defaults, unsaved preview, explicit save/discard, independent identities, current sharing guards home visits, restart persistence, failed-save preservation and corrupt-profile rejection');
+}
+
 async function runPlayerActivityChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","ActivityOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID})),paths=stores.map(store=>store.playerPath("player-activity.json"));
@@ -3997,6 +4028,11 @@ async function main() {
   }
   if (process.argv.includes("--activity-checkpoint-only")) {
     await runActivityCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--profile-sharing-only")) {
+    await runProfileSharingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6688,6 +6724,7 @@ async function main() {
   await runWorldDiscoveryChecks();
   await runPersonalNavigationChecks();
   await runHomeWorldChecks();
+  await runProfileSharingChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

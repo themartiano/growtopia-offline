@@ -1,3 +1,4 @@
+import { localAccountAge } from "./profile-sharing.mjs";
 import { activityHours } from "./player-activity.mjs";
 import { isGemBalance } from "./gems.mjs";
 import { FIRES_PER_BOX, isFireCount } from "./firefighting-progress.mjs";
@@ -53,7 +54,7 @@ export function buildPlayerInfoDialog({
     `add_smalltext|Level: ${profile.level} - World: ${text(worldName, 24)}|left|`,
     ...(activity ? [`add_smalltext|Tracked playtime: ${activityHours(activity.totalMs)} hours|left|`,
       `add_smalltext|Tracking since: ${new Date(activity.trackingSince).toISOString().slice(0,10)} (UTC)|left|`] : []),
-    `add_smalltext|Local account age: ${Number.isSafeInteger(accountCreatedAt) && accountCreatedAt >= 0 && accountCreatedAt <= nowMs ? `${Math.floor(nowMs / 86400000) - Math.floor(accountCreatedAt / 86400000)} days` : "Unknown (legacy profile)"}|left|`,
+    `add_smalltext|Local account age: ${localAccountAge(accountCreatedAt, nowMs)}|left|`,
     `add_smalltext|Gems: ${isGemBalance(gems) ? gems : "Unavailable"}|left|`,
     `add_smalltext|Backpack: ${inventory instanceof Map ? inventory.size : 0} item types|left|`,
     `add_smalltext|Base skin RGBA: 0x${profile.skinColor.toString(16).padStart(8, "0").toUpperCase()}|left|`,

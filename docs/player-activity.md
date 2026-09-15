@@ -44,5 +44,6 @@ represent an official online account's age. Unit tests cover migration, invalid
 timestamps, legacy binding, persistence and UTC boundaries; the headless activity
 check verifies the age displayed for both profiles and after restart.
 
-Public age sharing, historical playtime migration from external accounts,
+Age sharing is available through [Wrench personalization](profile-sharing.md).
+Historical playtime migration from external accounts,
 achievements and other progression statistics remain unfinished.

@@ -1,3 +1,5 @@
+import { LocalProfileSharingStore } from "./profile-sharing.mjs";
+import { createProfileSharingMenu } from "./profile-sharing-menu.mjs";
 import { LocalPlayerActivity } from "./player-activity.mjs";
 import { createMyWorldsMenu } from "./my-worlds-menu.mjs";
 import { LocalHomeWorldStore, createHomeCommands, createHomeSelection } from "./home-world.mjs";
@@ -538,6 +540,7 @@ const myWorldsMenu = createMyWorldsMenu({worlds: () => sandboxStore.listWorldNam
   send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name),
   home: player => homeCommands(player, "home"), back: player => showSandboxPlayerDashboard(player, String(player.avatarNetID)),
 });
+const profileSharingMenu = createProfileSharingMenu({send: (player, ...values) => player.peer.send(Variant.from(...values)), back: player => showSandboxPlayerDashboard(player, String(player.avatarNetID))});
 const homeSelection = createHomeSelection({send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name)});
 const homeCommands = createHomeCommands({send: sendConsole, setFeedback: (player, text) => player.peer.send(Variant.from("OnTalkBubble", player.avatarNetID, text, 0, 0)), warp: (player, name) => enterWorld(player.peer, name)});
 const friendNotifications = createFriendNotifications({ store: friendshipStore,
@@ -672,6 +675,8 @@ function bindSessionIdentity(session, requestedName) {
   worldHistory.load();
   const homeWorld = new LocalHomeWorldStore(store.playerDirectory());
   homeWorld.load();
+  const profileSharing = new LocalProfileSharingStore(store.playerDirectory());
+  profileSharing.load();
   const loadedPlayer = store.loadPlayerState(DEFAULT_INVENTORY);
   const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
   inventory.set(18, 1);
@@ -713,6 +718,7 @@ function bindSessionIdentity(session, requestedName) {
     store,
     worldHistory,
     homeWorld,
+    profileSharing,
     activity,
     userID: identity.userID,
     accountCreatedAt: identity.createdAt,
@@ -800,6 +806,7 @@ function showWorldMenu(peer) {
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
   myWorldsMenu.cancel(session);
+  profileSharingMenu.cancel(session);
   friendMenus.cancel(session);
   friendRequests.cancel(session);
   playerTrading.cancel(session, "A player left. Trade canceled.", { disconnected });
@@ -1687,6 +1694,7 @@ function showSandboxPlayerDashboard(session, rawNetID) {
     if (!target) { sendConsole(session, "Hmm, that person left."); return; }
     session.playerInspectionContext = { worldName: session.worldName,
       avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
+    session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
       { formattedName: playerTitlePresentation(target).name })));
     return;
@@ -1728,6 +1736,10 @@ function handlePlayerInspection(session, fields) {
       `add_label_with_icon|big|Message ${target.identityName}|left|18|`,
       `embed_data|netID|${target.avatarNetID}`, `embed_data|message_token|${context.messageToken}`,
       "add_text_input|message|Message||256|", "end_dialog|private_message|Cancel|Send|"].join("\n")));
+  } else if (fields.dialog_name === "popup" && button === "visit_home_world") {
+    session.playerInspectionContext = null;
+    const home = target.homeWorld.load().world;
+    if (context.sharedHome && context.sharedHome === home && target.profileSharing.load().showHome) enterWorld(session.peer, home);
   } else if (fields.dialog_name === "popup" && button === "friend_add") {
     session.playerInspectionContext = null;
     const result = friendRequests.request(session, target);
@@ -1741,6 +1753,7 @@ function handlePlayerInspection(session, fields) {
       { formattedName: playerTitlePresentation(target).name })));
   } else if (fields.dialog_name === "worn_clothes" && button === "back") {
     context.dialogName = "popup";
+    session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
       { formattedName: playerTitlePresentation(target).name })));
   } else {
@@ -1781,6 +1794,8 @@ function handleSandboxPlayerDashboard(session, fields) {
     );
   } else if (button === "dashboard_titles") {
     showPlayerTitles(session);
+  } else if (button === "open_personlize_profile") {
+    profileSharingMenu.show(session);
   } else if (button === "my_worlds") {
     myWorldsMenu.show(session);
   } else if (button === "dashboard_info") {
@@ -5405,6 +5420,7 @@ server.on("raw", (netID, channelID, data) => {
       }
       return;
     }
+    if (profileSharingMenu.handle(session, fields)) return;
     if (myWorldsMenu.handle(session, fields)) return;
     if (friendMenus.handle(session, fields)) return;
     if (playerTrading.handle(session, fields)) return;
@@ -5472,6 +5488,7 @@ server.on("raw", (netID, channelID, data) => {
     }
     if (fields.action === "wrench") {
       myWorldsMenu.cancel(session);
+      profileSharingMenu.cancel(session);
       friendMenus.cancel(session);
       showSandboxPlayerDashboard(session, fields.netid ?? fields.netID);
       return;
