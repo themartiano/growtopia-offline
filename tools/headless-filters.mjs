@@ -23,6 +23,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--immature-trees-only',
   '--launch-profile-only',
   '--local-identities-only',
+  '--navigation-inventory-only',
   '--lock-invitations-only',
   '--lock-permissions-only',
   '--mannequin-only',

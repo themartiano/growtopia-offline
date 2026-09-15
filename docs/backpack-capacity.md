@@ -104,3 +104,18 @@ capacity. The focused native inventory test verifies both failures preserve the
 exact saved bytes, send no partial inventory, and allow login after the save is
 repaired. The complete unit suite passes 989 tests. These checks are headless;
 original-client rendering and audio playback remain unverified.
+
+The full regression at `9b46e63` is now terminal: 120 groups completed before
+the wide-inventory fixture timed out after Drop confirmation. This is a new
+failure beyond the corrected navigation case. A four-group reproduction with
+`--navigation-inventory-only` exposed the server's rejection: drop scatter from
+spawn can land on the Main Door. Open and confirmation draw separate offsets,
+so either stage can reject. The fixture now moves the avatar into clear air
+before testing capacity. The navigation/home/emote/inventory sequence passes
+with the fix, including exact saved-byte preservation for invalid inventories.
+No runtime drop rule was changed. A complete full-suite rerun remains required.
+
+Failed native runs now retain their temporary fixture path for diagnosis, and
+inventory wait failures include recent console/bubble feedback. Successful runs
+still clean up their generated state. These files contain test profiles only;
+none are added to Git.

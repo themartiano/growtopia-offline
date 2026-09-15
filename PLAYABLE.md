@@ -122,6 +122,13 @@ Personal navigation was added after the 123-group baseline and has focused nativ
 coverage. The newer full run at `3f81d4b` completed 117 groups before a navigation
 fixture failed on history retained from earlier cases. That fixture is corrected;
 a complete passing regression of the newer integration is still pending.
+The corrected run at `9b46e63` completed 120 groups, then timed out waiting for
+the inventory update after confirming Drop in the 500-slot fixture. A shorter
+four-group reproduction identified random drop scatter onto the Main Door from
+the test's spawn position. Moving the fixture avatar into clear air fixes the
+sequence; all four groups now pass. A full regression remains required. Failed
+native runs now retain their temporary fixture directory and inventory waits
+report recent server feedback to preserve the evidence needed for diagnosis.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

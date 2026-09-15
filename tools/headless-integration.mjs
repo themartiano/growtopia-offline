@@ -156,7 +156,15 @@ async function connect({ randomModule = null, enetPort = 0, serverPorts = null, 
   };
   const tile = (itemID, x = 3, y = 2) => send(TankPacket.from({ type: 3, info: itemID, xPunch: x, yPunch: y }));
   const waitTile = (after, x = 3, y = 2) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 5 && packet.readInt32LE(48) === x && packet.readInt32LE(52) === y, "tile update", after);
-  const waitInventory = (after) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 9, "inventory", after);
+  const waitInventory = async (after) => {
+    try { return await waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 9, "inventory", after); }
+    catch (error) {
+      const responses = received.slice(after).map(variantValues).filter(values =>
+        ["OnConsoleMessage", "OnTalkBubble"].includes(values[0])).slice(-12);
+      error.message += `\nRecent inventory feedback: ${JSON.stringify(responses)}`;
+      throw error;
+    }
+  };
   return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory, ports, login,
     disconnect: () => new Peer(client, peerID).disconnect("normal"),
     close: () => { activeClients.delete(client); client.host.close(); },
@@ -2625,6 +2633,9 @@ async function runWideInventoryChecks() {
   assert.equal(packet.readUInt32LE(61),500);assert.equal(packet.readUInt16LE(65),500);assert.equal(packet[67+499*4+3],1);
   assert.deepEqual(inventoryEntries(packet),inventory);
   let mark=c.received.length;c.chat(`/item ${extra} 1`);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('inventory is full'));assert.deepEqual(fresh().loadPlayerState().inventory,inventory);
+  // Spawn is on the Main Door; scatter can legally hit it on either dialog
+  // open or confirmation. Exercise capacity from clear air, away from that edge.
+  c.send(TankPacket.from({type:0,state:0,xPos:320,yPos:64}));
   mark=c.received.length;c.send(TextPacket.from(2,'action|drop\nitemID|2'));await c.waitVariant('OnDialogRequest',mark,v=>v[1].includes('local_inventory_drop'));
   c.send(TextPacket.from(2,'action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1'));
   const droppedInventory=inventoryEntries(await c.waitInventory(mark));assert.equal(droppedInventory.size,499);assert.equal(droppedInventory.has(2),false);
@@ -4131,6 +4142,14 @@ async function main() {
   }
   if (process.argv.includes("--activity-checkpoint-only")) {
     await runActivityCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--navigation-inventory-only")) {
+    await runPersonalNavigationChecks();
+    await runHomeWorldChecks();
+    await runEmoteAliasChecks();
+    await runWideInventoryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6858,7 +6877,8 @@ try {
   process.exitCode = 1;
 } finally {
   await stopServer();
-  rmSync(root, { recursive: true, force: true });
+  if (process.exitCode) console.error(`Failed native fixture preserved at ${root}`);
+  else rmSync(root, { recursive: true, force: true });
 }
 // The native ENet callback retains a libuv reference; all children and service
 // timers are already stopped and temporary state is removed before exiting.
