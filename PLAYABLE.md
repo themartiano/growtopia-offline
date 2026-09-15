@@ -41,6 +41,7 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    your saved home.
 6. Open `/profile` and `/controls` for appearance and sandbox settings. Use
    self-Wrench for My Worlds, Player Info, titles, wardrobe and lock invitations.
+   Player Info shows tracked connected playtime and its tracking start date.
 7. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
 8. For two connected local players, Wrench each other and choose **Trade**,
@@ -93,7 +94,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **967 tests**, including silent FMOD initialization,
+The unit suite now passes **970 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

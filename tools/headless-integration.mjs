@@ -2530,6 +2530,21 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runPlayerActivityChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","ActivityOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
+  const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID})),paths=stores.map(store=>store.playerPath("player-activity.json"));
+  for(const [i,path] of paths.entries()){mkdirSync(stores[i].playerDirectory(),{recursive:true});writeFileSync(path,JSON.stringify({schema:1,totalMs:(i+1)*3600000,trackingSince:Date.UTC(2026,0,1)}));}
+  const info=async c=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|dashboard_info"));return variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|sandbox_player_info|")))[1];};
+  let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  assert.match(await info(a),/Tracked playtime: 1\.00 hours/);assert.match(await info(b),/Tracked playtime: 2\.00 hours/);assert.match(await info(a),/Tracking since: 2026-01-01/);
+  let mark=b.received.length;a.disconnect();await b.waitVariant("OnRemove",mark);a.close();const saved=JSON.parse(readFileSync(paths[0]));assert.ok(saved.totalMs>3600000);assert.ok(saved.totalMs<3610000);assert.equal(JSON.parse(readFileSync(paths[1])).totalMs,7200000);
+  a=await connect({serverPorts:b.ports});await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).totalMs,saved.totalMs);assert.match(await info(a),/Tracked playtime: 1\.00 hours/);
+  const before=readFileSync(paths[0],"utf8");mkdirSync(`${paths[0]}.tmp`);a.disconnect();await until(()=>child?.exitCode!==null,"failed activity close stops server");assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],"utf8"),before);await stopServer();rmSync(`${paths[0]}.tmp`,{recursive:true});
+  a=await connect();await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).totalMs,saved.totalMs);await stopServer();
+  writeFileSync(paths[0],"{}");a=await connect({autoLogin:false});a.send(TextPacket.from(2,`protocol|225\ngame_version|5.55\ntankIDName|${names[0]}`));await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));assert.equal(readFileSync(paths[0],"utf8"),"{}");await stopServer();writeFileSync(paths[0],before);
+  checks.push("tracked playtime: independent persisted totals in Player Info, tracking date, disconnect save, reconnect without offline accrual, failed save preserves previous total, corrupt-profile login rejected");
+}
+
 async function runHomeWorldChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","HomeOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const paths=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).playerPath("home-world.json"));
@@ -3956,6 +3971,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--player-activity-only")) {
+    await runPlayerActivityChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6642,6 +6662,7 @@ async function main() {
   await runWorldDiscoveryChecks();
   await runPersonalNavigationChecks();
   await runHomeWorldChecks();
+  await runPlayerActivityChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

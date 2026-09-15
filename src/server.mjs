@@ -1,3 +1,4 @@
+import { LocalPlayerActivity } from "./player-activity.mjs";
 import { createMyWorldsMenu } from "./my-worlds-menu.mjs";
 import { LocalHomeWorldStore, createHomeCommands, createHomeSelection } from "./home-world.mjs";
 import { LocalWorldHistoryStore } from "./world-history-store.mjs";
@@ -582,6 +583,11 @@ if (!PROBE_ONLY) setInterval(() => {
   for (const session of sessions.values()) checkLoomingShadows(session);
 }, 25).unref();
 
+// Match saved-plus-session playtime while bounding loss on abrupt shutdown.
+if (!PROBE_ONLY) setInterval(() => {
+  for (const player of sessions.values()) if (player.loggedIn) player.activity.checkpoint();
+}, 60000).unref();
+
 function checkLoomingShadows(session) {
   if (!session.inWorld || !session.world) return false;
   const nowMs=Date.now();
@@ -661,6 +667,7 @@ function bindSessionIdentity(session, requestedName) {
   let avatarNetID = 1;
   while (occupied.has(avatarNetID)) avatarNetID++;
   const store = sandboxStore.forPlayer(identity.userID);
+  const activity = new LocalPlayerActivity(store.playerDirectory());
   const worldHistory = new LocalWorldHistoryStore(store.playerDirectory());
   worldHistory.load();
   const homeWorld = new LocalHomeWorldStore(store.playerDirectory());
@@ -706,6 +713,7 @@ function bindSessionIdentity(session, requestedName) {
     store,
     worldHistory,
     homeWorld,
+    activity,
     userID: identity.userID,
     identityName: identity.name,
     connectionID: randomUUID(),
@@ -752,6 +760,7 @@ function sendInitialSession(peer, login) {
   if (!bindSessionIdentity(session, session.launchIdentityName ?? login.tankIDName)) return;
   const displayName = session.profile.displayName;
   session.displayName = displayName;
+  session.activity.start();
   session.loggedIn = true;
 
   // v5.33 is the newest pinned Mac-specific public database we found. It is a
@@ -4741,6 +4750,7 @@ function showPlayerTitles(session) {
 
 function showPlayerInfo(session) {
   session.peer.send(Variant.from("OnDialogRequest", buildPlayerInfoDialog({
+    activity: session.activity.snapshot(),
     profile: session.profile,
     inventory: session.inventory,
     clothing: session.clothing,
@@ -5363,6 +5373,7 @@ server.on("connect", (netID) => {
 server.on("disconnect", (netID) => {
   console.log(`[offline-lab] peer ${netID} disconnected`);
   const session = sessions.get(netID);
+  if (session?.loggedIn) session.activity.close();
   friendNotifications.disconnect(session);
   if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);
   if (session) { removeAvatarFromWorld(session, { disconnected: true }); session.spotlightTileIndex = null; }

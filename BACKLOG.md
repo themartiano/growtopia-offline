@@ -646,8 +646,10 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
     suppressed titles, fire progress and timed-effect state through Profile or
     self-Wrench. Refresh updates remaining time and removes expired effects;
     navigation and forged read-only response fields cannot change saved values.
-    Network tests check gameplay changes, expiry and restart. Account age,
-    playtime, achievements and quest statistics remain unimplemented. Rendered
+    Network tests check gameplay changes, expiry and restart. Tracked connected playtime now persists per profile and appears in Player Info,
+    with a tracking start date, disconnect saves and periodic checkpoints;
+    [player activity](docs/player-activity.md). Historical totals, account age,
+    achievements and quest statistics remain unimplemented. Rendered
     dialogs, title effects, skin appearance and audio playback remain unverified
     while original-client GUI checks are paused at the user's request.
 
