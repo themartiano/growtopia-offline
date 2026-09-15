@@ -662,3 +662,7 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
     inventory and reliable replies. An offline rebuild passes with the cached
     dependencies. Other operating systems and architectures remain unverified.
     See [native transport](docs/native-transport.md).
+
+The backpack currently advertises 500 slots while admitting only 250 distinct
+entries. Resolve the larger-count packet format before adding expansion or
+reporting capacity in `/status`; [capacity evidence](docs/backpack-capacity.md).
