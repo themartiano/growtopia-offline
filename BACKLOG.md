@@ -58,6 +58,9 @@ verification/checkpoint, then work from this order:
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
    trading, friends, chat moderation and original-client presentation remain
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).
+   Trading's native callbacks, four-slot offer format and outbound action names
+   are now pinned by read-only client inspection. Bilateral confirmation and
+   two-player journal recovery remain unimplemented; [trade evidence](docs/trading-evidence.md).
    Chat and both inspection pages now use current avatar name formatting,
    including lock access, titles, rename and temporary title suppression.
    Xenonite edits, placement, removal and Undo now refresh every same-world
