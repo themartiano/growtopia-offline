@@ -24,7 +24,7 @@ import { Host, Client, Peer, TextPacket, TankPacket, Variant } from "../src/nati
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
-import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
+import { applyBasicTileAction, isClientInventorySafeItem } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
 import { MAX_DROPPED_OBJECT_UID, droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
 import { stageOrdinaryFistBreak } from "../src/loot-transactions.mjs";
@@ -79,10 +79,10 @@ function variantValues(packet) {
 function inventoryEntries(packet) {
   assert.equal(packet[4], 9);
   const data = packet.subarray(60);
-  assert.equal(data[0], 0);
-  assert.equal(data.length, 6 + data[5] * 4);
-  return new Map(Array.from({ length: data[5] }, (_, index) => {
-    const offset = 6 + index * 4;
+  assert.equal(data[0], 1);
+  assert.equal(data.length, 7 + data.readUInt16LE(5) * 4);
+  return new Map(Array.from({ length: data.readUInt16LE(5) }, (_, index) => {
+    const offset = 7 + index * 4;
     return [data.readUInt16LE(offset), data[offset + 2]];
   }));
 }
@@ -2564,6 +2564,30 @@ async function runActivityCheckpointChecks() {
   checks.push("real sixty-second activity timer saves world and lobby sessions; disconnect avoids double-counting the checkpoint; restart retains the last saved total and tracking date");
 }
 
+async function runWideInventoryChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const safe=items.filter(item=>isClientInventorySafeItem(item)&&![18,32,2,98].includes(item.id));
+  const inventory=new Map([[18,1],[32,1],[2,1],...safe.slice(0,496).map(item=>[item.id,1]),[98,1]]);
+  assert.equal(inventory.size,500);const extra=safe[496].id;
+  fresh().savePlayerState(inventory,{hand:98},{feedbackSounds:false});
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  let c=await connect();let packet=await c.waitInventory(0);
+  assert.equal(packet.readUInt32LE(61),500);assert.equal(packet.readUInt16LE(65),500);assert.equal(packet[67+499*4+3],1);
+  assert.deepEqual(inventoryEntries(packet),inventory);
+  let mark=c.received.length;c.chat(`/item ${extra} 1`);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('inventory is full'));assert.deepEqual(fresh().loadPlayerState().inventory,inventory);
+  mark=c.received.length;c.send(TextPacket.from(2,'action|drop\nitemID|2'));await c.waitVariant('OnDialogRequest',mark,v=>v[1].includes('local_inventory_drop'));
+  c.send(TextPacket.from(2,'action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1'));
+  const droppedInventory=inventoryEntries(await c.waitInventory(mark));assert.equal(droppedInventory.size,499);assert.equal(droppedInventory.has(2),false);
+  const object=fresh().loadWorld('HEADLESS').droppedObjects.find(o=>o.itemID===2);assert.ok(object);
+  mark=c.received.length;c.chat(`/item ${extra} 1`);assert.equal(inventoryEntries(await c.waitInventory(mark)).size,500);
+  const collect=()=>c.send(TankPacket.from({type:11,state:0,info:object.uid,xPos:object.x,yPos:object.y,xPunch:droppedObjectPickupToken(object.x,object.y)}));
+  mark=c.received.length;collect();await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('inventory is full'));assert.ok(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid));
+  mark=c.received.length;c.chat(`/take ${extra}`);await c.waitInventory(mark);
+  mark=c.received.length;collect();assert.deepEqual(inventoryEntries(await c.waitInventory(mark)),new Map([...inventory].filter(([id])=>id!==2).concat([[2,1]])));assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid),false);
+  const saved=fresh().loadPlayerState();await stopServer();c=await connect();packet=await c.waitInventory(0);assert.equal(inventoryEntries(packet).size,500);assert.deepEqual(inventoryEntries(packet),saved.inventory);assert.equal(fresh().loadPlayerState().clothing.hand,98);await stopServer();
+  checks.push('500-slot inventory: v1 16-bit count and equipped flags past 255, complete login/restart, full grant rejection, drop frees final slot, refill blocks collection without loss, freed slot restores collection');
+}
+
 async function runProfileSharingChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','SharingOther'],ids=names.map(n=>registry.resolve(n).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
@@ -4044,6 +4068,11 @@ async function main() {
   }
   if (process.argv.includes("--activity-checkpoint-only")) {
     await runActivityCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--wide-inventory-only")) {
+    await runWideInventoryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6740,6 +6769,7 @@ async function main() {
   await runWorldDiscoveryChecks();
   await runPersonalNavigationChecks();
   await runHomeWorldChecks();
+  await runWideInventoryChecks();
   await runProfileSharingChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();

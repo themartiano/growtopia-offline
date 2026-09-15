@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { overlappingAvatarTiles, LOCAL_AVATAR_WIDTH, LOCAL_AVATAR_HEIGHT, LOCAL_TILE_SIZE } from "./hazards.mjs";
 
 export const ICY_HEART_PICKUP_ID = 3212;
@@ -6,7 +7,7 @@ export const ICY_HEART_ID = 3210;
 // The marker remains in the world. Eligibility depends on the backpack, so
 // storing or consuming a previous heart permits another visit.
 export function stageIcyHeartPickup(world, inventory, x, y, {
-  maximumEntries = 250,
+  maximumEntries = MAX_INVENTORY_ENTRIES,
   itemLookup = world?.itemLookup,
 } = {}) {
   const reject = reason => ({ accepted: false, reason });

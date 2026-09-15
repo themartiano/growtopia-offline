@@ -1,3 +1,4 @@
+import { encodeInventoryData, MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { phoneBoothHasContents } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents } from "./display-shelf-inventory.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID, isBunnyEggItem } from "./magic-egg-extra.mjs";
@@ -129,7 +130,7 @@ import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
 
 export { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile };
 
-export const MAX_LEGACY_INVENTORY_ENTRIES = 250;
+export { MAX_INVENTORY_ENTRIES };
 // The untouched official client hard-rejects these inventory records. Keep the
 // recovered list as an executable audit fixture even though the exact-hash
 // launcher bypasses this predicate in process-private memory.
@@ -615,7 +616,7 @@ export function creditCreativeStack(
   inventory,
   item,
   requestedAmount,
-  { maximumEntries = MAX_LEGACY_INVENTORY_ENTRIES } = {},
+  { maximumEntries = MAX_INVENTORY_ENTRIES } = {},
 ) {
   if (!(inventory instanceof Map) || !Number.isInteger(requestedAmount) || requestedAmount < 0) {
     return { accepted: false, changed: false, reason: "invalid-reward" };
@@ -656,7 +657,7 @@ export function creditCreativeStack(
 export function normalizeCreativeInventory(inventory, itemLookup) {
   const normalized = new Map();
   for (const [id, count] of inventory) {
-    if (normalized.size >= MAX_LEGACY_INVENTORY_ENTRIES) break;
+    if (normalized.size >= MAX_INVENTORY_ENTRIES) break;
     const item = itemLookup.byID.get(id);
     const amount = creativeStackAmount(item, count);
     if (amount === null) continue;
@@ -689,23 +690,10 @@ export function removeCreativeStack(
 export function makeInventoryData(
   inventory,
   itemLookup,
-  capacity = 500,
+  capacity = MAX_INVENTORY_ENTRIES,
   equippedItemIDs = [],
 ) {
-  const entries = [...normalizeCreativeInventory(inventory, itemLookup)];
-  const equipped = new Set(equippedItemIDs);
-  const data = Buffer.alloc(6 + entries.length * 4);
-  data.writeUInt8(0, 0); // v0: uint8 item count
-  data.writeUInt32LE(capacity, 1);
-  data.writeUInt8(entries.length, 5);
-  for (let index = 0; index < entries.length; index += 1) {
-    const [id, count] = entries[index];
-    const offset = 6 + index * 4;
-    data.writeUInt16LE(id, offset);
-    data.writeUInt8(count, offset + 2);
-    data.writeUInt8(equipped.has(id) ? 1 : 0, offset + 3);
-  }
-  return data;
+  return encodeInventoryData([...normalizeCreativeInventory(inventory, itemLookup)], {capacity, equippedItemIDs});
 }
 
 export function parseCreativeItemRequest(argumentsText, itemLookup) {

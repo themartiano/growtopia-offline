@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "../src/inventory-codec.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -78,7 +79,7 @@ test("trade rejects malformed quantities, IDs, inventories, offer limits and cap
   }
   const five = [2, 4, 6, 8, 10].map(id => [id, 1]);
   assert.equal(plan(player(1, five, five), right).reason, "trade-too-many-items");
-  for (const limit of [0, -1, 251, NaN, 1.5]) assert.equal(plan(player(1, [], []), right,
+  for (const limit of [0, -1, MAX_INVENTORY_ENTRIES + 1, NaN, 1.5]) assert.equal(plan(player(1, [], []), right,
     { maximumInventoryEntries: limit }).reason, "trade-invalid-options");
   assert.equal(plan({ userID: 1, inventory: {}, offer: new Map() }, right).accepted, false);
 });
@@ -126,4 +127,12 @@ test("generated trade offers conserve every item or leave both inputs unchanged 
     for (const id of ids) assert.equal(total(...pair, id), total(result.left, result.right, id));
     for (const after of [result.left, result.right]) assert.ok([...after.inventory.values()].every(n => n > 0 && n <= 200));
   }
+});
+
+test('a real 500-entry backpack rejects a new gift but permits a slot-releasing swap',()=>{
+ const filler=[...itemLookup.byID.values()].filter(item=>item.id>0&&![2,4,112].includes(item.id)).slice(0,MAX_INVENTORY_ENTRIES-1).map(item=>[item.id,1]);
+ const left=player(1,[[2,1],...filler],[]),right=player(2,[[4,1]],[[4,1]]);
+ assert.equal(left.inventory.size,500);
+ const before=structuredClone([left,right]);assert.equal(plan(left,right).accepted,false);assert.deepEqual([left,right],before);
+ left.offer.set(2,1);const exchanged=plan(left,right);assert.equal(exchanged.accepted,true);assert.equal(exchanged.left.inventory.size,500);assert.equal(exchanged.left.inventory.has(2),false);assert.equal(exchanged.left.inventory.get(4),1);assert.equal(exchanged.right.inventory.get(2),1);
 });

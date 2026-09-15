@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { MAX_LOCK_ACCESS_PLAYERS } from "./lock-invitations.mjs";
 import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
 import { applyMechanicalDialogReturn, MECHANICAL_DIALOG_NAMES } from "./mechanical-interactions.mjs";
@@ -1011,7 +1012,7 @@ export function applyStorageDialogReturn(
     inventory = null,
     itemLookup = null,
     isInventorySafeItem = () => false,
-    maximumInventoryEntries = 250,
+    maximumInventoryEntries = MAX_INVENTORY_ENTRIES,
     protectedItemIDs = new Set([18, 32]),
     playerUserID = LOCAL_OWNER_USER_ID,
     playerClothing = null,

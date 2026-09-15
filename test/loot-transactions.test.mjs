@@ -36,7 +36,7 @@ import {
 } from "../src/tree-harvest-modifiers.mjs";
 import {
   isClientInventorySafeItem,
-  MAX_LEGACY_INVENTORY_ENTRIES,
+  MAX_INVENTORY_ENTRIES,
 } from "../src/sandbox-protocol.mjs";
 
 const catalogue = decodeItemCatalog(
@@ -748,10 +748,10 @@ test("Tea Basket capacity failures roll back every reward and leave the tree int
           candidate.id !== seed.id - 1 &&
           isClientInventorySafeItem(candidate),
       )
-      .slice(0, MAX_LEGACY_INVENTORY_ENTRIES)
+      .slice(0, MAX_INVENTORY_ENTRIES)
       .map((candidate) => [candidate.id, 1]);
     const inventory = new Map(entries);
-    assert.equal(inventory.size, MAX_LEGACY_INVENTORY_ENTRIES);
+    assert.equal(inventory.size, MAX_INVENTORY_ENTRIES);
     const beforeWorld = structuredClone(target.toJSON());
     const beforeInventory = new Map(inventory);
     const refused = stageMatureTreeHarvest(target, 2, 2, itemLookup, {
@@ -987,7 +987,7 @@ test("auto-pickup capacity and storage protection leave world and inventory unto
   const target = world("RECOVERYFULL");
   Object.assign(target.tileAt(2, 2), { fg: 202, bg: 0, flags: 0, extra: createWorldLockExtra({ ownerUserID: 1 }) });
   target.tileAt(3, 2).parent = 22;
-  const full = new Map(catalogue.items.filter(i => i.id !== 202 && isClientInventorySafeItem(i)).slice(0, MAX_LEGACY_INVENTORY_ENTRIES).map(i => [i.id, 1]));
+  const full = new Map(catalogue.items.filter(i => i.id !== 202 && isClientInventorySafeItem(i)).slice(0, MAX_INVENTORY_ENTRIES).map(i => [i.id, 1]));
   for (const inventory of [new Map([[202, 200]]), full]) {
     const before = structuredClone(target.toJSON()), held = new Map(inventory);
     const result = stageOrdinaryFistBreak(target, 2, 2, item(18), itemLookup, { inventory });

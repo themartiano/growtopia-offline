@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import {
   LOCK_ITEM_IDS,
   MAIN_DOOR_ITEM_IDS,
@@ -243,7 +244,7 @@ function transformInventory(
 export function activateLockCurrency(
   inventory,
   itemID,
-  { maximumEntries = 250 } = {},
+  { maximumEntries = MAX_INVENTORY_ENTRIES } = {},
 ) {
   if (!(inventory instanceof Map)) {
     return { handled: false, changed: false, reason: "invalid-inventory" };
@@ -278,7 +279,7 @@ export const LOCK_CURRENCY_ACTION = Object.freeze({
 export function convertLockCurrency(
   inventory,
   action,
-  { maximumEntries = 250 } = {},
+  { maximumEntries = MAX_INVENTORY_ENTRIES } = {},
 ) {
   if (!(inventory instanceof Map)) {
     return { handled: false, changed: false, reason: "invalid-inventory" };

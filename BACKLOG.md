@@ -663,6 +663,6 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
     dependencies. Other operating systems and architectures remain unverified.
     See [native transport](docs/native-transport.md).
 
-The backpack currently advertises 500 slots while admitting only 250 distinct
-entries. Resolve the larger-count packet format before adding expansion or
-reporting capacity in `/status`; [capacity evidence](docs/backpack-capacity.md).
+The isolated wide-inventory implementation now supports the advertised 500
+slots with version-1 packets and shared admission limits. Purchased expansion
+and per-profile capacity remain pending; [capacity evidence](docs/backpack-capacity.md).

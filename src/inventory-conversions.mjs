@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { clothingSlotForItem, createClothingSlots } from "./wearable-effects.mjs";
 
 // Both directions of each currency pair are stated explicitly by the pinned
@@ -81,7 +82,7 @@ export function inventoryConversionSpec(item) {
 }
 
 /** Consume one complete batch only after the whole resulting stack can fit. */
-export function stageInventoryConversion(inventory, item, itemLookup, { maximumEntries = 250, clothing = {} } = {}) {
+export function stageInventoryConversion(inventory, item, itemLookup, { maximumEntries = MAX_INVENTORY_ENTRIES, clothing = {} } = {}) {
   const spec = inventoryConversionSpec(item);
   if (!spec) return { handled: false, changed: false, reason: "not-inventory-conversion" };
   const unchanged = (reason) => ({ ...spec, handled: true, changed: false, reason });

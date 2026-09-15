@@ -1,12 +1,12 @@
-# Backpack capacity mismatch
+# Backpack capacity and native version 1
 
-The current runtime advertises 500 backpack slots in both inventory send paths
-(`sendInventory` and world entry in `src/server.mjs`). Actual admission is limited
+The previous runtime advertised 500 backpack slots in both inventory send paths
+(`sendInventory` and world entry in `src/server.mjs`). Actual admission was limited
 to 250 distinct item entries by `MAX_LEGACY_INVENTORY_ENTRIES` in
-`src/sandbox-protocol.mjs`. A player can therefore reach the server limit while
+`src/sandbox-protocol.mjs`. A player could therefore reach the server limit while
 the client still advertises additional slots.
 
-`makeInventoryData` currently emits version 0: one version byte, four capacity
+The previous `makeInventoryData` emitted version 0: one version byte, four capacity
 bytes, then a one-byte entry count. That count cannot encode 500 occupied slots.
 The admission limit is deliberate protection against that serialization limit;
 raising it alone would overflow the field and is not a valid fix. The default
@@ -60,3 +60,26 @@ without truncation. It is not yet wired into the running server: that runtime is
 being held at `3f81d4b` until its full regression completes. Next integrate v1,
 raise admission consistently, update headless decoding, and verify full-backpack
 transactions and restart. No GUI or audio playback was involved.
+
+
+## Integrated implementation
+
+The isolated `codex/wide-inventory` implementation now sends version 1 from both
+inventory paths, retains `bigBackpack=1`, and uses a shared 500-entry limit for
+normalization, grants, collection, rewards, crafting, conversions, storage and
+trading. The one-byte legacy codec remains separately tested; it is no longer the
+server's normal inventory format. Existing player saves need no schema change.
+
+981 unit tests pass, including actual 500-entry trade/currency/provider capacity
+boundaries. Native `--wide-inventory-only` verifies all 500 entries, equipped flags
+past entry 255, full grant rejection, drop/refill/blocked collection without loss,
+slot release and collection, and complete inventory/clothing after restart.
+Existing `--player-trading-only`, `--recovery-only` and `--provider-punch-only`
+groups also pass with version 1 packets. The headless decoder now checks the
+16-bit count and exact payload length for every inventory packet it inspects.
+
+The change is held in its isolated checkout while the unchanged main runtime's
+full regression completes. A full regression of the 500-slot integration and
+original-client rendering remain unverified. Purchased backpack expansion and
+per-profile earned capacity remain separate gameplay work; this creative sandbox
+provides a fixed 500 slots.

@@ -713,11 +713,11 @@ test("creative inventory rejects unsupported records and forces tools to one", (
     500,
     [2],
   );
-  assert.equal(data.readUInt8(5), 3);
-  assert.equal(data.readUInt8(8), 1);
-  assert.equal(data.readUInt8(12), 1);
-  assert.equal(data.readUInt8(16), 50);
-  assert.equal(data.readUInt8(17), 1);
+  assert.equal(data.readUInt16LE(5), 3);
+  assert.equal(data.readUInt8(9), 1);
+  assert.equal(data.readUInt8(13), 1);
+  assert.equal(data.readUInt8(17), 50);
+  assert.equal(data.readUInt8(18), 1);
 });
 
 test("creative stacks can be removed without losing tools or equipped items", () => {
@@ -777,9 +777,9 @@ test("exact-hash inventory patch unlocks valid IDs while retaining stock audit",
     new Map([[9, 25], [5814, 10]]),
     patchedLookup,
   );
-  assert.equal(data.readUInt8(5), 1);
-  assert.equal(data.readUInt16LE(6), 9);
-  assert.equal(data.readUInt8(8), 25);
+  assert.equal(data.readUInt16LE(5), 1);
+  assert.equal(data.readUInt16LE(7), 9);
+  assert.equal(data.readUInt8(9), 25);
 });
 
 test("world sanitizer preserves supported extras and removes duplicates", () => {

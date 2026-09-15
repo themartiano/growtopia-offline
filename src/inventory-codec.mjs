@@ -1,7 +1,8 @@
+export const MAX_INVENTORY_ENTRIES = 500;
 // Native inventory payload: version, uint32 capacity, versioned entry count,
 // then uint16 item ID, uint8 amount and uint8 flags per entry.
 // v1 requires the login's bigBackpack=1 feature (installed client decoder).
-export function encodeInventoryData(entries, {capacity=500,version=1,equippedItemIDs=[]}={}) {
+export function encodeInventoryData(entries, {capacity=MAX_INVENTORY_ENTRIES,version=1,equippedItemIDs=[]}={}) {
   if(![0,1].includes(version)||!Number.isInteger(capacity)||capacity<0||capacity>0xffffffff||!Array.isArray(entries))throw Error("Invalid inventory header");
   const limit=version===0?255:65535;
   if(entries.length>limit||entries.length>capacity)throw Error("Inventory exceeds encoded capacity");

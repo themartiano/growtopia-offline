@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { FORGE_ITEM_ID, forgeTemperature, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { clothingSlotForItem } from "./wearable-effects.mjs";
@@ -34,7 +35,7 @@ export function isSmithingConsumable(item) {
   return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
 }
 
-export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = 250, itemLookup = world?.itemLookup, lunarNewYearActive = false} = {}) {
+export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = MAX_INVENTORY_ENTRIES, itemLookup = world?.itemLookup, lunarNewYearActive = false} = {}) {
   const reject = (reason, details = {}) => ({accepted: false, reason, ...details});
   if (!isSmithingConsumable(item) || !Number.isSafeInteger(nowMs) || nowMs < 0) return reject("invalid-smithing-request");
   if (!(inventory instanceof Map) || !Number.isInteger(maximumEntries) || maximumEntries < 1 || inventory.size > maximumEntries) return reject("invalid-inventory");

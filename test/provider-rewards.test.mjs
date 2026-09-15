@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "../src/inventory-codec.mjs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -378,10 +379,10 @@ test("a full backpack leaves a new provider reward and timer untouched", () => {
   const inventory = new Map(
     [...lookup.byID.values()]
       .filter((item) => item.id !== 874 && item.maxAmount > 0)
-      .slice(0, 250)
+      .slice(0, MAX_INVENTORY_ENTRIES)
       .map((item) => [item.id, 1]),
   );
-  assert.equal(inventory.size, 250);
+  assert.equal(inventory.size, MAX_INVENTORY_ENTRIES);
   const result = applyProviderReward(tile, lookup.byID.get(872), {
     nowMs,
     acceptReward: safeInventoryAdmission(inventory),

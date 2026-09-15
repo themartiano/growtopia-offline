@@ -1,4 +1,4 @@
-import { creditCreativeStack, isClientInventorySafeItem, MAX_LEGACY_INVENTORY_ENTRIES } from "./sandbox-protocol.mjs";
+import { creditCreativeStack, isClientInventorySafeItem, MAX_INVENTORY_ENTRIES } from "./sandbox-protocol.mjs";
 import { clothingAfterItemRemoval, isUntradeableInventoryItem } from "./inventory-actions.mjs";
 import { createClothingSlots } from "./wearable-effects.mjs";
 
@@ -11,11 +11,11 @@ const sameInventory = (a, b) => a.size === b.size && [...a].every(([id, count]) 
 // This only stages after-images. The caller must bind current sessions and both
 // confirmations, then durably save BOTH players before publishing either one.
 export function planTradeExchange(left, right, { itemLookup,
-  maximumInventoryEntries = MAX_LEGACY_INVENTORY_ENTRIES } = {}) {
+  maximumInventoryEntries = MAX_INVENTORY_ENTRIES } = {}) {
   const reject = (reason, side, itemID) => ({ accepted: false, changed: false, reason,
     ...(side ? { side } : {}), ...(itemID === undefined ? {} : { itemID }) });
   if (!(itemLookup?.byID instanceof Map) || !Number.isInteger(maximumInventoryEntries)
-    || maximumInventoryEntries < 1 || maximumInventoryEntries > MAX_LEGACY_INVENTORY_ENTRIES) {
+    || maximumInventoryEntries < 1 || maximumInventoryEntries > MAX_INVENTORY_ENTRIES) {
     return reject("trade-invalid-options");
   }
   for (const [side, player] of [["left", left], ["right", right]]) {

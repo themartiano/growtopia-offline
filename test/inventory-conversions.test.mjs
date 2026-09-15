@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "../src/inventory-codec.mjs";
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -194,10 +195,10 @@ test("every currency conserves value through compression and expansion without c
 });
 
 test("conversion accounts for freed source slots and rejects partial or overflowing results", () => {
-  const full = new Map(Array.from({ length: 249 }, (_, index) => [10_000 + index, 1]));
+  const full = new Map(Array.from({ length: MAX_INVENTORY_ENTRIES - 1 }, (_, index) => [10_000 + index, 1]));
   full.set(1486, 100);
   const fits = convert(full, 1486);
-  assert.equal(fits.inventory.size, 250);
+  assert.equal(fits.inventory.size, MAX_INVENTORY_ENTRIES);
   assert.equal(fits.inventory.has(1486), false);
   assert.equal(fits.inventory.get(6802), 1);
   full.set(1486, 101);

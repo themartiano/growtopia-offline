@@ -164,7 +164,7 @@ import {
   isTargetedGrowSprayItem,
   isWorldGrowSprayItem,
   makeInventoryData,
-  MAX_LEGACY_INVENTORY_ENTRIES,
+  MAX_INVENTORY_ENTRIES,
   normalizeCreativeInventory,
   parseCreativeItemRequest,
   removeCreativeStack,
@@ -903,7 +903,7 @@ function sendInventory(peer, session) {
   const data = makeInventoryData(
     session.inventory,
     itemLookup,
-    500,
+    MAX_INVENTORY_ENTRIES,
     equippedItemIDs,
   );
   const favorites = reconcileFavoriteItems(session);
@@ -1113,7 +1113,7 @@ function grantCreativeStack(session, item, requestedAmount = 200) {
   }
   if (
     !session.inventory.has(item.id) &&
-    session.inventory.size >= MAX_LEGACY_INVENTORY_ENTRIES
+    session.inventory.size >= MAX_INVENTORY_ENTRIES
   ) {
     return { accepted: false, reason: "inventory-full", item };
   }
@@ -1587,7 +1587,7 @@ function handleDroppedObjectPickup(session, request) {
       sendConsole(
         session,
         staged.reason === "inventory-full"
-          ? `\`4Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items); the object stayed in the world.\`\``
+          ? `\`4Creative inventory is full (${MAX_INVENTORY_ENTRIES} distinct items); the object stayed in the world.\`\``
           : "`6That item is already at its backpack limit; the object stayed in the world.``",
       );
     }
@@ -2393,7 +2393,7 @@ function handleChatInput(session, text) {
   if (!granted.accepted && granted.reason === "inventory-full") {
     sendConsole(
       session,
-      `\`4Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items).\`\``,
+      `\`4Creative inventory is full (${MAX_INVENTORY_ENTRIES} distinct items).\`\``,
     );
   }
 }
@@ -2481,7 +2481,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
         makeInventoryData(
           session.inventory,
           itemLookup,
-          500,
+          MAX_INVENTORY_ENTRIES,
           Object.values(session.clothing).filter((id) => id > 0),
         ),
     }),
@@ -2780,7 +2780,7 @@ function handleTileChange(session, tank) {
     const result = stageInteractiveDialogReturn(world, {
       dialog_name: "displayblock_put", tilex: String(x), tiley: String(y), put: String(item.id),
     }, { playerUserID: session.userID, itemLookup, inventory: session.inventory, playerClothing: session.clothing,
-      maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES });
+      maximumInventoryEntries: MAX_INVENTORY_ENTRIES });
     if (result.changed) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: result.playerClothing, controls: session.controls,
@@ -4325,7 +4325,7 @@ function handleInteractiveDialog(session, fields) {
   if (fields.dialog_name === "vending_upgrade" && ["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
   if (fields.dialog_name === "vending_buy") {
     const quoted = quoteVendingPurchase(session.world, fields, context, {
-      inventory: session.inventory, itemLookup, maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      inventory: session.inventory, itemLookup, maximumInventoryEntries: MAX_INVENTORY_ENTRIES,
       playerX: session.x, playerY: session.y,
     });
     if (quoted.cancelled) return;
@@ -4405,7 +4405,7 @@ function handleInteractiveDialog(session, fields) {
       const selected = selectStorageDialogItem(session.world, fields, context.storageSnapshot, { playerUserID: session.userID,
         inventory: session.inventory, playerClothing: session.clothing,
         itemLookup, isInventorySafeItem: isClientInventorySafeItem,
-        maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+        maximumInventoryEntries: MAX_INVENTORY_ENTRIES,
       });
       if (!selected.accepted) {
         sendConsole(session, `\`6That storage selection was ignored (${selected.reason}).\`\``);
@@ -4419,7 +4419,7 @@ function handleInteractiveDialog(session, fields) {
     inventory: session.inventory,
     itemLookup,
     isInventorySafeItem: isClientInventorySafeItem,
-    maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+    maximumInventoryEntries: MAX_INVENTORY_ENTRIES,
     playerClothing: session.clothing,
     playerX: session.x,
     playerY: session.y,
@@ -4628,7 +4628,7 @@ function handleCreativeItemBrowserDialog(session, fields) {
         };
       } else {
         const explanation = granted.reason === "inventory-full"
-          ? `Creative inventory is full (${MAX_LEGACY_INVENTORY_ENTRIES} distinct items).`
+          ? `Creative inventory is full (${MAX_INVENTORY_ENTRIES} distinct items).`
           : "That item could not be added safely.";
         sendConsole(session, `\`4${safeVariantText(explanation, 160)}\`\``);
         status = { kind: "error", text: explanation };
@@ -4910,7 +4910,7 @@ function handleLockCurrencyDialog(session, fields) {
   }
   session.lastLockConversion = { action, at: now };
   const result = stageLockCurrency(session.inventory, action, {
-    maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+    maximumEntries: MAX_INVENTORY_ENTRIES,
   });
   const message = lockConversionMessage(result);
   if (result.changed) {
@@ -5095,7 +5095,7 @@ function handleItemActivation(session, tank) {
     const now = Date.now();
     if (session.lastInventoryConversion?.itemID === item.id && now - session.lastInventoryConversion.at < 500) return;
     const converted = stageInventoryConversion(session.inventory, item, itemLookup, {
-      maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      maximumEntries: MAX_INVENTORY_ENTRIES,
       clothing: session.clothing,
     });
     if (converted.changed) {
@@ -5144,7 +5144,7 @@ function handleItemActivation(session, tank) {
       ? LOCK_CURRENCY_ACTION.COMPRESS_WORLD_LOCKS
       : LOCK_CURRENCY_ACTION.SHATTER_BLUE_GEM_LOCK;
     const converted = stageLockCurrency(session.inventory, action, {
-      maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+      maximumEntries: MAX_INVENTORY_ENTRIES,
     });
     const message = lockConversionMessage(converted);
     if (converted.changed) {
@@ -5641,7 +5641,7 @@ server.on("raw", (netID, channelID, data) => {
       movement.writeInt32LE(session.avatarNetID, 8);
       sendPacketToWorld(session.worldName, movement, session);
       const heartPickup = stageIcyHeartPickup(session.world, session.inventory, session.x, session.y, {
-        itemLookup, maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
+        itemLookup, maximumEntries: MAX_INVENTORY_ENTRIES,
       });
       if (heartPickup.accepted) {
         session.store.savePlayerState(heartPickup.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
