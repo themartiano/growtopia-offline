@@ -148,6 +148,7 @@ test("an in-flight schema-4 journal upgrades the profile and world with a zero i
     player.schema = 4;
     delete player.gems;
     delete player.firesExtinguished;
+    delete player.progression;
     const journal = { schema: 1, transactionID: "12345678-1234-4123-8123-123456789abc", world: { name: world.name, value: world.toJSON() }, player };
     writeFileSync(store.transactionJournalPath(), JSON.stringify(journal));
     const restored = new LocalSandboxStore(directory, { itemLookup });
@@ -155,6 +156,6 @@ test("an in-flight schema-4 journal upgrades the profile and world with a zero i
     assert.equal(restored.loadPlayerState().gems, 0);
     assert.equal(restored.loadPlayerState().profile.displayName, "Old Journal");
     assert.equal(restored.loadWorld("GEMS").droppedObjects[0].count, 50);
-    assert.equal(JSON.parse(readFileSync(join(directory, "player.json"))).schema, 6);
+    assert.equal(JSON.parse(readFileSync(join(directory, "player.json"))).schema, 7);
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });

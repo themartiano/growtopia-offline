@@ -1,9 +1,9 @@
 # Earned player XP: evidence and integration requirements
 
 The runtime has configurable profile levels from 1 through 125, defaulting to
-125 for the creative sandbox. It does not persist earned player XP or advance
-levels from ordinary gameplay. This remains a common gameplay gap, not a
-completed feature. No XP formula has been enabled in the runtime.
+125 for the creative sandbox. It can now persist tracked XP, but does not yet
+award XP or advance levels from ordinary gameplay. This remains a common
+gameplay gap, not a completed feature. No XP reward formula has been enabled.
 
 ## Conflicting progression representations
 
@@ -53,10 +53,9 @@ conditions. Rewards cannot be implemented as cosmetic level label changes.
 
 Persist XP with the existing player after-image in the world/player transaction,
 so failed or replayed breaks/harvests cannot grant XP independently of their item
-and world results. Player saves currently use schema 6; migration must preserve
-all existing data and explicitly handle unknown historical XP. Preserve users'
-existing creative levels. Define how explicit profile-level edits interact with
-earned XP before enabling awards. Surface the progress in native self-info and
+and world results. Schema-7 persistence below preserves existing data and
+explicitly handles unknown historical XP and creative level edits.
+Surface the progress in native self-info and
 status, then verify multi-level transitions, the cap, denied/replayed actions,
 world-wide feedback, reward capacity failures, transaction recovery and restart.
 
@@ -94,10 +93,9 @@ because subtraction is bounded by the 125 possible transitions.
 
 Tests cover known totals, all 125 boundaries, split versus combined awards,
 multiple levels, residual credit, immutable input, cap handling and corrupt
-state. The model is not connected to player saves or gameplay yet. Migration,
-earned rewards, UI updates and atomic action integration remain required.
-The complete unit suite passes 993 tests; no native XP or level-up behavior has
-been claimed or tested by this model-only checkpoint.
+state. Earned rewards, UI updates and atomic action integration remain required.
+The model-only checkpoint passed 993 unit tests; it did not claim native XP
+awards or level-up behavior.
 
 Further reward research also found a concrete discrepancy: the community guide
 and a [2016 player calculation](https://growtopia.fandom.com/wiki/User_blog:LightningWizardz/GROWTOPIA_FORMULA_(Rough_Calculation_Mode))
@@ -105,3 +103,27 @@ describe `1 + floor(rarity / 5)`, while GTPS3 uses `max(1, floor(rarity / 5))`.
 These differ for ordinary rarities of five and above; rarity 100 gives 21
 versus 20. The guide's own introductory rounding description also differs from
 its formula. This remains unresolved reward evidence, not a runtime award rule.
+
+## Player save and recovery integration
+
+Player schema 7 adds nullable `progression`: either unknown historical credit
+(`null`) or the validated `{level, xp}` state. Its level must match the saved
+profile. Schema 1-6 migration preserves existing levels and records unknown
+credit without inventing past XP; schema-6 originals receive a schema-7 backup.
+Missing, malformed, out-of-range or level-mismatched schema-7 progress rejects
+before writes. Existing single-player and two-player journals carry progression
+in the same player after-image, and legacy journals still migrate during recovery.
+
+Ordinary inventory saves and world/player transactions preserve tracked XP by
+default. Creative profile edits preserve it for name/skin changes; an explicit
+level change clears it to unknown. Player defaults remain creative level 125.
+No XP has been granted merely by login or migration.
+
+The complete unit suite passes 996 tests. New persistence cases cover migration,
+paired players, an interrupted level transition, idempotent recovery, corrupt
+journals and byte preservation. Native `--wide-inventory-only` passes with a
+tracked XP fixture through inventory transfers, restart, rejected oversized
+saves, name/skin edits and a creative level override. Gameplay awards and their
+native level-up feedback are still unimplemented.
+The existing native `--trade-recovery-only` group also passes with schema 7,
+including admission blocking, both participant saves and a second restart.

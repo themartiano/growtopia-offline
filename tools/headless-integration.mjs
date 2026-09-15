@@ -2627,7 +2627,7 @@ async function runWideInventoryChecks() {
   const safe=items.filter(item=>isClientInventorySafeItem(item)&&![18,32,2,98].includes(item.id));
   const inventory=new Map([[18,1],[32,1],[2,1],...safe.slice(0,496).map(item=>[item.id,1]),[98,1]]);
   assert.equal(inventory.size,500);const extra=safe[496].id;
-  fresh().savePlayerState(inventory,{hand:98},{feedbackSounds:false});
+  fresh().savePlayerState(inventory,{hand:98},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
   fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
   let c=await connect();let packet=await c.waitInventory(0);
   assert.equal(packet.readUInt32LE(61),500);assert.equal(packet.readUInt16LE(65),500);assert.equal(packet[67+499*4+3],1);
@@ -2645,7 +2645,7 @@ async function runWideInventoryChecks() {
   mark=c.received.length;collect();await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('inventory is full'));assert.ok(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid));
   mark=c.received.length;c.chat(`/take ${extra}`);await c.waitInventory(mark);
   mark=c.received.length;collect();assert.deepEqual(inventoryEntries(await c.waitInventory(mark)),new Map([...inventory].filter(([id])=>id!==2).concat([[2,1]])));assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid),false);
-  const saved=fresh().loadPlayerState();await stopServer();c=await connect();packet=await c.waitInventory(0);assert.equal(inventoryEntries(packet).size,500);assert.deepEqual(inventoryEntries(packet),saved.inventory);assert.equal(fresh().loadPlayerState().clothing.hand,98);await stopServer();
+  const saved=fresh().loadPlayerState();assert.deepEqual(saved.progression,{level:2,xp:299});await stopServer();c=await connect();packet=await c.waitInventory(0);assert.equal(inventoryEntries(packet).size,500);assert.deepEqual(inventoryEntries(packet),saved.inventory);assert.equal(fresh().loadPlayerState().clothing.hand,98);assert.deepEqual(fresh().loadPlayerState().progression,saved.progression);await stopServer();
   for (const candidate of [new Map([...saved.inventory,[extra,1]]), new Map([...saved.inventory].filter(([id])=>id!==18).concat([[extra,1]]))]) {
     fresh().savePlayerState(candidate,saved.clothing,saved.controls,saved.respawn,saved.profile,saved.gems,saved.firesExtinguished);
     const bytes=readFileSync(fresh().playerPath("player.json"),"utf8");
@@ -2655,7 +2655,14 @@ async function runWideInventoryChecks() {
     assert.equal(c.received.some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);await stopServer();
   }
   fresh().savePlayerState(saved.inventory,saved.clothing,saved.controls,saved.respawn,saved.profile,saved.gems,saved.firesExtinguished);
-  c=await connect();assert.deepEqual(inventoryEntries(await c.waitInventory(0)),saved.inventory);await stopServer();
+  c=await connect();assert.deepEqual(inventoryEntries(await c.waitInventory(0)),saved.inventory);
+  for(const level of [2,3]){
+    mark=c.received.length;c.chat('/profile');await c.waitVariant('OnDialogRequest',mark,v=>v[1].includes('sandbox_profile'));
+    mark=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|Save\nprofile_name|XP Keeper\nprofile_level|${level}\nprofile_skin|0xff224466`));await c.waitVariant('OnSetClothing',mark);
+    assert.deepEqual(fresh().loadPlayerState().progression,level===2?{level:2,xp:299}:null);
+    assert.equal(fresh().loadPlayerState().profile.level,level);
+  }
+  await stopServer();c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().progression,null);await stopServer();
   checks.push('500-slot inventory: v1 16-bit count and equipped flags past 255, complete login/restart, full grant rejection, drop frees final slot, refill blocks collection without loss, freed slot restores collection, oversized or tool-overflow login preserves saved bytes and succeeds after repair');
 }
 

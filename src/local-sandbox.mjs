@@ -18,6 +18,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 import { isFireCount } from "./firefighting-progress.mjs";
+import { validatePlayerXP } from "./player-xp.mjs";
 import { createTitlePreferences, isExactTitlePreferences } from "./player-titles.mjs";
 import { isGemBalance } from "./gems.mjs";
 import { createLocalEventState, isExactLocalEventState, localEventStateFromJSON } from "./local-events.mjs";
@@ -63,7 +64,7 @@ import {
 const WORLD_FORMAT_VERSION = 27;
 const WORLD_SAVE_SCHEMA_VERSION = 4;
 const WORLD_AREA_PARENT_SCHEMA_VERSION = 3;
-const PLAYER_SAVE_SCHEMA_VERSION = 6;
+const PLAYER_SAVE_SCHEMA_VERSION = 7;
 const WORLD_PLAYER_TRANSACTION_SCHEMA_VERSION = 1;
 const WORLD_PLAYER_TRANSACTION_FILENAME = ".pending-world-player.json";
 const FAVORITE_ITEMS_FILENAME = "favorite-items.json";
@@ -428,9 +429,13 @@ function playerStateToJSON(
   profile = {},
   gems = 0,
   firesExtinguished = 0,
+  progression = null,
 ) {
   if (!isGemBalance(gems)) throw new Error("Invalid local gem balance");
   if (!isFireCount(firesExtinguished)) throw new Error("Invalid local fire count");
+  if (progression !== null && validatePlayerXP(progression).level !== createLocalProfile(profile).level) {
+    throw new Error("Player XP level does not match profile");
+  }
   if (!(inventory instanceof Map)) {
     throw new Error("Local player inventory must be a Map");
   }
@@ -458,6 +463,7 @@ function playerStateToJSON(
     profile: createLocalProfile(profile),
     gems,
     firesExtinguished,
+    progression: progression === null ? null : validatePlayerXP(progression),
   };
 }
 
@@ -567,13 +573,13 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
   }
 
   const legacySchema3Player = value.player?.schema === 3;
-  const legacyPlayer = [3, 4, 5].includes(value.player?.schema);
+  const legacyPlayer = [3, 4, 5, 6].includes(value.player?.schema);
   const playerKeys = legacySchema3Player
     ? ["schema", "inventory", "clothing", "controls", "respawn"]
-    : ["schema", "inventory", "clothing", "controls", "respawn", "profile", ...(value.player?.schema >= 5 ? ["gems"] : []), ...(legacyPlayer ? [] : ["firesExtinguished"])];
+    : ["schema", "inventory", "clothing", "controls", "respawn", "profile", ...(value.player?.schema >= 5 ? ["gems"] : []), ...(value.player?.schema >= 6 ? ["firesExtinguished"] : []), ...(legacyPlayer ? [] : ["progression"])];
   if (
     !exactObjectKeys(value.player, playerKeys) ||
-    ![3, 4, 5, PLAYER_SAVE_SCHEMA_VERSION].includes(value.player.schema) ||
+    ![3, 4, 5, 6, PLAYER_SAVE_SCHEMA_VERSION].includes(value.player.schema) ||
     !Array.isArray(value.player.inventory) ||
     (!legacySchema3Player && !isExactLocalProfile(value.player.profile))
   ) {
@@ -589,7 +595,8 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
       value.player.respawn,
       legacySchema3Player ? {} : value.player.profile,
       value.player.schema >= 5 ? value.player.gems : 0,
-      legacyPlayer ? 0 : value.player.firesExtinguished,
+      value.player.schema >= 6 ? value.player.firesExtinguished : 0,
+      legacyPlayer ? null : value.player.progression,
     );
   } catch (error) {
     throw new Error("Invalid pending transaction player payload", {
@@ -600,7 +607,8 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
     ? (() => {
         const legacy = cloneJSON(normalizedPlayerValue);
         legacy.schema = value.player.schema;
-        delete legacy.firesExtinguished;
+        delete legacy.progression;
+        if (value.player.schema < 6) delete legacy.firesExtinguished;
         if (value.player.schema < 5) delete legacy.gems;
         if (legacySchema3Player) delete legacy.profile;
         return legacy;
@@ -859,7 +867,7 @@ export class LocalSandboxStore {
         const saved = this.forPlayer(player.userID).loadPlayerState();
         const state = { ...saved, ...player };
         return { userID: player.userID, value: playerStateToJSON(state.inventory,
-          state.clothing, state.controls, state.respawn, state.profile, state.gems, state.firesExtinguished) };
+          state.clothing, state.controls, state.respawn, state.profile, state.gems, state.firesExtinguished, state.progression) };
       }),
     };
     const transaction = validateWorldPlayerTransaction(cloneJSON(journal), { itemLookup: this.itemLookup });
@@ -885,6 +893,7 @@ export class LocalSandboxStore {
       profile = {},
       gems = this.loadPlayerState().gems,
       firesExtinguished = this.loadPlayerState().firesExtinguished,
+      progression = this.loadPlayerState().progression,
       temporaryEffects,
     } = {},
   ) {
@@ -905,7 +914,7 @@ export class LocalSandboxStore {
         name: world.name,
         value: world.toJSON(),
       },
-      player: playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
+      player: playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished, progression),
       ...(temporaryEffects === undefined ? {} : { temporaryEffects: temporaryEffectsToJSON(temporaryEffects) }),
     };
     const transaction = validateWorldPlayerTransaction(cloneJSON(journal), {
@@ -961,12 +970,13 @@ export class LocalSandboxStore {
         profile: createLocalProfile(),
         gems: 0,
         firesExtinguished: 0,
+        progression: null,
       };
     }
     const value = JSON.parse(readFileSync(path, "utf8"));
     if (
       !value ||
-      ![1, 2, 3, 4, 5, PLAYER_SAVE_SCHEMA_VERSION].includes(value.schema) ||
+      ![1, 2, 3, 4, 5, 6, PLAYER_SAVE_SCHEMA_VERSION].includes(value.schema) ||
       !Array.isArray(value.inventory)
     ) {
       throw new Error("Unsupported local player save schema");
@@ -983,7 +993,12 @@ export class LocalSandboxStore {
     if (value.schema >= 6 && !isFireCount(value.firesExtinguished)) {
       throw new Error("Invalid local fire count");
     }
-    const backup = `${path}.pre-schema${value.schema < 4 ? 4 : value.schema < 5 ? 5 : 6}.json`;
+    const progression = value.schema >= 7
+      ? (value.progression === null ? null : validatePlayerXP(value.progression)) : null;
+    if (progression !== null && progression.level !== value.profile.level) {
+      throw new Error("Player XP level does not match profile");
+    }
+    const backup = `${path}.pre-schema${value.schema < 4 ? 4 : value.schema < 5 ? 5 : value.schema < 6 ? 6 : 7}.json`;
     if (value.schema !== PLAYER_SAVE_SCHEMA_VERSION && !existsSync(backup)) {
       atomicWriteJSON(backup, value);
     }
@@ -1009,6 +1024,7 @@ export class LocalSandboxStore {
       ),
       gems: value.schema >= 5 ? value.gems : 0,
       firesExtinguished: value.schema >= 6 ? value.firesExtinguished : 0,
+      progression,
     };
   }
 
@@ -1175,10 +1191,11 @@ export class LocalSandboxStore {
     profile = {},
     gems = this.loadPlayerState().gems,
     firesExtinguished = this.loadPlayerState().firesExtinguished,
+    progression = this.loadPlayerState().progression,
   ) {
     atomicWriteJSON(
       this.playerPath("player.json"),
-      playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished),
+      playerStateToJSON(inventory, clothing, controls, respawn, profile, gems, firesExtinguished, progression),
     );
   }
 

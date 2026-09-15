@@ -4754,6 +4754,11 @@ function persistLocalProfile(session, profile) {
     session.controls,
     session.respawn,
     profile,
+    undefined,
+    undefined,
+    // A creative level override has no known earned XP balance. Name/skin
+    // changes preserve it; changing the level explicitly clears that balance.
+    profile.level === session.profile.level ? undefined : null,
   );
   const nameChanged = session.displayName !== profile.displayName;
   session.profile = profile;

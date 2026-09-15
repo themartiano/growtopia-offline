@@ -165,7 +165,7 @@ test("persists local world tiles and creative inventory", () => {
     assert.equal(reloaded.loadControls().instantBreak, false);
     assert.equal(
       JSON.parse(readFileSync(join(directory, "player.json"))).schema,
-      6,
+      7,
     );
     const savedWorld = JSON.parse(
       readFileSync(join(directory, "worlds/SCIENCE42.json")),
@@ -371,7 +371,7 @@ test("migrates schema-1 player inventory with empty clothing slots", () => {
     );
     assert.equal(
       JSON.parse(readFileSync(join(directory, "player.json"))).schema,
-      6,
+      7,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });
@@ -708,7 +708,7 @@ test("schema-4 persists area ownership, active weather, and creative controls", 
     assert.equal(worldJSON.tiles[childIndex].parent, lockIndex);
     assert.equal(worldJSON.weatherID, 2);
     assert.equal(worldJSON.weatherSourceIndex, weatherIndex);
-    assert.equal(playerJSON.schema, 6);
+    assert.equal(playerJSON.schema, 7);
     assert.deepEqual(playerJSON.controls, controls);
     assert.deepEqual(playerJSON.profile, restoredPlayer.profile);
     assert.deepEqual(playerJSON.respawn, {

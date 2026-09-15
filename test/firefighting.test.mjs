@@ -103,6 +103,7 @@ test("schema-5 saves and pending journals migrate with zero fire progress and re
       const legacy = JSON.parse(readFileSync(path));
       legacy.schema = 5;
       delete legacy.firesExtinguished;
+      delete legacy.progression;
       writeFileSync(path, JSON.stringify(legacy));
       if (pending) writeFileSync(store.transactionJournalPath(), JSON.stringify({ schema: 1, transactionID: "12345678-1234-4123-8123-123456789abc", world: { name: world.name, value: world.toJSON() }, player: legacy }));
       const migrated = new LocalSandboxStore(directory, { itemLookup: lookup });
@@ -118,7 +119,7 @@ test("schema-5 saves and pending journals migrate with zero fire progress and re
       assert.equal(migrated.loadPlayerState().firesExtinguished, 101);
       assert.equal(migrated.loadPlayerState().gems, 45);
       const saved = JSON.parse(readFileSync(path));
-      assert.equal(saved.schema, 6);
+      assert.equal(saved.schema, 7);
       for (const invalid of [undefined, -1, 1.5, "100", Number.MAX_SAFE_INTEGER + 1]) {
         writeFileSync(path, JSON.stringify({ ...saved, firesExtinguished: invalid }));
         assert.throws(() => migrated.loadPlayerState(), /fire count/u);
