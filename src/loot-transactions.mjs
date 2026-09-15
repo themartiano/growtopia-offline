@@ -50,13 +50,14 @@ function validTileCoordinate(world, x, y) {
   );
 }
 
-/** Stage both provider and inventory after-images without touching live state. */
+/** Stage collectible provider loot and its timer in the same world after-image. */
 export function stageProviderHarvest(world, x, y, itemLookup, {
   inventory,
   equippedHandItem = null,
   nowMs = Date.now(),
   quantitySample = 0,
   rewardSample = null,
+  positionSamples = null,
 } = {}) {
   if (!validTileCoordinate(world, x, y) || !(inventory instanceof Map)) {
     return { handled: false, changed: false, reason: "invalid-provider-harvest" };
@@ -65,13 +66,16 @@ export function stageProviderHarvest(world, x, y, itemLookup, {
   if (!afterWorld) return { handled: true, changed: false, reason: "invalid-provider-world" };
   const afterInventory = new Map(inventory);
   const tile = afterWorld.tileAt(x, y);
+  let drops;
   const result = applyProviderReward(tile, itemLookup.byID.get(tile.fg), {
     nowMs, quantitySample, rewardSample, equippedHandItem,
-    acceptReward: ({ itemID, amount }) => creditCreativeStack(
-      afterInventory, itemLookup.byID.get(itemID), amount,
-    ),
+    acceptReward: ({ itemID, amount }) => {
+      drops = stageTileLootObjects(afterWorld, [{ itemID, amount }], itemLookup, x, y, positionSamples);
+      return { ...drops, credited: drops.accepted ? amount : 0 };
+    },
   });
-  return result.changed ? { ...result, afterWorld, inventory: afterInventory } : result;
+  return result.changed ? { ...result, ...drops, afterWorld, inventory: afterInventory,
+    reason: result.reason } : result;
 }
 
 export const TILE_DROP_JITTER_PIXELS = 16;

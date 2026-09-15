@@ -571,14 +571,16 @@ Interactive local items currently include:
   of 1024) exactly reproduce the conditional rolls in the pinned
   [Gurotopia implementation](https://github.com/gurotopia/Gurotopia/blob/74603b427823dea5ebe0bc35aa1efdd0311ae80e/include/state/tile_change.cpp#L158).
   These are community-derived compatibility rates. The complete selected
-  reward must fit before the timer resets; a full stack is never replaced with
-  a different chemical in the same harvest attempt.
+  reward must fit in the world object state before the timer resets; object
+  capacity failure never selects a different chemical in the same attempt.
   Mature Cow, Chicken, Buffalo, Coffee Maker, Well,
-  Sheep, and Tea Set providers atomically credit Milk, Egg, Milk, Coffee, Water
-  Bucket, Wool, and Tea respectively, then reset; a full backpack leaves their
-  charge intact. Sheep yields one Wool bare-handed, or two when the exact
-  Sheep Shears is equipped in its hand slot. The doubled reward is still one
-  atomic admission: if both Wool cannot fit, the Sheep stays fully charged.
+  Sheep, and Tea Set providers atomically drop Milk, Egg, Milk, Coffee, Water
+  Bucket, Wool, and Tea respectively, then reset. All eight providers use
+  collectible world objects, so a full backpack does not prevent harvesting.
+  Sheep yields one Wool bare-handed, or two when the exact Sheep Shears is
+  equipped in its hand slot. Nearby same-item drops merge; if the entire reward
+  cannot be staged, the provider stays charged. Pickup alone credits inventory
+  and plays collection feedback. See [provider drops](docs/provider-drops.md).
   Harvesting a tree below rarity 100 with the exact hand-slot Hand Scythe
   doubles only its persisted fruit/block quantity; its already-persisted
   optional seed stays one. Rarity 100+ trees are unchanged, and failure to
@@ -589,7 +591,7 @@ Interactive local items currently include:
   Providers without an implemented reward retain their charge and report that
   limitation. Supported provider rewards and timer resets are staged together
   before the durable world/player journal is written, so a failed save cannot
-  mutate the live backpack or charge. Grow
+  mutate live drops or charge. Grow
   Spray Fertilizer and My First Grow Spray advance a target by one hour,
   Deluxe advances it by 24 hours, and Ultra advances it by at most 30 days.
   Deluxe/Ultra World Spray apply the same day/30-day caps to every immature

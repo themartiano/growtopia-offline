@@ -1295,7 +1295,55 @@ async function runPhoneBoothChecks() {
   checks.push("Phone Booths require world ownership, confirm real nine-slot inventory/outfit swaps, emit clothing/smoke/sound packets, reject cancel/replay/forged/distant replies, retrieve without equipping, preserve all contents on capacity failure and return filled-booth contents on break with restart persistence");
 }
 
+async function runProviderDropChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store = freshStore(), player = store.loadPlayerState();
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  for (const x of [2, 3]) Object.assign(world.tileAt(x, 2), {
+    fg: 3888, extra: { kind: "provider", placedAtMs: 1_000 },
+  });
+  world.lastDroppedObjectUID = 1;
+  world.droppedObjects = [{ uid: 1, itemID: 3890, count: 198, x: 100, y: 68, flags: 0 }];
+  store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [3914, 1], [3890, 200]]),
+    clothing: { ...player.clothing, hand: 3914 }, controls: { ...player.controls, feedbackSounds: true } });
+  let c = await connect(); await c.waitInventory(0);
+  const isObject = p => p.readUInt32LE(0) === 4 && p[4] === 14;
+  let mark = c.received.length; c.tile(18, 2, 2);
+  const spawn = await c.waitPacket(p => isObject(p) && p.readInt32LE(8) === -1 && p.readInt32LE(24) === 3890, "provider Wool spawn", mark);
+  await c.waitTile(mark, 2, 2);
+  assert.equal(spawn.readFloatLE(20), 2);
+  const reward = freshStore().loadWorld("HEADLESS").droppedObjects.find(o => o.uid !== 1);
+  assert.equal(spawn.readFloatLE(28), reward.x); assert.equal(spawn.readFloatLE(32), reward.y);
+  assert.equal(freshStore().loadPlayerState().inventory.get(3890), 200);
+  assert.equal(c.received.slice(mark).some(p => variantValues(p)[0] === "OnPlayPositioned"), false);
+  assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false);
+  mark = c.received.length; c.tile(18, 3, 2);
+  await c.waitPacket(p => isObject(p) && p.readInt32LE(8) === -3 && p.readInt32LE(12) === 1 && p.readInt32LE(24) === 3890 && p.readFloatLE(20) === 200, "provider Wool merge", mark);
+  await c.waitTile(mark, 3, 2);
+  const saved = freshStore().loadWorld("HEADLESS").toJSON();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+  mark = c.received.length; c.tile(18, 2, 2); await c.waitTile(mark, 2, 2);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+  mark = c.received.length; c.chat("/item 3890 198"); await c.waitInventory(mark);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: reward.x, yPos: reward.y }));
+  mark = c.received.length;
+  c.send(TankPacket.from({ type: 11, state: 0, info: reward.uid, xPos: reward.x, yPos: reward.y,
+    xPunch: droppedObjectPickupToken(reward.x, reward.y) }));
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3890), 200);
+  await c.waitPacket(p => isObject(p) && p.readInt32LE(8) === 1 && p.readInt32LE(24) === reward.uid, "native provider reward collector", mark);
+  assert.equal(c.received.slice(mark).some(p => variantValues(p)[0] === "OnPlayPositioned"), false);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o => o.uid === reward.uid), false);
+  await stopServer();
+  checks.push("provider native spawn and merge packets, full-stack harvest, equipped Sheep Shears, persisted loot/cooldown across restart and collection-only feedback");
+}
+
 async function main() {
+  if (process.argv.includes("--provider-drops-only")) {
+    await runProviderDropChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--phone-booth-only")) {
     await runPhoneBoothChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -2099,21 +2147,34 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
   checks.push("network placement, seasonal rejection, event command, decoration packet and disk save");
 
+  const collectProviderDrop = async (object) => {
+    c.send(TankPacket.from({ type: 0, state: 0, xPos: object.x, yPos: object.y }));
+    const pickupMark = c.received.length;
+    c.send(TankPacket.from({ type: 11, state: 0, info: object.uid, xPos: object.x, yPos: object.y,
+      xPunch: droppedObjectPickupToken(object.x, object.y) }));
+    return inventoryEntries(await c.waitInventory(pickupMark));
+  };
   mark = c.received.length;
   c.tile(18, 2, 2);
-  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(868), 1);
+  await c.waitTile(mark, 2, 2);
+  const milk = freshStore().loadWorld("HEADLESS").droppedObjects.find(object => object.itemID === 868);
+  assert.equal(milk.count, 1);
+  assert.equal(freshStore().loadPlayerState().inventory.has(868), false);
+  assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false);
   const harvestedAt = freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs;
   assert.ok(Date.now() - harvestedAt < 5000);
   mark = c.received.length;
   c.tile(18, 2, 2);
   await c.waitTile(mark, 2, 2);
-  assert.equal(freshStore().loadPlayerState().inventory.get(868), 1);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs, harvestedAt);
+  assert.equal((await collectProviderDrop(milk)).get(868), 1);
   mark = c.received.length;
   c.tile(18, 4, 2);
-  const afterScience = inventoryEntries(await c.waitInventory(mark));
-  assert.equal([914, 916, 918, 920, 924].reduce((count, id) => count + (afterScience.get(id) ?? 0), 0), 1);
-  checks.push("journaled Cow and Science Station rewards and repeat-punch cooldown");
+  await c.waitTile(mark, 4, 2);
+  const chemical = freshStore().loadWorld("HEADLESS").droppedObjects.find(object => [914, 916, 918, 920, 924].includes(object.itemID));
+  assert.equal(chemical.count, 1);
+  assert.equal((await collectProviderDrop(chemical)).get(chemical.itemID), 1);
+  checks.push("journaled Cow and Science Station world drops, native pickup and repeat-punch cooldown");
 
   mark = c.received.length;
   c.chat("/item 868 200");
@@ -2122,16 +2183,16 @@ async function main() {
   mark = c.received.length;
   c.tile(18, 5, 2);
   await c.waitTile(mark, 5, 2);
-  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra, buffaloBefore);
+  const buffaloMilk = freshStore().loadWorld("HEADLESS").droppedObjects.find(object => object.itemID === 868);
+  assert.equal(buffaloMilk.count, 1);
+  assert.ok(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra.placedAtMs > buffaloBefore.placedAtMs);
   assert.equal(freshStore().loadPlayerState().inventory.get(868), 200);
   mark = c.received.length;
   c.chat("/take 868");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).has(868), false);
-  mark = c.received.length;
-  c.tile(18, 5, 2);
-  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(868), 1);
-  assert.ok(freshStore().loadWorld("HEADLESS").tileAt(5, 2).extra.placedAtMs > buffaloBefore.placedAtMs);
-  checks.push("full reward stack rejects harvest without losing charge; retry succeeds after freeing capacity");
+  assert.equal((await collectProviderDrop(buffaloMilk)).get(868), 1);
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 320, yPos: 320 }));
+  checks.push("full reward stack permits provider harvest; ground reward remains collectible after freeing capacity");
 
   let targetedMark = c.received.length;
   for (const [id, amount] of [[3400, 2], [2966, 3], [218, 1], [1872, 1], [2,20], [10,20], [14,20]]) {

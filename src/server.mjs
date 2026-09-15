@@ -2978,6 +2978,7 @@ function handleTileChange(session, tank) {
         inventory: session.inventory,
         rewardSample: nextLootEntropy(),
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
+        positionSamples: [nextLootEntropy(), nextLootEntropy()],
       });
       if (provider.changed) {
         const committed = sandboxStore.saveWorldAndPlayerState(provider.afterWorld, {
@@ -2989,8 +2990,9 @@ function handleTileChange(session, tank) {
         });
         session.world = committed.world;
         session.inventory = provider.inventory;
-        sendInventory(session.peer, session);
-        playFeedbackSound(session, "object_collect.wav");
+        for (const object of provider.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
+        for (const object of provider.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
+        for (const object of provider.objects) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(object));
       }
       sendTileUpdate(session, x, y);
       const providerModifier = provider.modifierItemID
@@ -2999,8 +3001,8 @@ function handleTileChange(session, tank) {
       const providerMessage = provider.reason === "provider-charging"
         ? `\`6This provider needs ${provider.remainingSeconds}s more local charge time.\`\``
         : provider.reason === "provider-collected"
-          ? `\`2Collected ${provider.rewardAmount} ${safeVariantText(itemLookup.byID.get(provider.rewardItemID)?.name ?? "item", 96)} locally${providerModifier}; the provider timer was reset.\`\``
-          : `\`6Provider left charged: its ${provider.rewardAmount ?? 0}-item reward cannot fit safely (${safeVariantText(provider.rewardReason ?? provider.reason, 48)}).\`\``;
+          ? `\`2Dropped ${provider.rewardAmount} ${safeVariantText(itemLookup.byID.get(provider.rewardItemID)?.name ?? "item", 96)}${providerModifier}; the provider timer was reset.\`\``
+          : `\`6Provider left charged: its reward could not be placed in the world (${safeVariantText(provider.rewardReason ?? provider.reason, 48)}).\`\``;
       sendConsole(session, providerMessage);
       console.log(
         `[offline-lab] ${world.name} provider ${x},${y} action=${provider.reason}`,

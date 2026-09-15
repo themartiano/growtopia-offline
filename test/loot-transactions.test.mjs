@@ -61,13 +61,18 @@ test("provider harvest stages a complete reward without changing live inventory 
     inventory, nowMs, equippedHandItem: item(3914),
   });
   assert.equal(staged.changed, true);
-  assert.equal(staged.inventory.get(3890), 200);
+  assert.equal(staged.inventory.get(3890), 198);
+  assert.equal(staged.objects.length, 1);
+  assert.equal(staged.objects[0].itemID, 3890);
+  assert.equal(staged.objects[0].count, 2);
   assert.equal(staged.afterWorld.tileAt(2, 2).extra.placedAtMs, nowMs);
   assert.equal(inventory.get(3890), 198);
   assert.deepEqual(target.toJSON(), before);
   assert.equal(stageProviderHarvest(staged.afterWorld, 2, 2, itemLookup, {
     inventory: staged.inventory, nowMs: nowMs + 1,
   }).reason, "provider-charging");
+  target.lastDroppedObjectUID = MAX_DROPPED_OBJECT_UID;
+  const exhaustedBefore = target.toJSON();
   inventory.set(3890, 199);
   const rejected = stageProviderHarvest(target, 2, 2, itemLookup, {
     inventory, nowMs, equippedHandItem: item(3914),
@@ -75,7 +80,56 @@ test("provider harvest stages a complete reward without changing live inventory 
   assert.equal(rejected.changed, false);
   assert.equal(rejected.reason, "provider-reward-rejected");
   assert.equal(inventory.get(3890), 199);
+  assert.equal(rejected.rewardReason, "uid-exhausted");
+  assert.deepEqual(target.toJSON(), exhaustedBefore);
+});
+
+test("all eight supported providers drop collectible rewards even with full reward stacks", () => {
+  for (const [providerID, rewardID] of [[866, 868], [872, 874], [1044, 868], [1632, 1634],
+    [2798, 822], [3888, 3890], [5116, 5114], [928, 918]]) {
+    const target = world();
+    Object.assign(target.tileAt(2, 2), {
+      fg: providerID, extra: { kind: "provider", placedAtMs: 1_000 },
+    });
+    const inventory = new Map([[rewardID, 200]]);
+    const before = target.toJSON();
+    const result = stageProviderHarvest(target, 2, 2, itemLookup, {
+      inventory, nowMs: 1_000 + item(providerID).growTime * 1000,
+      rewardSample: 0, positionSamples: [0, 0.999],
+    });
+    assert.equal(result.changed, true, item(providerID).name);
+    assert.deepEqual(result.inventory, inventory);
+    assert.equal(result.objects.length, 1);
+    assert.deepEqual([result.objects[0].itemID, result.objects[0].count,
+      result.objects[0].x, result.objects[0].y], [rewardID, 1, 64, 79]);
+    assert.deepEqual(target.toJSON(), before);
+  }
+});
+
+test("provider drops merge into world stacks, with no new UID needed when the reward fits", () => {
+  const target = world();
+  Object.assign(target.tileAt(2, 2), {
+    fg: 3888, extra: { kind: "provider", placedAtMs: 1_000 },
+  });
+  target.lastDroppedObjectUID = MAX_DROPPED_OBJECT_UID;
+  target.droppedObjects = [{ uid: 1, itemID: 3890, count: 198, x: 68, y: 68, flags: 0 }];
+  const before = target.toJSON();
+  const result = stageProviderHarvest(target, 2, 2, itemLookup, {
+    inventory: new Map([[3890, 200]]), nowMs: 259_201_000, equippedHandItem: item(3914),
+  });
+  assert.equal(result.changed, true);
+  assert.equal(result.objects.length, 0);
+  assert.equal(result.modifiedObjects[0].count, 200);
+  assert.equal(result.afterWorld.lastDroppedObjectUID, MAX_DROPPED_OBJECT_UID);
   assert.deepEqual(target.toJSON(), before);
+  target.droppedObjects[0].count = 199;
+  const overflowBefore = target.toJSON();
+  const overflow = stageProviderHarvest(target, 2, 2, itemLookup, {
+    inventory: new Map(), nowMs: 259_201_000, equippedHandItem: item(3914),
+  });
+  assert.equal(overflow.changed, false);
+  assert.equal(overflow.rewardReason, "uid-exhausted");
+  assert.deepEqual(target.toJSON(), overflowBefore);
 });
 
 test("unsupported provider harvests and invalid coordinates preserve their source state", () => {
@@ -118,8 +172,40 @@ test("provider journal failure preserves live state and a later commit survives 
     store.saveWorldAndPlayerState(staged.afterWorld, { inventory: staged.inventory });
     const restored = new LocalSandboxStore(directory, { itemLookup });
     assert.equal(restored.loadWorld("PROVIDERWRITE").tileAt(2, 2).extra.placedAtMs, nowMs);
-    assert.equal(restored.loadPlayerState([]).inventory.get(868), 2);
+    assert.equal(restored.loadPlayerState([]).inventory.get(868), 1);
+    assert.equal(restored.loadWorld("PROVIDERWRITE").droppedObjects.find(object => object.itemID === 868)?.count, 1);
   } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
+test("provider drop and timer recover together after either durable after-image write fails", () => {
+  for (const phase of ["world", "player"]) {
+    const directory = mkdtempSync(join(tmpdir(), "growtopia-provider-recover-"));
+    try {
+      const store = new LocalSandboxStore(directory, { itemLookup });
+      const target = store.loadWorld("PROVIDERRECOVER");
+      Object.assign(target.tileAt(2, 2), {
+        fg: 928, extra: { kind: "provider", placedAtMs: 1_000 },
+      });
+      store.saveWorldAndPlayerState(target, { inventory: new Map([[918, 200]]), gems: 321 });
+      const player = store.loadPlayerState(), before = target.toJSON();
+      const staged = stageProviderHarvest(target, 2, 2, itemLookup, {
+        inventory: player.inventory, nowMs: 43_201_000, rewardSample: 0,
+      });
+      assert.equal(staged.changed, true);
+      const blocked = (phase === "world" ? store.worldPath(target.name) : join(directory, "player.json")) + ".tmp";
+      mkdirSync(blocked);
+      assert.throws(() => store.saveWorldAndPlayerState(staged.afterWorld, { ...player, inventory: staged.inventory }));
+      assert.deepEqual(target.toJSON(), before);
+      rmSync(blocked, { recursive: true });
+      const reopened = new LocalSandboxStore(directory, { itemLookup });
+      assert.equal(reopened.recoverPendingTransaction().recovered, true);
+      assert.deepEqual(reopened.loadWorld(target.name).toJSON(), staged.afterWorld.toJSON());
+      assert.deepEqual(reopened.loadPlayerState(), player);
+      assert.equal(stageProviderHarvest(reopened.loadWorld(target.name), 2, 2, itemLookup, {
+        inventory: player.inventory, nowMs: 43_201_001, rewardSample: 0.9,
+      }).reason, "provider-charging");
+    } finally { rmSync(directory, { recursive: true, force: true }); }
+  }
 });
 
 test("ordinary seed placement persists one explicit decision and rejects bad entropy", () => {

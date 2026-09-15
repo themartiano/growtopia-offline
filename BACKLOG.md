@@ -170,7 +170,7 @@ possible, and track visual/audio gaps explicitly.
    appends six state words and uses a retained per-world pointer. They must not
    be exposed as ordinary creative placements.
 3. **Native container blobs and rewards.** Chests currently animate, seven
-   classic providers credit before resetting, other audited providers retain
+   classic providers drop collectible items before resetting, other audited providers retain
    their charge until rewards are implemented, and mature trees harvest. The five audited storage
    variants now have persistent local-only deposit/withdraw dialogs. Their
    client-facing record remains the exact empty string, and nonempty/malformed local sidecars are
@@ -266,12 +266,14 @@ possible, and track visual/audio gaps explicitly.
    maximum-fruit tables, merging for other object-producing actions, object
    decay, and remaining random/conditional
    provider reward pools still need proven behavior. Cow, Chicken, Buffalo,
-   Coffee Maker, Well, bare-hand Sheep, and Tea Set now credit their
+   Coffee Maker, Well, bare-hand Sheep, and Tea Set now drop their
    conservative single classic output atomically before resetting.
    Science Station now has its 12-hour, one-chemical reward with explicit
    entropy and the pinned community implementation's weighted pool. All eight
-   implemented provider rewards stage their inventory and world after-images
-   before journaling; failed persistence leaves live state untouched. Equipping
+   implemented provider rewards stage world drops and timer resets together
+   before journaling; failed persistence leaves live state untouched. Full
+   inventory stacks no longer prevent harvest; pickup handles capacity and
+   collection feedback. See [provider drops](docs/provider-drops.md). Equipping
    Sheep Shears in its exact hand slot now applies its description-pinned
    two-Wool reward atomically; other equipped-provider modifiers remain deferred.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
