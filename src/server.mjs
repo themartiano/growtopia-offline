@@ -52,6 +52,7 @@ import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
+import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
 import { createPlayerTrading } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
@@ -2008,6 +2009,14 @@ function handleChatInput(session, text) {
 
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
+
+  if (command === "who") {
+    const presence = planWorldPresence(session, sessions.values(), { nameFor: player => playerTitlePresentation(player).name });
+    if (!presence.accepted) sendConsole(session, "Enter a world before using /who.");
+    for (const values of presence.packets) session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8,
+      data: () => encodeChatVariant(values) }));
+    return;
+  }
 
   if (command === "msg" || command === "r") {
     handlePrivateMessageCommand(session, command, argumentsText);

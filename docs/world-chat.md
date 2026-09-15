@@ -29,18 +29,37 @@ provides world owner/admin and Dr./Legendary composition. Applying the full
 avatar presentation to chat combines that evidence with the existing local
 title implementation; exact current official chat formatting remains unverified.
 
+## Current-world player list
+
+`/who` lists the requesting player first, followed by the other connected players
+in the current world. The requester alone receives name bubbles over those other
+avatars and the console list. Names use the same live owner/admin colors and title
+presentation as avatars; traveling players disappear from subsequent lists.
+A solo world lists only the requester and creates no bubble. The lobby asks the
+player to enter a world. No player or world save is changed.
+
+The pinned [GTPS3 `/who` handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9093)
+specifies the requester-first list and requester-only `OnTalkBubble` arguments
+`avatar ID, name, 1, 1`. This is a public server reference, not proof of exact
+current official behavior. Its invisible-session exclusion is retained by the
+planner; local sessions currently advertise `invis|0`, so broader invisibility
+mechanics are still separate work. Payloads use complete UTF-8 byte lengths.
+
 ## Verification
 
 All checks ran without opening the game or playing audio:
 
-- `npm test`: 882 passing tests, including four chat payload/validation cases.
+- `npm test`: 920 passing tests, including chat payload validation and two
+  current-world presence cases.
 - `npm run test:integration -- --world-chat-only`: passes using three native
   ENet clients across two worlds, then the world selector. Checks bidirectional
   delivery exactly once, avatar attribution, Unicode and length bounds,
   private commands, routing after travel, and unchanged player saves during
   ordinary chat. The extended checks exercise owner/admin colors, title Save,
   rename, Apple consumption and access removal, comparing chat and both Wrench
-  pages with expected avatar names. Title selections survive suppression.
+  pages and `/who` with expected avatar names. Title selections survive suppression.
+  Presence checks also cover requester-only bubbles, other-world exclusion,
+  solo worlds after departure and lobby rejection.
 - `npm run test:integration -- --local-identities-only`: passes the existing
   multi-player login, movement, inventory/lock isolation and restart checks.
 
@@ -52,5 +71,6 @@ including the chat group and the expanded presentation checks.
 GUI testing is paused. Bubble rendering, console styling and any original
 client chat audio are unverified. Spam limits, muting, ignore lists, profanity
 filtering, duct-tape transformations,
-private messages and broadcasts are not covered by this implementation.
+and broadcasts remain missing. Private messaging is now covered separately;
+see [private messages](private-messages.md).
 No new sound event or economic/player progression change is introduced.

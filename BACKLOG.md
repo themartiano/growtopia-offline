@@ -54,7 +54,9 @@ verification/checkpoint, then work from this order:
    [permission coverage](docs/lock-permissions.md).
    Ordinary chat now publishes native speech-bubble and console packets to all
    players in the same world, with Unicode preserved and commands kept private;
-   see [world chat](docs/world-chat.md). Other-player Wrench now shows live worn
+   `/who` now lists current-world players and labels their avatars only for the
+   requester, using current title/access names.
+   See [world chat](docs/world-chat.md). Other-player Wrench now shows live worn
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
    friends, chat moderation and original-client presentation remain
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).

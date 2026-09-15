@@ -2459,6 +2459,16 @@ async function runWorldChatChecks() {
   for (const [index, id] of ids.entries()) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
 
   const checkPresentation = async (expectedName) => {
+    const whoMarks = clients.map(c => c.received.length);
+    b.chat("/who");
+    const who = variantValues(await b.waitVariant("OnConsoleMessage", whoMarks[1], v => v[1].includes("Who's in")));
+    assert.ok(who[1].includes(expectedName)); assert.ok(who[1].includes("HEADLESS"));
+    assert.doesNotMatch(who[1], /Carol|CHATOTHER/);
+    assert.deepEqual(variantValues(await b.waitVariant("OnTalkBubble", whoMarks[1])), ["OnTalkBubble", actorID, expectedName, 1, 1]);
+    for (const client of clients) await fence(client);
+    for (const index of [0, 2]) assert.equal(clients[index].received.slice(whoMarks[index]).some(p => {
+      const v = variantValues(p); return v[0] === "OnTalkBubble" || v[0] === "OnConsoleMessage" && v[1].includes("Who's in");
+    }), false);
     let mark = b.received.length;
     a.chat("Name presentation 🌱");
     const line = variantValues(await b.waitVariant("OnConsoleMessage", mark, v => v[1].includes("_CT:[W]_")))[1];
@@ -2502,13 +2512,20 @@ async function runWorldChatChecks() {
   assert.equal(chatPackets(a, marks[0]).length, 2);
   assert.equal(chatPackets(b, marks[1]).length, 0);
   assert.equal(chatPackets(elsewhere, marks[2]).length, 0);
+  marks = clients.map(c => c.received.length);
+  b.chat("/who"); await b.waitVariant("OnConsoleMessage", marks[1], v => v[1].includes("Enter a world"));
+  a.chat("/who");
+  const solo = variantValues(await a.waitVariant("OnConsoleMessage", marks[0], v => v[1].includes("Who's in")))[1];
+  assert.ok(solo.includes("Alice Renamed")); assert.doesNotMatch(solo, /Bob|Carol/);
+  for (const client of clients) await fence(client);
+  for (const [index, client] of clients.entries()) assert.equal(client.received.slice(marks[index]).some(p => variantValues(p)[0] === "OnTalkBubble"), false);
   for (const [index, id] of ids.entries()) if (index > 0) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
   await stopServer();
   for (const [index, id] of ids.entries()) {
     fresh(id).saveTitlePreferences(previousPresentation[index].titles);
     fresh(id).saveTemporaryEffects(previousPresentation[index].effects);
   }
-  checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
+  checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
 async function runPrivateMessageChecks() {

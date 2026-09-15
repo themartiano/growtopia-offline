@@ -41,6 +41,14 @@ Friends, ignore lists, Duct Tape restrictions, moderator invisibility and offlin
 message storage remain unimplemented. This feature addresses connected local
 profiles only.
 
+### Ignore evidence still incomplete
+
+The same pinned [GTPS3 `/ignore` handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L8937)
+only prints usage; it does not modify an ignore list. Its messaging code checks
+muted friends and suppresses incoming delivery, but this does not establish the
+complete non-friend ignore lifecycle, world-chat filtering or persistence rules.
+The advertised Wrench button alone is insufficient evidence for those behaviors.
+
 ## Verification
 
 - `node --test test/private-messages.test.mjs`: recipient resolution, Unicode,
