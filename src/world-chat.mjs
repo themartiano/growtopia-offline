@@ -39,3 +39,16 @@ export function planWorldChat({ text, displayName, formattedName = null, avatarN
     console: encodeChatVariant(["OnConsoleMessage", `CP:0_PL:0_OID:_CT:[W]_ \`6<${name}>\`\` \`$${message}\`\``]),
   };
 }
+
+// GTPS3 World.h:9776: role-play chat uses a styled name/action in both
+// channels, with an explicit talk-bubble flag and a 120-byte ASCII bound.
+export function planRoleplayChat({text,displayName,formattedName=null,avatarNetID,inWorld=false}) {
+  if(!inWorld || !Number.isInteger(avatarNetID) || avatarNetID<1 || avatarNetID>0x7fffffff ||
+      typeof displayName!=="string" || !displayName || typeof text!=="string" ||
+      !text.trim() || text.length>120 || /[^\x20-\x7a]/u.test(text))return {accepted:false};
+  const name=(formattedName??`\`w${displayName}\`\``).replace(/[\u0000-\u001f\u007f]/gu," ");
+  return {accepted:true,
+    console:encodeChatVariant(["OnConsoleMessage",`CP:0_PL:0_OID:__CT:[W]_ \`6<\`\`${name} \`#${text}\`\`\`6>\`\``]),
+    bubble:encodeChatVariant(["OnTalkBubble",avatarNetID,`player_chat= \`6<\`\`\`0${name} \`#${text}\`\`\`6>\`\``,0]),
+  };
+}

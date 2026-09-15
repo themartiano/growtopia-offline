@@ -52,7 +52,7 @@ verification/checkpoint, then work from this order:
    Mover now accept an acting player ID; all 25 placeable locks are checked for
    ownership and inventory isolation. See
    [permission coverage](docs/lock-permissions.md).
-   Ordinary chat now publishes native speech-bubble and console packets to all
+   Ordinary chat and `/me` role-play actions now publish native speech-bubble and console packets to all
    players in the same world, with Unicode preserved and commands kept private;
    `/who` now lists current-world players and labels their avatars only for the
    requester, using current title/access names.

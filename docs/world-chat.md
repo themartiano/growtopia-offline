@@ -74,3 +74,27 @@ filtering, duct-tape transformations,
 and broadcasts remain missing. Private messaging is now covered separately;
 see [private messages](private-messages.md).
 No new sound event or economic/player progression change is introduced.
+
+
+## Role-play actions
+
+`/me <action>` now sends a styled name/action in both a native talk bubble and
+world console message. It uses the current title/access name and reaches only
+players in the current world. The action is transient: it does not change saves
+or emit a separate sound. `/me` alone explains usage to the requester. Lobby
+submissions do not broadcast.
+
+The pinned [GTPS3 handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9776)
+provides both payloads, including the bubble's final integer 0. Its text rule
+accepts at most 120 characters in ASCII range 0x20 through 0x7A and rejects
+blank actions. The local command follows that bounded reference behavior;
+Unicode role-play support is not established. Ordinary chat retains its separate
+Unicode support. The reference's duct-tape and world-silence restrictions remain
+unimplemented with those broader moderation systems.
+
+Two additional unit tests cover payloads, formatted names, exact length/character
+boundaries and invalid actors. The extended native `--world-chat-only` check
+passes same-world delivery to sender and peer, other-world/lobby exclusion,
+usage, exact 120-character acceptance and invalid-action rejection. Existing
+ordinary chat, current title/rename/access presentation and save checks also pass.
+The complete unit suite passes 977 tests. GUI and audible behavior remain unverified.

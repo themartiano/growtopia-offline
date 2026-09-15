@@ -61,7 +61,7 @@ import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
-import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
+import { planWorldChat, planRoleplayChat, encodeChatVariant } from "./world-chat.mjs";
 import { LocalFriendshipStore } from "./friendship-store.mjs";
 import { createFriendMenus } from "./friend-menus.mjs";
 import { friendshipSettings } from "./friendships.mjs";
@@ -2095,6 +2095,17 @@ function handleChatInput(session, text) {
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
 
+  if (command === "me") {
+    if (!argumentsText) { sendConsole(session, "Type /me looks around suspiciously, or another action, for role playing."); return; }
+    const chat = planRoleplayChat({text: argumentsText, displayName: session.displayName,
+      formattedName: playerTitlePresentation(session).name, avatarNetID: session.avatarNetID,
+      inWorld: session.inWorld && Boolean(session.world)});
+    if (chat.accepted) for (const payload of [chat.console, chat.bubble]) {
+      sendPacketToWorld(session.worldName, TankPacket.from({type: 1, netID: -1, state: 8, data: () => payload}));
+    }
+    return;
+  }
+
   if (command === "trade") {
     const result = resolveTradeCommandPartner(session, sessions.values(), argumentsText);
     if (result.partner) playerTrading.request(session, result.partner);
@@ -2334,7 +2345,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /me, /who, /msg, /r, /trade, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;

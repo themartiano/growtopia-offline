@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_WORLD_CHAT_CHARACTERS, planWorldChat } from "../src/world-chat.mjs";
+import { MAX_WORLD_CHAT_CHARACTERS, planWorldChat, planRoleplayChat } from "../src/world-chat.mjs";
 
 function decode(payload) {
   const values = [];
@@ -46,4 +46,18 @@ test("world chat preserves server-supplied title and lock name markup without de
     assert.equal(decode(result.console)[1], `CP:0_PL:0_OID:_CT:[W]_ \`6<${formattedName}>\`\` \`$Olá 🌱\`\``);
     assert.deepEqual(decode(result.bubble), ["OnTalkBubble", 7, "CP:0_PL:0_OID:_player_chat=Olá 🌱"]);
   }
+});
+
+
+test("roleplay chat encodes the current named action in both channels with the native bubble flag", () => {
+  const action=planRoleplayChat({text:"looks around",displayName:"Alice",formattedName:"`2Dr. Alice``",avatarNetID:7,inWorld:true});
+  assert.deepEqual(decode(action.console),["OnConsoleMessage","CP:0_PL:0_OID:__CT:[W]_ `6<```2Dr. Alice`` `#looks around```6>``"]);
+  assert.deepEqual(decode(action.bubble),["OnTalkBubble",7,"player_chat= `6<```0`2Dr. Alice`` `#looks around```6>``",0]);
+});
+test("roleplay chat enforces the reference input boundary and never broadcasts lobby actions", () => {
+  const input={text:"a".repeat(120),displayName:"A",avatarNetID:1,inWorld:true};
+  assert.equal(planRoleplayChat(input).accepted,true);
+  for(const text of ["", "   ", "a".repeat(121), "hello\nworld", "hello 🌱", "{"])assert.equal(planRoleplayChat({...input,text}).accepted,false);
+  assert.equal(planRoleplayChat({...input,inWorld:false}).accepted,false);
+  assert.equal(planRoleplayChat({...input,avatarNetID:0}).accepted,false);
 });

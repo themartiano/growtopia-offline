@@ -68,7 +68,7 @@ may be inert even when an item is available in the browser.
 | --- | --- | --- |
 | Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
 | Backpack and currency | Native drops, collection, gems, trashing, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Recycling, ownership-key trades, special inventory handlers and exact economic parity |
-| Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
+| Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/me`, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
 | Profile and settings | Name, level, skin, seven title selections, Player Info, age/home sharing with preview, wardrobe, other-player worn-clothes inspection and persistent sandbox controls | Earned progression, achievements, quests, historical activity and remaining native settings |
 | Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
 | Seasonal events | Persistent manual, scheduled and recurring local timing; notices and item shortcuts | Carnival games, Growch, rewards and seasonal music |
@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **975 tests**, including silent FMOD initialization,
+The unit suite now passes **977 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

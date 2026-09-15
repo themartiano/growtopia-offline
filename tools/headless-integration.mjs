@@ -2432,6 +2432,22 @@ async function runWorldChatChecks() {
   const chatPackets = (c, mark) => c.received.slice(mark).map(variantValues).filter(v =>
     v[0] === "OnTalkBubble" || (v[0] === "OnConsoleMessage" && v[1].includes("_CT:[W]_")));
   const before = ids.map(id => fresh(id).loadPlayerState());
+  for (const action of ["looks around suspiciously", "a".repeat(120)]) {
+    const marks=clients.map(c=>c.received.length);a.chat(`/me ${action}`);
+    for(const [index,c] of [a,b].entries()) {
+      assert.deepEqual(variantValues(await c.waitVariant("OnTalkBubble",marks[index])),["OnTalkBubble",actorID,`player_chat= \`6<\`\`\`0\`2Alice\`\` \`#${action}\`\`\`6>\`\``,0]);
+      assert.deepEqual(variantValues(await c.waitVariant("OnConsoleMessage",marks[index],v=>v[1].includes("_CT:[W]_"))),["OnConsoleMessage",`CP:0_PL:0_OID:__CT:[W]_ \`6<\`\`\`2Alice\`\` \`#${action}\`\`\`6>\`\``]);
+      await fence(c);assert.equal(chatPackets(c,marks[index]).length,2);
+    }
+    await fence(elsewhere);assert.equal(chatPackets(elsewhere,marks[2]).length,0);
+  }
+  {
+    const marks=clients.map(c=>c.received.length);
+    for(const message of ["/me", "/me "+"a".repeat(121), "/me waves 🌱", "/me {"])a.chat(message);
+    await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("role playing"));
+    for(const [index,c] of clients.entries()){await fence(c);assert.equal(chatPackets(c,marks[index]).length,0);}
+  }
+
   for (const [sender, name, id, text] of [[a, "Alice", actorID, "Olá 世界 🌱"], [b, "Bob", peerID, "Hello Alice"]]) {
     const marks = clients.map(c => c.received.length);
     sender.chat(`  ${text}  `);
@@ -2507,7 +2523,7 @@ async function runWorldChatChecks() {
   b.send(TextPacket.from(3, "action|quit_to_exit"));
   await a.waitVariant("OnRemove", mark);
   marks = clients.map(c => c.received.length);
-  b.chat("lobby must not speak"); await fence(b);
+  b.chat("lobby must not speak"); b.chat("/me looks around"); await fence(b);
   a.chat("only Alice remains");
   await a.waitVariant("OnTalkBubble", marks[0]);
   for (const c of clients) await fence(c);
