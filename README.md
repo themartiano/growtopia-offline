@@ -7,7 +7,8 @@ disk and connects it only to a local server.
 Native login now supports separate local profiles sharing the same worlds, with
 isolated inventories and settings and distinct avatars. Owners can invite local
 players to locks, recipients accept through self-Wrench, and owners can revoke
-access. The launcher profile picker and shared tile damage remain pending. See
+access. Punch damage is shared between players. The launcher profile picker
+remains pending. See
 [local identity coverage](docs/local-identities.md).
 
 ## Run the lab

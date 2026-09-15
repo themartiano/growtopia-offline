@@ -12,6 +12,7 @@ import {
   applyBasicTileAction,
   applyTimedTilePunch,
   creditCreativeStack,
+  localBlockRestoreDelayMs,
 } from "./sandbox-protocol.mjs";
 import {
   decideTreeWillSpawnSeed,
@@ -26,6 +27,16 @@ import {
   isExactTeaBasket,
   TEA_BASKET_ITEM_ID,
 } from "./tree-harvest-modifiers.mjs";
+
+// Auto-pickup props permit their healthy hit, then require backpack room
+// before further damage. A blocked actor must not heal or refresh shared health.
+export function autoPickupPunchNeedsSpace(item, previous, inventory, { nowMs = Date.now() } = {}) {
+  if (!(item?.flags & CATALOG_ITEM_FLAG_AUTOPICKUP) || !(previous?.damage > 0) ||
+      !Number.isSafeInteger(previous.lastHitAtMs) || nowMs < previous.lastHitAtMs ||
+      nowMs - previous.lastHitAtMs >= localBlockRestoreDelayMs(item)) return false;
+  if (!(inventory instanceof Map)) return true;
+  return !creditCreativeStack(new Map(inventory), item, 1).accepted;
+}
 
 function cloneWorldAfterImage(world, itemLookup) {
   try {

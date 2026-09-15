@@ -236,6 +236,7 @@ import {
   applyOrdinarySeedPlacement,
   stageMatureTreeHarvest,
   stageOrdinaryFistBreak,
+  autoPickupPunchNeedsSpace,
   stageProviderHarvest,
 } from "./loot-transactions.mjs";
 import { storageTileHasProtectedContents } from "./storage-extra.mjs";
@@ -654,7 +655,6 @@ function bindSessionIdentity(session, requestedName) {
     controls,
     respawn: loadedPlayer.respawn,
     itemBrowser: { query: "", page: 0 },
-    breakProgress: new Map(),
     temporaryEffects: store.loadTemporaryEffects(),
     temporaryEffectTimer: null,
     deathCooldownUntil: 0,
@@ -734,7 +734,6 @@ function leaveWorld(session) {
   session.world = null;
   session.worldName = null;
   session.worldUndo = null;
-  session.breakProgress.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.inventoryActionContext = null;
@@ -1107,7 +1106,6 @@ function placeAuditedWorldItem(session, argumentsText) {
     return;
   }
   if (result.changed) {
-    session.breakProgress.clear();
     session.store.saveWorld(session.world);
     if (session.spotlightTileIndex === x + y * session.world.width) {
       // Any authoritative record update makes the exact client's
@@ -1181,7 +1179,6 @@ function editWorldRectangle(session, command, argumentsText) {
     placementCountry: session.countryCode,
   });
   if (result.changedTileIndices.length > 0) {
-    session.breakProgress.clear();
     session.worldUndo = result.snapshot;
     session.store.saveWorld(session.world);
     if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
@@ -1236,7 +1233,6 @@ function undoWorldEdit(session) {
     return;
   }
   session.worldUndo = null;
-  session.breakProgress.clear();
   session.store.saveWorld(session.world);
   if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
     // Undo reconstructs persisted tile records; Spotlight target NetIDs are
@@ -1283,7 +1279,6 @@ function repairMainDoor(session) {
     return;
   }
 
-  session.breakProgress.clear();
   session.worldUndo = result.snapshot;
   session.store.saveWorld(session.world);
   if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
@@ -1325,7 +1320,6 @@ function respawnSession(session, { cause = null, announce = true } = {}) {
   session.x = destinationX;
   session.y = destinationY;
   publishAvatarPosition(session);
-  session.breakProgress.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.peer.send(
@@ -1369,6 +1363,9 @@ function adoptDroppedObjectState(world, staged) {
   world.droppedObjects = staged.droppedObjects;
 }
 
+// Damage belongs to the tile, not the avatar. It is transient and heals lazily
+// according to the catalogue's restoreTime; travel never changes its clock.
+const worldBreakProgress = new Map();
 const publishedWorldTiles = new Map();
 const publishedTileRevisions = new Map();
 const tileRevisionKey = (world, x, y) => `${world.name}:${x}:${y}`;
@@ -1377,7 +1374,15 @@ const publishedTileRevision = (world, x, y) => publishedTileRevisions.get(tileRe
 function rememberPublishedTile(world, x, y) {
   const states = publishedWorldTiles.get(world.name);
   const index = x + y * world.width;
-  const current = JSON.stringify(world.tileAt(x, y));
+  const tile = world.tileAt(x, y);
+  const previous = states?.get(index);
+  if (previous) {
+    const beforeTile = JSON.parse(previous);
+    if (beforeTile.fg !== tile?.fg || beforeTile.bg !== tile?.bg) {
+      clearLocalBreakProgressAt(worldBreakProgress, world.name, x, y);
+    }
+  }
+  const current = JSON.stringify(tile);
   if (states && states.get(index) !== current) {
     publishedTileRevisions.set(tileRevisionKey(world, x, y), publishedTileRevision(world, x, y) + 1);
   }
@@ -1941,7 +1946,6 @@ function handleChatInput(session, text) {
     const result = stageWorldUnaccess(session.world, { playerUserID: session.userID });
     if (result.changed) session.world = session.store.saveWorld(result.world);
     session.interactiveDialogContext = null;
-    session.breakProgress.clear();
     sendTileUpdates(session, result.affectedTileIndices);
     refreshPlayerTitles(session);
     sendConsole(session, `Removed your access from ${result.affectedTileIndices.length} lock(s) in this world. Locks you own are unchanged.`);
@@ -2298,7 +2302,6 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   );
   session.inWorld = true;
   session.worldUndo = null;
-  session.breakProgress.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.inventoryActionContext = null;
@@ -2517,6 +2520,7 @@ function handleTileChange(session, tank) {
   const tileItem = itemLookup.byID.get(tile.fg);
   let providerBreaks = false;
   let growingTree = false;
+  let providerDamage = 0;
   let chestBreaks = false;
   let mechanicalBreaks = false;
   let randomBreaks = false;
@@ -2536,7 +2540,6 @@ function handleTileChange(session, tank) {
       session.world = committed.world;
       session.inventory = result.inventory;
       session.clothing = result.playerClothing;
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendInventory(session.peer, session);
       if (result.clothingChanged) sendPlayerAppearance(session);
       playFeedbackSound(session, "blorb.wav");
@@ -2566,12 +2569,19 @@ function handleTileChange(session, tank) {
     return;
   }
 
+  if (item?.id === 18 && localPunchBlockDamage(session.characterProfile, tileItem) > 0 &&
+      autoPickupPunchNeedsSpace(tileItem, worldBreakProgress.get(`${world.name}:${x},${y}:${tile.fg},${tile.bg}`), session.inventory) &&
+      tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup }).accepted) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, "I better not break that, I have no room to pick it up!");
+    return;
+  }
+
   if (item?.id === 18 && isGuardianPineapple(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
-    const hit = planGuardianPunch(world, tile, tileItem, session.breakProgress.get(key),
+    const hit = planGuardianPunch(world, tile, tileItem, worldBreakProgress.get(key),
       session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this Guardian Pineapple.");
       return;
@@ -2583,8 +2593,7 @@ function handleTileChange(session, tank) {
         afterWorld.tileAt(x, y).flags = hit.flags;
         session.world = session.store.saveWorld(afterWorld);
       }
-      if (hit.progress) session.breakProgress.set(key, hit.progress);
-      else session.breakProgress.delete(key);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
       // The native client applies the same healthy-hit toggle exception.
       // Avoid resetting its accumulated damage with a full tile replacement.
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
@@ -2593,7 +2602,6 @@ function handleTileChange(session, tank) {
       else sendTileUpdate(session, x, y);
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
@@ -2686,7 +2694,6 @@ function handleTileChange(session, tank) {
       });
       session.world = committed.world;
       session.inventory = result.inventory;
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendInventory(session.peer, session);
     }
     sendTileUpdate(session, x, y);
@@ -2901,7 +2908,6 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && isPhoneBoothTile(tile) && phoneBoothPermission(world, tile, session.userID) &&
       (phoneBoothHasContents(tile) || isWorldPositionOnTile(session.x, session.y, x, y))) {
-    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     sendTileUpdate(session, x, y);
     sendConsole(session, phoneBoothMessage("phone-booth-owner-required"));
     return;
@@ -2952,10 +2958,9 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && isRandomBlockItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
-    const hit = planRandomBlockPunch(world, tile, tileItem, session.breakProgress.get(key),
+    const hit = planRandomBlockPunch(world, tile, tileItem, worldBreakProgress.get(key),
       session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to roll this block.");
       return;
@@ -2965,8 +2970,7 @@ function handleTileChange(session, tank) {
       const afterWorld = cloneWorldAfterImage(world);
       afterWorld.tileAt(x, y).extra = hit.extra;
       session.world = session.store.saveWorld(afterWorld);
-      if (hit.progress) session.breakProgress.set(key, hit.progress);
-      else session.breakProgress.delete(key);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
       // Byte 7 carries the symbol; offset 24 independently carries damage.
       // Tile replacements would reset cracks and bypass the native roll.
       sendPacketToWorld(world.name, TankPacket.from({
@@ -2974,15 +2978,13 @@ function handleTileChange(session, tank) {
       }));
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && isPunchToggleItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
-    const hit = planMechanicalPunch(world, tile, tileItem, session.breakProgress.get(key),
+    const hit = planMechanicalPunch(world, tile, tileItem, worldBreakProgress.get(key),
       session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this switch.");
       return;
@@ -2992,8 +2994,7 @@ function handleTileChange(session, tank) {
       const afterWorld = cloneWorldAfterImage(world);
       afterWorld.tileAt(x, y).flags = hit.flags;
       session.world = session.store.saveWorld(afterWorld);
-      if (hit.progress) session.breakProgress.set(key, hit.progress);
-      else session.breakProgress.delete(key);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
       // Type 8 lets the original client toggle its own audio/animation and
       // accumulate cracks. Replacing the tile on each damaging hit resets them.
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
@@ -3002,7 +3003,6 @@ function handleTileChange(session, tank) {
       else sendTileUpdate(session, x, y);
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (item?.id === 32 && mechanicalDialogName(tileItem)) {
@@ -3012,10 +3012,9 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && isWeatherMachineItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
-    const hit = planWeatherMachinePunch(world, tile, tileItem, session.breakProgress.get(key),
+    const hit = planWeatherMachinePunch(world, tile, tileItem, worldBreakProgress.get(key),
       session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this weather machine.");
       return;
@@ -3034,19 +3033,16 @@ function handleTileChange(session, tank) {
           ? `\`2Weather changed to ${safeVariantText(weatherName(result.weatherID), 64)}.\`\``
           : "`2Weather reset to clear.``");
       }
-      if (hit.progress) session.breakProgress.set(key, hit.progress);
-      else session.breakProgress.delete(key);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
         type: 8, netID: session.avatarNetID, info: hit.damage, xPunch: x, yPunch: y,
       }));
       else if (!hit.activate) sendTileUpdate(session, x, y);
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && storageTileHasProtectedContents(tile)) {
-    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     sendTileUpdate(session, x, y);
     sendConsole(
       session,
@@ -3114,7 +3110,6 @@ function handleTileChange(session, tank) {
             // as one world after-image before either client packet family.
             session.world = session.store.saveWorld(harvest.afterWorld);
           }
-          clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
           sendTileUpdate(session, x, y);
           if (playerStateChanged) {
             sendInventory(session.peer, session);
@@ -3192,7 +3187,6 @@ function handleTileChange(session, tank) {
     if (providerTile) {
       const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
       if (!permission.accepted) {
-        clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
         sendTileUpdate(session, x, y);
         sendConsole(session, "You do not have permission to punch this provider.");
         return;
@@ -3202,10 +3196,10 @@ function handleTileChange(session, tank) {
       if (!session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
         const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
         const hit = session.controls.instantBreak ? { breaks: true }
-          : applyLocalBreakHit(session.breakProgress.get(key), tileItem, session.characterProfile);
+          : applyLocalBreakHit(worldBreakProgress.get(key), tileItem, session.characterProfile);
         providerBreaks = hit.breaks;
-        if (hit.breaks) session.breakProgress.delete(key);
-        else session.breakProgress.set(key, hit.progress);
+        providerDamage = localPunchBlockDamage(session.characterProfile, tileItem);
+        if (!hit.breaks && hit.progress) worldBreakProgress.set(key, hit.progress);
       }
     }
 
@@ -3233,6 +3227,9 @@ function handleTileChange(session, tank) {
       // Keep the client's predicted cracks on a charging provider. A real
       // harvest resets the visible timer through a full tile update.
       if (provider.reason !== "provider-charging") sendTileUpdate(session, x, y);
+      if (providerDamage > 0) sendPacketToWorld(world.name, TankPacket.from({ type: 8,
+        netID: session.avatarNetID, info: providerDamage, xPunch: x, yPunch: y,
+      }), session);
       const providerModifier = provider.modifierItemID
         ? ` with ${safeVariantText(itemLookup.byID.get(provider.modifierItemID)?.name ?? "equipped item", 96)}`
         : "";
@@ -3254,6 +3251,9 @@ function handleTileChange(session, tank) {
         session.store.saveWorld(world);
       }
       if (!providerTile || timed.changed) sendTileUpdate(session, x, y);
+      if (providerDamage > 0) sendPacketToWorld(world.name, TankPacket.from({ type: 8,
+        netID: session.avatarNetID, info: providerDamage, xPunch: x, yPunch: y,
+      }), session);
       const message = timed.reason === "seed-growing"
         ? `\`6This tree needs ${timed.remainingSeconds}s more local growth time.\`\``
         : timed.reason === "provider-charging"
@@ -3270,14 +3270,13 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isClassicChestItem(tileItem)) {
     const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
     if (!permission.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to punch this chest.");
       return;
     }
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = applyLocalBreakHit(
-      session.breakProgress.get(key), tileItem, session.characterProfile,
+      worldBreakProgress.get(key), tileItem, session.characterProfile,
     );
     chestBreaks = hit.breaks || session.controls.instantBreak &&
       !session.characterProfile?.powers.includes(FIRE_HOSE_POWER);
@@ -3287,8 +3286,7 @@ function handleTileChange(session, tank) {
       const afterWorld = cloneWorldAfterImage(world);
       toggleClassicChest(afterWorld.tileAt(x, y), tileItem);
       session.world = session.store.saveWorld(afterWorld);
-      if (hit.progress) session.breakProgress.set(key, hit.progress);
-      else session.breakProgress.delete(key);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
       const damage = localPunchBlockDamage(session.characterProfile, tileItem);
       if (damage > 0) {
         // Native type 8 performs the chest toggle and crack/sound feedback.
@@ -3299,7 +3297,6 @@ function handleTileChange(session, tank) {
       } else sendTileUpdate(session, x, y);
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
@@ -3310,7 +3307,6 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && displayShelfHasContents(tile)) {
-    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     sendTileUpdate(session, x, y);
     sendConsole(session, displayShelfMessage("display-shelf-not-empty"));
     return;
@@ -3320,7 +3316,6 @@ function handleTileChange(session, tank) {
     const reason = lock && !ownsLock(lock, session.userID) ? "vending-owner-required"
       : tile.extra?.stock || tile.extra?.worldLockCount ? "vending-not-empty" : null;
     if (reason) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, vendingMessage(reason));
       return;
@@ -3330,7 +3325,6 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && (tile.fg !== 0 || tile.bg !== 0)) {
     const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
     if (!permission.accepted) {
-      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to break this tile.");
       return;
@@ -3354,26 +3348,25 @@ function handleTileChange(session, tank) {
       : itemLookup.byID.get(tile.bg);
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = applyLocalBreakHit(
-      session.breakProgress.get(key),
+      worldBreakProgress.get(key),
       breakItem,
       session.characterProfile,
     );
     if (!hit.breaks) {
-      session.breakProgress.set(key, hit.progress);
-      // The local client has already predicted this Fist hit from its pinned
-      // catalogue durability and renders the native crack stage itself. A
-      // full unchanged tile update here resets that prediction, making every
-      // hit look like the first hit even though server damage accumulates.
+      worldBreakProgress.set(key, hit.progress);
+      // Preserve the actor's prediction and give other avatars the native
+      // damage/crack/material-sound event with the authoritative actor ID.
+      sendPacketToWorld(world.name, TankPacket.from({ type: 8, netID: session.avatarNetID,
+        info: localPunchBlockDamage(session.characterProfile, breakItem), xPunch: x, yPunch: y,
+      }), session);
       return;
     }
-    session.breakProgress.delete(key);
   }
 
   if (tile.fg === BUNNY_EGG_ID && item?.id === 18) {
     const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()],rewardSample:Math.random()});
     if(result.accepted) {
       session.world=session.store.saveWorld(result.world);
-      clearLocalBreakProgressAt(session.breakProgress,world.name,x,y);
       sendTileUpdate(session,x,y);
       for(const object of result.removedObjects)sendPacketToWorld(world.name,buildDroppedObjectDeletePacket(object.uid));
       for(const object of result.modifiedObjects)sendPacketToWorld(world.name,buildDroppedObjectModifyPacket(object));
@@ -3573,7 +3566,6 @@ function handleTileChange(session, tank) {
     } else {
       session.world = session.store.saveWorld(stagedBreak.afterWorld);
     }
-    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     clearSessionSpotlightAt(session, x, y);
     // sendTileUpdate is the native type-5 destruction event. It already
     // selects the exact break cue from the removed item's material metadata.
@@ -3625,9 +3617,6 @@ function handleTileChange(session, tank) {
       }),
     })
     : applyBasicTileAction(tile, item, { playerUserID: session.userID, world, tankState: tank.state });
-  if (result.changed) {
-    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
-  }
   if (result.changed) {
     if (ownedPlacement) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {
@@ -4268,7 +4257,6 @@ function handleInteractiveDialog(session, fields) {
   sendTileUpdate(session, result.x, result.y);
   sendTileUpdates(session, result.affectedTileIndices);
   if (result.reason === "lock-access-removed") {
-    session.breakProgress.clear();
     refreshPlayerTitles(session);
     sendConsole(session, "Removed your access from this lock.");
   }
@@ -4702,6 +4690,9 @@ function handleWorldResetDialog(session, fields) {
         }
       : null,
   });
+  for (const key of worldBreakProgress.keys()) {
+    if (key.startsWith(`${name}:`)) worldBreakProgress.delete(key);
+  }
   enterWorld(session.peer, name);
   sendConsole(
     session,

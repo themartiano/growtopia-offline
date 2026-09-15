@@ -57,8 +57,14 @@ Pickaxe tests cover ordinary and provider durability without changed knockback.
 `npm run test:integration -- --provider-punch-only` checks real native harvest
 and repeated punches, denied private-world requests, six-hit Cow destruction,
 five-hit Pickaxe Science Station destruction, full-stack ATM recovery rejection,
-eight-hit recovery after freeing space, restart persistence, instant break and
+seven remaining hits after freeing space, restart persistence, instant break and
 Fire Hose. The full integration suite includes these checks.
 
 `--provider-drops-only` separately checks native drop/merge/collector packets and
 persisted reward/cooldown state. No GUI or audio engine runs in either check.
+
+Damage now accumulates across local profiles. For auto-pickup providers such as
+ATM, a full backpack permits the initial healthy hit, then blocks further damage
+without changing the existing damage or restoration clock. Freeing space allows
+the remaining hits; another authorized player with room can also finish. See
+[shared tile damage](shared-tile-damage.md).

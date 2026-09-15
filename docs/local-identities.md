@@ -99,5 +99,6 @@ skin/name updates) and the new probe regression also passed separately. The
 suite contained 107 native groups at that checkpoint; no GUI or audible
 playback was involved.
 
-Remaining runtime work includes shared tile damage, remote Spotlight selection,
-broader multiplayer effects and specialized item permissions. Rendering and audible playback remain unverified.
+[Shared tile damage](shared-tile-damage.md) now combines local players' punches.
+Remaining runtime work includes the launcher profile picker, remote Spotlight
+selection, broader multiplayer effects and specialized item permissions. Rendering and audible playback remain unverified.

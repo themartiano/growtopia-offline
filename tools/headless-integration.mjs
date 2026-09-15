@@ -1427,7 +1427,7 @@ async function runProviderPunchChecks() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 1008);
   assert.equal(freshStore().loadPlayerState().inventory.get(1008), 200);
   let mark = c.received.length; c.chat("/item 1008 199"); await c.waitInventory(mark);
-  for (let i = 0; i < 8; i++) { await punch(); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, i === 7 ? 0 : 1008); }
+  for (let i = 0; i < 7; i++) { await punch(); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, i === 6 ? 0 : 1008); }
   assert.equal(freshStore().loadPlayerState().inventory.get(1008), 200);
   assert.equal(freshStore().loadPlayerState().gems, 321);
   assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.length, 0);
@@ -1798,7 +1798,8 @@ async function runMechanicalInteractionChecks() {
   await setup({ ids: [1446], instantBreak: true }); await punch({ update: true });
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
   await setup({ ids: [6772], full: true });
-  for (let n = 1; n < 8; n++) await punch();
+  await punch();
+  for (let n = 2; n < 8; n++) await punch({ update: true });
   const fullWorld = freshStore().loadWorld("HEADLESS").toJSON();
   await punch({ update: true });
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), fullWorld);
@@ -1958,7 +1959,7 @@ async function runWeatherPunchChecks() {
   await c.waitVariant("OnSetClothing", mark); await punch({ damage: 0 });
   await delay(2050); await punch({ damage: 0, weather: DEFAULT_WEATHER_ID });
   await setup({ full: true }); await punch({ weather: 2 });
-  for (let n = 2; n < 10; n++) await punch();
+  for (let n = 2; n < 10; n++) await punch({ denied: true });
   const fullWorld = freshStore().loadWorld("HEADLESS").toJSON(), fullPlayer = freshStore().loadPlayerState();
   mark = await punch({ final: true });
   await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("no room to pick it up"));
@@ -2056,7 +2057,8 @@ async function runGuardianChecks() {
   await setup({ hand: 3066, burning: true }); await punch({ update: true });
   const wetGuardian = freshStore().loadWorld('HEADLESS').tileAt(2, 2); assert.equal(wetGuardian.flags & (0x1000 | 0x40), 0); assert.equal(wetGuardian.fg, 3616); assert.equal(freshStore().loadPlayerState().firesExtinguished, 1);
   await setup({ instantBreak: true, active: true }); await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 0);
-  await setup({ full: true }); for (let n = 1; n < 30; n++) await punch();
+  await setup({ full: true }); await punch();
+  for (let n = 2; n < 30; n++) await punch({ update: true });
   const full = freshStore().loadWorld('HEADLESS').toJSON(), fullPlayer = freshStore().loadPlayerState(); await punch({ update: true });
   assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); assert.deepEqual(freshStore().loadPlayerState(), fullPlayer); await blockedConsumables();
   await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); await blockedConsumables();
@@ -2650,7 +2652,144 @@ async function runLockInvitationChecks() {
   checks.push("native lock picker resolves avatar IDs to persistent users; self-Wrench requires explicit confirmed acceptance, broadcasts access, persists across restart, revokes building immediately, and rejects forged/replayed replies, cancelled offers, disconnects, travel and identical lock replacement without changing player assets");
 }
 
+async function runSharedDamageChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  registry.resolve("offline-headless"); registry.resolve("BuilderTwo");
+  const visitorID = registry.resolve("DamageVisitor").identity.userID;
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  for (const id of [1, 2, visitorID]) fresh(id).savePlayerState(
+    new Map([[18, 1], [32, 1], [2, 20], [98, 1], [3066, 1], [3616, 1], [1008, id === 2 ? 200 : 1]]), {},
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: `Damage${id}` }, id * 100);
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1, accessIDs: [2] }) });
+  for (const x of [2, 3, 4, 5, 6, 13, 14, 15, 16, 17, 18]) world.tileAt(x, 2).fg = 2;
+  world.tileAt(7, 2).bg = 14;
+  for (const [x, id] of [[8, 596], [9, 866], [10, 3616], [11, 456], [12, 320], [19, 1008]]) {
+    applyBasicTileAction(world.tileAt(x, 2), itemLookup.byID.get(id), { world });
+    world.tileAt(x, 2).flags |= 0x80;
+  }
+  world.tileAt(9, 2).extra.placedAtMs = Date.now();
+  world.tileAt(19, 2).extra.placedAtMs = Date.now();
+  fresh(1).saveWorld(world);
+  const away = LocalWorld.create("DAMAGEAWAY", 40, 24, { itemLookup });
+  away.tileAt(4, 2).fg = 2; fresh(1).saveWorld(away);
+  let a = await connect(), b = await connect({ serverPorts: a.ports, localName: "BuilderTwo" });
+  const visitor = await connect({ serverPorts: a.ports, localName: "DamageVisitor" });
+  await a.waitInventory(0); await b.waitInventory(0); await visitor.waitInventory(0);
+  const beforePlayers = [1, 2, visitorID].map(id => fresh(id).loadPlayerState());
+  const tileAt = x => fresh(1).loadWorld("HEADLESS").tileAt(x, 2);
+  const fence = async c => { const mark = c.received.length; c.tile(32, 39, 1); await c.waitTile(mark, 39, 1); };
+  const punch = async (c, observer, x, { final = false, avatarID = c === a ? 1 : 2, damage = 6 } = {}) => {
+    const mark = observer.received.length; c.tile(18, x, 2);
+    if (final) await observer.waitTile(mark, x, 2);
+    else {
+      const packet = await waitPunchDamage(observer, mark, x, 2);
+      assert.equal(packet.readInt32LE(8), avatarID); assert.equal(packet.readInt32LE(24), damage);
+    }
+    await fence(c);
+  };
+  const deny = async x => {
+    const mark = visitor.received.length; visitor.tile(18, x, 2); await visitor.waitTile(mark, x, 2); await fence(visitor);
+  };
+  // Normal damage is cumulative across actors, with native observer packets.
+  await punch(a, b, 2); await punch(b, a, 2); await punch(a, b, 2, { final: true });
+  assert.equal(tileAt(2).fg, 0);
+  await punch(a, b, 3); await deny(3); await punch(a, b, 3);
+  await deny(3); await punch(b, a, 3, { final: true }); assert.equal(tileAt(3).fg, 0);
+  // Unrelated edits and tool selection cannot heal the damaged tile.
+  await punch(a, b, 6); await punch(b, a, 6);
+  let mark = a.received.length; a.tile(2, 20, 2); await a.waitInventory(mark); await fence(a);
+  await punch(b, a, 6, { final: true }); assert.equal(tileAt(6).fg, 0);
+  // Backgrounds share the same restoration and cross-player damage rules.
+  await punch(a, b, 7); await punch(b, a, 7); await punch(a, b, 7, { final: true });
+  assert.equal(tileAt(7).bg, 0);
+  // Mixed tool strengths contribute raw damage to one pool.
+  await punch(a, b, 13);
+  mark = b.received.length; b.send(TankPacket.from({ type: 10, info: 98 })); await b.waitVariant("OnSetClothing", mark);
+  await punch(b, a, 13, { damage: 8 }); await punch(a, b, 13, { final: true });
+  mark = b.received.length; b.send(TankPacket.from({ type: 10, info: 98 })); await b.waitVariant("OnSetClothing", mark);
+  // A Fire Hose cannot heal or extend another player's damage.
+  await punch(a, b, 14); await punch(a, b, 14);
+  mark = b.received.length; b.send(TankPacket.from({ type: 10, info: 3066 })); await b.waitVariant("OnSetClothing", mark);
+  mark = b.received.length; b.tile(18, 14, 2); await b.waitTile(mark, 14, 2);
+  await punch(a, b, 14, { final: true });
+  mark = b.received.length; b.send(TankPacket.from({ type: 10, info: 3066 })); await b.waitVariant("OnSetClothing", mark);
+  // Leaving and returning preserves the tile's own clock and accumulated hits.
+  await punch(a, b, 4); await punch(a, b, 4);
+  mark = b.received.length; a.send(TextPacket.from(3, "action|join_request\nname|DAMAGEAWAY"));
+  await b.waitVariant("OnRemove", mark); await fence(a);
+  a.tile(18, 4, 2); await fence(a);
+  assert.equal(fresh(1).loadWorld("DAMAGEAWAY").tileAt(4, 2).fg, 2);
+  mark = a.received.length; a.send(TextPacket.from(3, "action|join_request\nname|HEADLESS")); await a.waitInventory(mark); await fence(a);
+  await punch(b, a, 4, { final: true }); assert.equal(tileAt(4).fg, 0);
+  // Replacement at the same coordinates must not inherit the old material's hits.
+  await punch(a, b, 5); await punch(b, a, 5);
+  mark = a.received.length; a.chat("/clear 5 2 5 2"); await a.waitTile(mark, 5, 2);
+  mark = a.received.length; a.tile(2, 5, 2); await a.waitInventory(mark); await fence(a);
+  await punch(a, b, 5); await punch(b, a, 5); assert.equal(tileAt(5).fg, 2);
+  await punch(a, b, 5, { final: true });
+  // Interactive state changes and public zero-damage uses preserve shared health.
+  for (const [x, id, hits] of [[8, 596, 10], [9, 866, 6], [10, 3616, 30], [11, 456, 10], [12, 320, 4]]) {
+    for (let hit = 1; hit < hits; hit++) {
+      await punch(hit % 2 ? a : b, hit % 2 ? b : a, x);
+      if (hit === 1 && [10, 11, 12].includes(x)) {
+        mark = visitor.received.length; visitor.tile(18, x, 2);
+        if (x === 11) {
+          const packet = await waitPunchDamage(visitor, mark, x, 2); assert.equal(packet.readInt32LE(24), 0);
+        } else await visitor.waitTile(mark, x, 2);
+        await fence(visitor);
+      }
+      assert.equal(tileAt(x).fg, id);
+    }
+    await punch(b, a, x, { final: true }); assert.equal(tileAt(x).fg, 0);
+  }
+  // A full backpack cannot reset or add damage to another player's auto-pickup prop.
+  await punch(a, b, 19);
+  mark = b.received.length; b.tile(18, 19, 2); await b.waitTile(mark, 19, 2); await fence(b);
+  for (let hit = 2; hit <= 8; hit++) await punch(a, b, 19, { final: hit === 8 });
+  assert.equal(tileAt(19).fg, 0);
+  assert.equal(fresh(1).loadPlayerState().inventory.get(1008), 2);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(1008), 200);
+  // Concurrent finishing requests cannot duplicate the same removed block.
+  await punch(a, b, 15); await punch(b, a, 15);
+  const beforeLoot = fresh(1).loadWorld("HEADLESS").droppedObjects
+    .filter(o => [2, 3].includes(o.itemID)).reduce((sum, o) => sum + o.count, 0);
+  mark = a.received.length; a.tile(18, 15, 2); b.tile(18, 15, 2);
+  await a.waitTile(mark, 15, 2); await fence(a); await fence(b);
+  assert.equal(tileAt(15).fg, 0);
+  const objects = fresh(1).loadWorld("HEADLESS").droppedObjects;
+  assert.equal(new Set(objects.map(o => o.uid)).size, objects.length);
+  const afterLoot = objects.filter(o => [2, 3].includes(o.itemID)).reduce((sum, o) => sum + o.count, 0);
+  assert.ok(afterLoot - beforeLoot <= 1, "one final tile can yield at most one ordinary item reward");
+  await punch(b, a, 18); await punch(a, b, 18);
+  mark = a.received.length; b.disconnect(); await a.waitVariant("OnRemove", mark, v => v[1].includes("netID|2")); b.close();
+  await punch(a, visitor, 18, { final: true }); assert.equal(tileAt(18).fg, 0);
+  b = await connect({ serverPorts: a.ports, localName: "BuilderTwo" }); await b.waitInventory(0);
+  await punch(a, b, 20); await punch(b, a, 20);
+  mark = b.received.length; b.chat("/respawn"); await b.waitVariant("OnSetPos", mark); await fence(b);
+  await punch(a, b, 20, { final: true }); assert.equal(tileAt(20).fg, 0);
+  // Restoration follows elapsed time even when another player supplies the next hit.
+  await punch(a, b, 16); await punch(b, a, 16);
+  await delay(8_100);
+  await punch(b, a, 16); assert.equal(tileAt(16).fg, 2);
+  await punch(a, b, 16); await punch(b, a, 16, { final: true });
+  await punch(a, b, 17); await punch(b, a, 17);
+  await stopServer(); a = await connect(); b = await connect({ serverPorts: a.ports, localName: "BuilderTwo" });
+  await a.waitInventory(0); await b.waitInventory(0);
+  await punch(a, b, 17); await punch(b, a, 17); assert.equal(tileAt(17).fg, 2);
+  await punch(a, b, 17, { final: true });
+  assert.deepEqual(fresh(visitorID).loadPlayerState(), beforePlayers[2]);
+  for (const id of [1, 2]) assert.equal(fresh(id).loadPlayerState().gems, beforePlayers[id - 1].gems);
+  await stopServer();
+  checks.push("shared damage combines alternating players and tool strengths for foreground/background, chest, provider, Guardian, Dice and Cannon; denial, public use, Fire Hose, unrelated edits and travel preserve progress; replacement, timed healing and restart reset it; native observer packets carry the acting avatar and concurrent finishing removes one tile");
+}
+
 async function main() {
+  if (process.argv.includes("--shared-damage-only")) {
+    await runSharedDamageChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--lock-invitations-only")) {
     await runLockInvitationChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -5263,6 +5402,7 @@ async function main() {
   await runGuardianChecks();
   await runLocalIdentityChecks();
   await runLockInvitationChecks();
+  await runSharedDamageChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));

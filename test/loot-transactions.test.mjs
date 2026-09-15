@@ -14,6 +14,7 @@ import {
   applyOrdinarySeedPlacement,
   stageMatureTreeHarvest,
   stageOrdinaryFistBreak,
+  autoPickupPunchNeedsSpace,
   stageProviderHarvest,
 } from "../src/loot-transactions.mjs";
 import {
@@ -1017,4 +1018,18 @@ test("failed recovery journal write preserves lock and inventory until one succe
     assert.equal(reopened.loadWorld(target.name).tileAt(2, 2).fg, 0);
     assert.equal(reopened.loadPlayerState().inventory.get(242), 2);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("full auto-pickup backpacks block further shared damage without changing its clock or other actors", () => {
+  const item = itemLookup.byID.get(1008);
+  const full = new Map([[1008, 200]]), available = new Map([[1008, 199]]);
+  const previous = { damage: 6, lastHitAtMs: 1000 };
+  const before = structuredClone(previous);
+  assert.equal(autoPickupPunchNeedsSpace(item, null, full, { nowMs: 1001 }), false);
+  assert.equal(autoPickupPunchNeedsSpace(item, previous, full, { nowMs: 1001 }), true);
+  assert.equal(autoPickupPunchNeedsSpace(item, previous, available, { nowMs: 1001 }), false);
+  assert.equal(autoPickupPunchNeedsSpace(item, previous, full, { nowMs: 1000 + item.restoreTime * 1000 }), false);
+  assert.equal(autoPickupPunchNeedsSpace(item, previous, full, { nowMs: 999 }), false);
+  assert.equal(autoPickupPunchNeedsSpace(itemLookup.byID.get(2), previous, full, { nowMs: 1001 }), false);
+  assert.deepEqual(previous, before); assert.deepEqual([...full], [[1008, 200]]); assert.deepEqual([...available], [[1008, 199]]);
 });

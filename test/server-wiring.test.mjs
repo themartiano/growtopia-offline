@@ -410,7 +410,7 @@ test("partial durability hits preserve the client's native crack prediction", ()
   const tileSource = serverSource.slice(tileStart, dialogStart);
   const partial = /if \(!hit\.breaks\) \{([\s\S]*?)\n\s*return;\s*\}/u.exec(tileSource);
   assert.ok(partial, "partial durability branch exists");
-  assert.match(partial[1], /session\.breakProgress\.set\(key, hit\.progress\)/u);
+  assert.match(partial[1], /worldBreakProgress\.set\(key, hit\.progress\)/u);
   assert.doesNotMatch(partial[1], /sendTileUpdate/u);
 });
 
