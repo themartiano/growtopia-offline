@@ -145,6 +145,9 @@ remain supported. Restart the local server after resolving a write failure.
   status/confirmation packets, a completed swap, last-copy unequipping, gift
   confirmation, forged/replayed replies, removal, cancellation, inventory changes,
   travel, disconnect/reconnect, restart and a failed final save with recovery.
+  It also keeps a third player connected while both traders disconnect after
+  only one final confirmation. Both inventories remain unchanged, old tokens
+  fail after reconnection, and a fresh trade can start on the same server.
 - `--trade-recovery-only` separately checks startup readiness failure, both native
   inventories and preserved profile/gems/settings through two restarts.
 - Existing `--local-identities-only` still passes its avatar, movement, shared

@@ -2642,6 +2642,22 @@ async function runPlayerTradingChecks() {
   assert.equal(inventoryEntries(await b.waitInventory(0)).get(2), changed[1].inventory.get(2) + 5);
   assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), false);
   for (const [i, id] of ids.entries()) assert.equal(fresh(id).loadPlayerState().gems, before[i].gems);
+  const survivor = await connect({ serverPorts: a.ports, localName: "TradeSurvivor" }); await survivor.waitInventory(0);
+  const disconnectedState = ids.map(id => fresh(id).loadPlayerState());
+  await begin(); await offer(a, 2, 5); tokens = await accept();
+  mark = a.received.length; confirm(a, tokens[0]);
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Waiting for the other player's confirmation"));
+  const departed = [avatar(a), avatar(b)], departureMark = survivor.received.length;
+  a.disconnect(); b.disconnect();
+  for (const id of departed) await survivor.waitVariant("OnRemove", departureMark, v => v[1].includes(`netID|${id}\n`));
+  a.close(); b.close();
+  a = await connect({ serverPorts: survivor.ports }); b = await connect({ serverPorts: survivor.ports, localName: names[1] });
+  await a.waitInventory(0); await b.waitInventory(0);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), disconnectedState);
+  confirm(a, tokens[0]); confirm(b, tokens[1]);
+  mark = a.received.length; a.tile(32, 39, 1); await a.waitTile(mark, 39, 1);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), disconnectedState);
+  await begin(); fields(a, { action: "trade_cancel" });
   await stopServer();
   checks.push("native Wrench trading joins both players, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login; transfer effects reach only same-world participants/observers after success, reference sound packets honor individual settings, and replay/cancel/failed saves emit no transfer feedback");
 }
