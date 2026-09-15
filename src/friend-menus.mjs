@@ -4,7 +4,7 @@ const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_messag
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
-export function createFriendMenus({store,identities,players,send,sendMessage,warp,fatal,options=()=>({showLocation:true}),saveOptions}) {
+export function createFriendMenus({store,identities,players,send,sendMessage,warp,fatal,options=()=>({showLocation:true,notifications:true}),saveOptions}) {
   const contexts=new Map();
   const cancel=player=>contexts.delete(player.connectionID);
   const online=id=>[...players()].some(p=>p.loggedIn&&p.userID===id);
@@ -32,6 +32,7 @@ export function createFriendMenus({store,identities,players,send,sendMessage,war
     dialog(player,{dialog:"friends_options",options:current},[
       "add_label_with_icon|big|Friend Options|left|1366|",
       `add_checkbox|checkbox_public|Show location to friends|${Number(current.showLocation)}|`,
+      `add_checkbox|checkbox_notifications|Show friend notifications|${Number(current.notifications??true)}|`,
       "add_button|save|OK|noflags|0|0|","add_button|back|Back|noflags|0|0|",
     ]);
   }
@@ -70,7 +71,9 @@ export function createFriendMenus({store,identities,players,send,sendMessage,war
         if(clicked==="back"){show(player);return true;}
         if(clicked!=="save"||!/^[01]\|*$/.test(fields.checkbox_public??""))return true;
         if(JSON.stringify(options(player.userID))!==JSON.stringify(context.options)){showOptions(player);return true;}
-        const result=saveOptions(player.userID,{showLocation:Number.parseInt(fields.checkbox_public,10)===1});
+        if(fields.checkbox_notifications!==undefined&&!/^[01]\|*$/.test(fields.checkbox_notifications))return true;
+        const result=saveOptions(player.userID,{showLocation:Number.parseInt(fields.checkbox_public,10)===1,
+          notifications:fields.checkbox_notifications===undefined?(context.options.notifications??true):Number.parseInt(fields.checkbox_notifications,10)===1});
         if(!result.accepted)throw Error("Friend options save rejected");
         show(player);return true;
       }

@@ -2530,6 +2530,44 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runFriendNotificationChecks() {
+  const names=["offline-headless","AlertFriend","AlertObserver"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID);
+  const social=new LocalFriendshipStore(dataDirectory);
+  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:id===ids[0]},null,{displayName:`Alert${id}`},100);
+  social.change(ids[0],ids[1],"add");social.change(ids[0],ids[1],"settings",{mute:true,blockTrade:false});
+  social.changeOptions(ids[0],{showLocation:true,notifications:true});
+  const fields=(c,text)=>c.send(TextPacket.from(2,text));
+  const alerts=c=>c.received.filter(p=>{const v=variantValues(p);return v[0]==="OnConsoleMessage"&&v[1].includes("FRIEND ALERT:");});
+  const sound=p=>p.readUInt32LE(0)===3&&/audio\/friend_log(?:on|off)\.wav/.test(p.subarray(4).toString());
+  const fence=async c=>{const mark=c.received.length;c.chat("/who");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Who's in"));};
+  let a=await connect();await a.waitInventory(0);
+  let c=await connect({serverPorts:a.ports,localName:names[2]});await c.waitInventory(0);
+  let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("FRIEND ALERT:")&&v[1].includes("logged on"));
+  await a.waitPacket(sound,"friend login sound",0);assert.equal(alerts(a).length,1);assert.equal(alerts(c).length,0);
+  fields(b,"action|enter_game");fields(b,"action|enter_game");let mark=b.received.length;fields(b,"action|join_request\nname|ALERTOTHER");await b.waitInventory(mark);
+  await fence(a);assert.equal(alerts(a).length,1);
+  b.disconnect();await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("FRIEND ALERT:")&&v[1].includes("logged off"));b.close();
+  await a.waitPacket(p=>sound(p)&&p.subarray(4).toString().includes("logoff"),"friend logout sound",0);assert.equal(alerts(a).length,2);
+  mark=a.received.length;fields(a,"action|friends");
+  let text=variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|")))[1];
+  mark=a.received.length;fields(a,`action|dialog_return\ndialog_name|friends\nfriend_token|${/friend_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|friends_options`);
+  text=variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends_options|")))[1];assert.ok(text.includes("checkbox_notifications|Show friend notifications|1"));
+  mark=a.received.length;fields(a,`action|dialog_return\ndialog_name|friends_options\nfriend_token|${/friend_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|save\ncheckbox_public|1\ncheckbox_notifications|0`);
+  await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|"));assert.equal(social.options(ids[0]).notifications,false);
+  await stopServer();a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);await fence(a);
+  assert.equal(alerts(a).length,0);assert.equal(a.received.some(sound),false);
+  mark=a.received.length;b.disconnect();await a.waitVariant("OnRemove",mark);b.close();await fence(a);assert.equal(alerts(a).length,0);
+  await stopServer();social.changeOptions(ids[0],{showLocation:true,notifications:true});
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:ids[0]}),saved=store.loadPlayerState();store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},null,saved.profile,saved.gems);
+  social.change(ids[2],ids[0],"add");social.change(ids[2],ids[1],"add");
+  a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);await fence(a);assert.equal(alerts(a).length,1);assert.equal(a.received.some(sound),false);
+  c=await connect({serverPorts:a.ports,localName:names[2]});await c.waitInventory(0);
+  a.disconnect();b.disconnect();await until(()=>alerts(c).length===2,"two simultaneous friend logouts");await fence(c);assert.equal(child.exitCode,null);
+  a.close();b.close();await stopServer();
+  checks.push("friend login/logout notifications: once per connection, travel suppression, nonfriend exclusion, mute independence, native sound packets, saved notification checkbox, restart, silent feedback, simultaneous disconnect");
+}
+
 async function runFriendMenuChecks() {
   const names=["offline-headless","MenuFriend","OfflineFriend"], registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(name=>registry.resolve(name).identity.userID);
   const fresh=id=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}),social=new LocalFriendshipStore(dataDirectory);
@@ -3775,6 +3813,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--friend-notifications-only")) {
+    await runFriendNotificationChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6431,6 +6474,7 @@ async function main() {
   await runPrivateMessageChecks();
   await runFriendRequestChecks();
   await runFriendMenuChecks();
+  await runFriendNotificationChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

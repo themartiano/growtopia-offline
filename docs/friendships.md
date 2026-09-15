@@ -69,7 +69,7 @@ the selected stable friend ID; submitted target IDs cannot redirect the message.
 Close/Back, replay, sender travel, changed friendship settings and a friend going
 offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
 
-Remaining: notification options, last-seen times,
+Remaining: last-seen times,
 bulk actions, non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
@@ -99,7 +99,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 939 tests. Three request-controller tests verify consent, connection/
+suite passes 943 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -144,11 +144,11 @@ other users and relationships unchanged. The checkbox accepts only native 0/1
 values, with token, cancellation and stale-setting checks. Startup validates this
 file before publishing readiness; corrupt options are never silently reset.
 
-Three model/store tests cover defaults, malformed state, directional isolation,
+Four model/store tests cover defaults, malformed state, directional isolation,
 reload, write failure and retry. The expanded native Friends-menu test covers
 visible/hidden/refreshed locations, cancellation, forged/replayed/invalid edits,
 restart and corrupt-option startup rejection followed by successful recovery.
-Notification options and automatic friend status alerts remain pending.
+Notification options and automatic friend status alerts are covered below.
 
 ## Warp shortcut
 
@@ -166,3 +166,37 @@ calling ordinary world entry. A fifth menu unit test covers current-world
 selection and removed/hidden/lobby/same-world targets. Native tests check the
 world-entry packets, moving targets, forged/replayed clicks and hiding location
 after a visible menu was opened. No GUI or audio playback was used.
+
+
+## Login and logout alerts
+
+Friends → Friend Options now includes **Show friend notifications**, enabled by
+reference default. Options schema 2 adds this boolean; schema 1 files retain
+location sharing and acquire notifications enabled. Location-only requests
+preserve the current notification setting. The existing token, stale-setting,
+cancel, atomic save and startup validation rules apply to both preferences.
+
+The server sends one friend login alert on first `enter_game`, with first
+successful world entry as a fallback for protocol clients that skip that action.
+Disconnect sends one logout alert. Repeated entry, travel and returning to the
+world picker do not create status changes. Recipients must be entered, connected
+local friends. Notification opt-out suppresses text and sound; feedback-sound
+opt-out suppresses only sound. Per-friend message mute is independent. A fresh
+native connection-state check prevents sending to peers already disconnected
+while their disconnect events are still queued.
+
+This follows the pinned [login handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/Source.cpp#L4136)
+and [logout handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L2724),
+using `audio/friend_logon.wav` and `audio/friend_logoff.wav`. The local alerts use
+canonical handles without world locations. Hidden moderator/radio presence and
+last-seen timestamps are not implemented. Unlike the reference login loop, the
+local recipient must have entered the game, matching the logout lifecycle.
+
+Three controller tests cover connection lifecycle, recipient scope and both
+preferences. `--friend-notifications-only` passes native packet checks for
+login/logout, repeated entry, travel, nonfriend exclusion, mute independence,
+notification checkbox persistence across restart, silent feedback and simultaneous
+disconnects with a surviving friend. The full unit suite passes 943 tests. The
+asset audit finds all 31 referenced sounds; no GUI or audio playback was used.
+The complete 118-group native regression remains the earlier `fa4364f` run;
+subsequent friend features have focused native coverage.

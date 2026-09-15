@@ -65,7 +65,8 @@ verification/checkpoint, then work from this order:
    private-message/emote muting and incoming trade
    blocking. Friend Options persists location sharing and controls current-world
    text in friend details. Warp rechecks the friend's current shared world before
-   ordinary world entry. Notifications, bulk actions and ignore remain pending; [friendships](docs/friendships.md).
+   ordinary world entry. Login/logout alerts now honor saved notification settings
+   and the separate feedback-sound preference. Last-seen times, bulk actions and ignore remain pending; [friendships](docs/friendships.md).
    See [inspection and Pull evidence](docs/player-inspection.md).
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a
    guarded Send Message composer. Signal Jammer toggles and masks message
@@ -636,7 +637,7 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
     Network tests check gameplay changes, expiry and restart. Account age,
     playtime, achievements and quest statistics remain unimplemented. Rendered
     dialogs, title effects, skin appearance and audio playback remain unverified
-    pending the authorized original-client GUI checks.
+    while original-client GUI checks are paused at the user's request.
 
 14. **Native transport reliability.** Fixed the reproduced growtopia.js 2.2.0
     abort at port 65535 by widening the new-header divisor to u32 while keeping

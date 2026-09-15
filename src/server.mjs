@@ -57,6 +57,7 @@ import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
 import { LocalFriendshipStore } from "./friendship-store.mjs";
 import { createFriendMenus } from "./friend-menus.mjs";
 import { friendshipSettings } from "./friendships.mjs";
+import { createFriendNotifications } from "./friend-notifications.mjs";
 import { createFriendRequests } from "./friend-requests.mjs";
 import { createPlayerTrading, resolveTradeCommandPartner } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
@@ -528,6 +529,11 @@ const server = new Client({
 
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const friendNotifications = createFriendNotifications({ store: friendshipStore,
+  players: () => sessions.values(), connected: player => player.peer.native?.connected === true,
+  send: (player, ...values) => player.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
+  sound: (player, file) => player.peer.send(TextPacket.from(3, `action|play_sfx\nfile|${file}\ndelayMS|0`)),
+});
 const friendMenus = createFriendMenus({ store: friendshipStore,
   warp: (session, worldName) => enterWorld(session.peer, worldName),
   options: userID => friendshipStore.options(userID), saveOptions: (userID, value) => friendshipStore.changeOptions(userID, value),
@@ -2443,6 +2449,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
       : []),
   );
   session.inWorld = true;
+  friendNotifications.enter(session);
   session.worldUndo = null;
   session.contactHealth = null;
   session.interactiveDialogContext = null;
@@ -5331,6 +5338,7 @@ server.on("connect", (netID) => {
 server.on("disconnect", (netID) => {
   console.log(`[offline-lab] peer ${netID} disconnected`);
   const session = sessions.get(netID);
+  friendNotifications.disconnect(session);
   if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);
   if (session) { removeAvatarFromWorld(session, { disconnected: true }); session.spotlightTileIndex = null; }
   sessions.delete(netID);
@@ -5387,6 +5395,7 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "enter_game") {
+      friendNotifications.enter(session);
       showWorldMenu(session.peer);
       return;
     }

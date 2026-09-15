@@ -12,7 +12,7 @@ export class LocalFriendshipStore {
   }
   loadOptions() {
     const path=join(this.directory,"friend-options.json");
-    return existsSync(path)?validateFriendOptions(JSON.parse(readFileSync(path,"utf8"))):{schema:1,players:[]};
+    return existsSync(path)?validateFriendOptions(JSON.parse(readFileSync(path,"utf8"))):{schema:2,players:[]};
   }
   options(userID) { return friendOptionsFor(this.loadOptions(),userID); }
   changeOptions(userID, options) {
