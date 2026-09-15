@@ -57,3 +57,23 @@ status, then verify multi-level transitions, the cap, denied/replayed actions,
 world-wide feedback, reward capacity failures, transaction recovery and restart.
 
 Investigation used read-only public references and no GUI or audio playback.
+
+## Independent calculator follow-up (2026-09-15)
+
+The [Sevynix level calculator](https://www.growtopiacalculator.com/level-calculator)
+publishes its arithmetic in
+[`level-calculator.js?v=1.0.1`](https://www.growtopiacalculator.com/js/level-calculator.js?v=1.0.1).
+The fetched script has SHA-256
+`57413f4d3679f8302ae9b9e000b69fd9d51e696fd52759b2a11d4d01d6898005`.
+It indexes costs by the current level, starting at level zero, and sums
+`50 * level * level + 100` for current through target-minus-one. This independently
+agrees with GTPS3's current-level cost indexing, rather than the earlier
+Growtools worked example or GTopia's cumulative square-root representation.
+
+Evaluating that arithmetic gives 100 XP from 0 to 1, 150 from 1 to 2,
+13,250 from 5 to 10, and 32,175,000 from 0 to 125 (32,174,900 from 1 to 125).
+These are reproducible calculator results, not observed official-server
+transitions. The source's stated real-data derivation is not accompanied by
+captures or a versioned measurement dataset. Its level-zero start also differs
+from the local editable profile's minimum level one. This narrows the model
+choice but does not establish all reward rules, boosters or migration policy.
