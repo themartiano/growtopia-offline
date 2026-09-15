@@ -2573,6 +2573,35 @@ async function runLocalIdentityChecks() {
   assert.equal(fresh(2).loadPlayerState().profile.skinColor, 0xff224466);
   assert.equal(fresh(1).loadPlayerState().profile.skinColor, 0xff112233);
 
+  // Inspect another avatar's current outfit through the native Wrench action.
+  const wrenchOther = async () => {
+    const mark = a.received.length;
+    a.send(TextPacket.from(2, "action|wrench\nnetid|2"));
+    return variantValues(await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|popup")))[1];
+  };
+  const inspectReply = (dialog, button, id = 2) => a.send(TextPacket.from(2,
+    `action|dialog_return\ndialog_name|${dialog}\nnetID|${id}\nbuttonClicked|${button}`));
+  const playerSavesBeforeInspection = [fresh(1).loadPlayerState(), fresh(2).loadPlayerState()];
+  let menu = await wrenchOther();
+  assert.match(menu, /Builder Renamed/); assert.match(menu, /show_clothes/);
+  assert.doesNotMatch(menu, /profile_skin|dashboard_profile|Gems:/);
+  markA = a.received.length; inspectReply("popup", "show_clothes");
+  let clothes = variantValues(await a.waitVariant("OnDialogRequest", markA, v => v[1].includes("end_dialog|worn_clothes")))[1];
+  assert.ok(clothes.includes("|left|98|"));
+  markA = a.received.length; inspectReply("worn_clothes", "back");
+  await a.waitVariant("OnDialogRequest", markA, v => v[1].includes("end_dialog|popup"));
+  // Read live clothing at click time, even if it changed since the menu opened.
+  markB = b.received.length; b.send(TankPacket.from({ type: 10, info: 98 })); await b.waitInventory(markB); await fence(b);
+  markA = a.received.length; inspectReply("popup", "show_clothes");
+  clothes = variantValues(await a.waitVariant("OnDialogRequest", markA, v => v[1].includes("end_dialog|worn_clothes")))[1];
+  assert.match(clothes, /No clothes equipped/);
+  markB = b.received.length; b.send(TankPacket.from({ type: 10, info: 98 })); await b.waitInventory(markB); await fence(b);
+  await wrenchOther();
+  markA = a.received.length; inspectReply("popup", "show_clothes", 1);
+  await a.waitVariant("OnConsoleMessage", markA, v => v[1].includes("menu expired"));
+  assert.equal(a.received.slice(markA).some(p => variantValues(p)[0] === "OnDialogRequest"), false);
+  assert.deepEqual([fresh(1).loadPlayerState(), fresh(2).loadPlayerState()], playerSavesBeforeInspection);
+
   // Unlogged peers cannot act, and a duplicate handle cannot load a second copy.
   const duplicate = await connect({ serverPorts: a.ports, autoLogin: false });
   const before = fresh(1).loadPlayerState();
@@ -2599,6 +2628,7 @@ async function runLocalIdentityChecks() {
   await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|3")); newcomer.close();
 
   markA = a.received.length;
+  await wrenchOther();
   await travel(b, "BOBHOME");
   await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|2"));
   markB = b.received.length; b.tile(242, 3, 0); await b.waitInventory(markB); await b.waitTile(markB, 3, 0);
@@ -2606,9 +2636,14 @@ async function runLocalIdentityChecks() {
   assert.equal(fresh(2).loadPlayerState().inventory.get(242), 3);
   assert.equal(fresh(1).loadPlayerState().inventory.get(242), 3);
   await travel(b, "HEADLESS");
+  markA = a.received.length; inspectReply("popup", "show_clothes");
+  await a.waitVariant("OnConsoleMessage", markA, v => v[1].includes("menu expired"));
+  await wrenchOther();
   markA = a.received.length; b.disconnect();
   await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|2")); b.close();
   b = await connect({ serverPorts: a.ports, localName: "buildertwo" }); await b.waitInventory(0);
+  markA = a.received.length; inspectReply("popup", "show_clothes");
+  await a.waitVariant("OnConsoleMessage", markA, v => v[1].includes("menu expired"));
   assert.match(ownSpawn(b), /userID\|2/); assert.match(ownSpawn(b), /Builder Renamed/);
   const firstState = fresh(1).loadPlayerState(), secondState = fresh(2).loadPlayerState();
   await stopServer();
@@ -2620,7 +2655,7 @@ async function runLocalIdentityChecks() {
   assert.deepEqual(fresh(1).loadPlayerState(), firstState);
   assert.deepEqual(fresh(2).loadPlayerState(), secondState);
   await stopServer();
-  checks.push("two local identities keep inventory, gems, clothes, skin and profile state separate; native avatars join/move/leave with server-assigned IDs, share placement and drop/collect effects, enforce owner/public lock rules, reject duplicate and prelogin actions, and retain user IDs when avatar order changes after restart");
+  checks.push("two local identities keep inventory, gems, clothes, skin and profile state separate; native avatars join/move/leave with server-assigned IDs, share placement and drop/collect effects, inspect live worn clothes through bound Wrench menus that expire on travel/reconnect, enforce owner/public lock rules, reject duplicate and prelogin actions, and retain user IDs when avatar order changes after restart");
 }
 
 async function runLockInvitationChecks() {

@@ -129,6 +129,10 @@ world, including the speaker. It preserves Unicode and excludes players in
 other worlds or the world selector. Commands remain private to their caller.
 See [world chat verification](docs/world-chat.md).
 
+Wrench another local player's avatar to view their name, level and current worn
+clothes. Inspection menus expire when either player leaves the world or the
+target reconnects. See [player inspection](docs/player-inspection.md).
+
 In chat, use either form below to put an item into the creative inventory
 (maximum stack 200):
 

@@ -54,7 +54,7 @@ may be inert even when an item is available in the browser.
 | Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
 | Backpack and currency | Native drops, collection, gems, trashing, favorites, equipment, supported activation recipes and lock conversions | Recycling, special inventory handlers and exact economic parity |
 | Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars and world chat | Player controls such as Pull/Kick and continued audit of specialized interactions |
-| Profile and settings | Name, level, skin, seven title selections, Player Info, wardrobe and persistent sandbox controls | Earned progression, achievements, quests, age/playtime and remaining native settings |
+| Profile and settings | Name, level, skin, seven title selections, Player Info, wardrobe, other-player worn-clothes inspection and persistent sandbox controls | Earned progression, achievements, quests, age/playtime and remaining native settings |
 | Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
 | Seasonal events | Persistent manual, scheduled and recurring local timing; notices and item shortcuts | Carnival games, Growch, rewards and seasonal music |
 | Presentation | Original installed graphics/audio assets; tested packet and binary contracts for many actions | Original-client GUI regression and actual sound/effect playback checks |
@@ -80,9 +80,11 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **877 tests**, including silent FMOD initialization
-and UTF-8 world chat. Focused native world-chat and player-identity checks also
-pass; see [chat verification](docs/world-chat.md).
+The unit suite now passes **880 tests**, including silent FMOD initialization,
+UTF-8 world chat and player inspection. Focused native player-identity checks
+pass with the new Wrench flow; see [inspection verification](docs/player-inspection.md).
+The preceding [chat checkpoint](docs/world-chat.md) also passed focused native
+world-chat checks.
 The complete native ENet regression at checkpoint `92d0aad`
 passes **110 groups**, including login, gameplay, multiple local players,
 restart/recovery and the final fire protection changes. `npm run audit` passes placement/save checks;

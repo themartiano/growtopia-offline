@@ -54,8 +54,10 @@ verification/checkpoint, then work from this order:
    [permission coverage](docs/lock-permissions.md).
    Ordinary chat now publishes native speech-bubble and console packets to all
    players in the same world, with Unicode preserved and commands kept private;
-   see [world chat](docs/world-chat.md). Other-player Wrench controls, Pull/Kick,
-   chat moderation and original-client chat presentation remain unfinished.
+   see [world chat](docs/world-chat.md). Other-player Wrench now shows live worn
+   clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
+   trading, friends, chat moderation and original-client presentation remain
+   unfinished; [inspection and Pull evidence](docs/player-inspection.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

@@ -53,6 +53,7 @@ import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldChat } from "./world-chat.mjs";
+import { buildOtherPlayerDialog, buildWornClothesDialog, resolvePlayerInspection } from "./player-inspection.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
@@ -400,6 +401,8 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   SPOTLIGHT_DIALOG_NAME,
 ]);
 const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
+  "popup",
+  "worn_clothes",
   "creative_item_browser",
   "sandbox_controls",
   "sandbox_profile",
@@ -719,6 +722,9 @@ function showWorldMenu(peer) {
 
 function removeAvatarFromWorld(session) {
   for (const candidate of sessions.values()) {
+    if (candidate === session || candidate.playerInspectionContext?.connectionID === session.connectionID) {
+      candidate.playerInspectionContext = null;
+    }
     if (candidate === session || candidate.lockInvitation?.ownerConnectionID === session.connectionID) {
       candidate.lockInvitation = null;
       candidate.lockInvitationConfirmation = null;
@@ -1597,12 +1603,15 @@ function showFavoriteItems(session) {
 
 function showSandboxPlayerDashboard(session, rawNetID) {
   if (!session.inWorld || !session.world) return;
+  session.playerInspectionContext = null;
   const targetNetID = parseWrenchNetID(rawNetID);
   if (targetNetID !== session.avatarNetID) {
-    sendConsole(
-      session,
-      "`6Use your own avatar to change your profile and settings.``",
-    );
+    const target = [...sessions.values()].find(candidate => candidate.inWorld &&
+      candidate.worldName === session.worldName && candidate.avatarNetID === targetNetID);
+    if (!target) { sendConsole(session, "Hmm, that person left."); return; }
+    session.playerInspectionContext = { worldName: session.worldName,
+      avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
+    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target)));
     return;
   }
   const favorites = reconcileFavoriteItems(session);
@@ -1621,6 +1630,26 @@ function showSandboxPlayerDashboard(session, rawNetID) {
       }),
     ),
   );
+}
+
+function handlePlayerInspection(session, fields) {
+  const context = session.playerInspectionContext;
+  const target = resolvePlayerInspection(session, sessions.values(), context);
+  if (!target || context.dialogName !== fields.dialog_name || parseWrenchNetID(fields.netID) !== target.avatarNetID) {
+    session.playerInspectionContext = null;
+    sendConsole(session, "That player menu expired. Wrench the player again.");
+    return;
+  }
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (fields.dialog_name === "popup" && button === "show_clothes") {
+    context.dialogName = "worn_clothes";
+    session.peer.send(Variant.from("OnDialogRequest", buildWornClothesDialog(target, itemLookup)));
+  } else if (fields.dialog_name === "worn_clothes" && button === "back") {
+    context.dialogName = "popup";
+    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target)));
+  } else {
+    session.playerInspectionContext = null;
+  }
 }
 
 function showSandboxHelp(session) {
@@ -4712,6 +4741,10 @@ function handleWorldResetDialog(session, fields) {
 }
 
 function handleCreativeDialog(session, fields) {
+  if (["popup", "worn_clothes"].includes(fields.dialog_name)) {
+    handlePlayerInspection(session, fields);
+    return;
+  }
   if (fields.dialog_name === "local_inventory_favorites") {
     return;
   }
