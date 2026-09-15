@@ -65,6 +65,8 @@ verification/checkpoint, then work from this order:
    the server and recover before admission. Headless tests cover native exchange
    and interrupted saves; [trade evidence](docs/trading-evidence.md). Ownership-key
    trades, request preferences, history and sound/animation fidelity remain open.
+   Native mode-3 transfer packets and reference sound timing now have a tested
+   encoder; publishing that feedback after completed trades remains to connect.
    Chat and both inspection pages now use current avatar name formatting,
    including lock access, titles, rename and temporary title suppression.
    Xenonite edits, placement, removal and Undo now refresh every same-world

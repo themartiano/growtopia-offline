@@ -73,6 +73,31 @@ sequential inventory operations are not evidence of crash-safe persistence.
 World/Guild Keys also transfer ownership and cannot be handled as ordinary
 stack transfers.
 
+## Transfer feedback contract
+
+The installed client's subtype-19 decoder at `0x1007fba30` reads mode from raw
+byte 3, item fields from raw offsets 44/48, avatar IDs from raw offsets 4/8 and
+delay from raw offset 20. These raw offsets exclude the four-byte message type.
+For mode 3, `0x1007ff5a4` converts the first avatar ID through a float;
+`0x1007f585c` routes both IDs to `0x10088ef40`. That routine resolves both avatars
+and skips the effect if either has left. This is the avatar-to-avatar route,
+separate from mode 5's world-position-to-avatar recovery effect.
+
+The pinned [GTPS3 transfer sequence](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L13946)
+uses recipient at packet+8, giver at +12, delay at +24 and the offered item ID
+in both +48/+52 fields. It schedules one effect per stack in 450ms increments,
+finishing the first participant's offers before the second's. It sends
+`audio/change_clothes.wav` to each participant per effect, positioned on their
+own avatar, and a separate `audio/keypad_hit.wav` at 1250ms on the second avatar.
+Both files exist in the installed client. The fixed completion-click timing is
+reference behavior, not proof of current official timing.
+
+`src/trade-feedback.mjs` now encodes this sequence with bounds checks and per-player
+feedback-sound suppression. Three unit tests check byte layout, direction,
+stack sequencing, sound suppression and malformed inputs. This helper is not
+yet connected to completed trades while the preceding full regression runs;
+no transfer animation or sound playback is certified by these tests.
+
 ## Exchange and persistence
 
 `src/player-trading.mjs` binds each negotiation to both current connections and
@@ -106,7 +131,7 @@ remain supported. Restart the local server after resolving a write failure.
 
 ## Verification and remaining work
 
-- The full unit suite passes 910 tests. Eight exchange tests include 500 generated
+- The full unit suite passes 913 tests. Eight exchange tests include 500 generated
   conservation checks; eight controller tests cover bilateral consent, stale
   tokens, inventory changes, capacity, four slots and fatal persistence errors.
 - Five persistence tests inject failures at journal, world, first-player and
