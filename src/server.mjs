@@ -2123,7 +2123,7 @@ function handleChatInput(session, text) {
   }
 
   if (command === "status") {
-    const status = buildPlayerStatus(session, sessions.values(), {formattedName: playerTitlePresentation(session).name, history: session.worldHistory.load()});
+    const status = buildPlayerStatus(session, sessions.values(), {formattedName: playerTitlePresentation(session).name, history: session.worldHistory.load(), progression: session.store.loadPlayerState().progression});
     if (status) session.peer.send(TankPacket.from({type: 1, netID: -1, state: 8, data: () => encodeChatVariant(["OnConsoleMessage", status])}));
     return;
   }
@@ -4798,6 +4798,7 @@ function showPlayerTitles(session) {
 }
 
 function showPlayerInfo(session) {
+  const savedPlayer = session.store.loadPlayerState();
   session.peer.send(Variant.from("OnDialogRequest", buildPlayerInfoDialog({
     activity: session.activity.snapshot(),
     accountCreatedAt: session.accountCreatedAt,
@@ -4808,7 +4809,8 @@ function showPlayerInfo(session) {
     temporaryEffects: session.temporaryEffects,
     effectiveTemporaryPowers: session.characterProfile?.temporaryPowers,
     gems: session.gems,
-    firesExtinguished: session.store.loadPlayerState().firesExtinguished,
+    firesExtinguished: savedPlayer.firesExtinguished,
+    progression: savedPlayer.progression,
     worldName: session.worldName,
     itemLookup,
   })));

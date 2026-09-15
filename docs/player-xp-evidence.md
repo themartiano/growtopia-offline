@@ -127,3 +127,19 @@ saves, name/skin edits and a creative level override. Gameplay awards and their
 native level-up feedback are still unimplemented.
 The existing native `--trade-recovery-only` group also passes with schema 7,
 including admission blocking, both participant saves and a second restart.
+
+## Player information display
+
+Player Info and requester-only `/status` now read the saved progression and
+show current XP, the next-level cost and remaining amount. Unknown historical
+credit stays explicitly unknown; a tracked capped state shows maximum level.
+Both use the same validated formatter and existing text primitives. This does
+not claim the original client's exact XP-bar layout.
+
+The additional unit case covers unknown/zero/partial/capped progress across
+both displays and preserves its input. Native inventory checks verify both
+pages before and after name/skin edits, creative level changes and restart.
+All 997 unit checks are verified: 995 passed in the main invocation; the two
+native compiler checks passed separately using the installed Command Line
+Tools after the selected Xcode toolchain reported an unaccepted license.
+No GUI or audio playback was performed. Ordinary gameplay still awards no XP.

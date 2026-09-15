@@ -1,4 +1,5 @@
 import { localAccountAge } from "./profile-sharing.mjs";
+import { playerXPText } from "./player-xp.mjs";
 import { activityHours } from "./player-activity.mjs";
 import { isGemBalance } from "./gems.mjs";
 import { FIRES_PER_BOX, isFireCount } from "./firefighting-progress.mjs";
@@ -36,6 +37,7 @@ export function buildPlayerInfoDialog({
   titles: sourceTitles = {}, temporaryEffects = new Map(), gems = 0,
   firesExtinguished = 0, worldName = "", itemLookup = null,
   effectiveTemporaryPowers = null, activity = null, accountCreatedAt = null,
+  progression = null,
 } = {}, { nowMs = Date.now() } = {}) {
   const profile = createLocalProfile(sourceProfile);
   const clothing = createClothingSlots(sourceClothing);
@@ -52,6 +54,7 @@ export function buildPlayerInfoDialog({
     "set_default_color|`o",
     `add_label_with_icon|big|\`w${profile.displayName} - Player Info\`\`|left|32|`,
     `add_smalltext|Level: ${profile.level} - World: ${text(worldName, 24)}|left|`,
+    `add_smalltext|${playerXPText(progression)}|left|`,
     ...(activity ? [`add_smalltext|Tracked playtime: ${activityHours(activity.totalMs)} hours|left|`,
       `add_smalltext|Tracking since: ${new Date(activity.trackingSince).toISOString().slice(0,10)} (UTC)|left|`] : []),
     `add_smalltext|Local account age: ${localAccountAge(accountCreatedAt, nowMs)}|left|`,

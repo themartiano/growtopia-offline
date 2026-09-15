@@ -21,6 +21,14 @@ export function validatePlayerXP(value) {
   return { level: value.level, xp: value.xp };
 }
 
+export function playerXPText(progression = null) {
+  if (progression === null) return "XP: Unknown";
+  const { level, xp } = validatePlayerXP(progression);
+  const required = xpForNextLevel(level);
+  return required === null ? `XP: Maximum level (${level})`
+    : `XP: ${xp} / ${required} (${required - xp} to level ${level + 1})`;
+}
+
 // Pure transition. Integration must commit this after-image alongside the
 // action that earned XP before publishing levels, particles or rewards.
 export function planPlayerXP(state, amount) {

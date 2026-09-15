@@ -2632,6 +2632,12 @@ async function runWideInventoryChecks() {
   let c=await connect();let packet=await c.waitInventory(0);
   assert.equal(packet.readUInt32LE(61),500);assert.equal(packet.readUInt16LE(65),500);assert.equal(packet[67+499*4+3],1);
   assert.deepEqual(inventoryEntries(packet),inventory);
+  const checkXPDisplay=async expected=>{
+    let start=c.received.length;c.chat('/status');const status=await c.waitVariant('OnConsoleMessage',start,v=>v[1].includes("'s Status:"));assert.ok(variantValues(status)[1].includes(expected));
+    start=c.received.length;c.chat('/profile');await c.waitVariant('OnDialogRequest',start,v=>v[1].includes('sandbox_profile'));
+    start=c.received.length;c.send(TextPacket.from(2,'action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|profile_info'));const info=await c.waitVariant('OnDialogRequest',start,v=>v[1].includes('sandbox_player_info'));assert.ok(variantValues(info)[1].includes(`add_smalltext|${expected}|left|`));
+  };
+  await checkXPDisplay('XP: 299 / 300 (1 to level 3)');
   let mark=c.received.length;c.chat(`/item ${extra} 1`);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('inventory is full'));assert.deepEqual(fresh().loadPlayerState().inventory,inventory);
   // Spawn is on the Main Door; scatter can legally hit it on either dialog
   // open or confirmation. Exercise capacity from clear air, away from that edge.
@@ -2661,8 +2667,9 @@ async function runWideInventoryChecks() {
     mark=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|Save\nprofile_name|XP Keeper\nprofile_level|${level}\nprofile_skin|0xff224466`));await c.waitVariant('OnSetClothing',mark);
     assert.deepEqual(fresh().loadPlayerState().progression,level===2?{level:2,xp:299}:null);
     assert.equal(fresh().loadPlayerState().profile.level,level);
+    await checkXPDisplay(level===2?'XP: 299 / 300 (1 to level 3)':'XP: Unknown');
   }
-  await stopServer();c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().progression,null);await stopServer();
+  await stopServer();c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().progression,null);await checkXPDisplay('XP: Unknown');await stopServer();
   checks.push('500-slot inventory: v1 16-bit count and equipped flags past 255, complete login/restart, full grant rejection, drop frees final slot, refill blocks collection without loss, freed slot restores collection, oversized or tool-overflow login preserves saved bytes and succeeds after repair');
 }
 

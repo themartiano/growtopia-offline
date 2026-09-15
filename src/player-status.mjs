@@ -1,10 +1,11 @@
 import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
+import { playerXPText } from "./player-xp.mjs";
 import { validateWorldHistory } from "./personal-worlds.mjs";
 import { pruneTemporaryEffects } from "./temporary-effects.mjs";
 import { EFFECT_LABELS, remainingEffectTime } from "./player-info.mjs";
 const clean=value=>String(value??"").replace(/[\u0000-\u001f\u007f|]/gu," ");
 const label=value=>clean(value).replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^./,c=>c.toUpperCase());
-export function buildPlayerStatus(player,candidates,{formattedName=player.displayName,history={schema:1,recent:[]},nowMs=Date.now()}={}) {
+export function buildPlayerStatus(player,candidates,{formattedName=player.displayName,history={schema:1,recent:[]},nowMs=Date.now(),progression=null}={}) {
   if(!player.loggedIn)return null;
   const recent=validateWorldHistory(history).recent.toReversed();
   const inWorld=player.inWorld&&Boolean(player.worldName);
@@ -16,6 +17,7 @@ export function buildPlayerStatus(player,candidates,{formattedName=player.displa
   const otherPowers=[...new Set(player.characterProfile?.powers??[])].filter(power=>!timed.has(power)).sort();
   return [
     `${clean(formattedName)}\`\`'s Status:`,
+    playerXPText(progression),
     `Current world: ${inWorld?clean(player.worldName):"World selector"}${position} (${count} people)`,
     `Backpack slots: ${MAX_INVENTORY_ENTRIES} (${player.inventory instanceof Map?player.inventory.size:0} item types held)`,
     `Last visited: ${recent.length?recent.join(", "):"None"}`,
