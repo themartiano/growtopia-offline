@@ -13,6 +13,7 @@ export function buildOtherPlayerDialog(target, { formattedName = `\`w${text(targ
     "add_popup_name|WrenchMenu|",
     `add_label_with_icon|big|${formattedName} (\`2${target.profile.level}\`\`)|left|18|`,
     "add_spacer|small|",
+    "add_button|trade|`wTrade``|noflags|0|0|",
     "add_button|show_clothes|`wView worn clothes``|noflags|0|0|",
     "add_quick_exit|",
     "end_dialog|popup||Continue|",

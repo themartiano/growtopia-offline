@@ -52,7 +52,8 @@ import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
-import { planWorldChat } from "./world-chat.mjs";
+import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
+import { createPlayerTrading } from "./player-trading.mjs";
 import { buildOtherPlayerDialog, buildWornClothesDialog, resolvePlayerInspection } from "./player-inspection.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
@@ -518,6 +519,15 @@ const server = new Client({
 });
 
 const sessions = new Map();
+const playerTrading = createPlayerTrading({ itemLookup,
+  send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
+  console: sendConsole, inventory: session => sendInventory(session.peer, session), appearance: sendPlayerAppearance,
+  fatal: error => {
+    console.error("[offline-lab] trade persistence failed; restart to recover before admitting players", error);
+    // No disconnect-time save may overwrite either durable after-image.
+    process.exit(1);
+  },
+});
 if (!PROBE_ONLY) setInterval(() => {
   for (const session of sessions.values()) checkLoomingShadows(session);
 }, 25).unref();
@@ -720,7 +730,8 @@ function showWorldMenu(peer) {
   );
 }
 
-function removeAvatarFromWorld(session) {
+function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  playerTrading.cancel(session, "A player left. Trade canceled.", { disconnected });
   session.worldResetContext = null;
   for (const candidate of sessions.values()) {
     if (candidate === session || candidate.playerInspectionContext?.connectionID === session.connectionID) {
@@ -809,6 +820,7 @@ function favoriteUpdateVariants(itemIDs, favorite) {
 }
 
 function sendInventory(peer, session) {
+  playerTrading.inventoryChanged(session);
   const equippedItemIDs = Object.values(session.clothing).filter((id) => id > 0);
   const data = makeInventoryData(
     session.inventory,
@@ -1635,7 +1647,10 @@ function handlePlayerInspection(session, fields) {
     return;
   }
   const button = cleanDialogButton(fields.buttonClicked);
-  if (fields.dialog_name === "popup" && button === "show_clothes") {
+  if (fields.dialog_name === "popup" && button === "trade") {
+    session.playerInspectionContext = null;
+    playerTrading.request(session, target);
+  } else if (fields.dialog_name === "popup" && button === "show_clothes") {
     context.dialogName = "worn_clothes";
     session.peer.send(Variant.from("OnDialogRequest", buildWornClothesDialog(target, itemLookup,
       { formattedName: playerTitlePresentation(target).name })));
@@ -4900,6 +4915,7 @@ function applyDoorActivationResult(session, result) {
 }
 
 function handleItemActivation(session, tank) {
+  if (playerTrading.activate(session, tank.info)) return;
   session.interactiveDialogContext = null;
   const item = itemLookup.byID.get(tank.info);
   if (!item || !session.inventory.has(item.id)) return;
@@ -5225,7 +5241,7 @@ server.on("disconnect", (netID) => {
   console.log(`[offline-lab] peer ${netID} disconnected`);
   const session = sessions.get(netID);
   if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);
-  if (session) { removeAvatarFromWorld(session); session.spotlightTileIndex = null; }
+  if (session) { removeAvatarFromWorld(session, { disconnected: true }); session.spotlightTileIndex = null; }
   sessions.delete(netID);
 });
 
@@ -5252,6 +5268,7 @@ server.on("raw", (netID, channelID, data) => {
       }
       return;
     }
+    if (playerTrading.handle(session, fields)) return;
     if (type === 2 && fields.action === "setSkin") {
       handleNativeSetSkin(session, fields);
       return;

@@ -1,8 +1,11 @@
 # Trading implementation evidence
 
-Playable player-to-player trading is not implemented. It remains a common gameplay
-priority. The native window, exchange state machine and durable two-player
-transfer must be completed together before exposing Trade in the Wrench menu.
+Ordinary item trading now uses the native Wrench Trade button, offer window,
+quantity dialog and final confirmation. Both players must Wrench one another
+and choose Trade. Inventory activation then offers an item instead of wearing,
+consuming or converting it. Either player can cancel. World/Guild Key ownership
+transfers, exact original presentation and trade sound/animation fidelity remain
+unimplemented or unverified.
 
 ## Installed client protocol
 
@@ -70,55 +73,57 @@ sequential inventory operations are not evidence of crash-safe persistence.
 World/Guild Keys also transfer ownership and cannot be handled as ordinary
 stack transfers.
 
-## Required implementation and checks
+## Exchange and persistence
 
-`src/trade-exchange.mjs` now stages conserved ordinary-item swaps and gifts,
-including whole PETFISH weight transfers, from both current inventories. It
-subtracts both offers before capacity checks, returns no partial result on
-failure, and updates equipment from the final inventories. Protected,
-untradeable, unknown and ownership-transfer items are rejected; World/Guild
-Keys still require their separate ownership transaction. This planner is not
-yet connected to server messages or persistence and does not establish native
-trade playability or official timing.
+`src/player-trading.mjs` binds each negotiation to both current connections and
+one world. Offers contain at most four item types. Quantity dialogs have their
+own single-use tokens; offer changes reset both acceptances and rotate the
+final confirmation token. The final dialog requires both players to confirm
+and explicitly identifies a gift when nothing will be received. A two-second
+review delay follows changes, based on the reference trade manager; exact
+current official timing remains unverified.
 
-Eight unit tests cover these cases, malformed inputs, full backpacks, stack
-overflow and 500 generated conservation checks. No native negotiation flow has
-been exercised yet.
+`src/trade-exchange.mjs` stages conserved ordinary-item swaps and gifts,
+including whole PETFISH weight transfers. It subtracts both offers before
+capacity checks, returns no partial result on failure, and updates equipment
+from the final inventories. Protected, untradeable, unknown and ownership-key
+items are rejected. Received clothes are not automatically equipped.
 
-`LocalSandboxStore.saveWorldAndPlayersState` now writes both participant
-after-images and the world through schema 4 of the existing shared journal.
-It preserves each participant's saved fields unless explicitly replaced.
-The existing startup recovery validates both payloads before any write and
-finishes them before admitting players. Both old and new transaction methods
-refuse another journal while recovery is pending; legacy schemas 1-3 remain
-supported. Runtime trade integration must stop processing the affected sessions
-after a commit error until recovery; it must not overwrite a partially committed
-player with an old in-memory inventory.
+Inventory changes reset offer acceptance. During final confirmation they cancel
+the negotiation; final submission also independently compares both current
+inventories with the negotiated versions. Travel and disconnect cancel both
+sides. Forged, replayed and stale quantity/confirmation tokens cannot transfer
+items. Pending recipients retain ordinary inventory activation until they join.
 
-Five persistence tests inject failures at journal, world, first-player and
-second-player writes, check idempotent retry and reject malformed journals
-before any recovery write. `--trade-recovery-only` verifies actual server startup
-refuses readiness when the second profile is unwritable, then checks both
-native inventories and unchanged profile/gems/settings through two restarts.
-The full unit suite passes 902 tests. The preceding full native baseline passed
-115 groups at `00bff02`; the new recovery group has focused native verification.
+`LocalSandboxStore.saveWorldAndPlayersState` writes both participant after-images
+and the world through schema 4 of the shared journal. Other saved profile fields
+remain intact. The server publishes both inventories only after durable success.
+A commit failure terminates the server immediately, preventing stale session
+saves from overwriting a partial transfer. Startup validates both payloads before
+any recovery write and completes them before admitting players. Both transaction
+methods refuse another journal while recovery is pending; legacy schemas 1-3
+remain supported. Restart the local server after resolving a write failure.
 
-1. Bind invitations, offers and confirmations to both current connections and
-   the same world. Cancel on travel, disconnect or superseding trade. Reject
-   self-trade, unrelated partners and stale replies.
-2. Recheck owned quantities, tradeability and supported special-item rules.
-   Any offer change invalidates both acceptances and final confirmations.
-3. Plan both inventories without mutating either; check stack and backpack
-   capacity after the complete exchange. Revalidate before committing.
-4. Use the new two-player journal for the final exchange. Two independent player
-   saves can lose or duplicate items after interruption. The implemented schema
-   4 recovery completes before admission and rejects malformed journals; connect
-   this to the final bilateral confirmation and runtime failure handling.
-5. Publish inventory and trade completion only after durable success. Preserve
-   unrelated profile, gems, controls and effects; update equipment if a final
-   owned copy leaves the backpack under the established equipment rules.
-6. Add real two-client ENet tests for invitations, offer edits, both acceptance
-   stages, gifts, cancellation, capacity failures, forged/replayed replies,
-   inventory changes during negotiation, disconnect, restart and failed writes.
+## Verification and remaining work
 
-Original-client GUI and sound verification remain paused by user request.
+- The full unit suite passes 910 tests. Eight exchange tests include 500 generated
+  conservation checks; eight controller tests cover bilateral consent, stale
+  tokens, inventory changes, capacity, four slots and fatal persistence errors.
+- Five persistence tests inject failures at journal, world, first-player and
+  second-player writes and reject malformed journals before any recovery write.
+- `--player-trading-only` exercises actual native Wrench/activation/quantity/
+  status/confirmation packets, a completed swap, last-copy unequipping, gift
+  confirmation, forged/replayed replies, removal, cancellation, inventory changes,
+  travel, disconnect/reconnect, restart and a failed final save with recovery.
+- `--trade-recovery-only` separately checks startup readiness failure, both native
+  inventories and preserved profile/gems/settings through two restarts.
+- Existing `--local-identities-only` still passes its avatar, movement, shared
+  building, inventory, Wrench, equipment and persistence checks.
+- The preceding full native baseline passed 115 groups at `00bff02`. The two new
+  trade groups have focused verification; the expanded full suite has 117 groups.
+
+World/Guild Keys require ownership transfer, not ordinary stack exchange, and
+remain rejected. Trade history, request-blocking preferences, exact original
+wording, acceptance timing, transfer animations and trade-specific sounds still
+need work. Packet and persistence checks do not certify original-client rendering
+or audible playback. GUI and sound testing remain paused by user request.

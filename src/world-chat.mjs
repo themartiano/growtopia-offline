@@ -3,7 +3,7 @@
 // Keep the sandbox's existing 256-character bound, counting Unicode code points.
 export const MAX_WORLD_CHAT_CHARACTERS = 256;
 
-function encodeChatVariant(values) {
+export function encodeChatVariant(values) {
   const fields = values.map((value, index) => {
     if (typeof value === "number") {
       const field = Buffer.alloc(6);

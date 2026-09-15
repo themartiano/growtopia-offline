@@ -56,17 +56,15 @@ verification/checkpoint, then work from this order:
    players in the same world, with Unicode preserved and commands kept private;
    see [world chat](docs/world-chat.md). Other-player Wrench now shows live worn
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
-   trading, friends, chat moderation and original-client presentation remain
+   friends, chat moderation and original-client presentation remain
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).
-   Trading's native callbacks, four-slot offer format and outbound action names
-   are now pinned by read-only client inspection. Bilateral confirmation remains
-   unimplemented; [trade evidence](docs/trading-evidence.md).
-   The immutable exchange planner now conserves both inventories across swaps,
-   gifts and whole-fish transfers, with final capacity and equipment checks;
-   server integration and native trade verification remain outstanding.
-   Two-player journal recovery now passes interrupted-write and real startup/
-   native-inventory checks. Final confirmation must use it and prevent stale
-   session writes after failure. The shared journal retains legacy recovery.
+   Ordinary trading now joins both players through Wrench, uses native inventory
+   activation/quantity offers and bilateral final confirmation, and journals both
+   inventories before publication. Offer changes, inventory changes, travel,
+   disconnect and stale replies cannot complete old terms. Failed commits stop
+   the server and recover before admission. Headless tests cover native exchange
+   and interrupted saves; [trade evidence](docs/trading-evidence.md). Ownership-key
+   trades, request preferences, history and sound/animation fidelity remain open.
    Chat and both inspection pages now use current avatar name formatting,
    including lock access, titles, rename and temporary title suppression.
    Xenonite edits, placement, removal and Undo now refresh every same-world

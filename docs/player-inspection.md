@@ -2,7 +2,7 @@
 
 Wrenching another avatar previously redirected to the self-profile warning.
 It now opens a native dialog showing that player's name and level, with
-**View worn clothes**. The clothing page reads all nine equipment slots from
+**Trade** and **View worn clothes**. The clothing page reads all nine equipment slots from
 the live session, including changes made after opening the menu, and offers
 Back and Close. Empty equipment has an explicit empty state. Inspection never
 writes saves or exposes the target's inventory, gems or profile-edit controls.
@@ -27,7 +27,8 @@ uses the `popup` dialog, embedded `netID`, `WrenchMenu` popup name and
 the existing native icon-label dialog primitives. Its exact official layout,
 transmuted-item presentation, item-detail links and original-client rendering
 have not been established. Equipment lists actual equipped item IDs.
-Trade, friend, private-message, report and moderation actions remain missing.
+Trade now opens the native negotiation flow; see [trading](trading-evidence.md).
+Friend, private-message, report and moderation actions remain missing.
 
 ### Pull permission conflict
 

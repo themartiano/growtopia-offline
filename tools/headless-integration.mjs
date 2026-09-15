@@ -2511,6 +2511,113 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runPlayerTradingChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory), names = ["offline-headless", "TradePartner"];
+  const ids = names.map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
+  for (const id of ids) {
+    fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 100], [242, 10], [156, 1]]),
+      { back: 156 }, { feedbackSounds: false }, null, { displayName: `Trader${id}` }, 3000 + id);
+    fresh(id).saveTemporaryEffects(new Map());
+  }
+  let a = await connect(), b = await connect({ serverPorts: a.ports, localName: names[1] });
+  await a.waitInventory(0); await b.waitInventory(0);
+  const fields = (c, values) => c.send(TextPacket.from(2, Object.entries(values).map(([k, v]) => `${k}|${v}`).join("\n")));
+  const avatar = c => Number(/netID\|(\d+)/.exec(variantValues(c.received.find(p => {
+    const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
+  }))[1])[1]);
+  const token = dialog => /embed_data\|trade_token\|([^\n]+)/.exec(dialog)[1];
+  const wrenchTrade = async (c, target) => {
+    const id = avatar(target), mark = c.received.length;
+    fields(c, { action: "wrench", netid: id });
+    await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("add_button|trade|"));
+    fields(c, { action: "dialog_return", dialog_name: "popup", netID: id, buttonClicked: "trade" });
+    const start = variantValues(await c.waitVariant("OnStartTrade", mark));
+    assert.equal(start[2], id);
+    fields(c, { action: "trade_started", netid: id });
+    await c.waitVariant("OnTradeStatus", mark);
+  };
+  const begin = async () => { await wrenchTrade(a, b); await wrenchTrade(b, a); };
+  const offer = async (c, id, count = 1) => {
+    let mark = c.received.length;
+    c.send(TankPacket.from({ type: 10, info: id }));
+    if ((fresh(c === a ? ids[0] : ids[1]).loadPlayerState().inventory.get(id) ?? 0) > 1) {
+      const dialog = variantValues(await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|trade_item|")))[1];
+      fields(c, { action: "dialog_return", dialog_name: "trade_item", itemID: id, count, trade_token: token(dialog), buttonClicked: "OK" });
+    }
+    await c.waitVariant("OnTradeStatus", mark, v => v[1] === avatar(c) && v[4].includes(`add_slot|${id}|${count}`));
+  };
+  const accept = async () => {
+    await delay(2050);
+    const marks = [a.received.length, b.received.length];
+    for (const c of [a, b]) fields(c, { action: "trade_accept", status: 1 });
+    return Promise.all([a, b].map(async (c, i) => token(variantValues(await c.waitVariant("OnDialogRequest", marks[i], v => v[1].includes("end_dialog|trade_confirm|")))[1])));
+  };
+  const confirm = (c, tradeToken, buttonClicked = "accept") => fields(c, { action: "dialog_return", dialog_name: "trade_confirm", trade_token: tradeToken, buttonClicked });
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  await begin(); await offer(a, 156); await offer(b, 242, 3);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), before, "offers do not remove owned items");
+  let tokens = await accept(), mark = a.received.length;
+  confirm(a, "forged"); confirm(b, tokens[1]);
+  await b.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Waiting for the other player's confirmation"));
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), before);
+  confirm(a, tokens[0]);
+  const first = inventoryEntries(await a.waitInventory(mark));
+  assert.equal(first.has(156), false); assert.equal(first.get(242), 13);
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Trade completed"));
+  await b.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Trade completed"));
+  assert.equal(fresh(ids[0]).loadPlayerState().clothing.back, 0);
+  assert.equal(fresh(ids[1]).loadPlayerState().inventory.get(156), 2);
+  const completed = ids.map(id => fresh(id).loadPlayerState());
+  confirm(a, tokens[0]); confirm(b, tokens[1]);
+  mark = a.received.length; a.tile(32, 39, 1); await a.waitTile(mark, 39, 1);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), completed);
+  // Removal clears both acceptances and leaves no item transferred on Cancel.
+  await begin(); await offer(a, 2, 10);
+  mark = a.received.length; fields(a, { action: "rem_trade", itemID: 2 });
+  await a.waitVariant("OnTradeStatus", mark, v => v[1] === avatar(a) && v[4].includes("reset_locks|1") && !v[4].includes("add_slot|2|"));
+  fields(b, { action: "trade_cancel" }); await a.waitVariant("OnForceTradeEnd", mark);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), completed);
+  // Inventory changes during final confirmation invalidate the agreement.
+  await begin(); await offer(a, 2, 10); tokens = await accept();
+  mark = a.received.length; a.chat("/item Dirt 77");
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Inventory changed. Trade canceled"));
+  const changed = ids.map(id => fresh(id).loadPlayerState());
+  confirm(a, tokens[0]); confirm(b, tokens[1]);
+  mark = a.received.length; a.tile(32, 39, 1); await a.waitTile(mark, 39, 1);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), changed);
+  await begin(); mark = a.received.length;
+  fields(b, { action: "join_request", name: "TRADEELSEWHERE" });
+  await a.waitVariant("OnForceTradeEnd", mark);
+  await b.waitInventory(0);
+  await stopServer();
+  a = await connect(); b = await connect({ serverPorts: a.ports, localName: names[1] });
+  assert.deepEqual(inventoryEntries(await a.waitInventory(0)), changed[0].inventory);
+  assert.deepEqual(inventoryEntries(await b.waitInventory(0)), changed[1].inventory);
+  await begin(); await offer(a, 2, 5); tokens = await accept();
+  mark = a.received.length; b.disconnect();
+  await a.waitVariant("OnForceTradeEnd", mark);
+  confirm(a, tokens[0]); b.close();
+  b = await connect({ serverPorts: a.ports, localName: names[1] }); await b.waitInventory(0);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), changed);
+  // A real commit failure shuts down before either inventory is published.
+  await begin(); await offer(a, 2, 5); tokens = await accept();
+  const blocked = `${fresh(ids[1]).playerPath("player.json")}.tmp`; mkdirSync(blocked);
+  confirm(a, tokens[0]); confirm(b, tokens[1]);
+  await until(() => child?.exitCode === 1, "fatal trade persistence failure");
+  assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), true);
+  assert.deepEqual(fresh(ids[1]).loadPlayerState(), changed[1]);
+  await stopServer(); rmSync(blocked, { recursive: true });
+  a = await connect(); b = await connect({ serverPorts: a.ports, localName: names[1] });
+  assert.equal(inventoryEntries(await a.waitInventory(0)).get(2), changed[0].inventory.get(2) - 5);
+  assert.equal(inventoryEntries(await b.waitInventory(0)).get(2), changed[1].inventory.get(2) + 5);
+  assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), false);
+  for (const [i, id] of ids.entries()) assert.equal(fresh(id).loadPlayerState().gems, before[i].gems);
+  await stopServer();
+  checks.push("native Wrench trading joins both players, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login");
+}
+
 async function runTradeRecoveryChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const names = ["offline-headless", "TradeRecovery"];
@@ -3316,6 +3423,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--player-trading-only")) {
+    await runPlayerTradingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5948,6 +6060,7 @@ async function main() {
   await runSharedCheckpointChecks();
   await runCheckpointRecoveryChecks();
   await runTradeRecoveryChecks();
+  await runPlayerTradingChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
