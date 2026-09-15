@@ -58,6 +58,10 @@ verification/checkpoint, then work from this order:
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
    friends, chat moderation and original-client presentation remain
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).
+   Private `/msg` and `/r` now route across local worlds, and Wrench offers a
+   guarded Send Message composer. Signal Jammer toggles and masks message
+   locations; its saved-world discovery behavior remains incomplete.
+   See [private messages](docs/private-messages.md).
    Ordinary trading now joins both players through Wrench, uses native inventory
    activation/quantity offers and bilateral final confirmation, and journals both
    inventories before publication. Offer changes, inventory changes, travel,
@@ -356,7 +360,7 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
    See [pickup access](docs/pickup-access.md). Special entrance memberships,
    per-player adventure reversals, Storm Cloud collision, and exact live-client
    movement/range behavior remain unverified or unfinished.
-   All 131 audited switch/animated/audio blocks now accumulate normal damage
+   All 131 audited switch/animated/audio blocks, plus Signal Jammer, accumulate normal damage
    and use shared destruction/recovery transactions. Public use only toggles;
    it does not grant break or settings access. All 140 editable members,
    including gateways, now expose persistent public-use settings through bound

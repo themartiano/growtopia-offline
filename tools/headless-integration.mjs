@@ -1,6 +1,6 @@
 import { LOCAL_DEATH_COOLDOWN_MS } from "../src/hazards.mjs";
 import { planTradeExchange } from "../src/trade-exchange.mjs";
-import { CHECKPOINT_ITEM_IDS } from "../src/mechanical-tiles.mjs";
+import { CHECKPOINT_ITEM_IDS, TILE_FLAG_IS_ON } from "../src/mechanical-tiles.mjs";
 import { DEFAULT_WEATHER_ID, toggleWeatherMachine, WEATHER_MACHINE_WEATHER_BY_ITEM_ID } from "../src/weather.mjs";
 import { isPunchToggleItem, mechanicalDialogName } from "../src/mechanical-interactions.mjs";
 import { blockGemAmount } from "../src/gem-loot.mjs";
@@ -1770,7 +1770,7 @@ async function runMechanicalInteractionChecks() {
     return mark;
   };
   const family = items.filter(isPunchToggleItem);
-  assert.equal(family.length, 131);
+  assert.equal(family.length, 132);
   await setup({ ids: family.map(item => item.id) });
   for (let i = 0; i < family.length; i++) {
     const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
@@ -1861,7 +1861,7 @@ async function runMechanicalInteractionChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
   }
   await stopServer();
-  checks.push("all 131 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+  checks.push("all 132 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
 async function runWeatherPunchChecks() {
@@ -2509,6 +2509,90 @@ async function runWorldChatChecks() {
     fresh(id).saveTemporaryEffects(previousPresentation[index].effects);
   }
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
+}
+
+async function runPrivateMessageChecks() {
+  const names = ["offline-headless", "MessageTarget", "MessageTwin"];
+  const registry = new LocalIdentityRegistry(dataDirectory), ids = names.map(n => registry.resolve(n).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  assert.equal(applyBasicTileAction(world.tileAt(2, 2), itemLookup.byID.get(226), { world }).changed, true); world.tileAt(2, 2).flags |= TILE_FLAG_IS_ON;
+  fresh(ids[0]).saveWorld(world);
+  for (const [i, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 10]]), {},
+    { feedbackSounds: i === 1, instantBreak: false }, null, { displayName: `PrivatePlayer${i}` }, 100 + i);
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  let a = await connect();
+  const b = await connect({ serverPorts: a.ports, localName: names[1], worldName: "MSGWORLD" });
+  const c = await connect({ serverPorts: a.ports, localName: names[2] });
+  for (const client of [a, b, c]) await client.waitInventory(0);
+  const sendFields = (client, values) => {
+    const header = Buffer.alloc(4); header.writeUInt32LE(2);
+    client.send(Buffer.concat([header, Buffer.from(`${Object.entries(values).map(([k, v]) => `${k}|${v}`).join("\n")}\0`, "utf8")]));
+  };
+  const avatar = client => Number(/netID\|(\d+)/.exec(variantValues(client.received.find(p => {
+    const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
+  }))[1])[1]);
+  const fence = async client => { const mark = client.received.length; client.tile(32, 39, 1); await client.waitTile(mark, 39, 1); };
+  const pm = p => { const v = variantValues(p); return v[0] === "OnConsoleMessage" && v[1].includes("_CT:[MSG]_"); };
+  const receive = (client, mark, text) => client.waitVariant("OnConsoleMessage", mark, v => v[1].includes("_CT:[MSG]_") && v[1].includes(text));
+  const sound = p => p.readUInt32LE(0) === 3 && p.subarray(4).toString().includes("file|audio/pay_time.wav");
+  let marks = [a, b, c].map(client => client.received.length);
+  a.chat("/msg mEsSaGeTaRgEt whisper_unique héllo | 🌱");
+  const incoming = variantValues(await receive(b, marks[1], "whisper_unique héllo | 🌱"))[1];
+  assert.match(incoming, /JAMMED!/); assert.doesNotMatch(incoming, /HEADLESS/);
+  await receive(a, marks[0], "Sent to"); await b.waitPacket(sound, "private message sound", marks[1]);
+  await fence(c);
+  assert.equal(c.received.slice(marks[2]).some(pm), false);
+  assert.equal(a.received.slice(marks[0]).some(sound), false);
+  marks = [a, b, c].map(client => client.received.length);
+  b.chat("/r reply_unique"); await receive(a, marks[0], "reply_unique"); await receive(b, marks[1], "Sent to");
+  await fence(a); await fence(c);
+  assert.equal(a.received.slice(marks[0]).some(sound), false); assert.equal(c.received.slice(marks[2]).some(pm), false);
+  marks = [a, b, c].map(client => client.received.length);
+  a.chat("/msg Messa ambiguous_unique");
+  await a.waitVariant("OnConsoleMessage", marks[0], v => v[1].includes("More than one"));
+  await fence(b); await fence(c);
+  assert.equal(b.received.slice(marks[1]).some(pm), false); assert.equal(c.received.slice(marks[2]).some(pm), false);
+  marks = [a, b, c].map(client => client.received.length);
+  a.chat("/msg MessageTar"); await a.waitVariant("OnConsoleMessage", marks[0], v => v[1].includes("is online now"));
+  await fence(b); assert.equal(b.received.slice(marks[1]).some(pm), false);
+  // An outgoing message to C does not change A's last incoming sender, B.
+  let mark = c.received.length; a.chat("/msg MessageTwin other_unique"); await receive(c, mark, "other_unique");
+  mark = b.received.length; a.chat("/r still_b_unique"); await receive(b, mark, "still_b_unique");
+  mark = a.received.length; a.tile(18, 2, 2); await waitPunchDamage(a, mark, 2, 2);
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(2, 2).flags & TILE_FLAG_IS_ON, 0);
+  mark = b.received.length; a.chat("/msg MessageTarget visible_world_unique");
+  assert.match(variantValues(await receive(b, mark, "visible_world_unique"))[1], /HEADLESS/);
+  const departed = avatar(a); mark = c.received.length; a.disconnect();
+  await c.waitVariant("OnRemove", mark, v => v[1].includes(`netID|${departed}\n`)); a.close();
+  a = await connect({ serverPorts: b.ports }); await a.waitInventory(0);
+  mark = a.received.length; b.chat("/r reconnect_unique"); await receive(a, mark, "reconnect_unique");
+  const travel = async (client, name) => { const mark = client.received.length; sendFields(client, { action: "join_request", name }); await client.waitInventory(mark); };
+  await travel(b, "HEADLESS");
+  const compose = async () => {
+    const mark = a.received.length; sendFields(a, { action: "wrench", netid: avatar(b) });
+    await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("add_button|sendpm|"));
+    sendFields(a, { action: "dialog_return", dialog_name: "popup", netID: avatar(b), buttonClicked: "sendpm" });
+    const text = variantValues(await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|private_message|")))[1];
+    return /embed_data\|message_token\|([^\n]+)/.exec(text)[1];
+  };
+  const submit = (token, message, buttonClicked = "Send") => sendFields(a, { action: "dialog_return", dialog_name: "private_message", netID: avatar(b), message_token: token, message, buttonClicked });
+  let token = await compose(); mark = b.received.length;
+  submit(token, "cancel_unique", "Cancel"); await fence(a); await fence(b);
+  assert.equal(b.received.slice(mark).some(pm), false);
+  token = await compose(); mark = b.received.length;
+  submit("forged", "forged_unique"); await fence(a); await fence(b);
+  assert.equal(b.received.slice(mark).some(pm), false);
+  submit(token, "compose_unique 🌈"); await receive(b, mark, "compose_unique 🌈");
+  mark = b.received.length; submit(token, "replay_unique"); await fence(a); await fence(b);
+  assert.equal(b.received.slice(mark).some(pm), false);
+  token = await compose(); await travel(b, "MSGWORLD"); mark = b.received.length;
+  submit(token, "travel_stale_unique"); await fence(a); await fence(b);
+  assert.equal(b.received.slice(mark).some(pm), false);
+  assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), before);
+  assert.doesNotMatch(logs, /whisper_unique|reply_unique|ambiguous_unique|other_unique|still_b_unique|visible_world_unique|reconnect_unique|cancel_unique|forged_unique|compose_unique|replay_unique|travel_stale_unique/);
+  await stopServer();
+  checks.push("private /msg and /r route only to exact/unique local handles across worlds, preserve UTF-8, reject ambiguous prefixes, support presence queries and stable-user replies after reconnect; Signal Jammer hides the sender world, sound packets honor recipient settings, Wrench Send Message rejects Cancel/forged/replayed/traveled dialogs, private bodies are redacted from logs and player saves stay unchanged");
 }
 
 async function runPlayerTradingChecks() {
@@ -3467,6 +3551,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--private-messages-only")) {
+    await runPrivateMessageChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6105,6 +6194,7 @@ async function main() {
   await runCheckpointRecoveryChecks();
   await runTradeRecoveryChecks();
   await runPlayerTradingChecks();
+  await runPrivateMessageChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

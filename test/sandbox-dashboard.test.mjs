@@ -69,7 +69,7 @@ test("sandbox help keeps core local actions visible and links to their dialogs",
   ]) {
     assert.match(dialog, new RegExp(`add_button\\|${button}\\|`, "u"));
   }
-  assert.match(dialog, /Online accounts, friends, trading, live events/u);
+  assert.match(dialog, /Online accounts, friends, live online events/u);
   assert.match(dialog, /Wardrobe Save\/Load keeps two local outfit presets/u);
   assert.match(dialog, /Options has persistent local death and respawn animations/u);
   assert.match(dialog, /Wrench a Spotlight to target yourself/u);

@@ -22,6 +22,8 @@ export const TILE_FLAG_OPEN_TO_PUBLIC = 0x0080;
 export const TILE_FLAG_SILENCED = 0x0200;
 
 export const GATEWAY_ITEM_TYPE = 9;
+export const isSignalJammerItem = item => item?.id === 226 && item.type === 12;
+
 export const CHECKPOINT_ITEM_TYPE = 27;
 export const SWITCHEROO_ITEM_TYPE = 31;
 export const RANDOM_BLOCK_ITEM_TYPE = 36;

@@ -10,7 +10,7 @@ if (argumentsList.some((argument) => argument !== "--json")) {
 }
 const catalogue = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
 const report = auditOfflineCatalog(catalogue.items);
-const sounds = referencedFeedbackSounds(["server", "material-sounds", "trade-feedback"].map((name) =>
+const sounds = referencedFeedbackSounds(["server", "material-sounds", "trade-feedback", "private-messages"].map((name) =>
   readFileSync(new URL(`../src/${name}.mjs`, import.meta.url), "utf8"),
 ));
 const audioDirectory = "/Users/dudas/Downloads/Growtopia.app/Contents/Resources/audio";

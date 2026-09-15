@@ -55,6 +55,7 @@ import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
 import { createPlayerTrading } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
+import { planPrivateMessage, redactPrivateMessageLog } from "./private-messages.mjs";
 import { buildOtherPlayerDialog, buildWornClothesDialog, resolvePlayerInspection } from "./player-inspection.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
@@ -403,6 +404,7 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   SPOTLIGHT_DIALOG_NAME,
 ]);
 const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
+  "private_message",
   "popup",
   "worn_clothes",
   "creative_item_browser",
@@ -558,7 +560,7 @@ function packetName(type) {
 }
 
 function redact(text) {
-  return text
+  return redactPrivateMessageLog(text)
     .replace(/(^|\n)(tankIDPass|ltoken|wk|zf|hash2?|klv)\|[^\n]*/gi, "$1$2|[redacted]")
     .replace(/(^|\n)(tankIDName)\|[^\n]*/gi, "$1$2|offline-player");
 }
@@ -1654,7 +1656,17 @@ function handlePlayerInspection(session, fields) {
     return;
   }
   const button = cleanDialogButton(fields.buttonClicked);
-  if (fields.dialog_name === "popup" && button === "trade") {
+  if (fields.dialog_name === "private_message") {
+    if (fields.message_token !== context.messageToken) return;
+    session.playerInspectionContext = null;
+    if (button === "Send" && fields.message?.trim()) handlePrivateMessageCommand(session, "msg", `${target.identityName} ${fields.message}`);
+  } else if (fields.dialog_name === "popup" && button === "sendpm") {
+    context.dialogName = "private_message"; context.messageToken = randomUUID();
+    session.peer.send(Variant.from("OnDialogRequest", ["set_default_color|`o",
+      `add_label_with_icon|big|Message ${target.identityName}|left|18|`,
+      `embed_data|netID|${target.avatarNetID}`, `embed_data|message_token|${context.messageToken}`,
+      "add_text_input|message|Message||256|", "end_dialog|private_message|Cancel|Send|"].join("\n")));
+  } else if (fields.dialog_name === "popup" && button === "trade") {
     session.playerInspectionContext = null;
     playerTrading.request(session, target);
   } else if (fields.dialog_name === "popup" && button === "show_clothes") {
@@ -1963,6 +1975,17 @@ function handleLocalInventoryDialog(session, fields) {
   );
 }
 
+function handlePrivateMessageCommand(session, command, argumentsText) {
+  const result = planPrivateMessage(session, [...sessions.values()], command, argumentsText,
+    { formattedName: playerTitlePresentation(session).name });
+  if (!result.accepted || result.presenceOnly) { sendConsole(session, result.response); return; }
+  const packet = values => TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) });
+  result.recipient.peer.send(packet(result.received));
+  result.recipient.lastPrivateMessageUserID = session.userID;
+  session.peer.send(packet(result.sent));
+  if (result.sound) result.recipient.peer.send(TextPacket.from(3, `action|play_sfx\nfile|${result.sound}\ndelayMS|0`));
+}
+
 function handleChatInput(session, text) {
   const trimmed = text.trim();
   const commandMatch = /^\/([a-z][a-z0-9]*)(?:\s+(.*))?$/i.exec(trimmed);
@@ -1985,6 +2008,11 @@ function handleChatInput(session, text) {
 
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
+
+  if (command === "msg" || command === "r") {
+    handlePrivateMessageCommand(session, command, argumentsText);
+    return;
+  }
 
   const emote = planNativeEmote(command, { inWorld: session.inWorld && Boolean(session.world), lastActionMs: session.lastEmoteActionMs });
   if (emote.handled) {
@@ -4808,7 +4836,7 @@ function handleWorldResetDialog(session, fields) {
 }
 
 function handleCreativeDialog(session, fields) {
-  if (["popup", "worn_clothes"].includes(fields.dialog_name)) {
+  if (["popup", "worn_clothes", "private_message"].includes(fields.dialog_name)) {
     handlePlayerInspection(session, fields);
     return;
   }

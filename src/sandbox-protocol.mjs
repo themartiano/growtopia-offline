@@ -56,6 +56,7 @@ import {
   isRandomBlockItem,
   isSwitcherooItem,
   isToggleableAnimatedItem,
+  isSignalJammerItem,
   isWindItem,
   TILE_FLAG_SILENCED,
 } from "./mechanical-tiles.mjs";
@@ -1349,7 +1350,7 @@ export function sanitizeBasicWorld(
     let allowedFlagMask = TILE_FLAG_IS_WET | (tile.flags & TILE_FLAG_IS_WET ? 0 : TILE_FLAG_ON_FIRE);
     if (tile.fg !== 0 || tile.bg !== 0) allowedFlagMask |= TILE_PAINT_MASK;
     if (tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
-    if (isSwitcheroo) {
+    if (isSwitcheroo || isSignalJammerItem(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (isToggleableAnimated || isAudiovisualAction || isGuardianPineapple(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;

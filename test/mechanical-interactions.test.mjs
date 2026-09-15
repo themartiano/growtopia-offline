@@ -23,7 +23,7 @@ function fixture(id = 62, { owner = 1, access = [], publicLock = false, publicTi
 const fields = (item, values = {}) => ({ dialog_name: mechanicalDialogName(item), tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', ...(item.type === 12 || item.type === 122 ? { checkbox_silence: '1' } : {}), ...values });
 
 test('every audited toggle family accumulates catalogue damage while preserving other flags', () => {
-  const family = items.filter(isPunchToggleItem); assert.equal(family.length, 131);
+  const family = items.filter(isPunchToggleItem); assert.equal(family.length, 132);
   for (const item of family) for (const damage of [6, 8]) {
     const f = fixture(item.id); let previous;
     const hits = Math.ceil(item.breakDamage / damage);
@@ -38,7 +38,7 @@ test('every audited toggle family accumulates catalogue damage while preserving 
 });
 
 test('public use and Builder edit access never grant break damage', () => {
-  for (const id of [598, 1446, 62, 6772]) {
+  for (const id of [598, 1446, 62, 6772, 226]) {
     for (const options of [{ owner: 2, publicTile: true }, { owner: 2, access: [1], builder: true, settings: 0xc0 }]) {
       const f = fixture(id, options);
       for (let n = 0; n < 30; n++) {

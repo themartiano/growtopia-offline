@@ -7,6 +7,9 @@ Gateway Wrench use also immediately changed its public-access bit.
 
 The current shared punch path covers the 23 supported type-31 SwitcherROOs,
 61 audited type-12 props and all 47 pinned type-122 audiovisual furnishings.
+Signal Jammer (226) now adds one dedicated type-12 toggle, bringing the punch
+family to 132; its active state masks private-message locations. Jammer Wrench
+settings remain pending; see [private messages](private-messages.md).
 Surviving punches save the next ON state before retaining damage or notifying
 the client. Normal damage uses native type 8 with the player ID, coordinates
 and actual damage value; it does not send a crack-resetting tile replacement or
@@ -86,7 +89,7 @@ and destruction; it does not establish full behavior for those items.
 malformed submissions and foreground/background facing.
 
 `npm run test:integration -- --mechanical-interactions-only` punches every one
-of the 131 toggle blocks through destruction over real ENet, checks ordinary
+of the 132 toggle blocks through destruction over real ENet, checks ordinary
 versus auto-pickup inventory results and restart state, and covers visitor,
 listed/public, public-use-only, Pickaxe, instant-break, Fire Hose and full-stack
 cases. Gateway, switch and both audio-family editors are exercised for opening,
