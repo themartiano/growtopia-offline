@@ -2568,16 +2568,17 @@ async function runSharedCheckpointChecks() {
 
 async function runSharedResetChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
-  const ids = ["offline-headless", "ResetGuest"].map(name => registry.resolve(name).identity.userID);
+  const ids = ["offline-headless", "ResetGuest", "ResetOffline", "ResetElsewhere"].map(name => registry.resolve(name).identity.userID);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
-  for (const id of ids) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20]]), {},
-    { feedbackSounds: false }, { worldName: "HEADLESS", x: 3, y: 2 }, { displayName: `ResetPlayer${id}` }, 1234 + id);
+  for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20]]), {},
+    { feedbackSounds: false }, { worldName: index === 3 ? "KEEPWORLD" : "HEADLESS", x: 3, y: 2 }, { displayName: `ResetPlayer${id}` }, 1234 + id);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
-  Object.assign(world.tileAt(3, 2), { fg: 224, extra: {} });
+  applyBasicTileAction(world.tileAt(3, 2), itemLookup.byID.get(410), { world });
   world.tileAt(5, 2).fg = 2;
   fresh(ids[0]).saveWorld(world);
   const a = await connect(), b = await connect({ serverPorts: a.ports, localName: "ResetGuest" });
   const before = ids.map(id => fresh(id).loadPlayerState());
+  for (const state of before.slice(0, 3)) assert.deepEqual(state.respawn, { worldName: "HEADLESS", x: 3, y: 2 });
   const confirm = () => a.send(TextPacket.from(2, "action|dialog_return\ndialog_name|world_reset\nreset_world|HEADLESS\nbuttonClicked|confirm_reset_world"));
   const request = async () => {
     const mark = a.received.length; a.chat("/resetworld");
@@ -2601,7 +2602,7 @@ async function runSharedResetChecks() {
   }
   for (const [index, id] of ids.entries()) {
     const state = fresh(id).loadPlayerState();
-    assert.equal(state.respawn, null);
+    assert.deepEqual(state.respawn, index === 3 ? before[index].respawn : null);
     assert.equal(state.gems, before[index].gems);
     assert.deepEqual(state.inventory, before[index].inventory);
     assert.deepEqual(state.profile, before[index].profile);
@@ -2616,8 +2617,13 @@ async function runSharedResetChecks() {
   mark = a.received.length; confirm();
   await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("confirmation expired"));
   assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(6, 2).fg, 2);
+  mark = a.received.length; a.chat("/place 410 3 2"); await a.waitTile(mark, 3, 2);
   await stopServer();
-  checks.push("world reset requires a live world-bound confirmation, reloads every occupant, preserves inventories/gems/profiles, clears removed checkpoints, retains a backup and prevents stale peers or replay from restoring/resetting terrain");
+  const offline = await connect({ localName: "ResetOffline" }); await offline.waitInventory(0);
+  assert.equal(fresh(ids[2]).loadPlayerState().respawn, null);
+  assert.deepEqual(fresh(ids[3]).loadPlayerState(), before[3]);
+  await stopServer();
+  checks.push("world reset requires a live world-bound confirmation, reloads occupants, preserves assets, clears online/offline checkpoint selections without changing other worlds' selections, retains a backup and prevents stale peers, replay or replacement from restoring old state");
 }
 
 async function runWorldPowerChecks() {

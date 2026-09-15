@@ -13,9 +13,15 @@ one of those players could overwrite the reset with old terrain.
 After success, the server clears shared damage and published tile snapshots,
 invalidates old player interaction contexts, and reloads every occupant into
 the fresh world. Player inventories, gems, profile data and clothing remain
-separate. Checkpoints removed by the reset are cleared on re-entry. The
-initiator's checkpoint change uses the existing world/player transaction;
-other players reconcile their saved checkpoint against the committed world.
+separate. After committing the reset, the shared checkpoint cleanup clears
+matching selections for connected and offline profiles, even if a player is
+currently visiting another world. Selections belonging to other worlds remain
+unchanged. A new checkpoint placed at the old coordinates does not restore an
+offline player's previous selection.
+
+The initiator's checkpoint change uses the existing world/player transaction;
+other profiles use subsequent saves. The multi-profile crash-recovery gap
+described in [checkpoint coverage](checkpoint-interactions.md) still applies.
 
 ## Verification
 
@@ -26,6 +32,13 @@ other players reconcile their saved checkpoint against the committed world.
   confirmation rejection, complete world reloads, preserved inventory/gems/profile
   state, checkpoint cleanup and backup contents. The second player then places
   a block; the save retains fresh terrain instead of resurrecting the old world.
+- The extended native fixture starts with verified valid checkpoint selections,
+  resets while one profile is offline, places a replacement checkpoint and
+  restarts. The offline profile keeps a cleared selection, its assets remain
+  intact, and another profile's selection in a different world is untouched.
+
+All 886 unit tests and both `--shared-reset-only` and
+`--shared-checkpoints-only` pass for this extension.
 
 This is a sandbox command, not a claim about an official gameplay command.
 Tests run headlessly; original-client rendering and audio remain unverified.

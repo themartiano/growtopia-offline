@@ -69,6 +69,8 @@ verification/checkpoint, then work from this order:
    and offline profiles, including creative removal and replacement. Shared
    presentation and atomic multi-profile crash recovery still need work;
    [checkpoint coverage](docs/checkpoint-interactions.md).
+   Full-world reset uses the same cleanup, including offline profiles, while
+   preserving checkpoint selections in other worlds.
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

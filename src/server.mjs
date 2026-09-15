@@ -2359,6 +2359,32 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   }
 }
 
+function clearCheckpointSelections(worldName, tile = null) {
+  const connectedUserIDs = new Set();
+  for (const player of sessions.values()) {
+    if (player.loggedIn) connectedUserIDs.add(player.userID);
+    if (!player.loggedIn || player.respawn?.worldName !== worldName ||
+        (tile && (player.respawn.x !== tile.x || player.respawn.y !== tile.y))) continue;
+    // Publish the world first, then discard other connected players' stale
+    // selections. Re-entry already reconciles a removed checkpoint after a crash.
+    player.store.savePlayerState(player.inventory, player.clothing, player.controls,
+      null, player.profile, player.gems);
+    player.respawn = null;
+    if (player.inWorld && player.worldName === worldName) {
+      player.peer.send(Variant.from({ netID: player.avatarNetID }, "SetRespawnPos", -1));
+    }
+  }
+  // Disconnected profiles also must not regain an old selection if another
+  // checkpoint is later placed at the same coordinates.
+  for (const userID of new Set([1, ...localIdentities.load().identities.map(identity => identity.userID)])) {
+    if (connectedUserIDs.has(userID)) continue;
+    const store = sandboxStore.forPlayer(userID);
+    const saved = store.loadPlayerState();
+    if (saved.respawn?.worldName !== worldName || (tile && (saved.respawn.x !== tile.x || saved.respawn.y !== tile.y))) continue;
+    store.savePlayerState(saved.inventory, saved.clothing, saved.controls, null, saved.profile, saved.gems);
+  }
+}
+
 function sendTileUpdate(session, x, y) {
   const world = session.world;
   const data = world?.serializeTile(x, y);
@@ -2380,31 +2406,7 @@ function sendTileUpdate(session, x, y) {
     observer.peer.send(packet);
     if (changed) refreshPlayerTitles(observer);
   }
-  if (checkpointRemoved) {
-    const connectedUserIDs = new Set();
-    for (const player of sessions.values()) {
-      if (player.loggedIn) connectedUserIDs.add(player.userID);
-      if (!player.loggedIn || player.respawn?.worldName !== world.name ||
-          player.respawn.x !== x || player.respawn.y !== y) continue;
-      // Publish the world first, then discard other connected players' stale
-      // selections. Re-entry already reconciles a removed checkpoint after a crash.
-      player.store.savePlayerState(player.inventory, player.clothing, player.controls,
-        null, player.profile, player.gems);
-      player.respawn = null;
-      if (player.inWorld && player.worldName === world.name) {
-        player.peer.send(Variant.from({ netID: player.avatarNetID }, "SetRespawnPos", -1));
-      }
-    }
-    // Disconnected profiles also must not regain an old selection if another
-    // checkpoint is later placed at the same coordinates.
-    for (const userID of new Set([1, ...localIdentities.load().identities.map(identity => identity.userID)])) {
-      if (connectedUserIDs.has(userID)) continue;
-      const store = sandboxStore.forPlayer(userID);
-      const saved = store.loadPlayerState();
-      if (saved.respawn?.worldName !== world.name || saved.respawn.x !== x || saved.respawn.y !== y) continue;
-      store.savePlayerState(saved.inventory, saved.clothing, saved.controls, null, saved.profile, saved.gems);
-    }
-  }
+  if (checkpointRemoved) clearCheckpointSelections(world.name, { x, y });
   // Recompute every affected avatar after publishing the durable tile change.
   // This shared path also covers placement, destruction, creative edits and undo.
   if (xenoniteChanged) {
@@ -4769,6 +4771,7 @@ function handleWorldResetDialog(session, fields) {
       : null,
   });
   if (clearsRespawn) session.respawn = null;
+  clearCheckpointSelections(name);
   for (const key of worldBreakProgress.keys()) {
     if (key.startsWith(`${name}:`)) worldBreakProgress.delete(key);
   }
