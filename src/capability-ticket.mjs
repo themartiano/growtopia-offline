@@ -49,8 +49,7 @@ export function createPatchedClientTicketGate({
 } = {}) {
   validateOptions({ now, randomBytes, ticketTtlMs, probeMode });
 
-  const startupTokenBytes = readTokenBytes(randomBytes);
-  const startupToken = startupTokenBytes.toString("hex");
+  let startupTokenBytes = readTokenBytes(randomBytes);
   let proofUsed = false;
   let ticketState = "not-issued";
   let expiresAt = null;
@@ -135,9 +134,23 @@ export function createPatchedClientTicketGate({
     };
   }
 
+  function renewStartupToken() {
+    if (ticketState === "pending" && currentTime() < expiresAt) {
+      return { accepted: false, reason: "ticket-pending" };
+    }
+    const replacement = readTokenBytes(randomBytes);
+    if (timingSafeEqual(replacement, startupTokenBytes)) throw new Error("Launch proof entropy repeated");
+    startupTokenBytes = replacement;
+    proofUsed = false;
+    ticketState = "not-issued";
+    expiresAt = null;
+    return { accepted: true, reason: "proof-renewed" };
+  }
+
   return Object.freeze({
-    startupToken,
+    get startupToken() { return startupTokenBytes.toString("hex"); },
     issueTicket,
     consumeNextEnetConnection,
+    renewStartupToken,
   });
 }

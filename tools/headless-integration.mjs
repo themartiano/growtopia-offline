@@ -12,13 +12,14 @@ import { createStorageExtra } from "../src/storage-extra.mjs";
 // No game client, window, renderer, or audio engine is created.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Host, Client, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
+import { Host, Client, Peer, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
+import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
@@ -35,7 +36,7 @@ const root = mkdtempSync(join(tmpdir(), "growtopia-protocol-"));
 const dataDirectory = join(root, "data");
 let child = null;
 let serviceTimer = null;
-let activeClient = null;
+const activeClients = new Set();
 let logs = "";
 const checks = [];
 
@@ -54,7 +55,8 @@ async function until(predicate, description, timeoutMs = 10_000) {
 
 async function stopServer() {
   if (serviceTimer) { clearInterval(serviceTimer); serviceTimer = null; }
-  if (activeClient) { activeClient.host.close(); activeClient = null; }
+  for (const client of activeClients) client.host.close();
+  activeClients.clear();
   if (!child) return;
   const running = child;
   child = null;
@@ -82,14 +84,16 @@ function inventoryEntries(packet) {
   }));
 }
 
-async function connect({ randomModule = null, enetPort = 0 } = {}) {
-  logs = "";
-  child = spawn(process.execPath, [...(randomModule ? ["--import", randomModule] : []), serverPath, "--state-dir", root, "--port", String(enetPort), "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
-  child.stdout.on("data", (chunk) => { logs += chunk; });
-  child.stderr.on("data", (chunk) => { logs += chunk; });
+async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false } = {}) {
   let launchError;
-  child.on("error", (error) => { launchError = error; });
-  const ports = await until(() => {
+  if (!serverPorts) {
+    logs = "";
+    child = spawn(process.execPath, [...(randomModule ? ["--import", randomModule] : []), serverPath, "--state-dir", root, "--port", String(enetPort), "--login-port", "0", ...(probe ? ["--probe"] : [])], { stdio: ["ignore", "pipe", "pipe"] });
+    child.stdout.on("data", (chunk) => { logs += chunk; });
+    child.stderr.on("data", (chunk) => { logs += chunk; });
+    child.on("error", (error) => { launchError = error; });
+  }
+  const ports = serverPorts ?? await until(() => {
     if (launchError) throw launchError;
     const enet = /ENet listening on 127\.0\.0\.1:(\d+)/u.exec(logs);
     const login = /login shim listening on http:\/\/127\.0\.0\.1:(\d+)/u.exec(logs);
@@ -104,14 +108,14 @@ async function connect({ randomModule = null, enetPort = 0 } = {}) {
   assert.equal((await proof(token)).status, 403);
 
   const client = new Client({ enet: { ip: "127.0.0.1", port: 0, maxPeers: 2, channelLimit: 2, useNewPacket: { asClient: true } } });
-  activeClient = client;
+  activeClients.add(client);
   const received = [];
   let peerID;
   client.host.setEmitter((event, ...args) => {
     if (event === "connect") peerID = args[0];
     if (event === "raw") received.push(Buffer.from(args[2]));
   });
-  serviceTimer = setInterval(() => client.host.service(), 1);
+  if (!serviceTimer) serviceTimer = setInterval(() => { for (const active of activeClients) active.host.service(); }, 1);
   assert.equal(client.connect("127.0.0.1", ports.enet), true);
   const waitPacket = (predicate, description, after = 0) => until(() => received.slice(after).find(predicate), description);
   const waitVariant = (name, after = 0, predicate = () => true) => waitPacket((packet) => {
@@ -120,16 +124,23 @@ async function connect({ randomModule = null, enetPort = 0 } = {}) {
   }, name, after);
   await waitPacket((packet) => packet.readUInt32LE(0) === 1, "server hello");
   const send = (packet) => client.send(peerID, 0, packet);
-  send(TextPacket.from(2, "protocol|225\ngame_version|5.55\ntankIDName|offline-headless"));
-  await waitVariant("OnSuperMainStartAcceptLogonHrdxs47254722215a");
-  send(TextPacket.from(3, "action|join_request\nname|HEADLESS"));
-  await waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 4, "world map");
-  await waitVariant("OnSetClothing");
+  const login = async (name = localName) => {
+    const mark = received.length;
+    send(TextPacket.from(2, `protocol|225\ngame_version|5.55\ntankIDName|${name}`));
+    await waitVariant("OnSuperMainStartAcceptLogonHrdxs47254722215a", mark);
+    send(TextPacket.from(3, `action|join_request\nname|${worldName}`));
+    await waitPacket(packet => packet.readUInt32LE(0) === 4 && packet[4] === 4, "world map", mark);
+    await waitVariant("OnSetClothing", mark);
+  };
+  if (autoLogin) await login();
   const chat = (text) => send(TextPacket.from(2, `action|input\n|text|${text}`));
   const tile = (itemID, x = 3, y = 2) => send(TankPacket.from({ type: 3, info: itemID, xPunch: x, yPunch: y }));
   const waitTile = (after, x = 3, y = 2) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 5 && packet.readInt32LE(48) === x && packet.readInt32LE(52) === y, "tile update", after);
   const waitInventory = (after) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 9, "inventory", after);
-  return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory };
+  return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory, ports, login,
+    disconnect: () => new Peer(client, peerID).disconnect("normal"),
+    close: () => { activeClients.delete(client); client.host.close(); },
+  };
 }
 
 const waitPunchDamage = (c, after, x, y) => c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === x && p.readInt32LE(52) === y, 'native punch damage', after);
@@ -2367,7 +2378,189 @@ async function runNativePortChecks() {
   checks.push("patched native new-header transport completes authenticated login, fragmented world transfer, inventory and reliable request/reply on ports 65534 and 65535");
 }
 
+async function runProbeLoggingChecks() {
+  const path = join(dataDirectory, "player.json");
+  const before = existsSync(path) ? readFileSync(path, "utf8") : null;
+  const c = await connect({ autoLogin: false, probe: true });
+  c.send(TankPacket.from({ type: 3, info: 242, xPunch: 3, yPunch: 2 }));
+  c.send(TextPacket.from(3, "action|join_request\nname|PROBEWORLD"));
+  await until(() => logs.includes("game packet subtype=3") && logs.includes("name|PROBEWORLD"), "probe logs without login");
+  assert.equal(c.received.some(p => p.readUInt32LE(0) === 4), false);
+  assert.equal(existsSync(path) ? readFileSync(path, "utf8") : null, before);
+  await stopServer();
+  checks.push("probe mode logs native game and text packets without login while creating no avatar and leaving player state unchanged");
+}
+
+async function runLocalIdentityChecks() {
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const firstID = registry.resolve("offline-headless").identity.userID;
+  const secondID = registry.resolve("BuilderTwo").identity.userID;
+  assert.equal(firstID, 1);
+  assert.equal(secondID, 2);
+  const first = fresh(1), second = first.forPlayer(2);
+  first.savePlayerState(new Map([[18, 1], [32, 1], [2, 20], [242, 3]]), {},
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Alice", skinColor: 0xff112233 }, 100);
+  second.savePlayerState(new Map([[18, 1], [32, 1], [2, 40], [242, 4], [98, 1]]), {},
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Bob", skinColor: 0xffabcdef }, 200);
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1 }) });
+  first.saveWorld(world);
+  let a = await connect(), b = await connect({ serverPorts: a.ports, localName: "BuilderTwo" });
+  await a.waitInventory(0); await b.waitInventory(0);
+  const ownSpawn = c => variantValues(c.received.find(p => {
+    const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
+  }))[1];
+  assert.match(ownSpawn(a), /netID\|1\nuserID\|1/);
+  assert.match(ownSpawn(b), /netID\|2\nuserID\|2/);
+  await a.waitVariant("OnSpawn", 0, v => v[1].includes("userID|2") && !v[1].includes("type|local"));
+  await b.waitVariant("OnSpawn", 0, v => v[1].includes("userID|1") && !v[1].includes("type|local"));
+  assert.equal(inventoryEntries(await a.waitInventory(0)).get(2), 20);
+  assert.equal(inventoryEntries(await b.waitInventory(0)).get(2), 40);
+  const fence = async c => { const mark = c.received.length; c.tile(32, 39, 1); await c.waitTile(mark, 39, 1); };
+  const travel = async (c, name) => {
+    const mark = c.received.length;
+    c.send(TextPacket.from(3, `action|join_request\nname|${name}`));
+    await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 4, "travel world", mark);
+    await c.waitInventory(mark); await fence(c);
+  };
+  const move = async (c, observer, avatarID, x = 160, y = 64) => {
+    const mark = observer.received.length;
+    c.send(TankPacket.from({ type: 0, netID: 999, xPos: x, yPos: y }));
+    const packet = await observer.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 0 && p.readInt32LE(8) === avatarID, "authoritative movement", mark);
+    assert.equal(packet.readFloatLE(28), x); assert.equal(packet.readFloatLE(32), y);
+  };
+  await fence(a); await fence(b);
+  await move(b, a, 2);
+  await move(a, b, 1);
+  let markA = a.received.length, markB = b.received.length;
+  a.tile(2, 3, 2);
+  assert.equal((await a.waitTile(markA, 3, 2)).readUInt16LE(60), 2);
+  assert.equal((await b.waitTile(markB, 3, 2)).readUInt16LE(60), 2);
+  await a.waitInventory(markA);
+  markA = a.received.length; markB = b.received.length;
+  b.tile(2, 4, 2); await b.waitTile(markB, 4, 2); await fence(a);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(2), 40);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(4, 2).fg, 0);
+  assert.equal(a.received.slice(markA).some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 4 && p.readInt32LE(52) === 2), false);
+  markB = b.received.length; b.tile(32, 30, 0);
+  await b.waitVariant("OnDialogRequest", markB, v => v[1].includes("end_dialog|lock_view"));
+  const setPublic = async value => {
+    const mark = a.received.length; a.tile(32, 30, 0);
+    await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|lock_edit"));
+    a.send(TextPacket.from(2, `action|dialog_return\ndialog_name|lock_edit\ntilex|30\ntiley|0\ncheckbox_public|${value}\nbuttonClicked|OK`));
+    await a.waitTile(mark, 30, 0); await fence(a);
+  };
+  await setPublic(1);
+  markA = a.received.length; markB = b.received.length;
+  b.tile(2, 4, 2); await b.waitInventory(markB); await a.waitTile(markA, 4, 2);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(3, 2).fg, 2);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(4, 2).fg, 2);
+  assert.equal(fresh(1).loadPlayerState().inventory.get(2), 19);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(2), 39);
+
+  // Real Drop/collect transfers, with the recipient's avatar ID in the effect.
+  markA = a.received.length;
+  a.send(TextPacket.from(2, "action|drop\nitemID|2"));
+  await a.waitVariant("OnDialogRequest", markA, v => v[1].includes("local_inventory_drop"));
+  a.send(TextPacket.from(2, "action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|3"));
+  await a.waitInventory(markA); await fence(a);
+  const dropped = fresh(1).loadWorld("HEADLESS").droppedObjects.find(o => o.itemID === 2);
+  assert.ok(dropped);
+  markA = a.received.length; markB = b.received.length;
+  b.send(TankPacket.from({ type: 11, state: 0, info: dropped.uid, xPos: dropped.x, yPos: dropped.y, xPunch: droppedObjectPickupToken(dropped.x, dropped.y) }));
+  await b.waitInventory(markB);
+  await a.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 14 && p.readInt32LE(8) === 2 && p.readInt32LE(24) === dropped.uid, "other avatar collects drop", markA);
+  assert.equal(fresh(1).loadPlayerState().inventory.get(2), 16);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(2), 42);
+  markA = a.received.length; a.chat("/drop 112 7");
+  await a.waitVariant("OnConsoleMessage", markA, v => v[1].includes("Dropped")); await fence(a);
+  const gems = fresh(1).loadWorld("HEADLESS").droppedObjects.find(o => o.itemID === 112);
+  assert.ok(gems);
+  markB = b.received.length;
+  b.send(TankPacket.from({ type: 11, state: 0, info: gems.uid, xPos: gems.x, yPos: gems.y, xPunch: droppedObjectPickupToken(gems.x, gems.y) }));
+  await b.waitVariant("OnSetBux", markB); await fence(b);
+  assert.equal(fresh(1).loadPlayerState().gems, 100);
+  assert.equal(fresh(2).loadPlayerState().gems, 207);
+  markA = a.received.length; markB = b.received.length;
+  b.send(TankPacket.from({ type: 10, info: 98, netID: 1 }));
+  const appearance = await a.waitVariant("OnSetClothing", markA);
+  assert.equal(appearance.readInt32LE(8), 2);
+  await b.waitInventory(markB);
+  assert.equal(fresh(2).loadPlayerState().clothing.hand, 98);
+  assert.equal(fresh(1).loadPlayerState().clothing.hand, 0);
+  markA = a.received.length;
+  b.send(TextPacket.from(2, "action|setSkin\ncolor|0xff224466"));
+  const skinUpdate = await a.waitVariant("OnSetClothing", markA, v => v.includes(0xff224466));
+  assert.equal(skinUpdate.readInt32LE(8), 2);
+  await fence(b); markB = b.received.length;
+  b.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|Save\nprofile_name|Builder Renamed\nprofile_level|17\nprofile_skin|0xff224466"));
+  await a.waitVariant("OnNameChanged", markA, v => v[1].includes("Builder Renamed"));
+  await b.waitVariant("SetHasGrowID", markB, v => v[2] === "BuilderTwo"); await fence(b);
+  assert.equal(fresh(2).loadPlayerState().profile.skinColor, 0xff224466);
+  assert.equal(fresh(1).loadPlayerState().profile.skinColor, 0xff112233);
+
+  // Unlogged peers cannot act, and a duplicate handle cannot load a second copy.
+  const duplicate = await connect({ serverPorts: a.ports, autoLogin: false });
+  const before = fresh(1).loadPlayerState();
+  const registryBefore = registry.load();
+  duplicate.send(TextPacket.from(2, "protocol|225\ntankIDName|invalid/name"));
+  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Choose a local profile name"));
+  assert.deepEqual(registry.load(), registryBefore);
+  duplicate.chat("/item 2 199"); duplicate.tile(242, 7, 2);
+  duplicate.send(TextPacket.from(2, "protocol|225\ntankIDName|OFFLINE-HEADLESS"));
+  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("already connected"));
+  assert.deepEqual(fresh(1).loadPlayerState(), before);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(7, 2).fg, 0);
+  assert.equal(duplicate.received.some(p => variantValues(p)[0] === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), false);
+  duplicate.disconnect(); duplicate.close();
+  const newcomer = await connect({ serverPorts: a.ports, localName: "NewThird" });
+  await newcomer.waitInventory(0);
+  const newcomerID = registry.load().identities.find(identity => identity.key === "newthird").userID;
+  assert.equal(newcomerID, 3);
+  assert.equal(fresh(3).loadPlayerState().profile.displayName, "NewThird");
+  assert.equal(fresh(3).loadPlayerState().gems, 0);
+  assert.equal(fresh(3).loadPlayerState().clothing.hand, 0);
+  assert.notDeepEqual(fresh(3).loadPlayerState().inventory, before.inventory);
+  markA = a.received.length; newcomer.disconnect();
+  await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|3")); newcomer.close();
+
+  markA = a.received.length;
+  await travel(b, "BOBHOME");
+  await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|2"));
+  markB = b.received.length; b.tile(242, 3, 0); await b.waitInventory(markB); await b.waitTile(markB, 3, 0);
+  assert.equal(fresh(2).loadWorld("BOBHOME").tileAt(3, 0).extra.ownerUserID, 2);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(242), 3);
+  assert.equal(fresh(1).loadPlayerState().inventory.get(242), 3);
+  await travel(b, "HEADLESS");
+  markA = a.received.length; b.disconnect();
+  await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|2")); b.close();
+  b = await connect({ serverPorts: a.ports, localName: "buildertwo" }); await b.waitInventory(0);
+  assert.match(ownSpawn(b), /userID\|2/); assert.match(ownSpawn(b), /Builder Renamed/);
+  const firstState = fresh(1).loadPlayerState(), secondState = fresh(2).loadPlayerState();
+  await stopServer();
+  // UID 2 can be the first avatar after restart; persistent and runtime IDs differ.
+  b = await connect({ localName: "BuilderTwo" }); await b.waitInventory(0);
+  assert.match(ownSpawn(b), /netID\|1\nuserID\|2/);
+  a = await connect({ serverPorts: b.ports }); await a.waitInventory(0);
+  assert.match(ownSpawn(a), /netID\|2\nuserID\|1/);
+  assert.deepEqual(fresh(1).loadPlayerState(), firstState);
+  assert.deepEqual(fresh(2).loadPlayerState(), secondState);
+  await stopServer();
+  checks.push("two local identities keep inventory, gems, clothes, skin and profile state separate; native avatars join/move/leave with server-assigned IDs, share placement and drop/collect effects, enforce owner/public lock rules, reject duplicate and prelogin actions, and retain user IDs when avatar order changes after restart");
+}
+
 async function main() {
+  if (process.argv.includes("--probe-logging-only")) {
+    await runProbeLoggingChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--local-identities-only")) {
+    await runLocalIdentityChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--guardian-only")) {
     await runGuardianChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -2806,7 +2999,7 @@ async function main() {
   profileMark = c.received.length;
   c.send(profileResponse("Save"));
   await c.waitVariant("OnNameChanged", profileMark, (values) => values[1].includes("Headless Scientist"));
-  await c.waitVariant("SetHasGrowID", profileMark, (values) => values[2] === "Headless Scientist");
+  await c.waitVariant("SetHasGrowID", profileMark, (values) => values[2] === "offline-headless");
   await c.waitVariant("OnSetClothing", profileMark, (values) => values.includes(0xa1b2c3ff));
   const savedProfile = { displayName: "Headless Scientist", level: 73, skinColor: 0xa1b2c3ff };
   assert.deepEqual(freshStore().loadPlayerState().profile, savedProfile);
@@ -2899,7 +3092,7 @@ async function main() {
   await selectTitles(titleKeys, "`4Dr. Headless Scientist of Legend``", allTitleCountry);
   titleMark = c.received.length;
   c.send(profileResponse("Save", { profile_name: "Titled Scientist", profile_skin: String(savedProfile.skinColor) }));
-  await c.waitVariant("SetHasGrowID", titleMark, (values) => values[2] === "Titled Scientist");
+  await c.waitVariant("SetHasGrowID", titleMark, (values) => values[2] === "offline-headless");
   await c.waitVariant("OnNameChanged", titleMark, (values) => values[1] === "`4Dr. Titled Scientist of Legend``");
   await c.waitVariant("OnCountryState", titleMark, (values) => values[1] === allTitleCountry);
   savedProfile.displayName = "Titled Scientist";
@@ -4963,6 +5156,8 @@ async function main() {
   await runCheckpointChecks();
   await runRandomBlockChecks();
   await runGuardianChecks();
+  await runLocalIdentityChecks();
+  await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

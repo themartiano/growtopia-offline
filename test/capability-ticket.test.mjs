@@ -13,6 +13,43 @@ function deterministicRandom(fill) {
   };
 }
 
+test("renewal supports successive clients without reusing a proof or replacing a pending ticket", () => {
+  let entropy = 0;
+  const gate = createPatchedClientTicketGate({ randomBytes: size => Buffer.alloc(size, ++entropy) });
+  const first = gate.startupToken;
+  assert.equal(gate.issueTicket(first).accepted, true);
+  assert.deepEqual(gate.renewStartupToken(), { accepted: false, reason: "ticket-pending" });
+  assert.equal(gate.startupToken, first);
+  assert.equal(gate.consumeNextEnetConnection().accepted, true);
+  assert.equal(gate.renewStartupToken().accepted, true);
+  const second = gate.startupToken;
+  assert.notEqual(second, first);
+  assert.equal(gate.issueTicket(first).reason, "invalid-proof");
+  assert.equal(gate.consumeNextEnetConnection().accepted, false);
+  assert.equal(gate.issueTicket(second).accepted, true);
+  assert.equal(gate.issueTicket(second).reason, "proof-replayed");
+  assert.equal(gate.consumeNextEnetConnection().accepted, true);
+  assert.equal(gate.consumeNextEnetConnection().reason, "ticket-replayed");
+});
+
+test("expired tickets can be replaced and failed renewal preserves the previous state", () => {
+  let nowMs = 1000, entropy = 0;
+  const gate = createPatchedClientTicketGate({ now: () => nowMs, ticketTtlMs: 100,
+    randomBytes: size => Buffer.alloc(size, ++entropy) });
+  const first = gate.startupToken;
+  gate.issueTicket(first); nowMs += 100;
+  assert.equal(gate.renewStartupToken().accepted, true);
+  assert.equal(gate.issueTicket(first).accepted, false);
+  assert.equal(gate.issueTicket(gate.startupToken).accepted, true);
+  assert.equal(gate.consumeNextEnetConnection().accepted, true);
+  const repeated = createPatchedClientTicketGate({ randomBytes: deterministicRandom(0xab) });
+  const proof = repeated.startupToken;
+  repeated.issueTicket(proof); repeated.consumeNextEnetConnection();
+  assert.throws(() => repeated.renewStartupToken(), /entropy repeated/);
+  assert.equal(repeated.startupToken, proof);
+  assert.equal(repeated.issueTicket(proof).reason, "proof-replayed");
+});
+
 test("startup proof is a freshly generated 32-byte lowercase hex token", () => {
   const first = createPatchedClientTicketGate({
     randomBytes: deterministicRandom(0xab),

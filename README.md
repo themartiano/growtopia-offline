@@ -4,6 +4,11 @@ This is a local-only preservation and protocol experiment using the
 user-provided macOS Growtopia 5.55 app. It keeps the original app unchanged on
 disk and connects it only to a local server.
 
+Native login now supports separate local profiles sharing the same worlds, with
+isolated inventories and settings and distinct avatars. The launcher profile
+picker, lock invitations and shared tile damage are still pending. See
+[local identity coverage](docs/local-identities.md).
+
 ## Run the lab
 
 The current workspace expects:
@@ -644,7 +649,8 @@ Interactive local items currently include:
   catalogue item by ID (or 0 to clear); the visual choice persists locally.
 - Spotlight (ID 2646), the complete pinned type-59 family. Its exact v27
   TileExtra is discriminator 22 with no serialized fields. Wrench it to select
-  the one local avatar or turn it off; the stock character-state spotlight bit
+  your own local avatar or turn it off; selecting another avatar is still pending.
+  The stock character-state spotlight bit
   is layered over the resolved wearable/control profile. The selected tile is
   deliberately session-only, switches cleanly between Spotlights, and resets
   on tile refresh/replacement, world leave/re-entry, disconnect, or restart.
@@ -661,7 +667,7 @@ Interactive local items currently include:
   across restarts. The cloud's unquantified shock timing is intentionally not
   simulated by the server; no mutable tail or Wrench editor is invented.
 - Bulletin Board, Guestbook, Scroll Bulletin, and Retinal Scan Data Repository.
-  Their single-player posts are stored only in the local world save and shown
+  Their posts are stored only in the local world save and shown
   through a Wrench dialog.
 - All ten audited Mannequin variants with exact nine-slot clothing records.
   Use owned clothing on one and confirm to transfer a copy into its matching

@@ -43,17 +43,17 @@ test("Transmutabooth wrench path opens the guarded custom dialog", () => {
 });
 
 test("permanent sidecar is loaded into each local session", () => {
-  const connectStart = serverSource.indexOf('server.on("connect"');
+  const connectStart = serverSource.indexOf("function bindSessionIdentity(");
   const disconnectStart = serverSource.indexOf(
-    'server.on("disconnect"',
+    "function sendInitialSession(",
     connectStart,
   );
   const source = serverSource.slice(connectStart, disconnectStart);
   assert.match(
     source,
-    /const transmutationLinks = sandboxStore\.loadTransmutationLinks\(\)/u,
+    /const transmutationLinks = store\.loadTransmutationLinks\(\)/u,
   );
-  assert.match(source, /sessions\.set\([\s\S]*?transmutationLinks,/u);
+  assert.match(source, /Object\.assign\([\s\S]*?transmutationLinks,/u);
 });
 
 test("native link event precedes clothing refresh on entry and edits", () => {
@@ -77,7 +77,7 @@ test("native link event precedes clothing refresh on entry and edits", () => {
   const editStart = serverSource.indexOf("function handleTransmutaboothDialog(");
   const editEnd = serverSource.indexOf("\nfunction handleInteractiveDialog(", editStart);
   const editSource = serverSource.slice(editStart, editEnd);
-  const save = editSource.indexOf("sandboxStore.saveTransmutationLinks(");
+  const save = editSource.indexOf("session.store.saveTransmutationLinks(");
   const event = editSource.indexOf("sendTransmutationLinks(session)", save);
   const inventory = editSource.indexOf("sendInventory(session.peer, session)", event);
   const appearance = editSource.indexOf("sendPlayerAppearance(session)", inventory);

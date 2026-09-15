@@ -22,7 +22,7 @@ import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSn
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
 import process from "node:process";
 import { createHash } from "node:crypto";
-import { chmodSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
 import { Client, Peer, TextPacket, TankPacket, Variant } from "./native-transport.mjs";
@@ -46,6 +46,7 @@ import {
   stageCreativeDroppedObject,
   stageDroppedObjectPickup,
 } from "./dropped-objects.mjs";
+import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-identities.mjs";
 import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
@@ -125,7 +126,6 @@ import {
   buildDiamondLockConversionDialog,
   stageLockCurrency,
   isAreaLockItemID,
-  LOCAL_OWNER_USER_ID,
   LOCK_CURRENCY_ACTION,
   lockConversionMessage,
   worldLockTile,
@@ -267,6 +267,7 @@ import {
   buildLocalProfileDialog,
   createLocalProfile,
   parseSetSkinAction,
+  normalizeLocalDisplayName,
 } from "./player-profile.mjs";
 import {
   buildOfflineFeatureNotice,
@@ -331,6 +332,7 @@ const transmutableClothingItems = itemCatalog.items.filter(
   isTransmutableClothingItem,
 );
 const sandboxStore = new LocalSandboxStore(serverOptions.dataDirectory, { itemLookup });
+const localIdentities = new LocalIdentityRegistry(serverOptions.dataDirectory);
 let localEvents = sandboxStore.loadLocalEvents();
 let localEventTimer = null;
 let announcedEvents = new Set(localEventSnapshot(localEvents).filter((event) => event.active).map((event) => event.id));
@@ -559,9 +561,120 @@ function animationPreferenceStatePackets(preferences) {
   );
 }
 
+function localPlayerDisplayName(userID) {
+  const active = [...sessions.values()].find(candidate => candidate.loggedIn && candidate.userID === userID);
+  if (active) return active.displayName;
+  const identity = localIdentities.load().identities.find(candidate => candidate.userID === userID);
+  return identity ? sandboxStore.forPlayer(userID).loadPlayerState().profile.displayName : `Local player ${userID}`;
+}
+
+function publishAvatarPosition(session) {
+  sendPacketToWorld(session.worldName, TankPacket.from({ type: 0, netID: session.avatarNetID,
+    xPos: session.x, yPos: session.y, state: session.movementState ?? 0 }), session);
+}
+
+function bindSessionIdentity(session, requestedName) {
+  if (!normalizeLocalIdentityName(requestedName)) {
+    sendConsole(session, "Choose a local profile name with 1–32 letters, digits, underscores or hyphens.");
+    return false;
+  }
+  const result = localIdentities.resolve(requestedName);
+  if (!result.accepted) {
+    sendConsole(session, "This local profile could not be selected.");
+    return false;
+  }
+  const identity = result.identity;
+  if ([...sessions.values()].some(other => other !== session && other.loggedIn && other.userID === identity.userID)) {
+    sendConsole(session, "This local profile is already connected. Choose another profile or disconnect its current session.");
+    return false;
+  }
+  const occupied = new Set([...sessions.values()].filter(other => other.loggedIn).map(other => other.avatarNetID));
+  let avatarNetID = 1;
+  while (occupied.has(avatarNetID)) avatarNetID++;
+  const store = sandboxStore.forPlayer(identity.userID);
+  const loadedPlayer = store.loadPlayerState(DEFAULT_INVENTORY);
+  const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
+  inventory.set(18, 1);
+  inventory.set(32, 1);
+  const clothing = createClothingSlots(loadedPlayer.clothing);
+  const controls = createCreativeControls(loadedPlayer.controls);
+  const profile = createLocalProfile(identity.userID !== 1 && !existsSync(store.playerPath("player.json"))
+    ? { ...loadedPlayer.profile, displayName: normalizeLocalDisplayName(identity.name) ?? `LocalPlayer${identity.userID}` }
+    : loadedPlayer.profile);
+  for (const [slot, itemID] of Object.entries(clothing)) {
+    const item = itemLookup.byID.get(itemID);
+    if (!inventory.has(itemID) || clothingSlotForItem(item) !== slot) {
+      clothing[slot] = 0;
+    }
+  }
+  const favoriteItemIDs = new Set(
+    store.loadFavoriteItemIDs().filter((itemID) =>
+      inventory.has(itemID) &&
+      isClientInventorySafeItem(itemLookup.byID.get(itemID))
+    ),
+  );
+  const transmutationLinks = store.loadTransmutationLinks();
+  const wardrobePresets = store.loadWardrobePresets();
+  const animationPreferences = store.loadAnimationPreferences();
+  const titles = store.loadTitlePreferences();
+  store.saveFavoriteItemIDs(favoriteItemIDs);
+  // Persist schema migration plus inventory/clothing repairs immediately;
+  // otherwise a malformed or schema-1 player file would be re-repaired on
+  // every restart until the next /item or equip action.
+  store.savePlayerState(
+    inventory,
+    clothing,
+    controls,
+    loadedPlayer.respawn,
+    profile,
+    loadedPlayer.gems,
+  );
+  Object.assign(session, {
+    store,
+    userID: identity.userID,
+    identityName: identity.name,
+    avatarNetID,
+    loggedIn: false,
+    inWorld: false,
+    movementState: 0,
+    displayName: profile.displayName,
+    countryCode: LOCAL_AVATAR_COUNTRY,
+    profile,
+    inventory,
+    favoriteItemIDs,
+    gems: loadedPlayer.gems,
+    clothing,
+    transmutationLinks,
+    wardrobePresets,
+    animationPreferences,
+    titles,
+    controls,
+    respawn: loadedPlayer.respawn,
+    itemBrowser: { query: "", page: 0 },
+    breakProgress: new Map(),
+    temporaryEffects: store.loadTemporaryEffects(),
+    temporaryEffectTimer: null,
+    deathCooldownUntil: 0,
+    contactHealth: null,
+    lastLockActivation: null,
+    lastLockConversion: null,
+    lastInventoryConversion: null,
+    lastZoomReassertAt: 0,
+    spotlightTileIndex: null,
+    worldUndo: null,
+    interactiveDialogContext: null,
+    inventoryActionContext: null,
+    characterProfile: null,
+    world: null,
+    worldName: null,
+  });
+  return true;
+}
+
 function sendInitialSession(peer, login) {
   const protocol = login.protocol || "225";
   const session = sessions.get(peer.data.netID);
+  if (!bindSessionIdentity(session, login.tankIDName)) return;
   const displayName = session.profile.displayName;
   session.displayName = displayName;
   session.loggedIn = true;
@@ -578,7 +691,7 @@ function sendInitialSession(peer, login) {
       `proto=${protocol}|active_holiday=0|server_tick=0|usingStoreNavigation=1|enableInventoryTab=1|bigBackpack=1|`,
       0,
     ),
-    Variant.from("SetHasGrowID", 1, displayName, ""),
+    Variant.from("SetHasGrowID", 1, session.identityName, ""),
     Variant.from("OnConsoleMessage", "`2Growtopia Offline Lab connected locally.``"),
     ...animationPreferenceStatePackets(session.animationPreferences),
     gemBalancePacket(session.gems),
@@ -598,7 +711,14 @@ function showWorldMenu(peer) {
   );
 }
 
+function removeAvatarFromWorld(session) {
+  if (session.inWorld) {
+    sendPacketToWorld(session.worldName, Variant.from("OnRemove", `netID|${session.avatarNetID}\n`), session);
+  }
+}
+
 function leaveWorld(session) {
+  removeAvatarFromWorld(session);
   session.loomingShadowTimers=new Map();
   session.spotlightTileIndex = null;
   session.inWorld = false;
@@ -655,7 +775,7 @@ function reconcileFavoriteItems(session) {
   const removedItemIDs = previous.filter((itemID) => !itemIDs.includes(itemID));
   if (removedItemIDs.length > 0) {
     session.favoriteItemIDs = new Set(itemIDs);
-    sandboxStore.saveFavoriteItemIDs(itemIDs);
+    session.store.saveFavoriteItemIDs(itemIDs);
   }
   return { itemIDs, removedItemIDs };
 }
@@ -698,7 +818,7 @@ function sendTransmutationLinks(session) {
 }
 
 function saveSessionPlayer(session) {
-  sandboxStore.savePlayerState(
+  session.store.savePlayerState(
     session.inventory,
     session.clothing,
     session.controls,
@@ -708,7 +828,7 @@ function saveSessionPlayer(session) {
 }
 
 function saveSessionAndWorld(session, world = session.world) {
-  sandboxStore.saveWorldAndPlayerState(world, {
+  session.store.saveWorldAndPlayerState(world, {
     inventory: session.inventory,
     clothing: session.clothing,
     controls: session.controls,
@@ -768,7 +888,7 @@ function handleLocalEventCommand(session, argument) {
 function playFeedbackSound(session, sound) {
   if (!session.controls?.feedbackSounds) return;
   session.peer.send(
-    Variant.from({ netID: 1 }, "OnPlayPositioned", `audio/${sound}`),
+    Variant.from({ netID: session.avatarNetID }, "OnPlayPositioned", `audio/${sound}`),
   );
 }
 
@@ -800,13 +920,11 @@ function sendCameraZoom(session, duration = 400) {
 
 function sendWorldWeather(session) {
   if (!session.world) return;
-  session.peer.send(
-    Variant.from("OnSetCurrentWeather", session.world.weatherID),
-  );
+  sendPacketToWorld(session.worldName, Variant.from("OnSetCurrentWeather", session.world.weatherID));
 }
 
-function isLocallyOwnedWorld(world) {
-  return worldLockTile(world)?.tile.extra?.ownerUserID === LOCAL_OWNER_USER_ID;
+function isLocallyOwnedWorld(world, playerUserID) {
+  return ownsLock(worldLockTile(world)?.tile, playerUserID);
 }
 
 function activeSpotlightTileIndex(session) {
@@ -856,13 +974,12 @@ function sendPlayerAppearance(session) {
   const prunedTemporary = pruneTemporaryEffects(session.temporaryEffects);
   session.temporaryEffects = prunedTemporary.effects;
   refreshPlayerTitles(session);
-  const [first, second, third] = clothingVariantGroups(session.clothing);
   const xenonite = session.world?.tiles.find(isXenoniteTile)?.extra ?? {};
   const resolvedProfile = resolveWearableEffects({
     equipped: session.clothing,
     temporaryPowers: [...session.temporaryEffects.keys()],
     xenonite,
-    ownsWorld: isLocallyOwnedWorld(session.world),
+    ownsWorld: isLocallyOwnedWorld(session.world, session.userID),
     base: {
       ...characterBaseFromControls(session.controls),
       skinColor: session.profile.skinColor,
@@ -872,20 +989,8 @@ function sendPlayerAppearance(session) {
     resolvedProfile,
     activeSpotlightTileIndex(session) !== null,
   );
-  const statePacket = serializeCharacterStatePacket(profile, { netID: 1 });
   session.characterProfile = profile;
-  session.peer.send(
-    Variant.from(
-      { netID: 1 },
-      "OnSetClothing",
-      first,
-      second,
-      third,
-      profile.skinColor,
-      [0, 0, 0],
-    ),
-    statePacket,
-  );
+  for (const packet of avatarAppearancePackets(session)) sendPacketToWorld(session.worldName, packet);
   scheduleTemporaryEffectExpiry(session);
 }
 
@@ -960,7 +1065,7 @@ function placeAuditedWorldItem(session, argumentsText) {
     return;
   }
   const hadXenonite = session.world.tiles.some(isXenoniteTile);
-  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const previousWeatherID = session.world.weatherID;
   const result = item?.type === 19
     ? applyOrdinarySeedPlacement(tile, item, {
@@ -969,7 +1074,7 @@ function placeAuditedWorldItem(session, argumentsText) {
         sample: nextLootEntropy(),
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
       })
-    : applyBasicTileAction(tile, item, {
+    : applyBasicTileAction(tile, item, { playerUserID: session.userID,
         world: session.world,
         placementCountry: session.countryCode,
       });
@@ -990,7 +1095,7 @@ function placeAuditedWorldItem(session, argumentsText) {
   }
   if (result.changed) {
     session.breakProgress.clear();
-    sandboxStore.saveWorld(session.world);
+    session.store.saveWorld(session.world);
     if (session.spotlightTileIndex === x + y * session.world.width) {
       // Any authoritative record update makes the exact client's
       // discriminator-22 read path clear its runtime-only target.
@@ -1001,7 +1106,7 @@ function placeAuditedWorldItem(session, argumentsText) {
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     if (
       hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
-      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
     }
@@ -1051,8 +1156,8 @@ function editWorldRectangle(session, command, argumentsText) {
   }
   const previousWeatherID = session.world.weatherID;
   const hadXenonite = session.world.tiles.some(isXenoniteTile);
-  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
-  const result = applyRectangleEdit(session.world, rectangle, item, {
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
+  const result = applyRectangleEdit(session.world, rectangle, item, { playerUserID: session.userID,
     clear: command === "clear",
     fistItem: itemLookup.byID.get(18),
     equippedHandItem: itemLookup.byID.get(session.clothing.hand),
@@ -1065,7 +1170,7 @@ function editWorldRectangle(session, command, argumentsText) {
   if (result.changedTileIndices.length > 0) {
     session.breakProgress.clear();
     session.worldUndo = result.snapshot;
-    sandboxStore.saveWorld(session.world);
+    session.store.saveWorld(session.world);
     if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
       clearSessionSpotlight(session);
     }
@@ -1073,7 +1178,7 @@ function editWorldRectangle(session, command, argumentsText) {
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     if (
       hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
-      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
     }
@@ -1101,7 +1206,7 @@ function undoWorldEdit(session) {
   }
   const previousWeatherID = session.world.weatherID;
   const hadXenonite = session.world.tiles.some(isXenoniteTile);
-  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = restoreWorldEditSnapshot(session.world, session.worldUndo);
   if (!result.accepted) {
     session.worldUndo = null;
@@ -1119,7 +1224,7 @@ function undoWorldEdit(session) {
   }
   session.worldUndo = null;
   session.breakProgress.clear();
-  sandboxStore.saveWorld(session.world);
+  session.store.saveWorld(session.world);
   if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
     // Undo reconstructs persisted tile records; Spotlight target NetIDs are
     // deliberately absent from that representation.
@@ -1129,7 +1234,7 @@ function undoWorldEdit(session) {
   if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
   if (
     hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
-    hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+    hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
   ) {
     sendPlayerAppearance(session);
   }
@@ -1147,7 +1252,7 @@ function repairMainDoor(session) {
   }
   const previousWeatherID = session.world.weatherID;
   const hadXenonite = session.world.tiles.some(isXenoniteTile);
-  const hadLocalOwnership = isLocallyOwnedWorld(session.world);
+  const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = repairCanonicalMainDoor(
     session.world,
     itemLookup.byID.get(6),
@@ -1167,7 +1272,7 @@ function repairMainDoor(session) {
 
   session.breakProgress.clear();
   session.worldUndo = result.snapshot;
-  sandboxStore.saveWorld(session.world);
+  session.store.saveWorld(session.world);
   if (result.changedTileIndices.includes(session.spotlightTileIndex)) {
     clearSessionSpotlight(session);
   }
@@ -1175,7 +1280,7 @@ function repairMainDoor(session) {
   if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
   if (
     hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
-    hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+    hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
   ) {
     sendPlayerAppearance(session);
   }
@@ -1206,15 +1311,17 @@ function respawnSession(session, { cause = null, announce = true } = {}) {
   const destinationY = resolved.y * 32;
   session.x = destinationX;
   session.y = destinationY;
+  publishAvatarPosition(session);
   session.breakProgress.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.peer.send(
-    ...(cause ? [Variant.from({ netID: 1 }, "OnKilled")] : []),
+    ...(cause ? [Variant.from({ netID: session.avatarNetID }, "OnKilled")] : []),
     Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
-    Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
-    Variant.from({ netID: 1 }, "OnSetPos", [destinationX, destinationY]),
+    Variant.from({ netID: session.avatarNetID }, "OnSetFreezeState", 0),
+    Variant.from({ netID: session.avatarNetID }, "OnSetPos", [destinationX, destinationY]),
   );
+  if (cause) sendPacketToWorld(session.worldName, Variant.from({ netID: session.avatarNetID }, "OnKilled"), session);
   if (announce) {
     const destination = resolved.usesCheckpoint
       ? `the local checkpoint ${resolved.x},${resolved.y}`
@@ -1249,9 +1356,20 @@ function adoptDroppedObjectState(world, staged) {
   world.droppedObjects = staged.droppedObjects;
 }
 
-function sendPacketToWorld(worldName, packet) {
+const publishedWorldTiles = new Map();
+
+function rememberPublishedTile(world, x, y) {
+  const states = publishedWorldTiles.get(world.name);
+  if (states) states.set(x + y * world.width, JSON.stringify(world.tileAt(x, y)));
+}
+
+function sendPacketToWorld(worldName, packet, exclude = null) {
+  if (packet?.data?.type === 8) {
+    const world = sandboxStore.worlds.get(worldName);
+    if (world) rememberPublishedTile(world, packet.data.xPunch, packet.data.yPunch);
+  }
   for (const candidate of sessions.values()) {
-    if (candidate.inWorld && candidate.worldName === worldName) {
+    if (candidate !== exclude && candidate.inWorld && candidate.worldName === worldName) {
       candidate.peer.send(packet);
     }
   }
@@ -1313,7 +1431,7 @@ function spawnCreativeDroppedObject(session, argumentsText) {
   adoptDroppedObjectState(afterWorld, staged);
   // Publish the durable world after-image before the official client is told
   // to instantiate the object. A failed save therefore cannot create a ghost.
-  sandboxStore.saveWorld(afterWorld);
+  session.store.saveWorld(afterWorld);
   adoptDroppedObjectState(session.world, staged);
   sendPacketToWorld(
     session.worldName,
@@ -1332,7 +1450,7 @@ function handleDroppedObjectPickup(session, request) {
     world,
     session.inventory,
     request,
-    {
+    { playerUserID: session.userID,
       itemLookup,
       requireWorldGeometry: true,
       creditStack: creditCreativeStack,
@@ -1343,7 +1461,7 @@ function handleDroppedObjectPickup(session, request) {
   );
   if (!staged.accepted) {
     if (staged.reason === "fish-already-held") {
-      session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, "`1(Item maxed)", 0, 1));
+      session.peer.send(Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, "`1(Item maxed)", 0, 1));
       sendConsole(session, "`6You already hold this fish species. Drop or trash that fish before collecting another; both weights are unchanged.``");
       return;
     }
@@ -1362,7 +1480,7 @@ function handleDroppedObjectPickup(session, request) {
   adoptDroppedObjectState(afterWorld, staged);
   // Journal both after-images, then world, then player. Roll-forward recovery
   // makes every crash point conserve the stack between world and backpack.
-  sandboxStore.saveWorldAndPlayerState(afterWorld, {
+  session.store.saveWorldAndPlayerState(afterWorld, {
     inventory: staged.inventory,
     clothing: session.clothing,
     controls: session.controls,
@@ -1375,7 +1493,7 @@ function handleDroppedObjectPickup(session, request) {
   if (staged.gems !== undefined) session.gems = staged.gems;
   sendPacketToWorld(
     session.worldName,
-    buildDroppedObjectCollectedPacket(staged.object.uid),
+    buildDroppedObjectCollectedPacket(staged.object.uid, session.avatarNetID),
   );
   if (staged.remainderObject) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.remainderObject));
   // The native collector handler locally credits the old object's contents
@@ -1422,7 +1540,7 @@ function handleFavoriteItemAction(session, rawItemID) {
     return;
   }
   session.favoriteItemIDs = new Set(result.itemIDs);
-  sandboxStore.saveFavoriteItemIDs(result.itemIDs);
+  session.store.saveFavoriteItemIDs(result.itemIDs);
   session.peer.send(
     Variant.from("OnFavItemUpdated", itemID, result.favorite ? 1 : 0),
   );
@@ -1451,10 +1569,10 @@ function showFavoriteItems(session) {
 function showSandboxPlayerDashboard(session, rawNetID) {
   if (!session.inWorld || !session.world) return;
   const targetNetID = parseWrenchNetID(rawNetID);
-  if (targetNetID !== 1) {
+  if (targetNetID !== session.avatarNetID) {
     sendConsole(
       session,
-      "`6This single-player sandbox only has your local avatar to Wrench.``",
+      "`6Use your own avatar to change your profile and settings.``",
     );
     return;
   }
@@ -1529,7 +1647,7 @@ function handleSandboxHelp(session, fields) {
       Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)),
     );
   } else if (button === "help_dashboard") {
-    showSandboxPlayerDashboard(session, "1");
+    showSandboxPlayerDashboard(session, String(session.avatarNetID));
   }
 }
 
@@ -1571,7 +1689,7 @@ function handleOfflineFeatureNotice(session, fields) {
   if (button === "offline_notice_items") {
     showCreativeItemBrowser(session, session.itemBrowser);
   } else if (button === "offline_notice_dashboard") {
-    showSandboxPlayerDashboard(session, "1");
+    showSandboxPlayerDashboard(session, String(session.avatarNetID));
   }
 }
 
@@ -1629,7 +1747,7 @@ function checkInventoryDropPosition(session) {
   });
   if (!result.accepted) {
     const message = inventoryDropPlacementMessage(result.reason);
-    session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, message, 0, 1));
+    session.peer.send(Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, message, 0, 1));
     sendConsole(session, `\`6${message}\`\``);
     playFeedbackSound(session, "cant_place_tile.wav");
   }
@@ -1701,7 +1819,7 @@ function handleLocalInventoryDialog(session, fields) {
     adoptDroppedObjectState(afterWorld, staged);
     // Native Drop is a conserved transfer, unlike the creative `/drop`
     // command. Journal both after-images before either client-visible update.
-    sandboxStore.saveWorldAndPlayerState(afterWorld, {
+    session.store.saveWorldAndPlayerState(afterWorld, {
       inventory: staged.inventory,
       clothing: staged.clothing,
       controls: session.controls,
@@ -1740,7 +1858,7 @@ function handleLocalInventoryDialog(session, fields) {
     session.peer.send(Variant.from("OnDialogRequest", buildLocalInventoryTrashConfirmationDialog(item, amount)));
     return;
   }
-  sandboxStore.savePlayerState(
+  session.store.savePlayerState(
     staged.inventory,
     staged.clothing,
     session.controls,
@@ -1778,7 +1896,7 @@ function handleChatInput(session, text) {
   if (emote.handled) {
     if (emote.accepted) {
       session.lastEmoteActionMs = emote.lastActionMs;
-      sendPacketToWorld(session.world.name, Variant.from({ netID: 1 }, "OnAction", emote.action));
+      sendPacketToWorld(session.world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", emote.action));
     }
     return;
   }
@@ -1788,8 +1906,8 @@ function handleChatInput(session, text) {
       sendConsole(session, "Enter a world to remove your lock access.");
       return;
     }
-    const result = stageWorldUnaccess(session.world);
-    if (result.changed) session.world = sandboxStore.saveWorld(result.world);
+    const result = stageWorldUnaccess(session.world, { playerUserID: session.userID });
+    if (result.changed) session.world = session.store.saveWorld(result.world);
     session.interactiveDialogContext = null;
     session.breakProgress.clear();
     sendTileUpdates(session, result.affectedTileIndices);
@@ -1950,7 +2068,7 @@ function handleChatInput(session, text) {
       return;
     }
     const weather = setWorldWeather(session.world, parsed.weatherID);
-    sandboxStore.saveWorld(session.world);
+    session.store.saveWorld(session.world);
     sendTileUpdates(session, weather.changedTileIndices);
     sendWorldWeather(session);
     sendConsole(
@@ -2037,6 +2155,19 @@ function handleChatInput(session, text) {
   }
 }
 
+function avatarSpawnPacket(session) {
+  const presentation = playerTitlePresentation(session);
+  return Variant.from({ delay: -1 }, "OnSpawn",
+    `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${session.x}|${session.y}\nname|${presentation.name}\ncountry|${presentation.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|`);
+}
+
+function avatarAppearancePackets(session) {
+  const [first, second, third] = clothingVariantGroups(session.clothing);
+  return [Variant.from({ netID: session.avatarNetID }, "OnSetClothing", first, second, third,
+    session.characterProfile.skinColor, [0, 0, 0]),
+    serializeCharacterStatePacket(session.characterProfile, { netID: session.avatarNetID })];
+}
+
 function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const session = sessions.get(peer.data.netID);
   if (session) session.loomingShadowTimers=new Map();
@@ -2054,7 +2185,8 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
     showWorldMenu(peer);
     return;
   }
-  const world = sandboxStore.loadWorld(name);
+  removeAvatarFromWorld(session);
+  const world = session.store.loadWorld(name);
   const repairedTiles = sanitizeBasicWorld(world, itemLookup);
   const doorArrival = findDoorArrival(world);
   const resolvedRespawn = resolveCheckpointRespawn(
@@ -2069,7 +2201,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   if (repairedTiles > 0 && resolvedRespawn.clearSavedRespawn) {
     saveSessionAndWorld(session, world);
   } else if (repairedTiles > 0) {
-    sandboxStore.saveWorld(world);
+    session.store.saveWorld(world);
   } else if (resolvedRespawn.clearSavedRespawn) {
     saveSessionPlayer(session);
   }
@@ -2085,6 +2217,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const spawnX = Math.max(0, Math.min(world.width - 1, spawnTile.x)) * 32;
   const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
   const map = world.serialize();
+  if (!publishedWorldTiles.has(world.name)) publishedWorldTiles.set(world.name, new Map(world.tiles.map((tile, index) => [index, JSON.stringify(tile)])));
   const favorites = reconcileFavoriteItems(session);
   const titleState = playerTitlePresentation(session, { world });
   session.lastTitlePresentation = titleState;
@@ -2094,7 +2227,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
     Variant.from(
       { delay: -1 },
       "OnSpawn",
-      `spawn|avatar\nnetID|1\nuserID|1\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titleState.name}\ncountry|${titleState.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
+      `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titleState.name}\ncountry|${titleState.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
     ),
     TankPacket.from({
       type: 9,
@@ -2112,7 +2245,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
     ...(savedRespawn
       ? [
           Variant.from(
-            { netID: 1, delay: 0 },
+            { netID: session.avatarNetID, delay: 0 },
             "SetRespawnPos",
             savedRespawn.x + savedRespawn.y * world.width,
           ),
@@ -2141,6 +2274,11 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   session.worldName = world.name;
   session.x = spawnX;
   session.y = spawnY;
+  for (const other of sessions.values()) {
+    if (other === session || !other.inWorld || other.worldName !== world.name) continue;
+    other.peer.send(avatarSpawnPacket(session));
+    session.peer.send(avatarSpawnPacket(other), ...avatarAppearancePackets(other));
+  }
   sendTransmutationLinks(session);
   sendPlayerAppearance(session);
   sendCameraZoom(session, 700);
@@ -2150,22 +2288,20 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
 }
 
 function sendTileUpdate(session, x, y) {
-  const data = session.world?.serializeTile(x, y);
+  const world = session.world;
+  const data = world?.serializeTile(x, y);
   if (!data) return;
-  // Discriminator 22 never carries its runtime target. Every complete tile
-  // record sent for the active coordinate therefore clears that target in the
-  // exact client, including unchanged rejection/resync packets. Keep the
-  // session character-state bit synchronized with that codec behavior.
-  clearSessionSpotlightAt(session, x, y);
-  session.peer.send(
-    TankPacket.from({
-      type: 5,
-      state: 0x8,
-      xPunch: x,
-      yPunch: y,
-      data: () => data,
-    }),
-  );
+  const states = publishedWorldTiles.get(world.name);
+  const current = JSON.stringify(world.tileAt(x, y));
+  const changed = states?.get(x + y * world.width) !== current;
+  rememberPublishedTile(world, x, y);
+  const packet = TankPacket.from({ type: 5, state: 0x8, xPunch: x, yPunch: y, data: () => data });
+  for (const observer of sessions.values()) {
+    if (!observer.inWorld || observer.worldName !== world.name || (!changed && observer !== session)) continue;
+    clearSessionSpotlightAt(observer, x, y);
+    observer.peer.send(packet);
+    if (changed) refreshPlayerTitles(observer);
+  }
 }
 
 function sendTileUpdates(session, indices = []) {
@@ -2200,7 +2336,7 @@ function sendAreaLockVisualization(session, x, y, itemID, lockedTileIndices) {
     TankPacket.from({
       type: 15,
       state: 0x8,
-      netID: 1,
+      netID: session.avatarNetID,
       targetNetID: capacity,
       info: itemID,
       xPunch: x,
@@ -2221,7 +2357,7 @@ function activateLocalCheckpoint(session, x, y) {
     sendConsole(session, activation.reason === "checkpoint-too-far" ? "That checkpoint is too far away." : "That checkpoint could not be activated.");
     return true;
   }
-  const committed = sandboxStore.saveWorldAndPlayerState(activation.world, {
+  const committed = session.store.saveWorldAndPlayerState(activation.world, {
     inventory: session.inventory, clothing: session.clothing, controls: session.controls,
     respawn: activation.respawn, profile: session.profile, gems: session.gems,
   });
@@ -2230,7 +2366,7 @@ function activateLocalCheckpoint(session, x, y) {
   sendTileUpdates(session, activation.changedTileIndices);
   session.peer.send(
     Variant.from(
-      { netID: 1, delay: 0 },
+      { netID: session.avatarNetID, delay: 0 },
       "SetRespawnPos",
       activation.activeIndex,
     ),
@@ -2243,10 +2379,10 @@ function activateLocalCheckpoint(session, x, y) {
 }
 
 function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
-  const firesExtinguished = sandboxStore.loadPlayerState().firesExtinguished;
+  const firesExtinguished = session.store.loadPlayerState().firesExtinguished;
   const options = { itemLookup, firesExtinguished, positionSamples: [Math.random(), Math.random()] };
   const result = waterBucket
-    ? stageOwnedWaterBucket(session.world, session.inventory, itemLookup.byID.get(822), x, y, options)
+    ? stageOwnedWaterBucket(session.world, session.inventory, itemLookup.byID.get(822), x, y, { ...options, playerUserID: session.userID })
     : stageFireExtinguish(session.world, session.inventory, firesExtinguished, x, y, options);
   if (!result.accepted) {
     sendTileUpdate(session, x, y);
@@ -2255,7 +2391,7 @@ function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
       : "This fire could not be extinguished safely.");
     return;
   }
-  const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+  const committed = session.store.saveWorldAndPlayerState(result.world, {
     inventory: result.inventory,
     clothing: session.clothing,
     controls: session.controls,
@@ -2276,7 +2412,7 @@ function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
 }
 
 function handleGrowSprayUse(session, item, x, y, { confirmed = false } = {}) {
-  const result = stageOwnedGrowSpray(session.world, session.inventory, item, x, y, { itemLookup });
+  const result = stageOwnedGrowSpray(session.world, session.inventory, item, x, y, { playerUserID: session.userID, itemLookup });
   if (!result.changed) {
     sendTileUpdate(session, x, y);
     const messages = {
@@ -2306,7 +2442,7 @@ function handleGrowSprayUse(session, item, x, y, { confirmed = false } = {}) {
     ].join("\n")));
     return;
   }
-  const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+  const committed = session.store.saveWorldAndPlayerState(result.world, {
     inventory: result.inventory, clothing: session.clothing, controls: session.controls,
     respawn: session.respawn, profile: session.profile, gems: session.gems,
   });
@@ -2345,7 +2481,7 @@ function handleTileChange(session, tank) {
   if (!tile) return;
   const previousForeground = tile.fg;
   const previousWeatherID = world.weatherID;
-  const hadLocalOwnership = isLocallyOwnedWorld(world);
+  const hadLocalOwnership = isLocallyOwnedWorld(world, session.userID);
   const tileItem = itemLookup.byID.get(tile.fg);
   let providerBreaks = false;
   let growingTree = false;
@@ -2358,10 +2494,10 @@ function handleTileChange(session, tank) {
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
       dialog_name: "displayblock_put", tilex: String(x), tiley: String(y), put: String(item.id),
-    }, { itemLookup, inventory: session.inventory, playerClothing: session.clothing,
+    }, { playerUserID: session.userID, itemLookup, inventory: session.inventory, playerClothing: session.clothing,
       maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES });
     if (result.changed) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: result.playerClothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -2372,14 +2508,14 @@ function handleTileChange(session, tank) {
       sendInventory(session.peer, session);
       if (result.clothingChanged) sendPlayerAppearance(session);
       playFeedbackSound(session, "blorb.wav");
-      sendPacketToWorld(world.name, encodeItemDepositEffect(result.transferredItemID, x * 32 + 16, y * 32 + 16));
+      sendPacketToWorld(world.name, encodeItemDepositEffect(result.transferredItemID, x * 32 + 16, y * 32 + 16, session.avatarNetID));
     }
     sendTileUpdate(session, x, y);
     sendConsole(session, displayBlockMessage(result.reason));
     return;
   }
   if (isDisplayBlockTile(tile) && item?.id === 18 && tile.extra?.displayedItemID) {
-    const result = planDisplayBlockTransfer(world, tile, session.inventory, { itemLookup });
+    const result = planDisplayBlockTransfer(world, tile, session.inventory, { playerUserID: session.userID, itemLookup });
     if (!result.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, displayBlockMessage(result.reason));
@@ -2401,7 +2537,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isGuardianPineapple(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planGuardianPunch(world, tile, tileItem, session.breakProgress.get(key),
-      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -2413,14 +2549,14 @@ function handleTileChange(session, tank) {
       if (hit.toggles) {
         const afterWorld = cloneWorldAfterImage(world);
         afterWorld.tileAt(x, y).flags = hit.flags;
-        session.world = sandboxStore.saveWorld(afterWorld);
+        session.world = session.store.saveWorld(afterWorld);
       }
       if (hit.progress) session.breakProgress.set(key, hit.progress);
       else session.breakProgress.delete(key);
       // The native client applies the same healthy-hit toggle exception.
       // Avoid resetting its accumulated damage with a full tile replacement.
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
-        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+        type: 8, netID: session.avatarNetID, info: hit.damage, xPunch: x, yPunch: y,
       }));
       else sendTileUpdate(session, x, y);
       return;
@@ -2431,11 +2567,11 @@ function handleTileChange(session, tank) {
   if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
     const result = stageCuddlyBunny(world, session.inventory, x, y, session.x, session.y, { itemLookup });
     if (result.accepted) {
-      sandboxStore.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.store.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
       session.inventory = result.inventory;
       sendInventory(session.peer, session);
-      sendPacketToWorld(world.name, Variant.from({ netID: 1 }, "OnTalkBubble", 1, result.message, 0, 1));
-      sendPacketToWorld(world.name, Variant.from({ netID: 1 }, "OnAction", result.action));
+      sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, result.message, 0, 1));
+      sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", result.action));
     } else {
       sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
         : result.reason === "consumables-blocked" ? "Can't use consumables here!"
@@ -2448,7 +2584,7 @@ function handleTileChange(session, tank) {
   if (item?.id === MAGIC_EGG_ID && (tile.fg === 0 || tile.fg === BUNNY_EGG_ID)) {
     const result = stageMagicEggPlacement(world, session.inventory, x, y, { itemLookup });
     if (result.accepted) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile,
       });
@@ -2478,7 +2614,7 @@ function handleTileChange(session, tank) {
       lunarNewYearActive: localEventSnapshot(localEvents, nowMs).some(event => event.id === "lunarnewyear" && event.active),
     });
     if (result.accepted) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile,
       });
@@ -2509,7 +2645,7 @@ function handleTileChange(session, tank) {
   if (isTargetedTileConsumable(item)) {
     const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup, positionSamples: tile.fg === HIGHLY_COMBUSTIBLE_BOX_ITEM_ID ? world.droppedObjects.flatMap(() => [Math.random(), Math.random()]) : null });
     if (result.accepted) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory,
         clothing: session.clothing,
         controls: session.controls,
@@ -2549,9 +2685,9 @@ function handleTileChange(session, tank) {
   }
 
   if (isDoorMoverItem(item)) {
-    const result = stageOwnedDoorMove(world, session.inventory, item, x, y, { itemLookup });
+    const result = stageOwnedDoorMove(world, session.inventory, item, x, y, { playerUserID: session.userID, itemLookup });
     if (result.accepted) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -2584,9 +2720,9 @@ function handleTileChange(session, tank) {
       extinguishFireForSession(session, x, y, { waterBucket: true });
       return;
     }
-    const result = stageOwnedWaterBucket(world, session.inventory, item, x, y, { itemLookup });
+    const result = stageOwnedWaterBucket(world, session.inventory, item, x, y, { playerUserID: session.userID, itemLookup });
     if (result.accepted) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -2607,11 +2743,11 @@ function handleTileChange(session, tank) {
   }
 
   if (isTileFinishItem(item)) {
-    const result = stageOwnedTileFinish(world, session.inventory, item, x, y, {
+    const result = stageOwnedTileFinish(world, session.inventory, item, x, y, { playerUserID: session.userID,
       itemLookup, equippedHandItem: itemLookup.byID.get(session.clothing.hand),
     });
     if (result.changed) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -2646,7 +2782,7 @@ function handleTileChange(session, tank) {
       winterfestActive: localEventSnapshot(localEvents, nowMs).some((event) => event.id === "winterfest" && event.active),
     });
     if (result.handled) {
-      if (result.changed) session.world = sandboxStore.saveWorld(stagedWorld);
+      if (result.changed) session.world = session.store.saveWorld(stagedWorld);
       sendTileUpdate(session, x, y);
       const message = result.reason === "giving-tree-out-of-season"
         ? "Giving Trees are seasonal. Use /event winterfest start to enable the local season."
@@ -2683,10 +2819,10 @@ function handleTileChange(session, tank) {
   const ownedEggSplice = item?.id === MAGIC_EGG_ID && itemLookup.byID.get(tile.fg)?.type === 19;
   const splice = ownedEggSplice
     ? stageMagicEggSplice(world, session.inventory, x, y, spliceOptions)
-    : stageOwnedSeedSplice(world, session.inventory, item, x, y, spliceOptions);
+    : stageOwnedSeedSplice(world, session.inventory, item, x, y, { ...spliceOptions, playerUserID: session.userID });
   if (splice.handled) {
     if (splice.changed) {
-      const committed = sandboxStore.saveWorldAndPlayerState(splice.world, {
+      const committed = session.store.saveWorldAndPlayerState(splice.world, {
         inventory: splice.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile,
       });
@@ -2731,7 +2867,7 @@ function handleTileChange(session, tank) {
     return;
   }
 
-  if (item?.id === 18 && isPhoneBoothTile(tile) && phoneBoothPermission(world, tile) &&
+  if (item?.id === 18 && isPhoneBoothTile(tile) && phoneBoothPermission(world, tile, session.userID) &&
       (phoneBoothHasContents(tile) || isWorldPositionOnTile(session.x, session.y, x, y))) {
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     sendTileUpdate(session, x, y);
@@ -2760,7 +2896,7 @@ function handleTileChange(session, tank) {
   }
 
   if (isMannequinTile(tile) && item?.type === CLOTHING_ITEM_TYPE) {
-    const result = planMannequinTransfer(world, tile, session.inventory, { itemLookup, putItemID: item.id, playerClothing: session.clothing });
+    const result = planMannequinTransfer(world, tile, session.inventory, { playerUserID: session.userID, itemLookup, putItemID: item.id, playerClothing: session.clothing });
     if (!result.accepted || !result.changed) {
       sendConsole(session, mannequinTransferMessage(result.reason));
       sendTileUpdate(session, x, y);
@@ -2776,7 +2912,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isMannequinTile(tile) && tile.extra?.clothing?.some(id => id > 0)) {
-    sendLocalInteractiveDialog(session, buildMannequinDialog(tile, x, y, tileItem.name, {
+    sendLocalInteractiveDialog(session, buildMannequinDialog(tile, x, y, tileItem.name, { playerUserID: session.userID,
       world, itemLookup, itemNameForID: id => itemLookup.byID.get(id)?.name ?? `item ${id}`,
     }), x, y);
     return;
@@ -2785,7 +2921,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isRandomBlockItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planRandomBlockPunch(world, tile, tileItem, session.breakProgress.get(key),
-      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -2796,13 +2932,13 @@ function handleTileChange(session, tank) {
     if (!randomBreaks) {
       const afterWorld = cloneWorldAfterImage(world);
       afterWorld.tileAt(x, y).extra = hit.extra;
-      session.world = sandboxStore.saveWorld(afterWorld);
+      session.world = session.store.saveWorld(afterWorld);
       if (hit.progress) session.breakProgress.set(key, hit.progress);
       else session.breakProgress.delete(key);
       // Byte 7 carries the symbol; offset 24 independently carries damage.
       // Tile replacements would reset cracks and bypass the native roll.
       sendPacketToWorld(world.name, TankPacket.from({
-        type: 8, netID: 1, info: hit.damage, punchRange: hit.symbol, xPunch: x, yPunch: y,
+        type: 8, netID: session.avatarNetID, info: hit.damage, punchRange: hit.symbol, xPunch: x, yPunch: y,
       }));
       return;
     }
@@ -2812,7 +2948,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isPunchToggleItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planMechanicalPunch(world, tile, tileItem, session.breakProgress.get(key),
-      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -2823,13 +2959,13 @@ function handleTileChange(session, tank) {
     if (!mechanicalBreaks) {
       const afterWorld = cloneWorldAfterImage(world);
       afterWorld.tileAt(x, y).flags = hit.flags;
-      session.world = sandboxStore.saveWorld(afterWorld);
+      session.world = session.store.saveWorld(afterWorld);
       if (hit.progress) session.breakProgress.set(key, hit.progress);
       else session.breakProgress.delete(key);
       // Type 8 lets the original client toggle its own audio/animation and
       // accumulate cracks. Replacing the tile on each damaging hit resets them.
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
-        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+        type: 8, netID: session.avatarNetID, info: hit.damage, xPunch: x, yPunch: y,
       }));
       else sendTileUpdate(session, x, y);
       return;
@@ -2838,14 +2974,14 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 32 && mechanicalDialogName(tileItem)) {
-    sendLocalInteractiveDialog(session, buildMechanicalDialog(world, tile, tileItem, x, y), x, y);
+    sendLocalInteractiveDialog(session, buildMechanicalDialog(world, tile, tileItem, x, y, { playerUserID: session.userID }), x, y);
     return;
   }
 
   if (item?.id === 18 && isWeatherMachineItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planWeatherMachinePunch(world, tile, tileItem, session.breakProgress.get(key),
-      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
     if (!hit.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -2857,7 +2993,7 @@ function handleTileChange(session, tank) {
       if (hit.activate) {
         const afterWorld = cloneWorldAfterImage(world);
         const result = toggleWeatherMachine(afterWorld, x, y);
-        session.world = sandboxStore.saveWorld(afterWorld);
+        session.world = session.store.saveWorld(afterWorld);
         // Publish changed source flags before applying this hit, so the tile
         // replacement cannot erase the current hit's native damage feedback.
         sendTileUpdates(session, result.changedTileIndices);
@@ -2869,7 +3005,7 @@ function handleTileChange(session, tank) {
       if (hit.progress) session.breakProgress.set(key, hit.progress);
       else session.breakProgress.delete(key);
       if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
-        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+        type: 8, netID: session.avatarNetID, info: hit.damage, xPunch: x, yPunch: y,
       }));
       else if (!hit.activate) sendTileUpdate(session, x, y);
       return;
@@ -2894,7 +3030,7 @@ function handleTileChange(session, tank) {
         x,
         y,
         itemLookup,
-        {
+        { playerUserID: session.userID,
           // A normal tree has at most fruit plus one seed object. Coordinates
           // are server-authoritative, so supply independent explicit samples
           // for their community-compatible in-tile scatter.
@@ -2928,7 +3064,7 @@ function handleTileChange(session, tank) {
             // through the durable world/player after-image journal. Publish
             // neither authoritative in-memory state nor a client packet until
             // both files are committed (or recoverable by roll-forward).
-            const committed = sandboxStore.saveWorldAndPlayerState(
+            const committed = session.store.saveWorldAndPlayerState(
               harvest.afterWorld,
               {
                 inventory: harvest.inventory,
@@ -2944,7 +3080,7 @@ function handleTileChange(session, tank) {
           } else {
             // The removed tree and every reward object reach durable storage
             // as one world after-image before either client packet family.
-            session.world = sandboxStore.saveWorld(harvest.afterWorld);
+            session.world = session.store.saveWorld(harvest.afterWorld);
           }
           clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
           sendTileUpdate(session, x, y);
@@ -3022,7 +3158,7 @@ function handleTileChange(session, tank) {
 
     const providerTile = tileItem?.type === 38 && tile.extra?.kind === "provider";
     if (providerTile) {
-      const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+      const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
       if (!permission.accepted) {
         clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
         sendTileUpdate(session, x, y);
@@ -3042,14 +3178,14 @@ function handleTileChange(session, tank) {
     }
 
     if (!providerBreaks && providerRewardSpec(tileItem?.id)) {
-      const provider = stageProviderHarvest(world, x, y, itemLookup, {
+      const provider = stageProviderHarvest(world, x, y, itemLookup, { playerUserID: session.userID,
         inventory: session.inventory,
         rewardSample: nextLootEntropy(),
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
         positionSamples: [nextLootEntropy(), nextLootEntropy()],
       });
       if (provider.changed) {
-        const committed = sandboxStore.saveWorldAndPlayerState(provider.afterWorld, {
+        const committed = session.store.saveWorldAndPlayerState(provider.afterWorld, {
           inventory: provider.inventory,
           clothing: session.clothing,
           controls: session.controls,
@@ -3083,7 +3219,7 @@ function handleTileChange(session, tank) {
     const timed = providerBreaks || growingTree ? { handled: false } : applyTimedTilePunch(tile, tileItem);
     if (timed.handled) {
       if (timed.changed) {
-        sandboxStore.saveWorld(world);
+        session.store.saveWorld(world);
       }
       if (!providerTile || timed.changed) sendTileUpdate(session, x, y);
       const message = timed.reason === "seed-growing"
@@ -3100,7 +3236,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isClassicChestItem(tileItem)) {
-    const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
     if (!permission.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -3118,7 +3254,7 @@ function handleTileChange(session, tank) {
       // either the tile or damage; a failed write cannot change live access.
       const afterWorld = cloneWorldAfterImage(world);
       toggleClassicChest(afterWorld.tileAt(x, y), tileItem);
-      session.world = sandboxStore.saveWorld(afterWorld);
+      session.world = session.store.saveWorld(afterWorld);
       if (hit.progress) session.breakProgress.set(key, hit.progress);
       else session.breakProgress.delete(key);
       const damage = localPunchBlockDamage(session.characterProfile, tileItem);
@@ -3126,7 +3262,7 @@ function handleTileChange(session, tank) {
         // Native type 8 performs the chest toggle and crack/sound feedback.
         // A full tile replacement here would reset the accumulated cracks.
         sendPacketToWorld(world.name, TankPacket.from({
-          type: 8, netID: 1, info: damage, xPunch: x, yPunch: y,
+          type: 8, netID: session.avatarNetID, info: damage, xPunch: x, yPunch: y,
         }));
       } else sendTileUpdate(session, x, y);
       return;
@@ -3149,7 +3285,7 @@ function handleTileChange(session, tank) {
   }
   if (item?.id === 18 && isVendingTile(tile)) {
     const lock = governingLock(world, tile);
-    const reason = lock && !ownsLock(lock) ? "vending-owner-required"
+    const reason = lock && !ownsLock(lock, session.userID) ? "vending-owner-required"
       : tile.extra?.stock || tile.extra?.worldLockCount ? "vending-not-empty" : null;
     if (reason) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
@@ -3160,7 +3296,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && (tile.fg !== 0 || tile.bg !== 0)) {
-    const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
     if (!permission.accepted) {
       clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
@@ -3204,7 +3340,7 @@ function handleTileChange(session, tank) {
   if (tile.fg === BUNNY_EGG_ID && item?.id === 18) {
     const result=stageBunnyEggBreak(world,x,y,{itemLookup,positionSamples:[Math.random(),Math.random()],rewardSample:Math.random()});
     if(result.accepted) {
-      session.world=sandboxStore.saveWorld(result.world);
+      session.world=session.store.saveWorld(result.world);
       clearLocalBreakProgressAt(session.breakProgress,world.name,x,y);
       sendTileUpdate(session,x,y);
       for(const object of result.removedObjects)sendPacketToWorld(world.name,buildDroppedObjectDeletePacket(object.uid));
@@ -3224,10 +3360,10 @@ function handleTileChange(session, tank) {
   if (item?.id === 32) {
     const itemName = itemLookup.byID.get(tile.fg)?.name;
     let dialog = null;
-    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName, { world });
-    else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName, { world });
+    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
+    else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
     else if (isPathMarkerTile(tile)) {
-      dialog = buildPathMarkerDialog(tile, x, y, itemName, { world });
+      dialog = buildPathMarkerDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
     }
     else if (isPhoneBoothTile(tile)) {
       dialog = buildPhoneBoothDialog(
@@ -3236,7 +3372,7 @@ function handleTileChange(session, tank) {
         y,
         itemName,
         (itemID) => itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
-        { world },
+        { playerUserID: session.userID, world },
       );
     }
     else if (isTransmutaboothTile(tile)) {
@@ -3254,7 +3390,7 @@ function handleTileChange(session, tank) {
     else if (isBulletinTile(tile)) {
       dialog = buildBulletinDialog(tile, x, y, itemName);
     } else if (isMannequinTile(tile)) {
-      dialog = buildMannequinDialog(tile, x, y, itemName, {
+      dialog = buildMannequinDialog(tile, x, y, itemName, { playerUserID: session.userID,
         world,
         itemLookup,
         itemNameForID: (itemID) =>
@@ -3271,7 +3407,7 @@ function handleTileChange(session, tank) {
         y,
         itemName,
         itemLookup.byID.get(tile.extra?.itemID)?.name ?? "nothing",
-        { world, inventory: session.inventory },
+        { playerUserID: session.userID, world, inventory: session.inventory },
       );
     } else if (isDisplayShelfTile(tile)) {
       dialog = buildDisplayShelfDialog(
@@ -3282,10 +3418,10 @@ function handleTileChange(session, tank) {
         (tile.extra?.itemIDs ?? []).map(
           (itemID) => itemLookup.byID.get(itemID)?.name ?? "nothing",
         ),
-        { world },
+        { playerUserID: session.userID, world },
       );
     } else if (isStorageTile(tile)) {
-      if (!isLocallyOwnedWorld(session.world)) {
+      if (!isLocallyOwnedWorld(session.world, session.userID)) {
         sendConsole(session, "Only the World Lock owner can use this storage.");
         return;
       }
@@ -3299,9 +3435,9 @@ function handleTileChange(session, tank) {
     } else if (isAudioGearTile(tile)) {
       dialog = buildAudioGearDialog(tile, x, y, itemName);
     } else if (isWorldLockTile(tile)) {
-      dialog = buildWorldLockDialog(tile, x, y, itemName, {
+      dialog = buildWorldLockDialog(tile, x, y, itemName, { playerUserID: session.userID,
         world,
-        ownerName: session.displayName,
+        ownerName: localPlayerDisplayName(tile.extra?.ownerUserID),
       });
     } else if (isXenoniteTile(tile)) {
       dialog = buildXenoniteDialog(tile, x, y, itemName);
@@ -3311,7 +3447,7 @@ function handleTileChange(session, tank) {
         x,
         y,
         itemLookup.byID.get(tile.extra?.displayedItemID)?.name ?? "nothing",
-        { world },
+        { playerUserID: session.userID, world },
       );
     } else if (isPaintingEaselTile(tile)) {
       const paintingItemID = tile.extra?.displayedItemID ?? 0;
@@ -3345,7 +3481,7 @@ function handleTileChange(session, tank) {
       y,
       item,
       itemLookup,
-      {
+      { playerUserID: session.userID,
         inventory: session.inventory,
         sample: nextLootEntropy(),
         positionSamples: [nextLootEntropy(), nextLootEntropy()],
@@ -3388,7 +3524,7 @@ function handleTileChange(session, tank) {
     const clearRespawn = removesSavedCheckpoint(world, x, y, session.respawn, itemLookup);
     if (stagedBreak.inventory || clearRespawn) {
       const inventory = stagedBreak.inventory ?? session.inventory;
-      const committed = sandboxStore.saveWorldAndPlayerState(stagedBreak.afterWorld, {
+      const committed = session.store.saveWorldAndPlayerState(stagedBreak.afterWorld, {
         inventory, clothing: session.clothing, controls: session.controls,
         respawn: clearRespawn ? null : session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -3399,10 +3535,10 @@ function handleTileChange(session, tank) {
         sendInventory(session.peer, session);
         if (stagedBreak.recoveredItemIDs) {
           sendConsole(session, phoneBoothMessage("phone-booth-returned"));
-        } else sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+        } else sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16, session.avatarNetID));
       }
     } else {
-      session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
+      session.world = session.store.saveWorld(stagedBreak.afterWorld);
     }
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
     clearSessionSpotlightAt(session, x, y);
@@ -3413,7 +3549,7 @@ function handleTileChange(session, tank) {
     if (clearRespawn) {
       // The native client uses -1 for no checkpoint. A Main Door index
       // would instead mark that tile ON and run its checkpoint audio path.
-      session.peer.send(Variant.from({ netID: 1 }, "SetRespawnPos", -1));
+      session.peer.send(Variant.from({ netID: session.avatarNetID }, "SetRespawnPos", -1));
     }
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     for (const object of stagedBreak.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
@@ -3428,7 +3564,7 @@ function handleTileChange(session, tank) {
     if (
       previousForeground === 2072 ||
       currentTile?.fg === 2072 ||
-      hadLocalOwnership !== isLocallyOwnedWorld(session.world)
+      hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
     }
@@ -3440,7 +3576,7 @@ function handleTileChange(session, tank) {
 
   const ownedPlacement = item && ![18,32].includes(item.id);
   const result = ownedPlacement
-    ? stageOwnedPlacement(world, session.inventory, item, x, y, { itemLookup,
+    ? stageOwnedPlacement(world, session.inventory, item, x, y, { playerUserID: session.userID, itemLookup,
       applyPlacement: (stagedTile, stagedWorld) => item.type === 19
       ? applyOrdinarySeedPlacement(stagedTile, item, {
         world: stagedWorld,
@@ -3449,19 +3585,19 @@ function handleTileChange(session, tank) {
         tankState: tank.state,
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
       })
-      : applyBasicTileAction(stagedTile, item, {
+      : applyBasicTileAction(stagedTile, item, { playerUserID: session.userID,
         world: stagedWorld,
         tankState: tank.state,
         placementCountry: session.countryCode,
       }),
     })
-    : applyBasicTileAction(tile, item, { world, tankState: tank.state });
+    : applyBasicTileAction(tile, item, { playerUserID: session.userID, world, tankState: tank.state });
   if (result.changed) {
     clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
   }
   if (result.changed) {
     if (ownedPlacement) {
-      const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+      const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
         respawn: session.respawn, profile: session.profile, gems: session.gems,
       });
@@ -3469,7 +3605,7 @@ function handleTileChange(session, tank) {
       tile = world.tileAt(x,y);
       session.inventory = result.inventory;
       sendInventory(session.peer, session);
-    } else sandboxStore.saveWorld(world);
+    } else session.store.saveWorld(world);
     if (session.spotlightTileIndex === x + y * world.width) {
       clearSessionSpotlightAt(session, x, y);
     }
@@ -3508,7 +3644,7 @@ function handleTileChange(session, tank) {
     (
       previousForeground === 2072 ||
       tile.fg === 2072 ||
-      hadLocalOwnership !== isLocallyOwnedWorld(world)
+      hadLocalOwnership !== isLocallyOwnedWorld(world, session.userID)
     )
   ) {
     sendPlayerAppearance(session);
@@ -3714,7 +3850,7 @@ function handleTransmutaboothDialog(session, fields, context) {
   if (result.changed) {
     // Publish durable account-local state before acknowledging it to the
     // client. Creative inventory is deliberately neither consumed nor saved.
-    session.transmutationLinks = sandboxStore.saveTransmutationLinks(
+    session.transmutationLinks = session.store.saveTransmutationLinks(
       result.links,
     );
     sendTransmutationLinks(session);
@@ -3749,7 +3885,7 @@ function handleSpotlightDialog(session, fields, context) {
   const active = previousActiveIndex === tileIndex;
   const result = applySpotlightDialogReturn(tile, fields, {
     active,
-    localNetID: 1,
+    localNetID: session.avatarNetID,
   });
   if (!result.accepted) {
     // A rejected return is non-mutating. Do not refresh discriminator 22:
@@ -3824,7 +3960,7 @@ function handleInteractiveDialog(session, fields) {
     }
   }
   if (fields.dialog_name === "vending_edit" && cleanDialogButton(fields.buttonClicked) === "upgradedigital") {
-    const upgrade = requestVendingUpgrade(session.world, fields, context, { playerGems: session.gems, playerX: session.x, playerY: session.y });
+    const upgrade = requestVendingUpgrade(session.world, fields, context, { playerUserID: session.userID, playerGems: session.gems, playerX: session.x, playerY: session.y });
     if (!upgrade.accepted) { sendConsole(session, vendingUpgradeMessage(upgrade.reason) ?? vendingMessage(upgrade.reason)); return; }
     sendLocalInteractiveDialog(session, upgrade.dialog, context.x, context.y);
     return;
@@ -3853,8 +3989,8 @@ function handleInteractiveDialog(session, fields) {
     const reply = validatePasswordDoorReply(session.world, fields, context, { playerX: session.x, playerY: session.y });
     if (reply.cancelled) return;
     const result = reply.accepted ? resolveDoorActivation(session.world, reply.x, reply.y,
-      name => sandboxStore.loadWorld(name), { password: reply.password }) : { kind: "ignored", reason: reply.reason };
-    if (["teleport", "exit"].includes(result.kind)) session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, "The door opens!", 0, 0));
+      name => session.store.loadWorld(name), { playerUserID: session.userID, password: reply.password }) : { kind: "ignored", reason: reply.reason };
+    if (["teleport", "exit"].includes(result.kind)) session.peer.send(Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, "The door opens!", 0, 0));
     applyDoorActivationResult(session, result);
     return;
   }
@@ -3909,7 +4045,7 @@ function handleInteractiveDialog(session, fields) {
       }
       fields = bound.fields;
     } else if (Object.hasOwn(fields, "storage_pick") || /^storage_stack_/.test(fields.buttonClicked ?? "")) {
-      const selected = selectStorageDialogItem(session.world, fields, context.storageSnapshot, {
+      const selected = selectStorageDialogItem(session.world, fields, context.storageSnapshot, { playerUserID: session.userID,
         inventory: session.inventory, playerClothing: session.clothing,
         itemLookup, isInventorySafeItem: isClientInventorySafeItem,
         maximumInventoryEntries: MAX_LEGACY_INVENTORY_ENTRIES,
@@ -3922,7 +4058,7 @@ function handleInteractiveDialog(session, fields) {
       return;
     }
   }
-  const result = stageInteractiveDialogReturn(session.world, fields, {
+  const result = stageInteractiveDialogReturn(session.world, fields, { playerUserID: session.userID,
     inventory: session.inventory,
     itemLookup,
     isInventorySafeItem: isClientInventorySafeItem,
@@ -3983,7 +4119,7 @@ function handleInteractiveDialog(session, fields) {
   const playerChanged = inventoryOrClothingChanged || result.gemsChanged;
   const gems = result.gemsChanged ? result.gems : session.gems;
   if (result.changed && playerChanged) {
-    const committed = sandboxStore.saveWorldAndPlayerState(result.world, {
+    const committed = session.store.saveWorldAndPlayerState(result.world, {
       inventory: result.inventory,
       clothing: result.playerClothing,
       controls: session.controls,
@@ -3993,8 +4129,8 @@ function handleInteractiveDialog(session, fields) {
     });
     session.world = committed.world;
   } else {
-    if (result.changed) session.world = sandboxStore.saveWorld(result.world);
-    if (playerChanged) sandboxStore.savePlayerState(
+    if (result.changed) session.world = session.store.saveWorld(result.world);
+    if (playerChanged) session.store.savePlayerState(
       result.inventory, result.playerClothing, session.controls, session.respawn, session.profile, gems,
     );
   }
@@ -4034,7 +4170,7 @@ function handleInteractiveDialog(session, fields) {
     if (result.changed && result.reason === "vending-price-updated") {
       const extra = session.world.tileAt(result.x, result.y).extra;
       const price = extra.price === 0 ? "Sales disabled." : extra.price < 0 ? `${-extra.price} items per World Lock.` : `${extra.price} World Locks per item.`;
-      sendPacketToWorld(session.worldName, Variant.from({ netID: 1 }, "OnTalkBubble", 1,
+      sendPacketToWorld(session.worldName, Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID,
         `${safeVariantText(itemLookup.byID.get(extra.itemID)?.name ?? "Item", 96)}: ${price}`, 0, 0));
       playFeedbackSound(session, "terraform.wav");
       sendPacketToWorld(session.worldName, encodeParticleEffectPacket(44, result.x * 32 + 16, result.y * 32 + 16));
@@ -4043,7 +4179,7 @@ function handleInteractiveDialog(session, fields) {
       const tile = session.world.tileAt(result.x, result.y);
       sendLocalInteractiveDialog(session, buildVendingDialog(tile, result.x, result.y,
         itemLookup.byID.get(tile.fg)?.name, itemLookup.byID.get(tile.extra.itemID)?.name,
-        { world: session.world, inventory: session.inventory }), result.x, result.y);
+        { playerUserID: session.userID, world: session.world, inventory: session.inventory }), result.x, result.y);
     }
   }
   if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) sendConsole(session, phoneBoothMessage(result.reason));
@@ -4055,7 +4191,7 @@ function handleInteractiveDialog(session, fields) {
   if (fields.dialog_name === "vending_purchase" && result.changed) {
     sendConsole(session, `Bought ${result.quantity} ${safeVariantText(itemLookup.byID.get(result.itemID)?.name ?? "items", 96)} for ${result.cost} World Locks.`);
     playFeedbackSound(session, "cash_register.wav");
-    sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.itemID, result.x * 32 + 16, result.y * 32 + 16));
+    sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.itemID, result.x * 32 + 16, result.y * 32 + 16, session.avatarNetID));
   }
   if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
   if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name) && result.inventoryChanged) {
@@ -4063,7 +4199,7 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, fields.dialog_name === "mannequin_put" ? "Clothing put on the mannequin. Any replaced item was returned to your backpack." : "Clothing returned to your backpack.");
   }
   if (fields.dialog_name === "displayblock_edit" && result.inventoryChanged) {
-    sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.transferredItemID, result.x * 32 + 16, result.y * 32 + 16));
+    sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.transferredItemID, result.x * 32 + 16, result.y * 32 + 16, session.avatarNetID));
     sendConsole(session, displayBlockMessage(result.reason));
   }
   if (result.clothingChanged) {
@@ -4237,7 +4373,7 @@ function handleSandboxControlsDialog(session, fields) {
 }
 
 function persistLocalProfile(session, profile) {
-  sandboxStore.savePlayerState(
+  session.store.savePlayerState(
     session.inventory,
     session.clothing,
     session.controls,
@@ -4252,7 +4388,7 @@ function persistLocalProfile(session, profile) {
 
 function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
   if (nameChanged) {
-    session.peer.send(Variant.from("SetHasGrowID", 1, session.displayName, ""));
+    session.peer.send(Variant.from("SetHasGrowID", 1, session.identityName, ""));
   }
   if (session.inWorld) sendPlayerAppearance(session);
 }
@@ -4260,7 +4396,7 @@ function acknowledgeLocalProfile(session, { nameChanged = false } = {}) {
 function playerTitlePresentation(session, { world = session.world } = {}) {
   const titles = effectiveTitlePreferences(session.titles, session.temporaryEffects);
   return {
-    name: titledPlayerName(session.profile, titles, { world }),
+    name: titledPlayerName(session.profile, titles, { world, playerUserID: session.userID }),
     country: titledCountryState(session.countryCode, titles),
   };
 }
@@ -4269,10 +4405,8 @@ function refreshPlayerTitles(session, { force = false } = {}) {
   if (!session.inWorld) return;
   const state = playerTitlePresentation(session);
   if (!force && state.name === session.lastTitlePresentation?.name && state.country === session.lastTitlePresentation?.country) return;
-  session.peer.send(
-    Variant.from({ netID: 1 }, "OnNameChanged", state.name),
-    Variant.from({ netID: 1 }, "OnCountryState", state.country),
-  );
+  sendPacketToWorld(session.worldName, Variant.from({ netID: session.avatarNetID }, "OnNameChanged", state.name));
+  sendPacketToWorld(session.worldName, Variant.from({ netID: session.avatarNetID }, "OnCountryState", state.country));
   session.lastTitlePresentation = state;
 }
 
@@ -4292,7 +4426,7 @@ function showPlayerInfo(session) {
     temporaryEffects: session.temporaryEffects,
     effectiveTemporaryPowers: session.characterProfile?.temporaryPowers,
     gems: session.gems,
-    firesExtinguished: sandboxStore.loadPlayerState().firesExtinguished,
+    firesExtinguished: session.store.loadPlayerState().firesExtinguished,
     worldName: session.worldName,
     itemLookup,
   })));
@@ -4303,7 +4437,7 @@ function handlePlayerInfoDialog(session, fields) {
   if (button === "info_refresh") showPlayerInfo(session);
   else if (button === "info_profile") session.peer.send(Variant.from("OnDialogRequest", buildLocalProfileDialog(session.profile)));
   else if (button === "info_titles") showPlayerTitles(session);
-  else if (button === "info_dashboard") showSandboxPlayerDashboard(session, "1");
+  else if (button === "info_dashboard") showSandboxPlayerDashboard(session, String(session.avatarNetID));
 }
 
 function handlePlayerTitlesDialog(session, fields) {
@@ -4321,7 +4455,7 @@ function handlePlayerTitlesDialog(session, fields) {
   }
   // Publish only after the complete selection is durably saved. Name decoration
   // must precede country state: the client derives the legendary icon from it.
-  session.titles = sandboxStore.saveTitlePreferences(result.titles);
+  session.titles = session.store.saveTitlePreferences(result.titles);
   refreshPlayerTitles(session, { force: true });
   sendConsole(session, "`2Titles saved and applied.``");
   showPlayerTitles(session);
@@ -4420,7 +4554,7 @@ function handleLockCurrencyDialog(session, fields) {
   });
   const message = lockConversionMessage(result);
   if (result.changed) {
-    sandboxStore.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+    session.store.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
     session.inventory = result.inventory;
     sendInventory(session.peer, session);
     playFeedbackSound(session, "use_lock.wav");
@@ -4437,7 +4571,7 @@ function handleWorldResetDialog(session, fields) {
   if (session.respawn?.worldName === name) {
     session.respawn = null;
   }
-  sandboxStore.resetWorld(name, {
+  session.store.resetWorld(name, {
     playerState: clearsRespawn
       ? {
           inventory: session.inventory,
@@ -4496,7 +4630,8 @@ function handleDoorActivation(session, tank) {
     session.world,
     tank.xPunch,
     tank.yPunch,
-    (name) => sandboxStore.loadWorld(name),
+    (name) => session.store.loadWorld(name),
+    { playerUserID: session.userID },
   );
   applyDoorActivationResult(session, result);
 }
@@ -4504,8 +4639,8 @@ function handleDoorActivation(session, tank) {
 function applyDoorActivationResult(session, result) {
   if (result.kind === "password") {
     session.peer.send(
-      Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
-      Variant.from({ netID: 1 }, "OnSetPos", [session.x, session.y]),
+      Variant.from({ netID: session.avatarNetID }, "OnSetFreezeState", 0),
+      Variant.from({ netID: session.avatarNetID }, "OnSetPos", [session.x, session.y]),
       Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
     );
     sendLocalInteractiveDialog(session, buildPasswordDoorDialog(session.world.tileAt(result.x, result.y), result.x, result.y), result.x, result.y);
@@ -4518,12 +4653,12 @@ function applyDoorActivationResult(session, result) {
     const currentX = Number.isFinite(session.x) ? session.x : 0;
     const currentY = Number.isFinite(session.y) ? session.y : 0;
     session.peer.send(
-      Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
-      Variant.from({ netID: 1 }, "OnSetPos", [currentX, currentY]),
+      Variant.from({ netID: session.avatarNetID }, "OnSetFreezeState", 0),
+      Variant.from({ netID: session.avatarNetID }, "OnSetPos", [currentX, currentY]),
     );
     if (result.reason === "door-locked" || result.reason === "wrong-password" || result.reason.startsWith("password-")) {
       session.peer.send(
-        Variant.from({ netID: 1 }, "OnTalkBubble", 1, doorActivationFailureMessage(result.reason), 0, 0),
+        Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, doorActivationFailureMessage(result.reason), 0, 0),
         Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
       );
     }
@@ -4546,18 +4681,19 @@ function applyDoorActivationResult(session, result) {
       arrival: { x: result.x, y: result.y },
     });
     session.peer.send(
-      Variant.from({ netID: 1 }, "OnPlayPositioned", "audio/door_open.wav"),
+      Variant.from({ netID: session.avatarNetID }, "OnPlayPositioned", "audio/door_open.wav"),
     );
     return;
   }
 
   session.x = destinationX;
   session.y = destinationY;
+  publishAvatarPosition(session);
   session.peer.send(
     Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
-    Variant.from({ netID: 1 }, "OnSetFreezeState", 0),
-    Variant.from({ netID: 1 }, "OnSetPos", [destinationX, destinationY]),
-    Variant.from({ netID: 1 }, "OnPlayPositioned", "audio/door_open.wav"),
+    Variant.from({ netID: session.avatarNetID }, "OnSetFreezeState", 0),
+    Variant.from({ netID: session.avatarNetID }, "OnSetPos", [destinationX, destinationY]),
+    Variant.from({ netID: session.avatarNetID }, "OnPlayPositioned", "audio/door_open.wav"),
   );
 }
 
@@ -4586,7 +4722,7 @@ function handleItemActivation(session, tank) {
     });
     if (converted.changed) {
       const clothing = converted.clothing ?? session.clothing;
-      sandboxStore.savePlayerState(converted.inventory, clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.store.savePlayerState(converted.inventory, clothing, session.controls, session.respawn, session.profile, session.gems);
       session.inventory = converted.inventory;
       session.clothing = clothing;
       session.lastInventoryConversion = { itemID: item.id, at: now };
@@ -4634,7 +4770,7 @@ function handleItemActivation(session, tank) {
     });
     const message = lockConversionMessage(converted);
     if (converted.changed) {
-      sandboxStore.savePlayerState(converted.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+      session.store.savePlayerState(converted.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
       session.inventory = converted.inventory;
       sendInventory(session.peer, session);
       playFeedbackSound(session, "use_lock.wav");
@@ -4667,7 +4803,7 @@ function handleItemActivation(session, tank) {
     }
     const activated = stageTemporaryConsumable(session.inventory, session.temporaryEffects, item);
     if (!activated.accepted) return;
-    sandboxStore.saveWorldAndPlayerState(session.world, {
+    session.store.saveWorldAndPlayerState(session.world, {
       inventory: activated.inventory,
       clothing: session.clothing,
       controls: session.controls,
@@ -4697,7 +4833,7 @@ function handleItemActivation(session, tank) {
     return;
   }
 
-  sandboxStore.savePlayerState(result.inventory, result.clothing, session.controls, session.respawn, session.profile, session.gems);
+  session.store.savePlayerState(result.inventory, result.clothing, session.controls, session.respawn, session.profile, session.gems);
   session.inventory = result.inventory;
   session.clothing = result.clothing;
   sendInventory(session.peer, session);
@@ -4751,7 +4887,7 @@ function handleAnimationPreferenceAction(session, fields) {
   );
   // The native OnChange* callback applies the effect immediately, so commit
   // the durable local choice before publishing it to the client.
-  session.animationPreferences = sandboxStore.saveAnimationPreferences(staged);
+  session.animationPreferences = session.store.saveAnimationPreferences(staged);
   session.peer.send(
     animationPreferencePacket(
       encodeAnimationPreferenceVariant(selection.event, selection.value),
@@ -4771,7 +4907,7 @@ function handleWardrobePresetAction(session, action, presetKey) {
       presetKey,
       session.clothing,
     );
-    session.wardrobePresets = sandboxStore.saveWardrobePresets(staged);
+    session.wardrobePresets = session.store.saveWardrobePresets(staged);
     // Keep the still-open native Save Outfit preview in sync with the
     // authoritative local copy. This is the same exact update event used when
     // the Wardrobe first asks for its two presets.
@@ -4791,7 +4927,7 @@ function handleWardrobePresetAction(session, action, presetKey) {
   if (result.changed) {
     // Commit the complete player after-image before changing the live session
     // or publishing equipped flags/appearance to the native client.
-    sandboxStore.savePlayerState(
+    session.store.savePlayerState(
       session.inventory,
       result.clothing,
       session.controls,
@@ -4866,78 +5002,14 @@ server.on("connect", (netID) => {
     peer.disconnect("now");
     return;
   }
-  const loadedPlayer = sandboxStore.loadPlayerState(DEFAULT_INVENTORY);
-  const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
-  inventory.set(18, 1);
-  inventory.set(32, 1);
-  const clothing = createClothingSlots(loadedPlayer.clothing);
-  const controls = createCreativeControls(loadedPlayer.controls);
-  const profile = createLocalProfile(loadedPlayer.profile);
-  for (const [slot, itemID] of Object.entries(clothing)) {
-    const item = itemLookup.byID.get(itemID);
-    if (!inventory.has(itemID) || clothingSlotForItem(item) !== slot) {
-      clothing[slot] = 0;
-    }
+  if (!PROBE_ONLY) {
+    // Every additional local client must prove possession of a fresh private
+    // launch capability. Consumed proofs remain unusable after rotation.
+    patchTicketGate.renewStartupToken();
+    writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
+    chmodSync(patchTokenURL, 0o600);
   }
-  const favoriteItemIDs = new Set(
-    sandboxStore.loadFavoriteItemIDs().filter((itemID) =>
-      inventory.has(itemID) &&
-      isClientInventorySafeItem(itemLookup.byID.get(itemID))
-    ),
-  );
-  const transmutationLinks = sandboxStore.loadTransmutationLinks();
-  const wardrobePresets = sandboxStore.loadWardrobePresets();
-  const animationPreferences = sandboxStore.loadAnimationPreferences();
-  const titles = sandboxStore.loadTitlePreferences();
-  sandboxStore.saveFavoriteItemIDs(favoriteItemIDs);
-  // Persist schema migration plus inventory/clothing repairs immediately;
-  // otherwise a malformed or schema-1 player file would be re-repaired on
-  // every restart until the next /item or equip action.
-  sandboxStore.savePlayerState(
-    inventory,
-    clothing,
-    controls,
-    loadedPlayer.respawn,
-    profile,
-    loadedPlayer.gems,
-  );
-  sessions.set(netID, {
-    netID,
-    peer,
-    loggedIn: false,
-    inWorld: false,
-    movementState: 0,
-    displayName: profile.displayName,
-    countryCode: LOCAL_AVATAR_COUNTRY,
-    profile,
-    inventory,
-    favoriteItemIDs,
-    gems: loadedPlayer.gems,
-    clothing,
-    transmutationLinks,
-    wardrobePresets,
-    animationPreferences,
-    titles,
-    controls,
-    respawn: loadedPlayer.respawn,
-    itemBrowser: { query: "", page: 0 },
-    breakProgress: new Map(),
-    temporaryEffects: sandboxStore.loadTemporaryEffects(),
-    temporaryEffectTimer: null,
-    deathCooldownUntil: 0,
-    contactHealth: null,
-    lastLockActivation: null,
-    lastLockConversion: null,
-    lastInventoryConversion: null,
-    lastZoomReassertAt: 0,
-    spotlightTileIndex: null,
-    worldUndo: null,
-    interactiveDialogContext: null,
-    inventoryActionContext: null,
-    characterProfile: null,
-    world: null,
-    worldName: null,
-  });
+  sessions.set(netID, { netID, peer, loggedIn: false, inWorld: false });
   console.log(`[offline-lab] peer ${netID} connected from ${peer.native.ip}:${peer.native.port}`);
   peer.send(TextPacket.from(1));
 });
@@ -4946,7 +5018,7 @@ server.on("disconnect", (netID) => {
   console.log(`[offline-lab] peer ${netID} disconnected`);
   const session = sessions.get(netID);
   if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);
-  if (session) session.spotlightTileIndex = null;
+  if (session) { removeAvatarFromWorld(session); session.spotlightTileIndex = null; }
   sessions.delete(netID);
 });
 
@@ -4954,6 +5026,7 @@ server.on("raw", (netID, channelID, data) => {
   const session = sessions.get(netID);
   if (!session || data.length < 4) return;
   const type = data.readUInt32LE(0);
+  if (!PROBE_ONLY && !session.loggedIn && type !== 2) return;
   console.log(`[offline-lab] <- peer=${netID} channel=${channelID} ${packetName(type)} bytes=${data.length}`);
 
   if (type === 2 || type === 3) {
@@ -4962,8 +5035,14 @@ server.on("raw", (netID, channelID, data) => {
     if (PROBE_ONLY) return;
 
     const fields = textFields(text);
-    if (type === 2 && !session.loggedIn) {
-      sendInitialSession(session.peer, fields);
+    if (!session.loggedIn) {
+      if (type === 2 && fields.tankIDName !== undefined) {
+        try { sendInitialSession(session.peer, fields); }
+        catch (error) {
+          console.error("[offline-lab] local profile load failed", error);
+          sendConsole(session, "The local profile could not be loaded. Its saved state needs attention.");
+        }
+      }
       return;
     }
     if (type === 2 && fields.action === "setSkin") {
@@ -5165,11 +5244,14 @@ server.on("raw", (netID, channelID, data) => {
         );
       }
       if (checkLoomingShadows(session)) return;
+      const movement = Buffer.from(data.subarray(0, 60));
+      movement.writeInt32LE(session.avatarNetID, 8);
+      sendPacketToWorld(session.worldName, movement, session);
       const heartPickup = stageIcyHeartPickup(session.world, session.inventory, session.x, session.y, {
         itemLookup, maximumEntries: MAX_LEGACY_INVENTORY_ENTRIES,
       });
       if (heartPickup.accepted) {
-        sandboxStore.savePlayerState(heartPickup.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
+        session.store.savePlayerState(heartPickup.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
         session.inventory = heartPickup.inventory;
         sendInventory(session.peer, session);
         sendConsole(session, "`2Collected 1 Icy Heart Of Winter.``");

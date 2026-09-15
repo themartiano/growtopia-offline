@@ -1,8 +1,11 @@
 # Local identities and shared world storage
 
-The storage foundation supports separate local players in one state directory.
-Login selection, concurrent avatar routing and lock invitations are still being
-implemented; the server currently uses the legacy player (user ID 1).
+The server supports separate local players in one state directory. A proven
+loopback connection selects its profile through the native `tankIDName` login
+field. Player files are loaded and repaired only after that selection. A second
+connection using an already connected profile is rejected before loading another
+copy of its state. Profile selection in the launcher UI and lock invitations
+remain unfinished.
 
 `LocalIdentityRegistry` records stable positive user IDs in
 `local-identities.json`. Local handles contain 1–32 ASCII letters, digits,
@@ -50,15 +53,50 @@ locks, including the one-item My First World Lock stack. Invalid owner IDs fail
 without mutation or inventory consumption, and another player's area locks
 prevent World Lock capture. Door Mover also accepts the acting ID and still
 requires ownership rather than listed/public access. These helper changes keep
-the legacy default for existing callers; session wiring must pass the actual ID.
+the legacy default for existing callers; the live session now passes its actual
+ID to placement, lock permissions, doors, pickups and interactive transfers.
 
 Ownership checkpoint validation: all 856 unit tests passed. Focused native
 ordinary-placement and Door Mover regressions also passed. Actor tests cover
 serialized/reloaded ownership, inventory isolation, area-lock capture denial,
 creative rectangle ownership and Door Mover's persisted inventory charge.
 
-Remaining runtime work: bind stores and permission checks to authenticated local
-sessions, distinguish persistent user IDs from avatar IDs, reject duplicate
-profile sessions deliberately, route shared-world changes between avatars, and
-implement owner-issued lock invitations with acceptance and revocation. GUI and
-audio behavior are not established by these storage tests.
+Each admitted connection gets an available runtime avatar ID. Native spawn
+messages carry that ID separately from the persistent user ID. Joining players
+exchange remote spawn, clothing and character-state messages; movement replaces
+the client's claimed avatar ID with the server's assignment. Travel and
+disconnect remove the old avatar from observers. Item recovery and collection
+effects identify the actual recipient. Changed tile records reach all observers;
+unchanged rejection/resync records only reach their requester. Clothing, skin,
+name and title updates reach other avatars in the world. Changing a display name
+preserves the profile handle in `SetHasGrowID`, so reconnecting does not select a
+new inventory accidentally.
+
+Remote spawn framing follows
+[GTopia's player spawn data](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Player/GamePlayer.cpp)
+and its world join flow: only the player's own spawn includes `type|local`.
+Native movement and removal are also corroborated by the pinned community
+implementations. This is interoperability evidence, not proof of original-game
+visual fidelity.
+
+The launch gate rotates the private startup proof after admitting a connection.
+Each proof still authorizes only one pending ENet connection; a consumed proof
+cannot admit another client. The next launcher reads the fresh proof from the
+private state directory. A pending ticket cannot be replaced by renewal.
+Diagnostic `--probe` mode continues to log packets without loading a player or
+creating a gameplay avatar.
+
+`npm run test:integration -- --local-identities-only` checks two simultaneous
+protocol clients, owner/public access, shared tile updates, conserved Drop and
+collection, separate gems/clothes/skin/profile state, invalid avatar claims,
+duplicate and prelogin actions, travel/disconnect/reconnect, and a restart where
+user ID 2 receives avatar ID 1. The 858-test unit suite also passes.
+
+Runtime checkpoint validation: all 106 groups in the full native run passed.
+The expanded identity checks (invalid handles, fresh-profile defaults and native
+skin/name updates) and the new probe regression also passed separately. The
+suite now contains 107 native groups; no GUI or audible playback was involved.
+
+Remaining runtime work includes owner-issued lock invitations and revocation,
+shared tile damage, remote Spotlight selection, broader multiplayer effects and
+specialized item permissions. Rendering and audible playback remain unverified.

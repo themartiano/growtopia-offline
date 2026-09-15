@@ -358,9 +358,9 @@ test("server handles splices before generic placement and saves before resync", 
   );
   assert.ok(spliceStart > 0);
   assert.ok(genericPlacementStart > spliceStart);
-  assert.ok(spliceBlock.indexOf("sandboxStore.saveWorld") >= 0);
+  assert.ok(spliceBlock.indexOf("session.store.saveWorld") >= 0);
   assert.ok(
-    spliceBlock.indexOf("sandboxStore.saveWorld") <
+    spliceBlock.indexOf("session.store.saveWorld") <
       spliceBlock.indexOf("sendTileUpdate"),
   );
   assert.match(spliceBlock, /success\.wav/);

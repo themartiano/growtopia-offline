@@ -28,13 +28,13 @@ verification/checkpoint, then work from this order:
    [coverage settings](docs/area-lock-settings.md) and [Builder controls](docs/builder-lock.md). Continue auditing
    specialized punch, wrench and consumable paths. Providers now enforce shared
    harvest/break permissions, area precedence and Builder settings;
-   see [provider punches](docs/provider-punches.md). Access invitations and
-   multiple local identities remain unfinished and are the next shared-system
-   priority before more individual jammer work. Each identity needs isolated
-   player saves and actor-bound transaction recovery while sharing worlds. The
-   [storage foundation](docs/local-identities.md) now separates player files,
-   shares worlds and binds recovery journals to their actor; session selection
-   and access invitations still need runtime wiring. Lock creation and Door
+   see [provider punches](docs/provider-punches.md). Multiple local identities now
+   select isolated player files at login, share worlds, and use actor-bound
+   transaction recovery. Native clients exchange avatar/movement/appearance and
+   changed tile updates, with separate inventory/gem transfers and duplicate-login
+   rejection. Access invitations, a launcher profile picker and shared tile damage
+   remain the next shared-system priorities before more individual jammer work.
+   See [local identities](docs/local-identities.md). Lock creation and Door
    Mover now accept an acting player ID; all 25 placeable locks are checked for
    ownership and inventory isolation. See
    [permission coverage](docs/lock-permissions.md).

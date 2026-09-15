@@ -288,7 +288,6 @@ export function buildWorldLockDialog(
     areaLock
       ? `add_smalltext|This area lock currently protects ${protectedCount} local tiles.|`
       : "add_smalltext|This lock owns the whole local world outside area-lock coverage.|",
-    "add_smalltext|This offline sandbox has one local owner and no remote players.|",
     `add_checkbox|checkbox_public|${tile.fg === 4994 ? "Allow anyone to build or break" : "Allow anyone to build"}|${isPublic ? 1 : 0}|`,
     ...(areaLock
       ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,

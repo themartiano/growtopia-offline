@@ -38,7 +38,7 @@ test("world entry points legacy saves without a Main Door to the safe repair com
 test("Ring of Range follows durable local World Lock ownership transitions", () => {
   assert.match(
     serverSource,
-    /function isLocallyOwnedWorld\(world\) \{\s*return worldLockTile\(world\)\?\.tile\.extra\?\.ownerUserID === LOCAL_OWNER_USER_ID;/u,
+    /function isLocallyOwnedWorld\(world, playerUserID\) \{\s*return ownsLock\(worldLockTile\(world\)\?\.tile, playerUserID\);/u,
   );
 
   const appearanceStart = serverSource.indexOf("function sendPlayerAppearance(");
@@ -48,11 +48,11 @@ test("Ring of Range follows durable local World Lock ownership transitions", () 
   );
   assert.match(
     serverSource.slice(appearanceStart, appearanceEnd),
-    /ownsWorld: isLocallyOwnedWorld\(session\.world\)/u,
+    /ownsWorld: isLocallyOwnedWorld\(session\.world, session\.userID\)/u,
   );
 
   const ownershipRefreshes = serverSource.match(
-    /hadLocalOwnership !== isLocallyOwnedWorld\((?:session\.world|world)\)/gu,
+    /hadLocalOwnership !== isLocallyOwnedWorld\((?:session\.world|world), session\.userID\)/gu,
   ) ?? [];
   assert.ok(
     ownershipRefreshes.length >= 5,
@@ -88,7 +88,7 @@ test("dropped-object server paths persist before native spawn or deletion", () =
   assert.ok(spawnStart > dropImportEnd && pickupStart > spawnStart && chatStart > pickupStart);
   const spawnSource = serverSource.slice(spawnStart, pickupStart);
   assert.ok(
-    spawnSource.indexOf("sandboxStore.saveWorld(afterWorld)") <
+    spawnSource.indexOf("session.store.saveWorld(afterWorld)") <
       spawnSource.indexOf("buildDroppedObjectSpawnPacket(staged.object)"),
     "creative object save precedes its subtype-14 spawn",
   );
@@ -96,13 +96,13 @@ test("dropped-object server paths persist before native spawn or deletion", () =
   assert.match(pickupSource, /session\.inventory,\s*request,/u);
   assert.match(pickupSource, /creditStack:\s*creditCreativeStack/u);
   assert.ok(
-    pickupSource.indexOf("sandboxStore.saveWorldAndPlayerState(afterWorld") <
-      pickupSource.indexOf("buildDroppedObjectCollectedPacket(staged.object.uid)"),
+    pickupSource.indexOf("session.store.saveWorldAndPlayerState(afterWorld") <
+      pickupSource.indexOf("buildDroppedObjectCollectedPacket(staged.object.uid, session.avatarNetID)"),
     "world/player journal commit precedes subtype-14 deletion",
   );
   assert.ok(
     pickupSource.indexOf("session.inventory = staged.inventory") >
-      pickupSource.indexOf("sandboxStore.saveWorldAndPlayerState(afterWorld"),
+      pickupSource.indexOf("session.store.saveWorldAndPlayerState(afterWorld"),
     "the authoritative inventory adopts the clone only after commit",
   );
 });
@@ -141,10 +141,10 @@ test("/repairdoor persists an explicit sparse-undoable entrance repair", () => {
   const repairSource = serverSource.slice(repairStart, respawnStart);
   assert.ok(
     repairSource.indexOf("session.worldUndo = result.snapshot") <
-      repairSource.indexOf("sandboxStore.saveWorld(session.world)"),
+      repairSource.indexOf("session.store.saveWorld(session.world)"),
   );
   assert.ok(
-    repairSource.indexOf("sandboxStore.saveWorld(session.world)") <
+    repairSource.indexOf("session.store.saveWorld(session.world)") <
       repairSource.indexOf("sendTileUpdates(session, result.changedTileIndices)"),
   );
 
@@ -194,7 +194,7 @@ test("live loot paths save complete world after-images before native object pack
     "Dreamcatcher Staff receives one explicit server-side harvest roll",
   );
   const harvestSave = tileSource.indexOf(
-    "session.world = sandboxStore.saveWorld(harvest.afterWorld)",
+    "session.world = session.store.saveWorld(harvest.afterWorld)",
     harvestCall,
   );
   const harvestSpawn = tileSource.indexOf(
@@ -215,7 +215,7 @@ test("live loot paths save complete world after-images before native object pack
   );
 
   const breakSave = tileSource.indexOf(
-    "session.world = sandboxStore.saveWorld(stagedBreak.afterWorld)",
+    "session.world = session.store.saveWorld(stagedBreak.afterWorld)",
     stagedBreak,
   );
   const breakSpawn = tileSource.indexOf(
@@ -257,7 +257,7 @@ test("Ring of Nature is wired into every local planting and splicing path", () =
   const tileSource = serverSource.slice(tileStart, tileEnd);
   assert.match(
     tileSource,
-    /const spliceOptions = \{[\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)[\s\S]*?stageOwnedSeedSplice\(world, session\.inventory, item, x, y, spliceOptions\)/u,
+    /const spliceOptions = \{[\s\S]*?equippedHandItem: itemLookup\.byID\.get\(session\.clothing\.hand\)[\s\S]*?stageOwnedSeedSplice\(world, session\.inventory, item, x, y, \{ \.\.\.spliceOptions, playerUserID: session\.userID \}\)/u,
   );
   const ordinaryStart = tileSource.indexOf("const ownedPlacement =");
   assert.match(
@@ -310,7 +310,7 @@ test("Tea Basket tree harvest uses only the back slot and journals both after-im
   assert.doesNotMatch(source, /Object\.values\(session\.clothing\)/u);
 
   const journalCommit = source.indexOf(
-    "const committed = sandboxStore.saveWorldAndPlayerState(",
+    "const committed = session.store.saveWorldAndPlayerState(",
   );
   const worldAdoption = source.indexOf("session.world = committed.world", journalCommit);
   const inventoryAdoption = source.indexOf(
@@ -484,17 +484,17 @@ test("native inventory Drop, Info, and Trash actions route to guarded local dial
     "native Drop must consume its selected stack; only /drop is a creative copy",
   );
   assert.ok(
-    actionSource.indexOf("sandboxStore.saveWorldAndPlayerState(afterWorld") <
+    actionSource.indexOf("session.store.saveWorldAndPlayerState(afterWorld") <
       actionSource.indexOf("session.inventory = staged.inventory"),
     "native Drop commits both after-images before adopting the inventory",
   );
   assert.ok(
-    actionSource.indexOf("sandboxStore.saveWorldAndPlayerState(afterWorld") <
+    actionSource.indexOf("session.store.saveWorldAndPlayerState(afterWorld") <
       actionSource.indexOf("buildDroppedObjectSpawnPacket(staged.object)"),
     "native Drop commits both after-images before notifying clients",
   );
   assert.ok(
-    actionSource.lastIndexOf("sandboxStore.savePlayerState(") <
+    actionSource.lastIndexOf("session.store.savePlayerState(") <
       actionSource.lastIndexOf("session.inventory = staged.inventory"),
     "Trash persistence must precede authoritative inventory adoption",
   );
@@ -522,23 +522,23 @@ test("native inventory favorites persist and refresh the stock favorite UI", () 
     favoriteStart,
   );
   const favoriteSource = serverSource.slice(favoriteStart, inventoryStart);
-  assert.match(favoriteSource, /sandboxStore\.saveFavoriteItemIDs/u);
+  assert.match(favoriteSource, /session\.store\.saveFavoriteItemIDs/u);
   assert.match(favoriteSource, /"OnFavItemUpdated"/u);
   assert.match(favoriteSource, /buildFavoriteItemsDialog/u);
 
-  const connectStart = serverSource.indexOf('server.on("connect"');
+  const connectStart = serverSource.indexOf("function bindSessionIdentity(");
   const disconnectStart = serverSource.indexOf(
-    'server.on("disconnect"',
+    "function sendInitialSession(",
     connectStart,
   );
   const connectSource = serverSource.slice(connectStart, disconnectStart);
   assert.match(
     connectSource,
-    /sandboxStore\.savePlayerState\(\s*inventory,\s*clothing,\s*controls,\s*loadedPlayer\.respawn,\s*profile,\s*loadedPlayer\.gems,\s*\);/u,
+    /store\.savePlayerState\(\s*inventory,\s*clothing,\s*controls,\s*loadedPlayer\.respawn,\s*profile,\s*loadedPlayer\.gems,\s*\);/u,
   );
   assert.match(
     connectSource,
-    /sessions\.set\(netID, \{[\s\S]*?inventory,\s*favoriteItemIDs,\s*gems: loadedPlayer\.gems,\s*clothing,/u,
+    /Object\.assign\(session, \{[\s\S]*?inventory,\s*favoriteItemIDs,\s*gems: loadedPlayer\.gems,\s*clothing,/u,
   );
 });
 
@@ -623,16 +623,16 @@ test("native wardrobe preset actions use the exact update event and durable load
     /Variant\.from\(\.\.\.wardrobePresetUpdateArguments\(session\.wardrobePresets\)\)/u,
   );
   assert.match(source, /saveCurrentWardrobePreset\(/u);
-  assert.match(source, /sandboxStore\.saveWardrobePresets\(staged\)/u);
+  assert.match(source, /session\.store\.saveWardrobePresets\(staged\)/u);
   const saveBranch = /if \(action === "wardrobe_save_ui"\) \{([\s\S]*?)\n  \}/u.exec(source);
   assert.ok(saveBranch, "native Wardrobe Save branch exists");
   assert.ok(
-    saveBranch[1].indexOf("sandboxStore.saveWardrobePresets(staged)") <
+    saveBranch[1].indexOf("session.store.saveWardrobePresets(staged)") <
       saveBranch[1].indexOf("sendWardrobePresetUpdate(session)"),
     "preset Save persists before refreshing the native preview",
   );
   assert.ok(
-    source.indexOf("sandboxStore.savePlayerState(") <
+    source.indexOf("session.store.savePlayerState(") <
       source.indexOf("session.clothing = result.clothing"),
     "preset load persists before publishing the staged clothing",
   );
@@ -663,7 +663,7 @@ test("native death and respawn choices persist before exact client apply packets
   const handlerEnd = serverSource.indexOf("\nfunction ", handlerStart + 10);
   const handlerSource = serverSource.slice(handlerStart, handlerEnd);
   assert.ok(
-    handlerSource.indexOf("sandboxStore.saveAnimationPreferences(staged)") <
+    handlerSource.indexOf("session.store.saveAnimationPreferences(staged)") <
       handlerSource.indexOf("session.peer.send("),
     "animation selection is durable before native apply",
   );
@@ -675,7 +675,7 @@ test("native death and respawn choices persist before exact client apply packets
     serverSource.slice(initialStart, initialEnd),
     /animationPreferenceStatePackets\(session\.animationPreferences\)/u,
   );
-  assert.match(serverSource, /sandboxStore\.loadAnimationPreferences\(\)/u);
+  assert.match(serverSource, /store\.loadAnimationPreferences\(\)/u);
 });
 
 test("online-only visible controls return a local explanation instead of hanging", () => {
@@ -749,7 +749,7 @@ test("local profile routing persists before acknowledging native skin or dialog 
   );
   const profileSource = serverSource.slice(persistStart, lockStart);
   assert.ok(
-    profileSource.indexOf("sandboxStore.savePlayerState(") <
+    profileSource.indexOf("session.store.savePlayerState(") <
       profileSource.indexOf("session.profile = profile"),
     "profile after-image must be durable before authoritative session adoption",
   );
@@ -817,7 +817,7 @@ test("native Spotlight wrench returns are routed through the guarded local handl
   );
   assert.match(
     handlerSource,
-    /applySpotlightDialogReturn\(tile, fields, \{\s*active,\s*localNetID: 1,/u,
+    /applySpotlightDialogReturn\(tile, fields, \{\s*active,\s*localNetID: session\.avatarNetID,/u,
   );
   assert.match(handlerSource, /session\.spotlightTileIndex = tileIndex/u);
   assert.match(handlerSource, /session\.spotlightTileIndex = null/u);
@@ -832,7 +832,7 @@ test("native Spotlight wrench returns are routed through the guarded local handl
   );
   assert.doesNotMatch(
     handlerSource,
-    /sandboxStore\.(?:saveWorld|savePlayerState)/u,
+    /session\.store\.(?:saveWorld|savePlayerState)/u,
     "a Spotlight target must never enter a persistent after-image",
   );
 
@@ -892,7 +892,7 @@ test("Spotlight is one-active, session-ephemeral, and layered onto resolved powe
   const enterSource = serverSource.slice(enterStart, enterEnd);
   assert.ok(
     enterSource.indexOf("session.spotlightTileIndex = null") <
-      enterSource.indexOf("sandboxStore.loadWorld(name)"),
+      enterSource.indexOf("session.store.loadWorld(name)"),
     "world entry clears the target before loading even the same world",
   );
   const connectStart = serverSource.indexOf('server.on("connect"');
@@ -901,7 +901,7 @@ test("Spotlight is one-active, session-ephemeral, and layered onto resolved powe
     connectStart,
   );
   assert.match(
-    serverSource.slice(connectStart, disconnectStart),
+    serverSource.slice(serverSource.indexOf("function bindSessionIdentity("), serverSource.indexOf("function sendInitialSession(")),
     /spotlightTileIndex: null/u,
   );
   const rawStart = serverSource.indexOf('server.on("raw"', disconnectStart);
@@ -922,8 +922,8 @@ test("every authoritative update of the active Spotlight coordinate clears its t
     batchUpdateStart,
   );
   assert.ok(
-    singleUpdateSource.indexOf("clearSessionSpotlightAt(session, x, y)") <
-      singleUpdateSource.indexOf("session.peer.send("),
+    singleUpdateSource.indexOf("clearSessionSpotlightAt(observer, x, y)") <
+      singleUpdateSource.indexOf("observer.peer.send("),
     "even unchanged single-tile resyncs clear the matching runtime target",
   );
 
@@ -946,7 +946,7 @@ test("every authoritative update of the active Spotlight coordinate clears its t
   );
   const directSource = serverSource.slice(placeStart, rectangleStart);
   assert.ok(
-    directSource.indexOf("sandboxStore.saveWorld(session.world)") <
+    directSource.indexOf("session.store.saveWorld(session.world)") <
       directSource.indexOf("clearSessionSpotlightAt(session, x, y)"),
     "direct placement persists before clearing the transient target",
   );
@@ -970,7 +970,7 @@ test("every authoritative update of the active Spotlight coordinate clears its t
   const tileSource = serverSource.slice(tileStart, dialogStart);
   assert.match(
     tileSource,
-    /session\.world = sandboxStore\.saveWorld\(stagedBreak\.afterWorld\);[\s\S]*?clearSessionSpotlightAt\(session, x, y\)/u,
+    /session\.world = session\.store\.saveWorld\(stagedBreak\.afterWorld\);[\s\S]*?clearSessionSpotlightAt\(session, x, y\)/u,
   );
   const ordinaryPlacement = tileSource.lastIndexOf(
     "const ownedPlacement =",
@@ -978,7 +978,7 @@ test("every authoritative update of the active Spotlight coordinate clears its t
   const ordinarySource = tileSource.slice(ordinaryPlacement);
   assert.match(
     ordinarySource,
-    /sandboxStore\.saveWorld\(world\);[\s\S]*?session\.spotlightTileIndex === x \+ y \* world\.width[\s\S]*?clearSessionSpotlightAt\(session, x, y\)/u,
+    /session\.store\.saveWorld\(world\);[\s\S]*?session\.spotlightTileIndex === x \+ y \* world\.width[\s\S]*?clearSessionSpotlightAt\(session, x, y\)/u,
     "foreground or background record changes clear the exact-client runtime target",
   );
 });
