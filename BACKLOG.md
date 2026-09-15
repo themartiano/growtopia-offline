@@ -294,12 +294,13 @@ possible, and track visual/audio gaps explicitly.
    damage, enforce lock access, and preserve contents on removal. Closed-chest
    item/gem pickup is rejected using the object center; open pickup retains the
    normal capacity rules. See [chest interactions](docs/chest-interactions.md).
-   General dropped-object pickup still lacks destination collision and path
-   reachability checks. GTopia ObjectActivateRequest.cpp lines 25–43 requires
-   both before credit; audit ordinary solid blocks and accessible passages next.
-   Do not copy its path/collision helpers blindly: the initial IsCollidable
-   return bypasses later gateway/platform exceptions, and the path search lacks
-   a visited set. Verify intended passage rules independently.
+   Pickup now checks destination collision and a cardinal route from the saved
+   player position, including gateway access and platform traversal. Display Box
+   and Transmatter Field require direct covering-lock access even in public
+   worlds. Rejected item/gem requests preserve state; opened routes admit pickup.
+   See [pickup access](docs/pickup-access.md). Special entrance memberships,
+   per-player adventure reversals, Storm Cloud collision, and exact live-client
+   movement/range behavior remain unverified or unfinished.
    Next audit ordinary switch/animated punches: several early toggle handlers
    still bypass shared damage/removal. Verify their public-interaction exceptions
    before applying access rules, and preserve each native feedback path. The
@@ -538,4 +539,13 @@ possible, and track visual/audio gaps explicitly.
     Network tests check gameplay changes, expiry and restart. Account age,
     playtime, achievements and quest statistics remain unimplemented. Rendered
     dialogs, title effects, skin appearance and audio playback remain unverified
-    until the user explicitly requests a GUI check.
+    pending the authorized original-client GUI checks.
+
+14. **Native transport reliability.** Reproduced a growtopia.js 2.2.0 native
+    client abort when connecting to loopback port 65535. The pinned rusty_enet
+    revision b67cf73c9b00fb59b097938fa938dca2b2d9d521, src/c/protocol.rs:2172,
+    computes `(random as u16) % (port + 1)`. At port 65535 the u16 divisor
+    wraps to zero. This explains the observed full-test runtime abort when a
+    random listener receives that port; overlap is not needed to reproduce it.
+    Fix the upstream arithmetic in the local native dependency and retain a
+    port-65535 regression check. A serial passing run alone does not fix it.

@@ -597,6 +597,9 @@ Interactive local items currently include:
   Classic chests now honor lock access, toggle and accumulate normal damage,
   preserve contents on destruction, and reject closed-chest pickup; see
   [chest interactions](docs/chest-interactions.md).
+  Pickup now requires a passable destination and reachable route, and Display
+  Box/Transmatter contents require direct lock access; see
+  [pickup access](docs/pickup-access.md).
   Repeated punches can remove providers; auto-pickup
   items such as ATM return to inventory only when there is room. Providers
   without an implemented reward retain their charge on surviving punches and

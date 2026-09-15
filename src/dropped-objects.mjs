@@ -1,3 +1,4 @@
+import { validateWorldObjectAccess } from "./object-pickup-access.mjs";
 import { creditGems, GEM_ITEM_ID } from "./gems.mjs";
 
 export const MAX_DROPPED_OBJECTS = 4_096;
@@ -390,6 +391,8 @@ export function stageDroppedObjectPickup(
     itemLookup,
     creditStack,
     gems = 0,
+    playerUserID = 1,
+    requireWorldGeometry = false,
     sessionX,
     sessionY,
     maximumPositionDrift = 96,
@@ -408,16 +411,13 @@ export function stageDroppedObjectPickup(
   if (!authorized.accepted) {
     return { ...authorized, changed: false };
   }
-  // Chest contents are world objects, not a separate inventory. Use the
-  // object's center (origins can lie eight pixels across a tile boundary),
-  // never the pickup request's player position, to check the live chest state.
-  const objectTile = world.tileAt?.(
-    Math.floor((authorized.object.x + 8) / 32),
-    Math.floor((authorized.object.y + 8) / 32),
-  );
-  if (itemLookup?.byID?.get(objectTile?.fg)?.type === 32 &&
-      (objectTile.flags & 0x40) === 0) {
-    return { accepted: false, changed: false, reason: "chest-closed", object: authorized.object };
+  // Object-only transaction models may omit geometry. The live server always
+  // requires it, and any supplied tile geometry is checked automatically.
+  if (requireWorldGeometry || typeof world.tileAt === "function" || Array.isArray(world.tiles)) {
+    const access = validateWorldObjectAccess(world, authorized.object, {
+      itemLookup, sessionX, sessionY, playerUserID,
+    });
+    if (!access.accepted) return { ...access, changed: false, object: authorized.object };
   }
   const item = itemLookup?.byID instanceof Map
     ? itemLookup.byID.get(authorized.object.itemID)

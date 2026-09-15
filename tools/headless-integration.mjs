@@ -1630,7 +1630,77 @@ async function runChestChecks() {
   checks.push("all eight chests toggle and accumulate catalogue damage with native type-8 feedback, preserve contents/background on final break, honor owner/listed/public/private access, Pickaxe and Fire Hose; closed item/gem pickup rejects, open pickup conserves contents and persists across restart");
 }
 
+async function runPickupAccessChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const setup = async ({ id = 0, role = "owner", ring = null, publicGate = false } = {}) => {
+    await stopServer();
+    const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    Object.assign(world.tileAt(30, 0).extra, { ownerUserID: role === "owner" ? 1 : 2, accessIDs: role === "listed" ? [1] : [] });
+    world.tileAt(30, 0).flags = role === "public" ? 0x80 : 0;
+    Object.assign(world.tileAt(4, 2), { fg: id, bg: 14, flags: publicGate ? 0x80 : 0 });
+    if (ring !== null) for (const [x,y] of [[3,2],[5,2],[4,1],[4,3]]) world.tileAt(x,y).fg = ring;
+    world.lastDroppedObjectUID = 2;
+    world.droppedObjects = [{ uid: 1, itemID: 2, count: 5, x: 128, y: 64, flags: 0 },
+      { uid: 2, itemID: 112, count: 5, x: 128, y: 64, flags: 0 }];
+    store.saveWorldAndPlayerState(world, { inventory: new Map([[18,1],[32,1]]), gems: 321,
+      clothing: Object.fromEntries(Object.keys(player.clothing).map(key => [key,0])),
+      controls: { ...player.controls, instantBreak: true } });
+    c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, state: 0, xPos: 64, yPos: 64 }));
+    const mark = c.received.length; c.tile(32, 6, 2); await c.waitTile(mark, 6, 2);
+  };
+  const collect = async (uid, accepted, { claimedX = 64 } = {}) => {
+    const worldBefore = freshStore().loadWorld("HEADLESS").toJSON(), playerBefore = freshStore().loadPlayerState();
+    const mark = c.received.length;
+    c.send(TankPacket.from({ type: 11, state: 0, info: uid, xPos: claimedX, yPos: 64, xPunch: droppedObjectPickupToken(claimedX, 64) }));
+    if (accepted) await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 14 && p.readInt32LE(8) === 1 && p.readInt32LE(24) === uid, "reachable object collection", mark);
+    c.tile(32, 6, 2); await c.waitTile(mark, 6, 2);
+    if (!accepted) {
+      assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), worldBefore);
+      assert.deepEqual(freshStore().loadPlayerState(), playerBefore);
+      assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && [9,14].includes(p[4])), false);
+    } else {
+      assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o => o.uid === uid), false);
+      const player = freshStore().loadPlayerState();
+      if (uid === 1) { assert.equal(player.inventory.get(2), 5); assert.equal(player.gems, playerBefore.gems); }
+      else assert.equal(player.gems, playerBefore.gems + 5);
+    }
+  };
+  for (const scenario of [
+    { id: 2, accepted: false }, { id: 0, accepted: true },
+    { ring: 2, accepted: false }, { ring: 102, accepted: true }, { id: 102, accepted: false },
+    { id: 224, role: "owner", accepted: true }, { id: 224, role: "listed", accepted: true },
+    { id: 224, role: "public", accepted: true }, { id: 224, role: "private", accepted: false },
+    { id: 224, role: "private", publicGate: true, accepted: true },
+    ...[1422,2488].flatMap(id => ["owner","listed","public","private"].map(role => ({ id, role, accepted: ["owner","listed"].includes(role) }))),
+  ]) {
+    await setup(scenario);
+    await collect(1, scenario.accepted); await collect(2, scenario.accepted);
+  }
+  await setup({ ring: 2 });
+  await collect(1, false, { claimedX: 128 });
+  await collect(2, false, { claimedX: 128 });
+  const mark = c.received.length; c.chat("/clear 3 2 3 2");
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Cleared 1"));
+  await collect(1, true); await collect(2, true);
+  const saved = freshStore().loadWorld("HEADLESS").toJSON(), savedPlayer = freshStore().loadPlayerState();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+  assert.deepEqual(freshStore().loadPlayerState(), savedPlayer);
+  await collect(1, false); await collect(2, false);
+  await stopServer();
+  checks.push("pickup rejects solid destinations and sealed routes for items/gems, traverses platform routes and accessible gateways, protects Display Box/Transmatter contents against public and private visitors, ignores forged starting positions, responds to opened routes, rejects replay and persists exact balances across restart");
+}
+
 async function main() {
+  if (process.argv.includes("--pickup-access-only")) {
+    await runPickupAccessChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--chests-only")) {
     await runChestChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4178,6 +4248,7 @@ async function main() {
   await runGrowthUndoChecks();
   await runImmatureTreeChecks();
   await runChestChecks();
+  await runPickupAccessChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

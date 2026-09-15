@@ -52,7 +52,8 @@ break rewards. Visibility remains the native client's responsibility.
   makes COLLISION_IF_OFF solid unless the on flag is set. All eight catalogue
   chests use this collision type (4). The local pickup check independently
   enforces that closed-chest boundary. General destination collision and path
-  reachability checks for other foregrounds remain a separate unfinished audit.
+  reachability now use the shared [pickup access check](pickup-access.md), with
+  special passage families still pending.
 
 `test/chest-pickup.test.mjs` covers all eight families, items and gems, partial
 and full stacks, four tile-edge boundaries and preserved authoritative inputs.

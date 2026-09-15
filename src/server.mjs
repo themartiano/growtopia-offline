@@ -1337,6 +1337,7 @@ function handleDroppedObjectPickup(session, request) {
     request,
     {
       itemLookup,
+      requireWorldGeometry: true,
       creditStack: creditCreativeStack,
       gems: session.gems,
       sessionX: session.x,
