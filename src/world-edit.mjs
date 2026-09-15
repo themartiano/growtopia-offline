@@ -6,7 +6,7 @@ import { storageTileHasProtectedContents } from "./storage-extra.mjs";
 import { applyBasicTileAction, foregroundRemovalBlockReason } from "./sandbox-protocol.mjs";
 import { repairLockOwnership } from "./lock-behavior.mjs";
 import { BEDROCK_ITEM_ID } from "./strong-tiles.mjs";
-import { MAIN_DOOR_ITEM_ID, DISPLAY_BLOCK_ITEM_ID, MANNEQUIN_ITEM_IDS } from "./tile-extra.mjs";
+import { MAIN_DOOR_ITEM_ID, DISPLAY_BLOCK_ITEM_ID, MANNEQUIN_ITEM_IDS, TILE_FLAG_WAS_SPLICED, TILE_FLAG_WILL_SPAWN_SEEDS_TOO } from "./tile-extra.mjs";
 import { GUARDIAN_PINEAPPLE_ITEM_ID } from "./player-consumables.mjs";
 
 // Construction undo has no player after-image. It must never restore or erase
@@ -89,6 +89,23 @@ function cloneTiles(tiles) {
   return JSON.parse(JSON.stringify(tiles));
 }
 
+const SEED_GROWTH_FLAGS = TILE_FLAG_WAS_SPLICED | TILE_FLAG_WILL_SPAWN_SEEDS_TOO;
+
+function hasGrowthState(tile) {
+  return tile?.fg > 0 && ["seed", "provider"].includes(tile.extra?.kind);
+}
+
+function growthState(tile) {
+  return hasGrowthState(tile) ? JSON.stringify({
+    fg: tile.fg, extra: tile.extra,
+    seedFlags: tile.extra.kind === "seed" ? tile.flags & SEED_GROWTH_FLAGS : 0,
+  }) : null;
+}
+
+function growthAfterImages(world, indices) {
+  return Object.fromEntries(indices.map(index => [index, growthState(world.tiles[index])]));
+}
+
 export function createWorldEditSnapshot(world) {
   return {
     worldName: world.name,
@@ -124,6 +141,25 @@ export function restoreWorldEditSnapshot(world, snapshot) {
   const afterTiles = world.tiles.slice();
   for (const index of restoreIndices) {
     const target = snapshot.tiles[index], current = world.tiles[index];
+    const sameGrowingTile = hasGrowthState(current) && hasGrowthState(target) &&
+      current.fg === target.fg && current.extra.kind === target.extra.kind;
+    if (sameGrowingTile) {
+      // A background edit cannot rewind a harvest cooldown or an owned growth
+      // spray. Keep the complete live fruit/seed metadata and growth flags.
+      afterTiles[index] = { ...target, extra: cloneTiles([current.extra])[0],
+        flags: target.extra.kind === "seed"
+          ? (target.flags & ~SEED_GROWTH_FLAGS) | (current.flags & SEED_GROWTH_FLAGS)
+          : target.flags };
+      continue;
+    }
+    const expectedGrowth = Object.hasOwn(snapshot.growthAfter ?? {}, index)
+      ? snapshot.growthAfter[index] : growthState(target);
+    if (expectedGrowth !== growthState(current)) {
+      // An explicit creative clear has a null after-image and remains
+      // undoable. A later harvest/break/replant differs from the edit's
+      // after-image and must not resurrect a reward-bearing tile.
+      return { accepted: false, changedTileIndices: [], reason: "growth-state-changed" };
+    }
     // Undo restores construction, never fuel already spent on smithing.
     // A surviving Forge keeps its current heat; a restored Forge starts cold.
     afterTiles[index] = target.fg === FORGE_ITEM_ID
@@ -255,6 +291,7 @@ export function repairCanonicalMainDoor(
     snapshot: {
       ...before,
       tileIndices: changedTileIndices,
+      growthAfter: growthAfterImages(world, changedTileIndices),
       restoreWeather: changedWeather,
     },
   };
@@ -345,6 +382,7 @@ export function applyRectangleEdit(
     snapshot: {
       ...before,
       tileIndices: changedTileIndices,
+      growthAfter: growthAfterImages(world, changedTileIndices),
       restoreWeather:
         before.weatherID !== world.weatherID ||
         before.weatherSourceIndex !== world.weatherSourceIndex,

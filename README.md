@@ -589,7 +589,10 @@ Interactive local items currently include:
   probabilities are not quantified by the catalogue, so creative mode retains
   both items rather than inventing consumption rolls.
   Provider punches now honor covering-lock access and normal damage, including
-  Pickaxe Enhanced Digging. Repeated punches can remove providers; auto-pickup
+  Pickaxe Enhanced Digging. Construction undo preserves spent cooldowns and
+  paid seed growth, rejects harvested-tree resurrection, and still reverses
+  explicit creative clears; see [growth undo](docs/growth-undo.md).
+  Repeated punches can remove providers; auto-pickup
   items such as ATM return to inventory only when there is room. Providers
   without an implemented reward retain their charge on surviving punches and
   report that limitation. See [provider punches](docs/provider-punches.md). Supported provider rewards and timer resets are staged together

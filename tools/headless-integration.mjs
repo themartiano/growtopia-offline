@@ -1414,7 +1414,72 @@ async function runProviderPunchChecks() {
   checks.push("provider harvest/break access for owners, listed players, public and private worlds; normal six-hit Cow, five-hit Pickaxe Science Station, unsupported mature ATM eight-hit recovery with full-stack rollback/restart, instant break and Fire Hose no-damage");
 }
 
+async function runGrowthUndoChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store = freshStore(), player = store.loadPlayerState();
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(2, 2), { fg: 866, extra: { kind: "provider", placedAtMs: 1000 } });
+  for (const [x, id, placedAtMs] of [[3, 3, 1000], [4, 543, Date.now()], [5, 3, 1000]]) {
+    Object.assign(world.tileAt(x, 2), { fg: id, flags: 0,
+      extra: { kind: "seed", placedAtMs, fruitCount: 3, willSpawnSeed: true } });
+  }
+  store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [228, 1]]),
+    clothing: Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])),
+    controls: { ...player.controls, instantBreak: false }, gems: 123 });
+  let c = await connect(); await c.waitInventory(0);
+  const command = async (text, expected) => {
+    const mark = c.received.length; c.chat(text);
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes(expected));
+    return mark;
+  };
+  await command("/fill 14 2 2 2 2", "Filled 1");
+  let mark = c.received.length; c.tile(18, 2, 2);
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("provider timer was reset"));
+  const harvestedAt = freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs;
+  const providerObjects = freshStore().loadWorld("HEADLESS").droppedObjects;
+  await command("/undo", "Restored 1");
+  let current = freshStore().loadWorld("HEADLESS");
+  assert.equal(current.tileAt(2, 2).bg, 0); assert.equal(current.tileAt(2, 2).extra.placedAtMs, harvestedAt);
+  assert.deepEqual(current.droppedObjects, providerObjects);
+  mark = c.received.length; c.tile(18, 2, 2);
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("charge time"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, providerObjects);
+  await command("/fill 14 3 2 6 2", "Filled 4");
+  mark = c.received.length; c.tile(18, 3, 2);
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Mature tree harvested"));
+  const afterHarvest = freshStore().loadWorld("HEADLESS").toJSON();
+  await command("/undo", "tree or provider changed");
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), afterHarvest);
+  await command("/undo", "no local world edit");
+  await command("/fill 52 4 2 4 2", "Filled 1");
+  mark = c.received.length; c.tile(228, 4, 2); await c.waitInventory(mark); await c.waitTile(mark, 4, 2);
+  const paidGrowth = freshStore().loadWorld("HEADLESS").tileAt(4, 2).extra;
+  assert.equal(freshStore().loadPlayerState().inventory.has(228), false);
+  await command("/undo", "Restored 1");
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(4, 2).extra, paidGrowth);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4, 2).bg, 14);
+  const beforeClear = freshStore().loadWorld("HEADLESS").tileAt(5, 2);
+  const beforeClearDrops = freshStore().loadWorld("HEADLESS").droppedObjects;
+  await command("/clear 5 2 5 2", "Cleared 1");
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(5, 2).fg, 0);
+  await command("/undo", "Restored 1");
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(5, 2), beforeClear);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").droppedObjects, beforeClearDrops);
+  await command("/undo", "no local world edit");
+  const saved = freshStore().loadWorld("HEADLESS").toJSON(), savedPlayer = freshStore().loadPlayerState();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+  assert.deepEqual(freshStore().loadPlayerState(), savedPlayer);
+  await stopServer();
+  checks.push("construction undo preserves harvested provider cooldown/drops and paid growth sprays, rejects harvested-tree resurrection atomically across a mixed rectangle, retains one-use undo and restores explicit creative clears with restart persistence");
+}
+
 async function main() {
+  if (process.argv.includes("--growth-undo-only")) {
+    await runGrowthUndoChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--provider-punch-only")) {
     if (process.argv.includes("--after-phone-booth")) await runPhoneBoothChecks();
     await runProviderPunchChecks();
@@ -3944,6 +4009,7 @@ async function main() {
   await runDisplayShelfChecks();
   await runPhoneBoothChecks();
   await runProviderPunchChecks();
+  await runGrowthUndoChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

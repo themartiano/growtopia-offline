@@ -282,9 +282,13 @@ possible, and track visual/audio gaps explicitly.
    with catalogue auto-pickup recovery and capacity checks. Ordinary Pickaxe
    now supplies its Enhanced Digging bonus through the shared equipment table.
    See [provider punches](docs/provider-punches.md).
-   Next: construction undo can still restore an old provider charge after a
-   harvest. A direct snapshot/harvest/restore/harvest probe reproduced a second
-   payout without waiting; preserve live timer state or reject stale restores.
+   Construction undo now preserves live seed/provider growth during background
+   restores and rejects harvested-tree resurrection or incompatible later growth
+   changes. Explicit creative clears remain undoable using captured post-edit
+   growth state. See [growth undo](docs/growth-undo.md).
+   Next audit immature-tree removal: the current Fist path returns the growing
+   status before ordinary damage handling. Verify its expected damage/removal
+   rules against the client and reference implementations.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
    fruit/seed reward batch into a staged inventory clone and journals it with
    tree removal and ground gem rewards;

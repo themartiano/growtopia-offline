@@ -1111,6 +1111,8 @@ function undoWorldEdit(session) {
       ? "That undo would install a second Guardian Pineapple. The world was left unchanged."
       : ["storage-not-empty", "stored-inventory-changed"].includes(result.reason)
       ? "That undo would change stored items. The world and backpack were left unchanged."
+      : result.reason === "growth-state-changed"
+        ? "A tree or provider changed after that edit. Undo would restore or remove its growth state, so the world was left unchanged."
       : result.reason === "untrade-a-box-lock-protected"
         ? "Remove every Untrade-a-Box before removing the World Lock."
         : "The saved undo belongs to a different local world.";
