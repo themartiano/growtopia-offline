@@ -290,9 +290,21 @@ possible, and track visual/audio gaps explicitly.
    ground recovery and no early fruit/gems. Mature trees still harvest first;
    the 50% seed return is explicitly a community compatibility rate pending
    live verification. See [growing-tree removal](docs/immature-trees.md).
-   Next audit classic chest punches: their toggle path currently returns before
-   shared damage and permissions. Compare toggle/break ordering for ordinary
-   Treasure Chests and Refrigerators before extending special chest variants.
+   All eight classic chests now toggle on surviving punches, accumulate shared
+   damage, enforce lock access, and preserve contents on removal. Closed-chest
+   item/gem pickup is rejected using the object center; open pickup retains the
+   normal capacity rules. See [chest interactions](docs/chest-interactions.md).
+   General dropped-object pickup still lacks destination collision and path
+   reachability checks. GTopia ObjectActivateRequest.cpp lines 25–43 requires
+   both before credit; audit ordinary solid blocks and accessible passages next.
+   Do not copy its path/collision helpers blindly: the initial IsCollidable
+   return bypasses later gateway/platform exceptions, and the path search lacks
+   a visited set. Verify intended passage rules independently.
+   Next audit ordinary switch/animated punches: several early toggle handlers
+   still bypass shared damage/removal. Verify their public-interaction exceptions
+   before applying access rules, and preserve each native feedback path. The
+   pinned ItemUtils.h defines item flag 0x0002 as EDITABLE, not PUBLIC
+   (0x1000); neither should be confused with tile public flag 0x0080.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
    fruit/seed reward batch into a staged inventory clone and journals it with
    tree removal and ground gem rewards;

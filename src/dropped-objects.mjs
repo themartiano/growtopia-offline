@@ -408,6 +408,17 @@ export function stageDroppedObjectPickup(
   if (!authorized.accepted) {
     return { ...authorized, changed: false };
   }
+  // Chest contents are world objects, not a separate inventory. Use the
+  // object's center (origins can lie eight pixels across a tile boundary),
+  // never the pickup request's player position, to check the live chest state.
+  const objectTile = world.tileAt?.(
+    Math.floor((authorized.object.x + 8) / 32),
+    Math.floor((authorized.object.y + 8) / 32),
+  );
+  if (itemLookup?.byID?.get(objectTile?.fg)?.type === 32 &&
+      (objectTile.flags & 0x40) === 0) {
+    return { accepted: false, changed: false, reason: "chest-closed", object: authorized.object };
+  }
   const item = itemLookup?.byID instanceof Map
     ? itemLookup.byID.get(authorized.object.itemID)
     : null;

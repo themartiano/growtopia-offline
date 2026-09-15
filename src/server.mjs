@@ -134,6 +134,7 @@ import {
   applyBasicTileAction,
   applyTimedTilePunch,
   applyLocalBreakHit,
+  localPunchBlockDamage,
   clearLocalBreakProgressAt,
   creditCreativeStack,
   creativeStackAmount,
@@ -2348,6 +2349,7 @@ function handleTileChange(session, tank) {
   const tileItem = itemLookup.byID.get(tile.fg);
   let providerBreaks = false;
   let growingTree = false;
+  let chestBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
@@ -3053,13 +3055,38 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isClassicChestItem(tileItem)) {
-    const result = toggleClassicChest(tile, tileItem);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    console.log(
-      `[offline-lab] ${world.name} classic chest ${x},${y} action=${result.reason}`,
+    const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+    if (!permission.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to punch this chest.");
+      return;
+    }
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = applyLocalBreakHit(
+      session.breakProgress.get(key), tileItem, session.characterProfile,
     );
-    return;
+    chestBreaks = hit.breaks || session.controls.instantBreak &&
+      !session.characterProfile?.powers.includes(FIRE_HOSE_POWER);
+    if (!chestBreaks) {
+      // Toggle only surviving punches. Save the changed state before adopting
+      // either the tile or damage; a failed write cannot change live access.
+      const afterWorld = cloneWorldAfterImage(world);
+      toggleClassicChest(afterWorld.tileAt(x, y), tileItem);
+      session.world = sandboxStore.saveWorld(afterWorld);
+      if (hit.progress) session.breakProgress.set(key, hit.progress);
+      else session.breakProgress.delete(key);
+      const damage = localPunchBlockDamage(session.characterProfile, tileItem);
+      if (damage > 0) {
+        // Native type 8 performs the chest toggle and crack/sound feedback.
+        // A full tile replacement here would reset the accumulated cracks.
+        sendPacketToWorld(world.name, TankPacket.from({
+          type: 8, netID: 1, info: damage, xPunch: x, yPunch: y,
+        }));
+      } else sendTileUpdate(session, x, y);
+      return;
+    }
+    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
@@ -3100,6 +3127,7 @@ function handleTileChange(session, tank) {
   if (
     item?.id === 18 &&
     !providerBreaks &&
+    !chestBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
     (tile.fg !== 0 || tile.bg !== 0)

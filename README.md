@@ -594,6 +594,9 @@ Interactive local items currently include:
   explicit creative clears; see [growth undo](docs/growth-undo.md). Growing trees
   now take normal damage and can recover their own seed without early fruit or
   gems; see [growing-tree removal](docs/immature-trees.md).
+  Classic chests now honor lock access, toggle and accumulate normal damage,
+  preserve contents on destruction, and reject closed-chest pickup; see
+  [chest interactions](docs/chest-interactions.md).
   Repeated punches can remove providers; auto-pickup
   items such as ATM return to inventory only when there is room. Providers
   without an implemented reward retain their charge on surviving punches and

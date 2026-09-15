@@ -1,3 +1,4 @@
+import { blockGemAmount } from "../src/gem-loot.mjs";
 import { createTitlePreferences } from "../src/player-titles.mjs";
 import { BUNNY_EGG_FIXED_REWARDS } from "../src/bunny-egg-rewards.mjs";
 import { createWorldLockExtra } from "../src/tile-extra.mjs";
@@ -1540,7 +1541,101 @@ async function runImmatureTreeChecks() {
   checks.push("immature trees break after 20 normal or 15 Pickaxe hits without crack-reset packets, never give early fruit/gems, preserve full seed inventory/background/restart state, switch to mature harvest after paid growth, obey locks, instant break and Fire Hose");
 }
 
+async function runChestChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const chestEntropy = join(root, "chest-entropy.mjs");
+  writeFileSync(chestEntropy, "Math.random = () => 0.99;\n");
+  const setup = async ({ id = 596, hand = 0, role = "owner", instantBreak = false } = {}) => {
+    await stopServer();
+    const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0);
+    lock.extra.ownerUserID = role === "owner" ? 1 : 2;
+    lock.extra.accessIDs = role === "listed" ? [1] : [];
+    lock.flags = role === "public" ? 0x80 : 0;
+    Object.assign(world.tileAt(2, 2), { fg: id, bg: 14, flags: itemLookup.byID.get(id).flags & 1 ? 0x20 : 0 });
+    world.lastDroppedObjectUID = 2;
+    world.droppedObjects = [{ uid: 1, itemID: 2, count: 3, x: 64, y: 64, flags: 0 },
+      { uid: 2, itemID: 112, count: 5, x: 64, y: 64, flags: 0 }];
+    const inventory = new Map([[18, 1], [32, 1]]); if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect({ randomModule: chestEntropy }); await c.waitInventory(0);
+  };
+  const punch = async ({ update = false, damage = 6 } = {}) => {
+    const mark = c.received.length; c.tile(18, 2, 2);
+    if (update) await c.waitTile(mark, 2, 2);
+    else {
+      const p = await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2, "chest damage/toggle", mark);
+      assert.equal(p.readInt32LE(8), 1); assert.equal(p.readInt32LE(24), damage);
+      assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 5), false);
+    }
+    return mark;
+  };
+  for (const id of [596, 824, 1530, 3090, 3398, 5618, 8968, 14752]) {
+    await setup({ id });
+    const contents = freshStore().loadWorld("HEADLESS").droppedObjects;
+    const hits = itemLookup.byID.get(id).breakHits;
+    for (let n = 1; n <= hits; n++) {
+      await punch({ update: n === hits });
+      const world = freshStore().loadWorld("HEADLESS");
+      assert.equal(world.tileAt(2, 2).fg, n === hits ? 0 : id);
+      if (n < hits) assert.equal(world.tileAt(2, 2).flags, (itemLookup.byID.get(id).flags & 1 ? 0x20 : 0) | (n % 2 ? 0x40 : 0));
+      assert.equal(world.tileAt(2, 2).bg, 14);
+      for (const object of contents.filter(o => o.itemID !== 112)) assert.deepEqual(world.droppedObjects.find(o => o.uid === object.uid), object);
+      const expectedGems = 5 + (n === hits ? blockGemAmount(itemLookup.byID.get(id), {
+        sample: 0.99, bonusSample: 0.99, amountSample: 0.99,
+      }) : 0);
+      assert.equal(world.droppedObjects.filter(o => o.itemID === 112).reduce((sum, o) => sum + o.count, 0), expectedGems, "original contents plus exact final-break gems");
+    }
+  }
+  for (const role of ["listed", "public", "private"]) {
+    await setup({ role }); const before = freshStore().loadWorld("HEADLESS").toJSON();
+    await punch({ update: role === "private" });
+    if (role === "private") assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+    else assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).flags & 0x40, 0x40);
+  }
+  await setup({ id: 824, hand: 98 });
+  for (let n = 1; n <= 8; n++) await punch({ update: n === 8, damage: 8 });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ instantBreak: true }); await punch({ update: true });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ hand: 3066, instantBreak: true });
+  for (let n = 0; n < 12; n++) await punch({ update: true });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 596);
+  await setup();
+  c.send(TankPacket.from({ type: 0, state: 0, xPos: 64, yPos: 64 }));
+  const collect = async (uid, accepted) => {
+    const mark = c.received.length;
+    c.send(TankPacket.from({ type: 11, state: 0, info: uid, xPos: 64, yPos: 64, xPunch: droppedObjectPickupToken(64, 64) }));
+    if (accepted) await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 14 && p.readInt32LE(8) === 1 && p.readInt32LE(24) === uid, "chest content collector", mark);
+    c.tile(32, 6, 2); await c.waitTile(mark, 6, 2);
+    assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o => o.uid === uid), !accepted);
+  };
+  await collect(1, false); await collect(2, false);
+  assert.equal(freshStore().loadPlayerState().gems, 321);
+  await punch(); await collect(1, true);
+  assert.equal(freshStore().loadPlayerState().inventory.get(2), 3);
+  await punch(); await collect(2, false);
+  await punch(); await collect(2, true);
+  assert.equal(freshStore().loadPlayerState().gems, 326);
+  const saved = freshStore().loadWorld("HEADLESS").toJSON(), savedPlayer = freshStore().loadPlayerState();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+  assert.deepEqual(freshStore().loadPlayerState(), savedPlayer);
+  await stopServer();
+  checks.push("all eight chests toggle and accumulate catalogue damage with native type-8 feedback, preserve contents/background on final break, honor owner/listed/public/private access, Pickaxe and Fire Hose; closed item/gem pickup rejects, open pickup conserves contents and persists across restart");
+}
+
 async function main() {
+  if (process.argv.includes("--chests-only")) {
+    await runChestChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--immature-trees-only")) {
     await runImmatureTreeChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4082,6 +4177,7 @@ async function main() {
   await runProviderPunchChecks();
   await runGrowthUndoChecks();
   await runImmatureTreeChecks();
+  await runChestChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 
