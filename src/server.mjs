@@ -52,6 +52,7 @@ import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
+import { planWorldChat } from "./world-chat.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
 import { inventoryDropPlacementMessage, inventoryDropPosition } from "./inventory-drop-placement.mjs";
@@ -1919,12 +1920,18 @@ function handleChatInput(session, text) {
   const trimmed = text.trim();
   const commandMatch = /^\/([a-z][a-z0-9]*)(?:\s+(.*))?$/i.exec(trimmed);
   if (!commandMatch) {
-    session.peer.send(
-      Variant.from(
-        "OnConsoleMessage",
-        `\`w<${session.displayName}>\`\` ${safeVariantText(trimmed, 256)}`,
-      ),
-    );
+    if (trimmed.startsWith("/")) {
+      sendConsole(session, "Unknown command. Use /help for local commands.");
+      return;
+    }
+    const chat = planWorldChat({ text: trimmed, displayName: session.displayName,
+      avatarNetID: session.avatarNetID, inWorld: session.inWorld && Boolean(session.world) });
+    if (chat.accepted) {
+      for (const payload of [chat.bubble, chat.console]) {
+        sendPacketToWorld(session.worldName, TankPacket.from({ type: 1, netID: -1,
+          state: 8, data: () => payload }));
+      }
+    }
     return;
   }
 

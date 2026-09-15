@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { MAX_WORLD_CHAT_CHARACTERS, planWorldChat } from "../src/world-chat.mjs";
+
+function decode(payload) {
+  const values = [];
+  let offset = 1;
+  for (let index = 0; index < payload[0]; index++) {
+    assert.equal(payload[offset++], index);
+    const type = payload[offset++];
+    if (type === 9) { values.push(payload.readInt32LE(offset)); offset += 4; }
+    else {
+      assert.equal(type, 2);
+      const length = payload.readUInt32LE(offset); offset += 4;
+      values.push(payload.subarray(offset, offset + length).toString("utf8")); offset += length;
+    }
+  }
+  assert.equal(offset, payload.length, "every encoded byte belongs to one field");
+  return values;
+}
+const chat = (text, changes = {}) => planWorldChat({ text, displayName: "Alice", avatarNetID: 7, inWorld: true, ...changes });
+
+test("world chat uses the speaking avatar and keeps Unicode intact in native string fields", () => {
+  const result = chat("  Olá 世界 🌱  ");
+  assert.equal(result.accepted, true);
+  assert.deepEqual(decode(result.bubble), ["OnTalkBubble", 7, "CP:0_PL:0_OID:_player_chat=Olá 世界 🌱"]);
+  assert.deepEqual(decode(result.console), ["OnConsoleMessage", "CP:0_PL:0_OID:_CT:[W]_ `6<`wAlice``>`` `$Olá 世界 🌱``"]);
+});
+
+test("world chat rejects lobby, empty, command and invalid actor inputs", () => {
+  for (const text of ["", " \t\r\n ", "/item Dirt 200", "/", "/123"]) assert.equal(chat(text).accepted, false);
+  for (const avatarNetID of [0, -1, NaN, 1.5, 0x80000000]) assert.equal(chat("hello", { avatarNetID }).accepted, false);
+  assert.equal(chat("hello", { inWorld: false }).accepted, false);
+});
+
+test("chat removes control characters and bounds code points without cutting a Unicode sequence", () => {
+  assert.equal(decode(chat("a\0b\nc\x7fd").bubble)[2], "CP:0_PL:0_OID:_player_chat=a b c d");
+  const message = "🌱".repeat(MAX_WORLD_CHAT_CHARACTERS) + "discarded";
+  assert.equal(decode(chat(message).bubble)[2], `CP:0_PL:0_OID:_player_chat=${"🌱".repeat(MAX_WORLD_CHAT_CHARACTERS)}`);
+  assert.equal(decode(chat("lone \ud800").bubble)[2], "CP:0_PL:0_OID:_player_chat=lone �");
+});

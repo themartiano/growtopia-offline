@@ -124,6 +124,11 @@ writes a recoverable `.pre-reset.json` copy first.
 Only that generated final row is structural: Bedrock placed elsewhere in a
 creative build can be replaced or removed normally.
 
+Ordinary chat sends speech-bubble and console packets to players in the same
+world, including the speaker. It preserves Unicode and excludes players in
+other worlds or the world selector. Commands remain private to their caller.
+See [world chat verification](docs/world-chat.md).
+
 In chat, use either form below to put an item into the creative inventory
 (maximum stack 200):
 

@@ -52,6 +52,10 @@ verification/checkpoint, then work from this order:
    Mover now accept an acting player ID; all 25 placeable locks are checked for
    ownership and inventory isolation. See
    [permission coverage](docs/lock-permissions.md).
+   Ordinary chat now publishes native speech-bubble and console packets to all
+   players in the same world, with Unicode preserved and commands kept private;
+   see [world chat](docs/world-chat.md). Other-player Wrench controls, Pull/Kick,
+   chat moderation and original-client chat presentation remain unfinished.
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
@@ -119,9 +123,9 @@ verification/checkpoint, then work from this order:
 Audit existing implementations against the actual expected behavior rather than
 treating a passing test as proof of completeness. Research catalogue, packet or
 asset gaps when they block the next common feature; do not let isolated item
-research displace common gameplay. Prefer silent/headless verification; the user
-has also authorized GUI tests. Keep GUI checks muted and unobtrusive where
-possible, and track visual/audio gaps explicitly.
+research displace common gameplay. GUI testing is paused at the user's request;
+previous GUI permission is no longer active. Use silent/headless verification
+until explicitly re-enabled, and track visual/audio gaps explicitly.
 
 ## Technical gap inventory
 

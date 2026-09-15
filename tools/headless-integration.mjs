@@ -133,7 +133,15 @@ async function connect({ randomModule = null, enetPort = 0, serverPorts = null, 
     await waitVariant("OnSetClothing", mark);
   };
   if (autoLogin) await login();
-  const chat = (text) => send(TextPacket.from(2, `action|input\n|text|${text}`));
+  const chat = (text) => {
+    // SDK TextPacket.parse allocates JS string length and truncates UTF-8.
+    // Send the native u32 message type + complete UTF-8 text + NUL instead.
+    const bytes = Buffer.from(`action|input\n|text|${text}\0`, "utf8");
+    const packet = Buffer.alloc(4 + bytes.length);
+    packet.writeUInt32LE(2);
+    bytes.copy(packet, 4);
+    send(packet);
+  };
   const tile = (itemID, x = 3, y = 2) => send(TankPacket.from({ type: 3, info: itemID, xPunch: x, yPunch: y }));
   const waitTile = (after, x = 3, y = 2) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 5 && packet.readInt32LE(48) === x && packet.readInt32LE(52) === y, "tile update", after);
   const waitInventory = (after) => waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 9, "inventory", after);
@@ -2393,6 +2401,69 @@ async function runProbeLoggingChecks() {
   checks.push("probe mode logs native game and text packets without login while creating no avatar and leaving player state unchanged");
 }
 
+async function runWorldChatChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const ids = ["offline-headless", "ChatPeer", "ChatElsewhere"].map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1]]), {},
+    { feedbackSounds: false }, null, { displayName: ["Alice", "Bob", "Carol"][index] });
+  fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
+  const a = await connect();
+  const b = await connect({ serverPorts: a.ports, localName: "ChatPeer" });
+  const elsewhere = await connect({ serverPorts: a.ports, localName: "ChatElsewhere", worldName: "CHATOTHER" });
+  const clients = [a, b, elsewhere];
+  const ownID = async c => Number(/netID\|(\d+)/u.exec(variantValues(await c.waitVariant("OnSpawn", 0, v => v[1].includes("type|local")))[1])[1]);
+  const actorID = await ownID(a), peerID = await ownID(b);
+  const fence = async c => {
+    const mark = c.received.length; c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event"));
+  };
+  const chatPackets = (c, mark) => c.received.slice(mark).map(variantValues).filter(v =>
+    v[0] === "OnTalkBubble" || (v[0] === "OnConsoleMessage" && v[1].includes("_CT:[W]_")));
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  for (const [sender, name, id, text] of [[a, "Alice", actorID, "Olá 世界 🌱"], [b, "Bob", peerID, "Hello Alice"]]) {
+    const marks = clients.map(c => c.received.length);
+    sender.chat(`  ${text}  `);
+    for (const c of [a, b]) {
+      const start = marks[clients.indexOf(c)];
+      const bubble = variantValues(await c.waitVariant("OnTalkBubble", start));
+      assert.deepEqual(bubble, ["OnTalkBubble", id, `CP:0_PL:0_OID:_player_chat=${text}`]);
+      const line = variantValues(await c.waitVariant("OnConsoleMessage", start, v => v[1].includes("_CT:[W]_")));
+      assert.equal(line[1], `CP:0_PL:0_OID:_CT:[W]_ \`6<\`w${name}\`\`>\`\` \`$${text}\`\``);
+      await fence(c);
+      assert.equal(chatPackets(c, start).length, 2);
+    }
+    await fence(elsewhere);
+    assert.equal(chatPackets(elsewhere, marks[2]).length, 0);
+  }
+  let marks = clients.map(c => c.received.length);
+  for (const text of ["   ", "/", "/123", "/unknownchatcommand", "/profile"]) a.chat(text);
+  await a.waitVariant("OnDialogRequest", marks[0]);
+  for (const c of clients) await fence(c);
+  for (const [index, c] of clients.entries()) assert.equal(chatPackets(c, marks[index]).length, 0);
+  assert.equal(b.received.slice(marks[1]).some(p => variantValues(p)[0] === "OnDialogRequest"), false);
+  marks = clients.map(c => c.received.length);
+  a.chat("🌱".repeat(257));
+  const longBubble = variantValues(await b.waitVariant("OnTalkBubble", marks[1]));
+  assert.equal(longBubble[2], `CP:0_PL:0_OID:_player_chat=${"🌱".repeat(256)}`);
+  for (const c of clients) await fence(c);
+  // Leaving a world removes both send and receive privileges for its chat.
+  let mark = a.received.length;
+  b.send(TextPacket.from(3, "action|quit_to_exit"));
+  await a.waitVariant("OnRemove", mark);
+  marks = clients.map(c => c.received.length);
+  b.chat("lobby must not speak"); await fence(b);
+  a.chat("only Alice remains");
+  await a.waitVariant("OnTalkBubble", marks[0]);
+  for (const c of clients) await fence(c);
+  assert.equal(chatPackets(a, marks[0]).length, 2);
+  assert.equal(chatPackets(b, marks[1]).length, 0);
+  assert.equal(chatPackets(elsewhere, marks[2]).length, 0);
+  for (const [index, id] of ids.entries()) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
+  await stopServer();
+  checks.push("world chat broadcasts one native speech bubble and console line to same-world players including the speaker, preserves UTF-8 and avatar attribution, bounds complete code points, keeps commands private, and excludes other worlds and lobby players without changing saves");
+}
+
 async function runLocalIdentityChecks() {
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   const registry = new LocalIdentityRegistry(dataDirectory);
@@ -2857,6 +2928,11 @@ async function main() {
   }
   if (process.argv.includes("--local-identities-only")) {
     await runLocalIdentityChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--world-chat-only")) {
+    await runWorldChatChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5473,6 +5549,7 @@ async function main() {
   await runRandomBlockChecks();
   await runGuardianChecks();
   await runLocalIdentityChecks();
+  await runWorldChatChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
