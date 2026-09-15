@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **1,001 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,004 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system
@@ -142,9 +142,14 @@ now retain the saved profile by default; the XP consistency check remains strict
 Partial saves also retain equipment, controls and respawn when omitted. Focused
 native checks pass for that follow-up and for base XP from extinguishing fires,
 supported-provider harvests and supported temporary consumables, including
-restart and interrupted-save recovery. The running full regression is frozen
-at `206dfbc`, before the equipment/settings preservation and consumable-XP
-follow-ups; its result cannot validate those later changes.
+restart and interrupted-save recovery. Experience Potion inventory activation
+also has focused native coverage for its 10,000 XP, multiple level-ups, recipient
+scope, rejection and interrupted-save recovery. Official capped consumption and
+milestone rewards remain unverified or incomplete.
+The full run at `206dfbc` failed after 103 groups when the local-identity fixture
+reset a profile while retaining its old XP. The fixture now explicitly clears
+XP with that reset, and its focused check passes with inherited lower-level XP.
+A complete passing regression of these newer changes remains required.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

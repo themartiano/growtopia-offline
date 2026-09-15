@@ -12,6 +12,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--door-access-only',
   '--door-mover-only',
   '--emote-aliases-only',
+  '--experience-potion-only',
   '--finishes-only',
   '--fire-xp-only',
   '--friend-batch-only',

@@ -244,5 +244,37 @@ Experience Potion (1488) was also checked against the private catalogue and
 GTPS3's pinned handler at World.h line 21826. Both specify 10,000 XP and the
 catalogue restricts use to oneself. The reference consumes at the cap but uses
 the previously identified broken level-up loop; that does not establish correct
-official cap behavior. Experience Potion remains unimplemented pending those
-semantics and multi-level feedback/reward integration.
+official cap behavior. The implementation below uses that reference's capped
+consumption behavior provisionally.
+
+## Experience Potion and multiple level transitions
+
+Inventory activation of Experience Potion (1488) now consumes one item and
+awards exactly 10,000 XP in one player/world transaction. It is bound to the
+requesting player and rejected before writes when a Guardian blocks consumables
+or the stack is exhausted. The planner recomputes each crossed level's cost.
+The reference's capped consumption is retained: a level-125 player consumes
+the potion without further XP or level-up effects. That cap policy remains
+reference-derived, not official-server verified. Tile-targeted use, XP bonuses
+and milestone item rewards remain incomplete.
+
+The shared post-commit level-up publisher now sends a bubble, console line and
+particle for every crossed level, with 500-ms increments. The existing native
+particle dispatcher evidence identifies its signed millisecond delay at outer
+packet offset 24; the same field schedules variant callbacks. Appearance is
+published once at the committed final level. No server timers can follow a
+player into another world after the award.
+
+All 1,004 unit tests pass. Native `--experience-potion-only` verifies a level-2
+balance of 299 becoming level 8 with 2,749 XP, all six notices and particle
+delays for two same-world clients, exclusion of another world, exhausted and
+Guardian-blocked activations, restart, capped consumption and forced-save
+recovery without premature success feedback or replayed XP. The existing
+fire-XP regression also passes after the shared feedback change. No GUI or
+audio playback was used.
+
+The full native run at `206dfbc` failed after 103 groups: the older local-identity
+fixture replaced a level-73 profile with a default-level profile while retaining
+its XP. That fixture now explicitly clears XP when seeding its independent
+profiles. Its focused native regression passes with pre-existing level-73 XP;
+the production profile/XP consistency guard is unchanged.

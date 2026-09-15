@@ -2622,6 +2622,88 @@ async function runEmoteAliasChecks() {
   checks.push('emote aliases: eight aliases emit canonical actions, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression for every alias, unchanged player saves');
 }
 
+async function runExperiencePotionChecks() {
+  const fresh = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const original = fresh().loadPlayerState();
+  fresh().saveWorld(LocalWorld.create('HEADLESS', 40, 24, { itemLookup }));
+  const seed = (level, xp) => fresh().savePlayerState(new Map([[18, 1], [32, 1], [1488, 1]]), {},
+    { feedbackSounds: false }, null, { level, displayName: 'PotionTester' }, 0, 0, { level, xp });
+  seed(2, 299);
+  let c = await connect(); await c.waitInventory(0);
+  const observer = await connect({ serverPorts: c.ports, localName: 'PotionObserver' });
+  await observer.waitInventory(0);
+  const elsewhere = await connect({ serverPorts: c.ports, localName: 'PotionElsewhere', worldName: 'POTIONELSE' });
+  await elsewhere.waitInventory(0);
+  const clients = [c, observer, elsewhere], marks = clients.map(client => client.received.length);
+  const activate = () => c.send(TankPacket.from({ type: 10, info: 1488 }));
+  const fence = async client => {
+    const mark = client.received.length; client.chat('/events');
+    await client.waitVariant('OnConsoleMessage', mark, v => v[1].includes('Use /event'));
+  };
+  activate(); assert.equal(inventoryEntries(await c.waitInventory(marks[0])).has(1488), false);
+  await c.waitVariant('OnTalkBubble', marks[0], v => v[2].includes('GULP!'));
+  for (const [i, client] of [c, observer].entries()) {
+    await client.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 17 && p.readInt32LE(24) === 2500,
+      'last staggered level-up particle', marks[i]);
+    const packets = client.received.slice(marks[i]);
+    for (const name of ['OnTalkBubble', 'OnConsoleMessage']) {
+      const levels = packets.filter(p => variantValues(p)[0] === name && variantValues(p).some(v => typeof v === 'string' && v.includes('is now level')));
+      assert.equal(levels.length, 6);
+      levels.forEach((p, index) => {
+        assert.equal(p.readInt32LE(24), index * 500);
+        assert.ok(variantValues(p).some(v => typeof v === 'string' && v.includes(`PotionTester`) && v.includes(`is now level ${index + 3}!`)));
+      });
+    }
+    const particles = packets.filter(p => p.readUInt32LE(0) === 4 && p[4] === 17 && p.readFloatLE(40) === 46);
+    assert.deepEqual(particles.map(p => p.readInt32LE(24)), [0, 500, 1000, 1500, 2000, 2500]);
+  }
+  await fence(elsewhere);
+  assert.equal(elsewhere.received.slice(marks[2]).some(p => variantValues(p)[0] === 'OnTalkBubble' || p.readUInt32LE(0) === 4 && p[4] === 17), false);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 });
+  const before = fresh().loadPlayerState(); activate(); await fence(c);
+  assert.deepEqual(fresh().loadPlayerState(), before);
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(fresh().loadPlayerState(), before); await stopServer();
+
+  // A Guardian rejects the activation before either debit or award.
+  seed(2, 299);
+  const guarded = fresh().loadWorld('HEADLESS');
+  Object.assign(guarded.tileAt(6, 0), { fg: 3616, flags: 0x40 }); fresh().saveWorld(guarded);
+  c = await connect(); await c.waitInventory(0);
+  let mark = c.received.length; activate();
+  await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes("Can't use consumables"));
+  assert.equal(fresh().loadPlayerState().inventory.get(1488), 1);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 2, xp: 299 });
+  await stopServer(); guarded.tileAt(6, 0).flags = 0; fresh().saveWorld(guarded);
+
+  c = await connect(); await c.waitInventory(0);
+  await fence(c);
+  const blocked = fresh().playerPath('player.json') + '.tmp'; mkdirSync(blocked);
+  mark = c.received.length; activate();
+  await until(() => child?.exitCode !== null, 'interrupted Experience Potion save');
+  assert.equal(child.exitCode, 1);
+  assert.equal(c.received.slice(mark).some(p =>
+    p.readUInt32LE(0) === 4 && [9, 17].includes(p[4]) ||
+    variantValues(p)[0] === 'OnSetClothing' ||
+    variantValues(p).some(v => typeof v === 'string' && /GULP!|is now level/.test(v))), false);
+  await stopServer(); rmSync(blocked, { recursive: true });
+  c = await connect(); await c.waitInventory(0);
+  assert.equal(fresh().loadPlayerState().inventory.has(1488), false);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 });
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 }); await stopServer();
+
+  seed(125, 0); c = await connect(); await c.waitInventory(0);
+  mark = c.received.length; activate(); await c.waitVariant('OnTalkBubble', mark, v => v[2].includes('GULP!'));
+  assert.equal(fresh().loadPlayerState().inventory.has(1488), false);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 125, xp: 0 });
+  assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 17), false);
+  await stopServer();
+  fresh().savePlayerState(original.inventory, original.clothing, original.controls, original.respawn,
+    original.profile, original.gems, original.firesExtinguished, original.progression);
+  checks.push('Experience Potion: 10000 XP/debit, six staggered level-up notices and particles in the same world, exhaustion and Guardian rejection, restart, interrupted-save recovery exactly once, capped consumption');
+}
+
 async function runConsumableXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState(),originalEffects=fresh().loadTemporaryEffects({nowMs:0});
   fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
@@ -3729,10 +3811,16 @@ async function runLocalIdentityChecks() {
   assert.equal(firstID, 1);
   assert.equal(secondID, 2);
   const first = fresh(1), second = first.forPlayer(2);
+  // Earlier full-suite cases earn XP at a custom level. The independent
+  // identity fixture intentionally resets both the profile and its XP history.
+  const previous = first.loadPlayerState();
+  first.savePlayerState(previous.inventory, previous.clothing, previous.controls,
+    previous.respawn, { ...previous.profile, level: 73 }, previous.gems,
+    previous.firesExtinguished, { level: 73, xp: 113 });
   first.savePlayerState(new Map([[18, 1], [32, 1], [2, 20], [242, 3]]), {},
-    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Alice", skinColor: 0xff112233 }, 100);
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Alice", skinColor: 0xff112233 }, 100, 0, null);
   second.savePlayerState(new Map([[18, 1], [32, 1], [2, 40], [242, 4], [98, 1]]), {},
-    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Bob", skinColor: 0xffabcdef }, 200);
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: "Bob", skinColor: 0xffabcdef }, 200, 0, null);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1 }) });
   first.saveWorld(world);
@@ -4254,6 +4342,10 @@ async function main() {
   }
   if (process.argv.includes("--provider-xp-only")) {
     await runProviderXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--experience-potion-only")) {
+    await runExperiencePotionChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--consumable-xp-only")) {
@@ -6977,6 +7069,7 @@ async function main() {
   await runFireXPChecks();
   await runProviderXPChecks();
   await runConsumableXPChecks();
+  await runExperiencePotionChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

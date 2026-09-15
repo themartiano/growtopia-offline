@@ -25,6 +25,7 @@ import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { planBasePlayerXPAward } from "./player-xp.mjs";
+import { EXPERIENCE_POTION_ID, stageExperiencePotion } from "./experience-potion.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
@@ -2686,11 +2687,14 @@ function publishPlayerXPAward(session, xp) {
   session.profile = xp.profile;
   if (!xp.levels.length) return;
   sendPlayerAppearance(session);
-  const message = `${playerTitlePresentation(session).name} is now level ${session.profile.level}!`;
-  for (const values of [["OnTalkBubble",session.avatarNetID,message],["OnConsoleMessage",message]]) {
-    sendPacketToWorld(session.worldName,TankPacket.from({type:1,netID:-1,state:8,data:()=>encodeChatVariant(values)}));
+  for (const [index, level] of xp.levels.entries()) {
+    const delayMs = index * 500;
+    const message = `${playerTitlePresentation(session).name} is now level ${level}!`;
+    for (const values of [["OnTalkBubble",session.avatarNetID,message],["OnConsoleMessage",message]]) {
+      sendPacketToWorld(session.worldName,TankPacket.from({type:1,netID:-1,state:8,info:delayMs,data:()=>encodeChatVariant(values)}));
+    }
+    sendPacketToWorld(session.worldName,encodeParticleEffectPacket(46,session.x+16,session.y+16,delayMs));
   }
-  sendPacketToWorld(session.worldName,encodeParticleEffectPacket(46,session.x+16,session.y+16));
 }
 
 function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
@@ -5132,6 +5136,22 @@ function handleItemActivation(session, tank) {
     const x = Math.max(0, Math.min(session.world.width - 1, Math.floor(session.x / 32)));
     const y = Math.max(0, Math.min(session.world.height - 1, Math.floor(session.y / 32)));
     handleGrowSprayUse(session, item, x, y);
+    return;
+  }
+
+  if (item.id === EXPERIENCE_POTION_ID) {
+    const activated = stageExperiencePotion(session.inventory, item, session.profile, session.store.loadPlayerState().progression);
+    if (!activated.accepted) return;
+    session.store.saveWorldAndPlayerState(session.world, {
+      inventory: activated.inventory, clothing: session.clothing,
+      controls: session.controls, respawn: session.respawn,
+      profile: activated.xp.profile, progression: activated.xp.progression,
+      gems: session.gems,
+    });
+    session.inventory = activated.inventory;
+    sendInventory(session.peer, session);
+    session.peer.send(Variant.from("OnTalkBubble", session.avatarNetID, "`5GULP! You got smarter!``", 0, 1));
+    publishPlayerXPAward(session, activated.xp);
     return;
   }
 
