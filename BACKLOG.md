@@ -673,7 +673,9 @@ Complete original playmod names and unmapped effects remain pending.
 
 Player XP now has a corroborated per-level progression model, schema-7 save and
 journal preservation, and Player Info/status display. Fire extinguishing awards
-one base XP with native level-up feedback after the transaction commits.
+one base XP with native level-up feedback after the transaction commits. Successful
+harvests of the eight supported provider reward mappings now award one base XP
+through the same transaction and feedback path.
 Ordinary breaking/harvesting formulas still conflict across references; boosts,
 milestone rewards and other earning actions remain unfinished. See
 [XP evidence and transaction requirements](docs/player-xp-evidence.md).

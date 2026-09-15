@@ -2622,6 +2622,26 @@ async function runEmoteAliasChecks() {
   checks.push('emote aliases: eight aliases emit canonical actions, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression for every alias, unchanged player saves');
 }
 
+async function runProviderXPChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(const x of [3,4,5,8])Object.assign(world.tileAt(x,2),{fg:866,bg:0,flags:0,parent:x===5?6:0,extra:{kind:'provider',placedAtMs:x===4?Date.now():1000}});
+  Object.assign(world.tileAt(6,0),{fg:202,bg:0,flags:0,parent:0,extra:createWorldLockExtra({ownerUserID:2})});
+  fresh().saveWorld(world);fresh().savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
+  let c=await connect();await c.waitInventory(0);
+  let mark=c.received.length;c.tile(18,3,2);await c.waitVariant('OnTalkBubble',mark,v=>v[2].includes('is now level 3!'));await c.waitTile(mark,3,2);
+  const rewarded=fresh().loadWorld('HEADLESS');assert.equal(rewarded.droppedObjects.length,1);assert.equal(rewarded.droppedObjects[0].itemID,868);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
+  for(const x of [3,4,5]){mark=c.received.length;c.tile(18,x,2);await c.waitVariant('OnConsoleMessage',mark,v=>/charge time|permission/.test(v[1]));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,1);}
+  await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;c.tile(18,8,2);await until(()=>child?.exitCode!==null,'provider XP save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===14),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,2);
+  mark=c.received.length;c.tile(18,8,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('charge time'));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  assert.deepEqual(fresh().loadPlayerState(),original);
+  checks.push('provider XP: successful reward/cooldown/level commit together; charging, repeated and unauthorized punches grant no XP; failed save publishes no loot and restart recovers reward and XP once');
+}
+
 async function runFireXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
   const originalPlayer=fresh().loadPlayerState();
@@ -4204,6 +4224,10 @@ async function main() {
   }
   if (process.argv.includes("--fire-xp-only")) {
     await runFireXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--provider-xp-only")) {
+    await runProviderXPChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--navigation-inventory-only")) {
@@ -6921,6 +6945,7 @@ async function main() {
   await runWideInventoryChecks();
   await runProfileSharingChecks();
   await runFireXPChecks();
+  await runProviderXPChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

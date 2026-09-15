@@ -2682,6 +2682,17 @@ function activateLocalCheckpoint(session, x, y) {
   return true;
 }
 
+function publishPlayerXPAward(session, xp) {
+  session.profile = xp.profile;
+  if (!xp.levels.length) return;
+  sendPlayerAppearance(session);
+  const message = `${playerTitlePresentation(session).name} is now level ${session.profile.level}!`;
+  for (const values of [["OnTalkBubble",session.avatarNetID,message],["OnConsoleMessage",message]]) {
+    sendPacketToWorld(session.worldName,TankPacket.from({type:1,netID:-1,state:8,data:()=>encodeChatVariant(values)}));
+  }
+  sendPacketToWorld(session.worldName,encodeParticleEffectPacket(46,session.x+16,session.y+16));
+}
+
 function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
   const savedPlayer = session.store.loadPlayerState();
   const firesExtinguished = savedPlayer.firesExtinguished;
@@ -2708,15 +2719,7 @@ function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
   });
   session.world = committed.world;
   session.inventory = result.inventory;
-  session.profile = xp.profile;
-  if (xp.levels.length) {
-    sendPlayerAppearance(session);
-    const message = `${playerTitlePresentation(session).name} is now level ${session.profile.level}!`;
-    for (const values of [["OnTalkBubble",session.avatarNetID,message],["OnConsoleMessage",message]]) {
-      sendPacketToWorld(session.worldName,TankPacket.from({type:1,netID:-1,state:8,data:()=>encodeChatVariant(values)}));
-    }
-    sendPacketToWorld(session.worldName,encodeParticleEffectPacket(46,session.x+16,session.y+16));
-  }
+  publishPlayerXPAward(session, xp);
   if (waterBucket || result.reward?.accepted) sendInventory(session.peer, session);
   if (result.rewardDrop) sendPacketToWorld(session.world.name, buildDroppedObjectSpawnPacket(result.rewardDrop));
   sendTileUpdate(session, x, y);
@@ -3493,15 +3496,18 @@ function handleTileChange(session, tank) {
         positionSamples: [nextLootEntropy(), nextLootEntropy()],
       });
       if (provider.changed) {
+        const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression, 1);
         const committed = session.store.saveWorldAndPlayerState(provider.afterWorld, {
           inventory: provider.inventory,
           clothing: session.clothing,
           controls: session.controls,
           respawn: session.respawn,
-          profile: session.profile,
+          profile: xp.profile,
+          progression: xp.progression,
         });
         session.world = committed.world;
         session.inventory = provider.inventory;
+        publishPlayerXPAward(session, xp);
         for (const object of provider.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
         for (const object of provider.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
         for (const object of provider.objects) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(object));

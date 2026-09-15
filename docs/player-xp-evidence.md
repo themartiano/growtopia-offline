@@ -2,7 +2,7 @@
 
 The runtime has configurable profile levels from 1 through 125, defaulting to
 125 for the creative sandbox. It persists tracked XP and now awards one base XP
-per extinguished fire. Broader XP progression remains a common gameplay gap;
+per extinguished fire or successful supported-provider harvest. Broader XP progression remains a common gameplay gap;
 ordinary break/harvest awards, boosts and milestone items remain unimplemented.
 
 ## Conflicting progression representations
@@ -175,3 +175,24 @@ startup recovery completes the bucket debit, extinguished tile, fire count and
 XP together before native login, without publishing a premature inventory
 update. The expanded `--fire-xp-only` group passes. Unit coverage remains 1,000
 passing tests; this follow-up changes the native fixture, not runtime behavior.
+
+## Supported-provider harvesting
+
+Successful harvests of the eight implemented provider reward mappings now award
+one base XP, as documented in the community
+[leveling table](https://growtopia.fandom.com/wiki/Leveling). The reward objects,
+provider cooldown, player progress and any level change share one transaction.
+The same post-commit feedback path handles provider and firefighting level-ups.
+Charging, unauthorized and reward-rejected harvests grant nothing; breaking a
+provider is not treated as a successful harvest.
+
+All 1,000 unit tests pass. Native `--provider-xp-only` verifies a Cow reward and
+level-up, charging/repeated/unauthorized punches, restart and a forced save
+failure: no reward object is published before failure, then recovery restores
+the reward, cooldown and XP exactly once. This adds base XP only to already
+implemented provider harvests; unsupported providers, XP bonuses and milestone
+rewards remain incomplete. Original-client effects and audio are unverified.
+The existing native provider-punch regression also passes its owner/listed/public/
+private permissions, Cow/Science Station damage, ATM recovery, instant-break and
+Fire Hose cases. The expanded fire-XP/Water Bucket recovery group passes after
+sharing the level-up publication helper.

@@ -43,6 +43,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--profile-sharing-only',
   '--provider-drops-only',
   '--provider-punch-only',
+  '--provider-xp-only',
   '--random-blocks-only',
   '--recovery-only',
   '--seed-support-only',
