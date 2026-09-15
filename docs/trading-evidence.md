@@ -22,7 +22,8 @@ choice to prevent connection order from choosing the wrong partner.
 The command delegates to the existing controller: no separate exchange logic,
 automatic reciprocal acceptance or bypass of final confirmation is introduced.
 Missing, ambiguous, other-world and lobby targets do not create trade sessions.
-Friend-based trade blocking remains pending with the broader social system.
+Per-friend trade blocking now rejects incoming requests through the shared
+controller, covering Wrench and `/trade`; see [friendships](friendships.md).
 
 ## Installed client protocol
 
@@ -178,8 +179,8 @@ remain supported. Restart the local server after resolving a write failure.
   initiation, private messaging and `/who`.
 
 World/Guild Keys require ownership transfer, not ordinary stack exchange, and
-remain rejected. Trade history and request-blocking preferences still need
-implementation. Exact original wording and acceptance/transfer timing need
+remain rejected. Trade history and broader request preferences still need
+implementation; per-friend blocking is available. Exact original wording and acceptance/transfer timing need
 verification. Native animation and sound instructions follow the pinned
 reference. Packet and persistence checks do not certify original-client rendering
 or audible playback. GUI and sound testing remain paused by user request.

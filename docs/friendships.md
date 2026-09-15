@@ -37,10 +37,34 @@ Spectators receive neither. Startup validates the social ledger before publishin
 readiness. Save failures stop the server before success feedback; existing
 friendships survive failed writes and restart. Player assets remain untouched.
 
-The friends-list menu is not available yet. Remaining work includes native list
-and options, removal UI, online status, location sharing, notifications, mute
-and trade-block enforcement. The store supports those directional settings, but
-the server does not expose or enforce them yet. Full friendship parity is pending.
+## Friends menu and preferences
+
+The native pause-menu Friends action now opens the local list. Its default view
+shows online, unmuted friends; Show offline and muted too includes saved offline
+identities. Entries use the reference's `add_friend_image_label_button` primitive
+and online/offline icon coordinates. Handles come from the local identity
+registry and are independent of editable display names. World locations are not
+shown yet, pending location-sharing preferences.
+
+Selecting a friend opens Mute/Unmute, Disable/Enable trading and Remove friend.
+Each change requires a separate confirmation bound to the current connection,
+friend and saved settings. Close/Back, forged tokens, replay and expired contexts
+do not modify relationships. Removal updates both directions, including offline
+friends, and notifies a connected counterpart after saving. Other friendships
+and all player assets remain unchanged. Save failures terminate before publishing
+success; prior settings survive retry/restart.
+
+Mute suppresses incoming private messages and emotes from that friend, including
+the private-message sound and reply-target update. The muted sender receives the
+ordinary sent acknowledgement. Outgoing private messages to a muted friend reject
+with an explanation. Unmuting restores delivery. Disable trading rejects new
+incoming requests through both Wrench and `/trade`; it does not cancel a trade
+already in progress. Preferences are directional and survive restart.
+
+Remaining: location-sharing and notification options, last-seen times, friend
+message/warp shortcuts, bulk actions, non-friend ignore behavior, and further
+world-chat filtering evidence. Mute currently does not filter ordinary world chat.
+Exact official layout, rendering and audible fidelity remain unverified.
 
 ## Primary evidence
 
@@ -67,8 +91,21 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 931 tests. Three request-controller tests verify consent, connection/
+suite passes 934 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
 startup state. Existing `--local-identities-only` also passes. All are headless.
+
+`--friend-menus-only` verifies the native list, offline identities, confirmation,
+forged/replayed/canceled edits, incoming/outgoing mute, emote suppression,
+Wrench and command trade blocking, restart, restoration after re-enabling,
+failed menu saves and bilateral removal of an offline friend. Three menu tests
+also check directional mutation, save ordering and failure feedback.
+
+The pinned [mute confirmations](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L14254),
+[private-message filtering](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L10130),
+[emote filtering](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9553)
+and [trade-request filter](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9122)
+provide the implemented behavior. The local menu uses bound tokens instead of
+trusting submitted names or mutable per-player selection indexes.

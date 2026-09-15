@@ -37,7 +37,9 @@ also replace its name-based reply routing.
 The pinned [Gurotopia Wrench menu](https://github.com/gurotopia/Gurotopia/blob/74603b427823dea5ebe0bc35aa1efdd0311ae80e/include/action/wrench.cpp)
 provides the `sendpm` button. The composer uses established native dialog
 primitives; exact official layout and original-client rendering are unverified.
-Friends, ignore lists, Duct Tape restrictions, moderator invisibility and offline
+Per-friend muting now suppresses private delivery and sounds, preserves reply
+targets, and blocks sending to muted friends; see [friendships](friendships.md).
+Non-friend ignore lists, Duct Tape restrictions, moderator invisibility and offline
 message storage remain unimplemented. This feature addresses connected local
 profiles only.
 

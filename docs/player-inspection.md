@@ -30,7 +30,8 @@ have not been established. Equipment lists actual equipped item IDs.
 Trade now opens the native negotiation flow; see [trading](trading-evidence.md).
 Send Message opens a guarded native composer; see [private messages](private-messages.md).
 Add as friend now supports reciprocal local requests; see [friendships](friendships.md).
-The friend list, report and moderation actions remain missing.
+The pause-menu Friends list now supports local management; report and moderation
+actions remain missing.
 
 ### Pull permission conflict
 

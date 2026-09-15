@@ -689,7 +689,7 @@ test("online-only visible controls return a local explanation instead of hanging
     textSource,
     /fields\.action === "dailyrewardmenu"[\s\S]*?showOfflineFeatureNotice\(session, fields\.action\);/u,
   );
-  for (const action of ["UbiclubMenu", "friends", "eventmenu", "AccountSecurity"]) {
+  for (const action of ["UbiclubMenu", "eventmenu", "AccountSecurity"]) {
     assert.match(textSource, new RegExp(`fields\\.action === "${action}"`, "u"));
   }
   assert.match(textSource, /fields\.location === "pausemenu"/u);

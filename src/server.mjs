@@ -55,6 +55,8 @@ import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
 import { LocalFriendshipStore } from "./friendship-store.mjs";
+import { createFriendMenus } from "./friend-menus.mjs";
+import { friendshipSettings } from "./friendships.mjs";
 import { createFriendRequests } from "./friend-requests.mjs";
 import { createPlayerTrading, resolveTradeCommandPartner } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
@@ -526,6 +528,11 @@ const server = new Client({
 
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const friendMenus = createFriendMenus({ store: friendshipStore,
+  identities: () => localIdentities.load().identities, players: () => sessions.values(),
+  send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
+  fatal: error => { console.error("[offline-lab] friend menu persistence failed", error); process.exit(1); },
+});
 const friendRequests = createFriendRequests({ store: friendshipStore,
   send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
   sound: (session, file) => session.peer.send(TextPacket.from(3, `action|play_sfx\nfile|${file}\ndelayMS|0`)),
@@ -533,6 +540,7 @@ const friendRequests = createFriendRequests({ store: friendshipStore,
   fatal: error => { console.error("[offline-lab] friendship persistence failed; restart before admitting players", error); process.exit(1); },
 });
 const playerTrading = createPlayerTrading({ itemLookup,
+  canRequest: (player, target) => !friendshipSettings(friendshipStore.load(), target.userID, player.userID)?.blockTrade,
   send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
   console: sendConsole, inventory: session => sendInventory(session.peer, session), appearance: sendPlayerAppearance,
   completed: trade => {
@@ -750,6 +758,7 @@ function showWorldMenu(peer) {
 }
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  friendMenus.cancel(session);
   friendRequests.cancel(session);
   playerTrading.cancel(session, "A player left. Trade canceled.", { disconnected });
   session.worldResetContext = null;
@@ -1776,10 +1785,6 @@ function showOfflineFeatureNotice(session, feature) {
       "Ubisoft Connect",
       "Ubisoft Connect is intentionally disabled because this experiment is local-only.",
     ],
-    friends: [
-      "Friends",
-      "Wrench another local player and choose Add as friend to send or accept a request. The friends-list menu is not available yet. Use /msg to send private messages.",
-    ],
     eventmenu: [
       "Live Events",
       "Live online events are outside this sandbox; ordinary building and item behavior remain local.",
@@ -1994,7 +1999,14 @@ function handlePrivateMessageCommand(session, command, argumentsText) {
   const result = planPrivateMessage(session, [...sessions.values()], command, argumentsText,
     { formattedName: playerTitlePresentation(session).name });
   if (!result.accepted || result.presenceOnly) { sendConsole(session, result.response); return; }
+  const social = friendshipStore.load();
+  if (friendshipSettings(social, session.userID, result.recipient.userID)?.mute) {
+    sendConsole(session, "You cannot send messages to a muted friend. Unmute them in Friends first."); return;
+  }
   const packet = values => TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) });
+  if (friendshipSettings(social, result.recipient.userID, session.userID)?.mute) {
+    session.peer.send(packet(result.sent)); return;
+  }
   result.recipient.peer.send(packet(result.received));
   result.recipient.lastPrivateMessageUserID = session.userID;
   session.peer.send(packet(result.sent));
@@ -2048,7 +2060,13 @@ function handleChatInput(session, text) {
   if (emote.handled) {
     if (emote.accepted) {
       session.lastEmoteActionMs = emote.lastActionMs;
-      sendPacketToWorld(session.world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", emote.action));
+      const social = friendshipStore.load();
+      for (const recipient of sessions.values()) {
+        if (recipient.inWorld && recipient.worldName === session.worldName &&
+          !friendshipSettings(social, recipient.userID, session.userID)?.mute) {
+          recipient.peer.send(Variant.from({ netID: session.avatarNetID }, "OnAction", emote.action));
+        }
+      }
     }
     return;
   }
@@ -5334,6 +5352,7 @@ server.on("raw", (netID, channelID, data) => {
       }
       return;
     }
+    if (friendMenus.handle(session, fields)) return;
     if (playerTrading.handle(session, fields)) return;
     if (type === 2 && fields.action === "setSkin") {
       handleNativeSetSkin(session, fields);
@@ -5397,6 +5416,7 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "wrench") {
+      friendMenus.cancel(session);
       showSandboxPlayerDashboard(session, fields.netid ?? fields.netID);
       return;
     }
@@ -5422,7 +5442,6 @@ server.on("raw", (netID, channelID, data) => {
     if (
       fields.location === "pausemenu" &&
       (fields.action === "UbiclubMenu" ||
-        fields.action === "friends" ||
         fields.action === "eventmenu" ||
         fields.action === "AccountSecurity")
     ) {

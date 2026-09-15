@@ -70,7 +70,7 @@ export function buildSandboxHelpDialog() {
     "add_label_with_icon|small|`wUseful native sandbox UI``|left|32|",
     "add_smalltext|Wardrobe Save/Load keeps two local outfit presets. Options has persistent local death and respawn animations. Wrench a Spotlight to target yourself, or a Transmutabooth to give one owned clothing item's appearance to another same-slot item.|left|",
     "add_label_with_icon|small|`wSafety and scope``|left|32|",
-    "add_smalltext|Local players can chat, message and trade. Online accounts, full friends-list controls, live online events and the online economy are unavailable. Unsupported item behavior stays offline.|left|",
+    "add_smalltext|Local players can chat, message and trade. Online accounts, live online events and the online economy are unavailable. Unsupported item behavior stays offline.|left|",
     "add_spacer|small|",
     "add_button|help_items|`wCreative Items``|noflags|0|0|",
     "add_button|help_controls|`wSandbox Controls``|noflags|0|0|",

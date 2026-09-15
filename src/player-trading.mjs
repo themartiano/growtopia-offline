@@ -28,7 +28,7 @@ export function resolveTradeCommandPartner(player, candidates, text) {
 }
 
 export function createPlayerTrading({ itemLookup, send, console: message, inventory: publishInventory,
-  appearance, fatal, completed = () => {}, now = Date.now }) {
+  appearance, fatal, completed = () => {}, canRequest = () => true, now = Date.now }) {
   const trades = new Map();
   const active = player => {
     const trade = trades.get(player.connectionID);
@@ -76,6 +76,7 @@ export function createPlayerTrading({ itemLookup, send, console: message, invent
   }
   function request(player, partner) {
     if (player === partner || player.userID === partner.userID || !player.inWorld || !partner.inWorld || player.worldName !== partner.worldName) return;
+    if (!canRequest(player, partner)) { message(player, "That player is not accepting trade requests from you."); return; }
     let trade = active(player);
     if (trade && !trade.opened.has(player.connectionID) && !trade.players.includes(partner)) {
       cancel(player); trade = null;

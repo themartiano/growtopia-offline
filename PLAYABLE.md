@@ -44,8 +44,8 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    or use `/trade <local profile handle>` from each player.
    Activate inventory items to offer them, accept the offer, then both confirm.
 8. Wrench → **Add as friend** sends a local request; the other player accepts
-   through the same action. Accepted friendships survive restart. The friends
-   list and its settings remain unfinished.
+   through the same action. Friends in the pause menu lists online/offline
+   friends and lets you mute, block trade requests or remove a friend.
 9. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
    a connected player; `/r <message>` replies to the last incoming sender.
 10. Quit and launch the same profile to continue. Saves are automatic.
@@ -88,7 +88,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **931 tests**, including silent FMOD initialization,
+The unit suite now passes **934 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `fa4364f` passes **118 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
@@ -108,8 +108,8 @@ packet, recipient-scope and suppression checks; see [trade progress](docs/tradin
 Private messaging has focused native coverage for cross-world delivery, replies,
 composer expiry, Jammer location masking and sound suppression; see
 [private messages](docs/private-messages.md).
-The subsequent friend-request integration has focused native coverage for
-reciprocal consent, travel expiry, restart and failed saves; [friendships](docs/friendships.md).
+The subsequent friendship integration has focused native coverage for
+reciprocal consent, menu settings, mute/trade enforcement, removal, restart and failed saves; [friendships](docs/friendships.md).
 `npm run audit` passes placement/save checks;
 all 29 referenced sound files are present locally. Actual visuals and
 audio playback remain unverified for this checkpoint. An earlier silent GUI

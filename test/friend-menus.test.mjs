@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createFriendMenus } from "../src/friend-menus.mjs";
+import { emptyFriendships, planFriendshipChange, friendshipSettings } from "../src/friendships.mjs";
+function fixture(){
+ let state=planFriendshipChange(emptyFriendships(),1,2,"add").state, fail=false;
+ state=planFriendshipChange(state,1,3,"add").state;
+ const a={userID:1,connectionID:"a",loggedIn:true},b={userID:2,connectionID:"b",loggedIn:true},events=[];
+ const controller=createFriendMenus({store:{load:()=>state,change:(...args)=>{if(fail)throw Error("disk full");const r=planFriendshipChange(state,...args);state=r.state;events.push(["save"]);return r;}},identities:()=>[{userID:1,name:"Alice"},{userID:2,name:"Bob"},{userID:3,name:"Offline"}],players:()=>[a,b],send:(p,...v)=>events.push([p.userID,...v]),fatal:e=>events.push(["fatal",e.message])});
+ const dialog=()=>events.findLast(e=>e[0]===1&&e[1]==="OnDialogRequest")[2];
+ const reply=(clicked,override={})=>{const text=dialog();controller.handle(a,{action:"dialog_return",dialog_name:/end_dialog\|([^|]+)/.exec(text)[1],friend_token:/embed_data\|friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked,...override});};
+ const detail=()=>{controller.handle(a,{action:"friends"});reply("friend_2");};
+ return {a,b,events,controller,reply,dialog,detail,state:()=>state,fail:()=>{fail=true;}};
+}
+
+test("friends menu shows online and offline views without locations and confirms directional settings",()=>{
+ const f=fixture();f.controller.handle(f.a,{action:"friends"});assert.match(f.dialog(),/1 of 2 Friends Online/);assert.doesNotMatch(f.dialog(),/friend_3/);
+ f.reply("friend_all");assert.match(f.dialog(),/friend_3\|Offline \(offline\)/);
+ f.reply("friend_2");f.reply("mute");assert.equal(friendshipSettings(f.state(),1,2).mute,false);
+ f.reply("back");assert.equal(friendshipSettings(f.state(),1,2).mute,false);
+ f.reply("mute");f.reply("confirm",{friend_token:"forged"});assert.equal(friendshipSettings(f.state(),1,2).mute,false);
+ f.reply("confirm");assert.equal(friendshipSettings(f.state(),1,2).mute,true);assert.equal(friendshipSettings(f.state(),2,1).mute,false);
+ f.reply("block_trade");f.reply("confirm");assert.equal(friendshipSettings(f.state(),1,2).blockTrade,true);
+});
+
+test("friend removal changes both sides after confirmation, rejects replay and clears expired contexts",()=>{
+ const f=fixture();f.detail();f.reply("remove");const old=f.dialog();f.controller.cancel(f.a);f.reply("confirm");assert.ok(friendshipSettings(f.state(),1,2));
+ f.detail();f.reply("remove");f.reply("confirm");assert.equal(friendshipSettings(f.state(),1,2),null);assert.equal(friendshipSettings(f.state(),2,1),null);assert.ok(friendshipSettings(f.state(),1,3));
+ const save=f.events.findIndex(e=>e[0]==="save"),alert=f.events.findIndex(e=>e[0]===2&&e[1]==="OnConsoleMessage");assert.ok(save<alert);
+ const count=f.events.length;f.controller.handle(f.a,{action:"dialog_return",dialog_name:"friend_confirm",friend_token:/friend_token\|([^\n]+)/.exec(old)[1],buttonClicked:"confirm"});assert.equal(f.events.length,count);
+});
+
+test("friend menu save failure publishes neither a saved setting nor success dialog",()=>{
+ const g=fixture();g.detail();g.reply("mute");const text=g.dialog();g.events.length=0;g.fail();
+ g.controller.handle(g.a,{action:"dialog_return",dialog_name:"friend_confirm",friend_token:/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:"confirm"});
+ assert.deepEqual(g.events,[["fatal","disk full"]]);assert.equal(friendshipSettings(g.state(),1,2).mute,false);
+});

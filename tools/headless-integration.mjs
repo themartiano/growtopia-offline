@@ -2530,6 +2530,61 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runFriendMenuChecks() {
+  const names=["offline-headless","MenuFriend","OfflineFriend"], registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(name=>registry.resolve(name).identity.userID);
+  const fresh=id=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}),social=new LocalFriendshipStore(dataDirectory);
+  for(const id of ids)fresh(id).savePlayerState(new Map([[18,1],[32,1],[2,10]]),{},{feedbackSounds:false},null,{displayName:`Menu${id}`},100);
+  social.change(ids[0],ids[1],"add");social.change(ids[0],ids[2],"add");
+  for(const [a,b] of [[ids[0],ids[1]],[ids[1],ids[0]]])social.change(a,b,"settings",{mute:false,blockTrade:false});
+  const before=ids.map(id=>fresh(id).loadPlayerState());
+  let a=await connect(),b=await connect({serverPorts:a.ports,localName:names[1]});await a.waitInventory(0);await b.waitInventory(0);
+  const fields=(client,values)=>client.send(TextPacket.from(2,Object.entries(values).map(([k,v])=>`${k}|${v}`).join("\n")));
+  const fence=async client=>{const mark=client.received.length;client.tile(32,39,1);await client.waitTile(mark,39,1);};
+  const dialog=async(mark,name)=>variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes(`end_dialog|${name}|`)))[1];
+  const reply=(text,clicked,token=null)=>fields(a,{action:"dialog_return",dialog_name:/end_dialog\|([^|]+)/.exec(text)[1],friend_token:token??/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked});
+  const detail=async()=>{let mark=a.received.length;fields(a,{action:"friends",location:"pausemenu"});let text=await dialog(mark,"friends");mark=a.received.length;reply(text,"friend_all");text=await dialog(mark,"friends");assert.ok(text.includes(`friend_${ids[2]}`));mark=a.received.length;reply(text,`friend_${ids[1]}`);return dialog(mark,"friend_detail");};
+  const confirmation=async operation=>{const text=await detail(),mark=a.received.length;reply(text,operation);return dialog(mark,"friend_confirm");};
+  const change=async operation=>{const text=await confirmation(operation),mark=a.received.length;reply(text,"confirm");await dialog(mark,operation==="remove"?"friends":"friend_detail");return text;};
+  const pm=p=>{const v=variantValues(p);return v[0]==="OnConsoleMessage"&&v[1].includes("_CT:[MSG]_");};
+  let text=await confirmation("mute");reply(text,"Close");await fence(a);assert.equal(friendshipSettings(social.load(),ids[0],ids[1]).mute,false);
+  text=await confirmation("mute");reply(text,"confirm","forged");await fence(a);assert.equal(friendshipSettings(social.load(),ids[0],ids[1]).mute,false);
+  let mark=a.received.length;reply(text,"confirm");await dialog(mark,"friend_detail");assert.equal(friendshipSettings(social.load(),ids[0],ids[1]).mute,true);
+  let marks=[a.received.length,b.received.length];b.chat("/msg offline-headless muted_in");await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("_CT:[MSG]_"));await fence(a);assert.equal(a.received.slice(marks[0]).some(pm),false);
+  marks=[a.received.length,b.received.length];a.chat("/msg MenuFriend muted_out");await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("muted friend"));await fence(b);assert.equal(b.received.slice(marks[1]).some(pm),false);
+  marks=[a.received.length,b.received.length];b.chat("/wave");await b.waitVariant("OnAction",marks[1]);await fence(a);assert.equal(a.received.slice(marks[0]).some(p=>variantValues(p)[0]==="OnAction"),false);
+  await change("block_trade");marks=[a.received.length,b.received.length];b.chat("/trade offline-headless");await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("not accepting trade"));await fence(a);assert.equal(a.received.slice(marks[0]).some(p=>variantValues(p)[0]==="OnStartTrade"),false);
+  const aID=Number(/netID\|(\d+)/.exec(variantValues(a.received.find(p=>{const v=variantValues(p);return v[0]==="OnSpawn"&&v[1].includes("type|local");}))[1])[1]);
+  mark=b.received.length;fields(b,{action:"wrench",netid:aID});
+  await b.waitVariant("OnDialogRequest",mark,v=>v[1].includes("add_button|trade|"));
+  fields(b,{action:"dialog_return",dialog_name:"popup",netID:aID,buttonClicked:"trade"});
+  await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("not accepting trade"));
+  fields(b,{action:"trade_started",netid:aID});await fence(b);
+  assert.equal(b.received.slice(mark).some(p=>variantValues(p)[0]==="OnStartTrade"),false);
+  // Replaying a consumed mutation cannot toggle the setting back.
+  reply(text,"confirm");await fence(a);assert.equal(friendshipSettings(social.load(),ids[0],ids[1]).mute,true);
+  await stopServer();a=await connect();b=await connect({serverPorts:a.ports,localName:names[1]});await a.waitInventory(0);await b.waitInventory(0);
+  assert.deepEqual(friendshipSettings(social.load(),ids[0],ids[1]),{mute:true,blockTrade:true});
+  mark=b.received.length;b.chat("/trade offline-headless");await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("not accepting trade"));
+  await change("mute");marks=[a.received.length,b.received.length];b.chat("/msg offline-headless restored 🌱");await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("restored 🌱"));
+  mark=a.received.length;b.chat("/wave");await a.waitVariant("OnAction",mark);
+  await change("block_trade");mark=b.received.length;b.chat("/trade offline-headless");await b.waitVariant("OnStartTrade",mark);fields(b,{action:"trade_cancel"});await fence(b);
+  text=await confirmation("mute");const previousSocial=readFileSync(social.path,"utf8");
+  mkdirSync(`${social.path}.tmp`);reply(text,"confirm");
+  await until(()=>child?.exitCode!==null,"friend menu failed save shuts down");
+  assert.equal(child.exitCode,1);assert.match(logs,/friend menu persistence failed/);
+  assert.equal(readFileSync(social.path,"utf8"),previousSocial);
+  await stopServer();rmSync(`${social.path}.tmp`,{recursive:true});
+  a=await connect();b=await connect({serverPorts:a.ports,localName:names[1]});await a.waitInventory(0);await b.waitInventory(0);
+  assert.deepEqual(friendshipSettings(social.load(),ids[0],ids[1]),{mute:false,blockTrade:false});
+  // Target may be offline while both sides are removed from durable state.
+  mark=a.received.length;b.disconnect();await a.waitVariant("OnRemove",mark);b.close();
+  text=await confirmation("remove");reply(text,"Close");await fence(a);assert.ok(friendshipSettings(social.load(),ids[0],ids[1]));
+  await change("remove");assert.equal(friendshipSettings(social.load(),ids[0],ids[1]),null);assert.equal(friendshipSettings(social.load(),ids[1],ids[0]),null);assert.ok(friendshipSettings(social.load(),ids[0],ids[2]));
+  assert.deepEqual(ids.map(id=>fresh(id).loadPlayerState()),before);
+  await stopServer();
+  checks.push("native Friends menu lists offline identities, confirms directional mute/trade settings, rejects cancellation/forged/replayed edits, enforces incoming/outgoing mute and trade blocking across restart, restores delivery/trading when enabled, and removes both sides while a friend is offline without changing player assets");
+}
+
 async function runFriendRequestChecks() {
   const names=["offline-headless","FriendPeer","FriendThird"];
   const registry=new LocalIdentityRegistry(dataDirectory), ids=names.map(name=>registry.resolve(name).identity.userID);
@@ -3661,6 +3716,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--friend-menus-only")) {
+    await runFriendMenuChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6311,6 +6371,7 @@ async function main() {
   await runPlayerTradingChecks();
   await runPrivateMessageChecks();
   await runFriendRequestChecks();
+  await runFriendMenuChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
