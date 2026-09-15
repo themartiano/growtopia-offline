@@ -2530,6 +2530,35 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runPersonalNavigationChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","NavigationOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
+  const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
+  const history=id=>JSON.parse(readFileSync(stores[id].playerPath("world-history.json"),"utf8")).recent;
+  for(const [index,name] of ["NAVOWN","NAVOTHER"].entries()) {
+    const world=LocalWorld.create(name,40,24,{itemLookup});
+    Object.assign(world.tileAt(30,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[index]})});
+    assert.equal(applyBasicTileAction(world.tileAt(2,2),itemLookup.byID.get(226),{world}).changed,true);world.tileAt(2,2).flags|=TILE_FLAG_IS_ON;stores[index].saveWorld(world);
+  }
+  let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1],worldName:"NAVOTHER"});await b.waitInventory(0);
+  const fields=(c,values)=>c.send(TextPacket.from(2,Object.entries(values).map(([k,v])=>`${k}|${v}`).join("\n")));
+  const menu=async c=>{const mark=c.received.length;fields(c,{action:"enter_game"});return variantValues(await c.waitVariant("OnRequestWorldSelectMenu",mark))[1];};
+  const travel=async(c,name)=>{const mark=c.received.length;fields(c,{action:"join_request",name});await c.waitInventory(mark);};
+  const section=(text,label)=>text.split(`add_heading|${label}<CR>|`)[1]?.split("add_heading|")[0]??"";
+  let text=await menu(a);assert.match(section(text,"My Worlds"),/floater\|NAVOWN\|/);assert.doesNotMatch(section(text,"My Worlds"),/NAVOTHER/);
+  assert.doesNotMatch(text.split("add_heading|My Worlds")[0],/NAVOWN|NAVOTHER/);
+  text=await menu(b);assert.match(section(text,"My Worlds"),/NAVOTHER/);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);assert.deepEqual(history(1),["NAVOTHER"]);
+  await travel(a,"NAVOWN");await travel(a,"NAVVISIT");await travel(a,"NAVOWN");assert.deepEqual(history(0),["HEADLESS","NAVVISIT","NAVOWN"]);
+  text=await menu(a);const recent=section(text,"Recently Visited Worlds");assert.ok(recent.indexOf("NAVOWN")<recent.indexOf("NAVVISIT"));assert.match(recent,/NAVOWN/);
+  const before=history(0);let mark=a.received.length;fields(a,{action:"join_request",name:"BAD/NAME"});await a.waitVariant("OnRequestWorldSelectMenu",mark);assert.deepEqual(history(0),before);
+  await stopServer();a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);assert.deepEqual(history(0),before);text=await menu(a);assert.match(section(text,"Recently Visited Worlds"),/NAVVISIT/);
+  const path=stores[0].playerPath("world-history.json"),bytes=readFileSync(path,"utf8");mkdirSync(`${path}.tmp`);mark=a.received.length;fields(a,{action:"join_request",name:"NAVFAILED"});
+  await until(()=>child?.exitCode!==null,"failed history write stops entry");assert.equal(child.exitCode,1);assert.equal(readFileSync(path,"utf8"),bytes);assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  await stopServer();rmSync(`${path}.tmp`,{recursive:true});a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);assert.deepEqual(history(0),before);await stopServer();
+  writeFileSync(path,'{"schema":1,"recent":["BAD/NAME"]}');a=await connect({autoLogin:false});fields(a,{protocol:225,game_version:"5.55",tankIDName:names[0]});await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));assert.equal(a.received.some(p=>variantValues(p)[0]==="OnSuperMainStartAcceptLogonHrdxs47254722215a"),false);assert.equal(readFileSync(path,"utf8"),'{"schema":1,"recent":["BAD/NAME"]}');await stopServer();writeFileSync(path,bytes);
+  a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);await stopServer();
+  checks.push("personal world navigation: owned worlds isolated by current owner, jammed personal worlds remain accessible, unique recent arrivals and order survive restart, invalid travel omitted, failed saves publish no arrival, corrupt login history preserved");
+}
+
 async function runWorldDiscoveryChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup});
   for(const name of ["LAB","HIDDENWORLD","PUBLICWORLD"]){const world=store.loadWorld(name);const tile=world.tileAt(2,2);Object.assign(tile,{fg:0,bg:0,flags:0,parent:0});delete tile.extra;
@@ -2537,7 +2566,7 @@ async function runWorldDiscoveryChecks() {
   const id=new LocalIdentityRegistry(dataDirectory).resolve("offline-headless").identity.userID;
   new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{instantBreak:false,feedbackSounds:false});
   let c=await connect();await c.waitInventory(0);
-  const menu=async()=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|enter_game"));return variantValues(await c.waitVariant("OnRequestWorldSelectMenu",mark))[1];};
+  const menu=async()=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|enter_game"));return variantValues(await c.waitVariant("OnRequestWorldSelectMenu",mark))[1].split("add_heading|My Worlds")[0].split("add_heading|Recently Visited Worlds")[0];};
   const travel=async name=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
   let text=await menu();assert.doesNotMatch(text,/floater\|(?:LAB|HIDDENWORLD)\|/);assert.match(text,/floater\|PUBLICWORLD\|/);
   await travel("HIDDENWORLD");let mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);
@@ -3885,6 +3914,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--personal-navigation-only")) {
+    await runPersonalNavigationChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6559,6 +6593,7 @@ async function main() {
   await runFriendNotificationChecks();
   await runFriendBatchChecks();
   await runWorldDiscoveryChecks();
+  await runPersonalNavigationChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

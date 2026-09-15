@@ -14,28 +14,22 @@ The reference saves its history in the player record (`la_wo`, World.h:2697).
 update, current world-lock ownership selection and native personal-section text.
 Four unit tests cover visit order, repeat visits, limits, invalid state, independent
 copies, ownership changes, area-lock exclusion, jammed worlds and packet fields.
-This module is not yet imported by the server and creates no runtime save files.
-It was prepared independently while the complete native regression of `2a392a7`
-ran against unchanged runtime sources.
+The server now loads this module, with per-player persistence and native entry/menu
+hooks. Integration was tested in an isolated checkout while the complete native
+regression of `2a392a7` ran against unchanged runtime sources.
 
 ## Remaining integration
 
-- Connect the prepared history store to each authenticated local identity.
-- Record successful arrivals, without recording rejected or failed travel.
-- Append personal sections to the selector for the authenticated local player.
-- Verify history isolation, owner changes, direct travel, jammer independence,
-  restart and failed writes through native ENet tests.
 - Resolve acquisition ordering for owned worlds. The prepared module uses stable
   alphabetical ordering because existing world saves contain no acquisition
   history; this differs from the reference's stored ownership-list order.
 - Verify original-client rendering when GUI testing is authorized again.
 
-Shared world discovery remains implemented separately. This document does not
-claim that personal sections are playable yet or that the running full regression
-has passed.
+Shared world discovery remains implemented separately. The complete regression result is tracked separately; focused checks do not
+establish full parity.
 
 
-## Prepared persistence
+## Per-player persistence
 
 `LocalWorldHistoryStore` accepts the authenticated sandbox's player directory and
 stores `world-history.json` there, keeping the existing user-1 root and other
@@ -44,5 +38,20 @@ flushing and atomic rename. Repeating the newest visit requires no write. Invali
 travel creates no file; malformed existing history throws and stays unchanged.
 Failed temporary writes preserve the previous complete history and allow retry.
 Three store tests verify isolation, reload, permissions, failure/retry, invalid
-travel and corrupt-state preservation. Runtime arrival and login hooks remain
-pending; this store is not loaded by the running regression server.
+travel and corrupt-state preservation. The authenticated profile selects the directory at login. Invalid history rejects
+that profile before successful login. Validated world entry saves history after
+map serialization and before publishing arrival packets; failed writes terminate
+the server without publishing the new arrival. Invalid world names do not enter
+history. The world selector appends owned and recent sections for that identity.
+
+
+## Native verification
+
+`--personal-navigation-only` passes checks for two players' owned-world isolation,
+active Signal Jammers excluded from shared discovery but retained in personal
+sections, direct travel, duplicate visit ordering, restart, invalid world names,
+failed writes without arrival packets, corrupt-history login rejection and recovery.
+`--world-discovery-only` checks only the shared section, ensuring personal sections
+do not weaken discovery filtering. Ownership changes and area-lock exclusion also
+have unit coverage. The full unit suite passes 959 tests. No GUI or audio playback
+was used; original-client layout remains unverified.

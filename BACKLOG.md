@@ -74,7 +74,9 @@ verification/checkpoint, then work from this order:
    guarded Send Message composer. Signal Jammer toggles and masks message
    locations; the shared saved-world selector now hides actively jammed worlds,
    including LAB, while direct entry remains available. Personal owned/recent
-   world categories and Jammer Wrench settings remain incomplete.
+   world sections now use live ownership and isolated saved visit history, with
+   native restart/failure coverage. Owned-world acquisition ordering and Jammer
+   Wrench settings remain incomplete; [personal navigation](docs/personal-worlds.md).
    See [private messages](docs/private-messages.md).
    Ordinary trading now joins both players through Wrench or `/trade <handle>`, uses native inventory
    activation/quantity offers and bilateral final confirmation, and journals both

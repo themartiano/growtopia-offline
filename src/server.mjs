@@ -1,3 +1,5 @@
+import { LocalWorldHistoryStore } from "./world-history-store.mjs";
+import { buildPersonalWorldMenu } from "./personal-worlds.mjs";
 import { hiddenDiscoveryWorlds } from "./world-discovery.mjs";
 import { lockAccessSnapshot, planLockInvitation, stageLockInvitationAcceptance, stageOwnerLockAccessRemoval } from "./lock-invitations.mjs";
 import { phoneBoothHasContents, phoneBoothPermission, phoneBoothMessage, phoneBoothSnapshot } from "./phone-booth-inventory.mjs";
@@ -652,6 +654,8 @@ function bindSessionIdentity(session, requestedName) {
   let avatarNetID = 1;
   while (occupied.has(avatarNetID)) avatarNetID++;
   const store = sandboxStore.forPlayer(identity.userID);
+  const worldHistory = new LocalWorldHistoryStore(store.playerDirectory());
+  worldHistory.load();
   const loadedPlayer = store.loadPlayerState(DEFAULT_INVENTORY);
   const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
   inventory.set(18, 1);
@@ -691,6 +695,7 @@ function bindSessionIdentity(session, requestedName) {
   );
   Object.assign(session, {
     store,
+    worldHistory,
     userID: identity.userID,
     identityName: identity.name,
     connectionID: randomUUID(),
@@ -759,10 +764,12 @@ function sendInitialSession(peer, login) {
 }
 
 function showWorldMenu(peer) {
+  const session = sessions.get(peer.data.netID);
+  const personal = session?.loggedIn ? buildPersonalWorldMenu(sandboxStore.listWorldNames().map(name => sandboxStore.loadWorld(name)), session.userID, session.worldHistory.load()) : "";
   peer.send(
     Variant.from(
       "OnRequestWorldSelectMenu",
-      buildWorldSelectMenu(sandboxStore.listWorldNames(), { hiddenNames: hiddenDiscoveryWorlds(sandboxStore) }),
+      buildWorldSelectMenu(sandboxStore.listWorldNames(), { hiddenNames: hiddenDiscoveryWorlds(sandboxStore) }) + personal,
     ),
     Variant.from(
       "OnConsoleMessage",
@@ -2406,6 +2413,8 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const favorites = reconcileFavoriteItems(session);
   const titleState = playerTitlePresentation(session, { world });
   session.lastTitlePresentation = titleState;
+  // Save the validated arrival before publishing its world and inventory packets.
+  session.worldHistory.visit(world.name);
   peer.send(
     TankPacket.from({ type: 4, state: 8, data: () => map }),
     Variant.from("OnSetCurrentWeather", world.weatherID),

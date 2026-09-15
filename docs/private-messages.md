@@ -87,9 +87,9 @@ activation hides the world and its population from discovery while entry by know
 name remains possible. Applying that rule to the shared local saved-world list is
 an interoperability interpretation; it does not establish official ranking rules.
 The inspected GTPS3 active-world accumulator itself does not filter jammers, so it
-is not evidence for this behavior. Personal owned/recent-world sections remain
-separate unfinished navigation work; they should not inherit this shared-list
-filter without evidence. Existing friend location sharing is unchanged.
+is not evidence for this behavior. Personal owned/recent-world sections now remain visible independently of this
+shared-list filter; see [personal navigation](personal-worlds.md). Existing friend
+location sharing is unchanged.
 
 Two new unit tests cover active versus inactive jammers, other jammer types,
 multiple signal jammers, clearing the final jammer, default-world exclusion and
