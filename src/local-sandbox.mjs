@@ -887,9 +887,9 @@ export class LocalSandboxStore {
     world,
     {
       inventory,
-      clothing = {},
-      controls = {},
-      respawn = null,
+      clothing = this.loadPlayerState().clothing,
+      controls = this.loadPlayerState().controls,
+      respawn = this.loadPlayerState().respawn,
       profile = this.loadPlayerState().profile,
       gems = this.loadPlayerState().gems,
       firesExtinguished = this.loadPlayerState().firesExtinguished,
@@ -1185,9 +1185,9 @@ export class LocalSandboxStore {
 
   savePlayerState(
     inventory,
-    clothing = {},
-    controls = {},
-    respawn = null,
+    clothing = this.loadPlayerState().clothing,
+    controls = this.loadPlayerState().controls,
+    respawn = this.loadPlayerState().respawn,
     profile = this.loadPlayerState().profile,
     gems = this.loadPlayerState().gems,
     firesExtinguished = this.loadPlayerState().firesExtinguished,

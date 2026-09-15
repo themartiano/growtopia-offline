@@ -209,3 +209,13 @@ This also prevents inventory-only writes from resetting names or skin colors.
 The persistence test now exercises both omitted-profile paths with nonzero XP
 and a renamed level-2 profile. All 1,000 unit tests pass. A new complete native
 regression is still required; the failed run is terminal, not a passing baseline.
+
+The follow-up partial-write audit extended preservation to equipment, controls
+and respawn. Omitting those fields now retains their saved values; explicit
+empty objects or a null respawn still clear them. A new test checks both save
+entry points with equipped clothing, customized settings, a saved respawn,
+nonzero XP and gem/fire balances, then verifies explicit clearing. All 1,001
+unit tests pass. The native wide-inventory fixture now performs both partial
+writes before login and still verifies equipped flags above slot 255, saved XP,
+profile edits and restart successfully. The isolated full run remains at the
+earlier `206dfbc` checkpoint and does not verify this follow-up yet.

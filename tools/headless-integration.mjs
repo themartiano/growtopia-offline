@@ -2692,6 +2692,10 @@ async function runWideInventoryChecks() {
   assert.equal(inventory.size,500);const extra=safe[496].id;
   fresh().savePlayerState(inventory,{hand:98},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
   fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  // Exercise both partial-write entry points before checking native equipment
+  // flags and XP. Omitted fields must not reset this prepared player.
+  fresh().savePlayerState(inventory);
+  fresh().saveWorldAndPlayerState(fresh().loadWorld('HEADLESS'),{inventory});
   let c=await connect();let packet=await c.waitInventory(0);
   assert.equal(packet.readUInt32LE(61),500);assert.equal(packet.readUInt16LE(65),500);assert.equal(packet[67+499*4+3],1);
   assert.deepEqual(inventoryEntries(packet),inventory);
