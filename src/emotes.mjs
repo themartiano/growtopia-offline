@@ -5,7 +5,12 @@ export const NATIVE_EMOTE_COMMANDS = Object.freeze([
   "love", "lol", "troll", "cheer", "smh", "shy", "grumpy",
 ]);
 
-export const EMOTE_ALIASES = Object.freeze({fa:"fold",foldarms:"fold"});
+// Public command references register the long names; normalize to the actions
+// recognized by the installed client's OnAction handler.
+export const EMOTE_ALIASES = Object.freeze({
+  fa: "fold", foldarms: "fold", stubborn: "fold", facepalm: "fp",
+  shrug: "idk", eyeroll: "rolleyes", kiss: "love", laugh: "lol",
+});
 
 export function planNativeEmote(command, { inWorld = false, nowMs = Date.now(), lastActionMs = null } = {}) {
   command = Object.hasOwn(EMOTE_ALIASES, command) ? EMOTE_ALIASES[command] : command;

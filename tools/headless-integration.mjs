@@ -2594,23 +2594,24 @@ async function runEmoteAliasChecks() {
   const before=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState());
   const fence=async c=>{const mark=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));};
   const emote=p=>['OnAction','OnTalkBubble'].includes(variantValues(p)[0]);
-  for(const command of ['fa','foldarms','cry']){
+  const aliases=[['fa','/fold'],['foldarms','/fold'],['facepalm','/fp'],['shrug','/idk'],['eyeroll','/rolleyes'],['stubborn','/fold'],['kiss','/love'],['laugh','/lol'],['cry',null]];
+  for(const [command,action] of aliases){
     await delay(210);const marks=clients.map(c=>c.received.length);a.chat('/'+command);
     for(const [index,c] of [a,b].entries()){
       const kind=command==='cry'?'OnTalkBubble':'OnAction',packet=await c.waitVariant(kind,marks[index]);
-      assert.deepEqual(variantValues(packet),command==='cry'?['OnTalkBubble',avatar,":'("]:['OnAction','/fold']);
+      assert.deepEqual(variantValues(packet),command==='cry'?['OnTalkBubble',avatar,":'("]:['OnAction',action]);
       if(command!=='cry')assert.equal(packet.readInt32LE(8),avatar);
       await fence(c);assert.equal(c.received.slice(marks[index]).filter(emote).length,1);
     }
     await fence(other);assert.equal(other.received.slice(marks[2]).filter(emote).length,0);
   }
   assert.equal(social.change(ids[1],ids[0],'settings',{mute:true,blockTrade:false}).accepted,true);
-  for(const command of ['fa','cry']){
+  for(const [command] of aliases){
     await delay(210);const mark=b.received.length,own=a.received.length;a.chat('/'+command);await a.waitVariant(command==='cry'?'OnTalkBubble':'OnAction',own);await fence(b);assert.equal(b.received.slice(mark).filter(emote).length,0);
   }
-  let mark=a.received.length;a.send(TextPacket.from(2,'action|quit_to_exit'));await a.waitVariant('OnRequestWorldSelectMenu',mark);const marks=clients.map(c=>c.received.length);await delay(210);a.chat('/cry');a.chat('/foldarms');for(const [index,c] of clients.entries()){await fence(c);assert.equal(c.received.slice(marks[index]).filter(emote).length,0);}
+  let mark=a.received.length;a.send(TextPacket.from(2,'action|quit_to_exit'));await a.waitVariant('OnRequestWorldSelectMenu',mark);const marks=clients.map(c=>c.received.length);await delay(210);for(const [command] of aliases)a.chat('/'+command);for(const [index,c] of clients.entries()){await fence(c);assert.equal(c.received.slice(marks[index]).filter(emote).length,0);}
   assert.deepEqual(ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState()),before);await stopServer();
-  checks.push('emote aliases: fa/foldarms emit canonical fold action, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression, unchanged player saves');
+  checks.push('emote aliases: eight aliases emit canonical actions, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression for every alias, unchanged player saves');
 }
 
 async function runWideInventoryChecks() {

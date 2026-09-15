@@ -47,3 +47,23 @@ lobby rejection and the exact shared cooldown boundary. The native
 other-world exclusion, muted-recipient suppression, lobby rejection and unchanged
 player saves. The complete unit suite passes 985 tests. Original-client rendered
 poses and the bubble's presentation remain unverified.
+
+## Common long-form commands
+
+Six more command aliases now select the already supported native actions:
+`facepalm -> fp`, `shrug -> idk`, `eyeroll -> rolleyes`, `stubborn -> fold`,
+`kiss -> love`, and `laugh -> lol`. The pinned GTopia `Emotes::GetInfo` registers
+the first five long names; the pinned GTPS3 handler also registers `laugh`.
+Their equivalence is documented in the community
+[chat command table](https://growtopia.fandom.com/wiki/Chat). The local mapping
+uses the canonical actions confirmed in the installed client, rather than
+forwarding long names its audited OnAction handler does not recognize. This is
+community behavior evidence, not an original-service packet capture.
+
+The unit suite passes 990 tests, including exact action selection, shared
+cooldown boundaries, lobby rejection, invalid clocks and unknown commands.
+The native alias fixture now checks every alias for same-world delivery,
+speaker attribution, friend-mute suppression and lobby suppression while
+preserving player saves. No new audio cues are introduced. Rendered animations,
+remaining expression commands and command-prefix matching still need evidence
+and verification.
