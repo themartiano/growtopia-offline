@@ -1,3 +1,4 @@
+import { HEADLESS_FILTERS, validateHeadlessArguments } from "./headless-filters.mjs";
 import { LocalFriendshipStore } from "../src/friendship-store.mjs";
 import { friendshipSettings } from "../src/friendships.mjs";
 import { LOCAL_DEATH_COOLDOWN_MS } from "../src/hazards.mjs";
@@ -31,6 +32,14 @@ import { stageOrdinaryFistBreak } from "../src/loot-transactions.mjs";
 import { PUMPKIN_CANDY_REQUIREMENTS, HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { clothingSlotForItem } from "../src/wearable-effects.mjs";
 import { findDoorArrival } from "../src/interactive-tiles.mjs";
+
+let requestedFilter;
+try { requestedFilter = validateHeadlessArguments(process.argv.slice(2)); }
+catch (error) { console.error(error.message); process.exit(2); }
+if (requestedFilter === "--list-checks") {
+  console.log(HEADLESS_FILTERS.filter(flag => flag !== "--list-checks").join("\n"));
+  process.exit(0);
+}
 
 const serverPath = fileURLToPath(new URL("../src/server.mjs", import.meta.url));
 const items = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items;

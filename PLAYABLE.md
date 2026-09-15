@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **985 tests**, including silent FMOD initialization,
+The unit suite now passes **987 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
@@ -148,3 +148,10 @@ This checkpoint uses the already installed original app and local catalogue;
 it is not a self-contained distributable game bundle. The original assets,
 credentials and player/world saves are excluded from Git. Other operating
 systems and client builds have not been verified.
+
+
+Focused native checks accept exactly one supported filter. Run
+`npm run test:integration -- --list-checks` to list them, or
+`npm run test:integration` with no filter for the complete suite. Unknown or
+combined filters now fail immediately with exit code 2, before catalogue reads
+or server creation; they cannot silently trigger an unintended full run.
