@@ -2533,6 +2533,7 @@ async function runWorldChatChecks() {
 async function runPersonalNavigationChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","NavigationOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
+  for(const store of stores)store.savePlayerState(new Map([[18,1],[32,1],[242,1]]),{},{instantBreak:true,feedbackSounds:false});
   const history=id=>JSON.parse(readFileSync(stores[id].playerPath("world-history.json"),"utf8")).recent;
   for(const [index,name] of ["NAVOWN","NAVOTHER"].entries()) {
     const world=LocalWorld.create(name,40,24,{itemLookup});
@@ -2549,6 +2550,10 @@ async function runPersonalNavigationChecks() {
   text=await menu(b);assert.match(section(text,"My Worlds"),/NAVOTHER/);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);assert.deepEqual(history(1),["NAVOTHER"]);
   await travel(a,"NAVOWN");await travel(a,"NAVVISIT");await travel(a,"NAVOWN");assert.deepEqual(history(0),["HEADLESS","NAVVISIT","NAVOWN"]);
   text=await menu(a);const recent=section(text,"Recently Visited Worlds");assert.ok(recent.indexOf("NAVOWN")<recent.indexOf("NAVVISIT"));assert.match(recent,/NAVOWN/);
+  let ownershipMark=a.received.length;a.tile(18,30,0);await a.waitTile(ownershipMark,30,0);
+  text=await menu(a);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);
+  ownershipMark=a.received.length;a.tile(242,30,0);await a.waitTile(ownershipMark,30,0);
+  text=await menu(a);assert.match(section(text,"My Worlds"),/NAVOWN/);
   const before=history(0);let mark=a.received.length;fields(a,{action:"join_request",name:"BAD/NAME"});await a.waitVariant("OnRequestWorldSelectMenu",mark);assert.deepEqual(history(0),before);
   await stopServer();a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);assert.deepEqual(history(0),before);text=await menu(a);assert.match(section(text,"Recently Visited Worlds"),/NAVVISIT/);
   const path=stores[0].playerPath("world-history.json"),bytes=readFileSync(path,"utf8");mkdirSync(`${path}.tmp`);mark=a.received.length;fields(a,{action:"join_request",name:"NAVFAILED"});
@@ -2556,7 +2561,7 @@ async function runPersonalNavigationChecks() {
   await stopServer();rmSync(`${path}.tmp`,{recursive:true});a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);assert.deepEqual(history(0),before);await stopServer();
   writeFileSync(path,'{"schema":1,"recent":["BAD/NAME"]}');a=await connect({autoLogin:false});fields(a,{protocol:225,game_version:"5.55",tankIDName:names[0]});await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));assert.equal(a.received.some(p=>variantValues(p)[0]==="OnSuperMainStartAcceptLogonHrdxs47254722215a"),false);assert.equal(readFileSync(path,"utf8"),'{"schema":1,"recent":["BAD/NAME"]}');await stopServer();writeFileSync(path,bytes);
   a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);await stopServer();
-  checks.push("personal world navigation: owned worlds isolated by current owner, jammed personal worlds remain accessible, unique recent arrivals and order survive restart, invalid travel omitted, failed saves publish no arrival, corrupt login history preserved");
+  checks.push("personal world navigation: owned worlds isolated by current owner and refreshed after live lock removal/replacement, jammed personal worlds remain accessible, unique recent arrivals and order survive restart, invalid travel omitted, failed saves publish no arrival, corrupt login history preserved");
 }
 
 async function runWorldDiscoveryChecks() {

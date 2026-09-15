@@ -52,6 +52,21 @@ active Signal Jammers excluded from shared discovery but retained in personal
 sections, direct travel, duplicate visit ordering, restart, invalid world names,
 failed writes without arrival packets, corrupt-history login rejection and recovery.
 `--world-discovery-only` checks only the shared section, ensuring personal sections
-do not weaken discovery filtering. Ownership changes and area-lock exclusion also
-have unit coverage. The full unit suite passes 959 tests. No GUI or audio playback
+do not weaken discovery filtering. Live World Lock removal and replacement also refresh the owned-world section in
+the native test; area-lock exclusion has unit coverage. The full unit suite passes 959 tests. No GUI or audio playback
 was used; original-client layout remains unverified.
+
+
+## Acquisition-order evidence
+
+The reference [World Lock placement](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L23686)
+appends a newly owned world, [ownership transfer](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L7498)
+removes it from the old owner's list and appends it to the new owner's list, and
+[lock removal](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L20102)
+erases it. Therefore exact acquisition order cannot be reconstructed simply by
+sorting saved world names or updating a list when its menu opens. Completing it
+requires durable ordering updates alongside ownership transactions, including
+removal, re-acquisition and transfer; legacy acquisition times remain unknown.
+The current menu deliberately documents its alphabetical order as a remaining
+fidelity gap. Current ownership membership is verified through native lock removal
+and replacement, independently of this ordering gap.
