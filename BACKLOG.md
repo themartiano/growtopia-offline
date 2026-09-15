@@ -58,6 +58,9 @@ verification/checkpoint, then work from this order:
    supporting collision below, sharing the Magic Egg rule; see
    [seed support coverage](docs/seed-support.md). Generic auto-pickup block recovery
    returns items directly to inventory with atomic ownership/removal saves.
+   Phone Booths now exchange owned nine-slot outfits, require world ownership,
+   return complete outfits through wrench/break with capacity checks, and
+   commit inventory/clothing/world together. See [Phone Booth transfers](docs/phone-booth-transfers.md).
    Continue auditing special item-use handlers. Water now consumes on filling
    and extinguishing, with reference-based scoop recovery and atomic saves.
    Door Mover now consumes one device with

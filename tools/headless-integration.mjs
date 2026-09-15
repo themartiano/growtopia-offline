@@ -1247,7 +1247,60 @@ async function runDisplayShelfChecks() {
   checks.push("All four Display Shelves use owned backpack pickers in reference order, debit/return/swap exactly one item, unequip last copies, preserve currencies and gems, stop Take All at the first full stack, reject forged/replayed/cancelled/unowned requests, enforce private/public/listed access, reject undo after deposits/withdrawals, protect filled shelves and persist transfers across restart with exact four-slot wire updates");
 }
 
+async function runPhoneBoothChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup }), store = freshStore(), initial = store.loadPlayerState();
+  applyBasicTileAction(world.tileAt(2, 2), itemLookup.byID.get(2208), { world });
+  applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+  world.tileAt(2, 2).extra.clothing = [66, 0, 0, 0, 0, 0, 156, 0, 0];
+  store.saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [36, 1], [44, 1]]), gems: 432,
+    controls: { ...initial.controls, instantBreak: true, feedbackSounds: true }, clothing: { ...Object.fromEntries(Object.keys(initial.clothing).map(slot => [slot, 0])), shirt: 36, hair: 44 } });
+  let c = await connect(); await c.waitInventory(0);
+  const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
+  const move = async (x = 2) => { c.send(TankPacket.from({ type: 0, state: 0, xPos: x * 32, yPos: 64 })); await sync(); };
+  const open = async (swap = true) => { const m = c.received.length; c.tile(swap ? 18 : 32, 2, 2); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes(swap ? "phone_booth_swap" : "phone_booth_edit")))[1]; };
+  const send = (swap = true, button = swap ? "phone_booth_confirm_swap" : "phone_booth_clear", x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|phone_booth_${swap ? "swap" : "edit"}\ntilex|${x}\ntiley|2\nbuttonClicked|${button}`));
+  const stored = () => freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.clothing;
+  const transfer = async (swap = true) => { await open(swap); const m = c.received.length; send(swap); await c.waitInventory(m); const packet = await c.waitTile(m, 2, 2); assert.equal(packet[68], 19); assert.deepEqual(Array.from({ length: 9 }, (_, i) => packet.readUInt16LE(69 + i * 2)), stored()); return m; };
+  await move(); await open(); send(true, "No"); await sync(); assert.equal(freshStore().loadPlayerState().inventory.get(36), 1);
+  let mark = c.received.length; send(); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+  await open(); mark = c.received.length; send(true, "phone_booth_confirm_swap", 3); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+  await open(); await move(3); mark = c.received.length; send(); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Stand inside")); await move();
+  mark = await transfer(); await c.waitVariant("OnSetClothing", mark); await c.waitVariant("OnPlayPositioned", mark, v => v[1] === "audio/change_clothes.wav");
+  await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 17 && p.readFloatLE(40) === 1 && p.readFloatLE(28) === 80 && p.readFloatLE(32) === 80 && p.readFloatLE(44) === 1, "booth smoke", mark);
+  assert.deepEqual(stored(), [0, 36, 0, 0, 0, 0, 0, 44, 0]);
+  let player = freshStore().loadPlayerState(); assert.equal(player.inventory.get(66), 1); assert.equal(player.inventory.get(156), 1); assert.equal(player.inventory.has(36), false); assert.equal(player.clothing.hat, 66); assert.equal(player.clothing.back, 156);
+  await stopServer(); c = await connect(); await c.waitInventory(0); await move(); assert.deepEqual(freshStore().loadPlayerState(), player);
+  await open(false); send(false, "Close"); await sync(); assert.equal(stored()[1], 36);
+  mark = await transfer(false); assert.equal(freshStore().loadPlayerState().clothing.hat, 66); assert.equal(freshStore().loadPlayerState().inventory.get(36), 1); assert.deepEqual(stored(), Array(9).fill(0));
+  assert.equal(c.received.slice(mark).some(p => variantValues(p)[0] === "OnPlayPositioned" && variantValues(p)[1] === "audio/change_clothes.wav"), false);
+  await transfer(); assert.equal(freshStore().loadPlayerState().inventory.has(66), false); assert.equal(freshStore().loadPlayerState().clothing.hat, 0);
+  mark = c.received.length; c.chat("/item 156 200"); await c.waitInventory(mark);
+  const before = freshStore().loadPlayerState(); await open(false); mark = c.received.length; send(false); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("inventory space")); assert.deepEqual(freshStore().loadPlayerState(), before); assert.equal(stored()[0], 66);
+  await move(3); mark = c.received.length; c.tile(18, 2, 2); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("inventory space")); assert.equal(stored()[6], 156); assert.equal(freshStore().loadPlayerState().inventory.has(66), false);
+  mark = c.received.length; c.chat("/item 156 199"); await c.waitInventory(mark);
+  mark = c.received.length; c.tile(18, 2, 2); await c.waitInventory(mark); await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2 && p.readUInt16LE(60) === 0, "filled booth removed after complete return", mark);
+  player = freshStore().loadPlayerState(); assert.equal(player.inventory.get(66), 1); assert.equal(player.inventory.get(156), 200); assert.equal(player.clothing.hat, 0); assert.equal(player.gems, 432);
+  await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(freshStore().loadPlayerState(), player); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0); await stopServer();
+  for (const role of ["public", "admin", "unlocked"]) {
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup }); applyBasicTileAction(world.tileAt(2, 2), itemLookup.byID.get(2208), { world }); world.tileAt(2, 2).extra.clothing[0] = 66;
+    if (role !== "unlocked") { applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world }); const lock = world.tileAt(30, 0); lock.extra.ownerUserID = 2; lock.extra.accessIDs = role === "admin" ? [1] : []; lock.flags = role === "public" ? 0x80 : 0; }
+    freshStore().saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1]]), gems: 432 });
+    c = await connect(); await c.waitInventory(0); await move(); mark = c.received.length; c.tile(32, 2, 2);
+    const dialog = variantValues(await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("phone_booth_view")))[1]; assert.doesNotMatch(dialog, /phone_booth_clear/);
+    mark = c.received.length; send(false); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("editor expired"));
+    mark = c.received.length; c.tile(18, 2, 2); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Only the world owner"));
+    assert.equal(stored()[0], 66); assert.equal(freshStore().loadPlayerState().inventory.has(66), false); await stopServer();
+  }
+  checks.push("Phone Booths require world ownership, confirm real nine-slot inventory/outfit swaps, emit clothing/smoke/sound packets, reject cancel/replay/forged/distant replies, retrieve without equipping, preserve all contents on capacity failure and return filled-booth contents on break with restart persistence");
+}
+
 async function main() {
+  if (process.argv.includes("--phone-booth-only")) {
+    await runPhoneBoothChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--display-shelf-only")) {
     await runDisplayShelfChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -3746,6 +3799,7 @@ async function main() {
   await runVendingPurchaseChecks();
   await runVendingUpgradeChecks();
   await runDisplayShelfChecks();
+  await runPhoneBoothChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

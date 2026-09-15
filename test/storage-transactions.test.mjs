@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import test from "node:test";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
-import { isClientInventorySafeItem } from "../src/sandbox-protocol.mjs";
+import { applyBasicTileAction, isClientInventorySafeItem } from "../src/sandbox-protocol.mjs";
 import { stageInteractiveDialogReturn } from "../src/interactive-transactions.mjs";
 import { createStorageExtra, STORAGE_ITEM_IDS } from "../src/storage-extra.mjs";
 
@@ -91,6 +91,7 @@ test("the shared dialog staging path also isolates Phone Booth outfit changes on
   try {
     const store = new LocalSandboxStore(directory, { itemLookup });
     const world = store.loadWorld("BOOTH");
+    applyBasicTileAction(world.tileAt(20, 0), itemLookup.byID.get(242), { world });
     const boothOutfit = [66, 0, 0, 0, 0, 0, 156, 0, 0];
     Object.assign(world.tileAt(2, 2), { fg: 2208, extra: { clothing: boothOutfit } });
     store.saveWorld(world);
@@ -104,7 +105,7 @@ test("the shared dialog staging path also isolates Phone Booth outfit changes on
     assert.equal(result.world.tileAt(2, 2).extra.clothing[1], 36);
     const obstruction = `${store.transactionJournalPath()}.tmp`;
     mkdirSync(obstruction);
-    assert.throws(() => store.saveWorldAndPlayerState(result.world, { ...player, clothing: result.playerClothing }));
+    assert.throws(() => store.saveWorldAndPlayerState(result.world, { ...player, inventory: result.inventory, clothing: result.playerClothing }));
     assert.deepEqual(world.tileAt(2, 2).extra.clothing, boothOutfit);
     assert.equal(player.clothing.shirt, 36);
     assert.equal(store.loadPlayerState().clothing.back, 0);

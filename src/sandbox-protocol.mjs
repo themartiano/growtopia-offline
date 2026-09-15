@@ -1,3 +1,4 @@
+import { phoneBoothHasContents } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents } from "./display-shelf-inventory.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID, isBunnyEggItem } from "./magic-egg-extra.mjs";
 import { isGuardianPineapple } from "./player-consumables.mjs";
@@ -728,6 +729,7 @@ export function parseCreativeItemRequest(argumentsText, itemLookup) {
 }
 
 export function foregroundRemovalBlockReason(world, tile) {
+  if (phoneBoothHasContents(tile)) return "phone-booth-not-empty";
   if (displayShelfHasContents(tile)) return "display-shelf-not-empty";
   if (VENDING_ITEM_IDS.has(tile.fg) && (tile.extra?.stock || tile.extra?.worldLockCount)) return "vending-not-empty";
   if (tile.fg === BUNNY_EGG_ID) return "bunny-egg-reward-unsupported";

@@ -778,9 +778,10 @@ Interactive local items currently include:
   behavior and awaits an unlocked smoke-test.
 - Phone Booth uses its exact discriminator-19 nine-slot outfit record. Stand
   on it and punch to confirm an atomic swap between the booth and your complete
-  outfit; wrench it to inspect or clear the stored outfit. Creative stacks are
-  unchanged, and a swap fails closed unless every outgoing item is already a
-  client-safe backpack stack. Transmutabooth shares the same mandatory map
+  outfit. Swaps transfer owned copies and equip the incoming clothes; wrench
+  retrieval returns the complete outfit without equipping. World ownership,
+  backpack limits, filled-break recovery and atomic saves apply; see
+  [Phone Booth transfers](docs/phone-booth-transfers.md). Transmutabooth shares the same mandatory map
   frame and now has permanent local behavior: wrench it, choose two
   exact-client-transmutable clothing items in the same slot, and the functional
   item keeps its local powers while the client renders the selected appearance.

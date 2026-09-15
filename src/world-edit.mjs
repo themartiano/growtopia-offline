@@ -1,3 +1,4 @@
+import { PHONE_BOOTH_ITEM_ID } from "./phone-booth-extra.mjs";
 import { DISPLAY_SHELF_ITEM_IDS } from "./display-shelf-extra.mjs";
 import { VENDING_ITEM_IDS } from "./vending-extra.mjs";
 import { FORGE_ITEM_ID, sanitizeForgeExtra } from "./forge-extra.mjs";
@@ -16,7 +17,7 @@ function storedInventorySnapshot(tile) {
   if (DISPLAY_SHELF_ITEM_IDS.has(tile?.fg)) {
     const ids = tile.extra?.itemIDs ?? [];
     if (ids.some(id => id > 0)) contents = ids;
-  } else if (MANNEQUIN_ITEM_IDS.has(tile?.fg)) {
+  } else if ((MANNEQUIN_ITEM_IDS.has(tile?.fg) || tile?.fg === PHONE_BOOTH_ITEM_ID)) {
     const ids = tile.extra?.clothing ?? [];
     if (ids.some(id => id > 0)) contents = ids;
   } else if (tile?.fg === DISPLAY_BLOCK_ITEM_ID) {

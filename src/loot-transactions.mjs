@@ -1,3 +1,4 @@
+import { phoneBoothHasContents, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
 import { VENDING_ITEM_IDS } from "./vending-extra.mjs";
 import { governingLock, ownsLock } from "./lock-permissions.mjs";
 import { tileBuildPermission } from "./lock-permissions.mjs";
@@ -424,6 +425,11 @@ export function stageOrdinaryFistBreak(
   if (!permission.accepted) return rejected(permission.reason);
   if (MANNEQUIN_ITEM_IDS.has(tile.fg) && tile.extra?.clothing?.some(id => id > 0)) return rejected("mannequin-clothing-present");
   if (VENDING_ITEM_IDS.has(tile.fg) && governingLock(world, tile) && !ownsLock(governingLock(world, tile), playerUserID)) return rejected("vending-owner-required");
+  let boothReturn = null;
+  if (phoneBoothHasContents(tile)) {
+    boothReturn = planPhoneBoothTransfer(world, tile, inventory, { itemLookup, playerUserID, takeAll: true });
+    if (!boothReturn.accepted) return rejected(boothReturn.reason);
+  }
   let displayReturn = null;
   if (tile.fg === DISPLAY_BLOCK_ITEM_ID && tile.extra?.displayedItemID) {
     displayReturn = planDisplayBlockTransfer(world, tile, inventory, { itemLookup, playerUserID });
@@ -432,6 +438,7 @@ export function stageOrdinaryFistBreak(
   const removedItem = itemLookup.byID.get(tile.fg !== 0 ? tile.fg : tile.bg);
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return rejected("invalid-world-after-image");
+  if (boothReturn) afterWorld.tileAt(x, y).extra = boothReturn.extra;
   const action = applyBasicTileAction(afterWorld.tileAt(x, y), fistItem, {
     world: afterWorld,
   });
@@ -453,7 +460,7 @@ export function stageOrdinaryFistBreak(
   // side effects; no ground loot or random reward roll belongs to this path.
   if (removedItem?.flags & CATALOG_ITEM_FLAG_AUTOPICKUP) {
     if (!(inventory instanceof Map)) return rejected("break-inventory-required");
-    const afterInventory = new Map(displayReturn?.inventory ?? inventory);
+    const afterInventory = new Map(boothReturn?.inventory ?? displayReturn?.inventory ?? inventory);
     const credit = creditCreativeStack(afterInventory, removedItem, 1);
     if (!credit.accepted) return rejected("break-inventory-full", { inventoryReason: credit.reason });
     return {
@@ -501,6 +508,7 @@ export function stageOrdinaryFistBreak(
     rewards: gemAmount > 0 ? [...loot.rewards, { itemID: 112, amount: gemAmount, source: "block-gems" }] : loot.rewards,
     lootReason: loot.reason,
     removedItemID: removedItem.id,
+    ...(boothReturn ? { inventory: boothReturn.inventory, recoveredItemIDs: boothReturn.returnedItemIDs } : {}),
     ...(displayReturn ? { inventory: displayReturn.inventory, recoveredItemID: displayReturn.transferredItemID } : {}),
   };
 }

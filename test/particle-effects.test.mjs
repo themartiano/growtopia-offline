@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { TankPacket } from "growtopia.js";
-import { encodeParticleEffectPacket, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, LOVE_POTION_PARTICLE_EFFECT_ID, MAX_LEGACY_PARTICLE_EFFECT_ID } from "../src/particle-effects.mjs";
+import { encodePhoneBoothSmokePacket, encodeParticleEffectPacket, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, LOVE_POTION_PARTICLE_EFFECT_ID, MAX_LEGACY_PARTICLE_EFFECT_ID } from "../src/particle-effects.mjs";
 
 test("legacy particle frames carry effect ID as float at packet+40 and world pixel coordinates", () => {
   const packet = encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, 384, 64);
@@ -65,4 +65,14 @@ test("private client proves subtype 17 dispatch, modern effect-ID field and nati
   bytes(0xb65f00, "a9008052");
   bytes(0xb65e20, "69008052");
   bytes(0xb65e8c, "28008052");
+});
+
+test("Phone Booth smoke preserves the reference's first optional float and centered position", () => {
+  const packet = encodePhoneBoothSmokePacket(80, 80);
+  assert.equal(packet.readFloatLE(40), 1);
+  assert.equal(packet.readFloatLE(44), 1);
+  assert.equal(packet.readFloatLE(36), 0);
+  assert.equal(packet.readFloatLE(28), 80);
+  assert.equal(packet.readFloatLE(32), 80);
+  assert.equal(packet.readInt32LE(24), 0);
 });

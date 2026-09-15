@@ -1,3 +1,4 @@
+import { phoneBoothHasContents, phoneBoothPermission, phoneBoothMessage, phoneBoothSnapshot } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents, displayShelfMessage, displayShelfSnapshot } from "./display-shelf-inventory.mjs";
 import { requestVendingUpgrade, vendingUpgradeMessage } from "./vending-upgrade.mjs";
 import { quoteVendingPurchase, vendingOfferSnapshot, vendingPurchaseMessage } from "./vending-purchases.mjs";
@@ -58,7 +59,7 @@ import { isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
-import { encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
+import { encodePhoneBoothSmokePacket, encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
 import { displayBlockMessage, planDisplayBlockTransfer } from "./display-block-inventory.mjs";
 import { encodeItemDepositEffect, encodeItemRecoveryEffect } from "./item-recovery-effect.mjs";
 import { FIRE_IGNITION_EFFECT_ID, FIRE_EXTINGUISH_EFFECT_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID } from "./tile-fire.mjs";
@@ -628,6 +629,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     x,
     y,
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
+    ...(["phone_booth_edit", "phone_booth_swap"].includes(match[1]) ? { boothSnapshot: phoneBoothSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "display_shelf_edit" ? { shelfSnapshot: displayShelfSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["vending_edit", "vending_upgrade"].includes(match[1]) ? { vendingSnapshot: vendingSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
@@ -2697,6 +2699,13 @@ function handleTileChange(session, tank) {
     return;
   }
 
+  if (item?.id === 18 && isPhoneBoothTile(tile) && phoneBoothPermission(world, tile) &&
+      (phoneBoothHasContents(tile) || isWorldPositionOnTile(session.x, session.y, x, y))) {
+    clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+    sendTileUpdate(session, x, y);
+    sendConsole(session, phoneBoothMessage("phone-booth-owner-required"));
+    return;
+  }
   if (
     item?.id === 18 &&
     isPhoneBoothTile(tile) &&
@@ -3124,6 +3133,7 @@ function handleTileChange(session, tank) {
         y,
         itemName,
         (itemID) => itemLookup.byID.get(itemID)?.name ?? `item ${itemID}`,
+        { world },
       );
     }
     else if (isTransmutaboothTile(tile)) {
@@ -3251,6 +3261,8 @@ function handleTileChange(session, tank) {
           ? "You do not have permission to break this tile."
           : ["vending-not-empty", "vending-owner-required"].includes(stagedBreak.reason)
           ? vendingMessage(stagedBreak.reason)
+          : stagedBreak.reason.startsWith("phone-booth-")
+          ? phoneBoothMessage(stagedBreak.reason)
           : stagedBreak.reason === "storage-not-empty"
           ? "This local storage box still contains items."
           : stagedBreak.reason === "break-inventory-full"
@@ -3278,7 +3290,9 @@ function handleTileChange(session, tank) {
       session.world = committed.world;
       session.inventory = stagedBreak.inventory;
       sendInventory(session.peer, session);
-      sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+      if (stagedBreak.recoveredItemIDs) {
+        sendConsole(session, phoneBoothMessage("phone-booth-returned"));
+      } else sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
     } else {
       session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
     }
@@ -3683,6 +3697,12 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) {
+    if (!["phone_booth_clear", "phone_booth_confirm_swap"].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (context.boothSnapshot !== phoneBoothSnapshot(session.world.tileAt(context.x, context.y))) {
+      sendConsole(session, "That Phone Booth changed. Open it again."); return;
+    }
+  }
   if (fields.dialog_name === "display_shelf_edit") {
     if (["Cancel", "Close", "Okay", "OK"].includes(cleanDialogButton(fields.buttonClicked))) return;
     if (context.shelfSnapshot !== displayShelfSnapshot(session.world.tileAt(context.x, context.y))) {
@@ -3797,6 +3817,9 @@ function handleInteractiveDialog(session, fields) {
     protectedItemIDs: new Set([18, 32]),
   });
   if (!result.accepted) {
+    if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) {
+      sendConsole(session, phoneBoothMessage(result.reason)); return;
+    }
     if (fields.dialog_name === "display_shelf_edit") {
       sendConsole(session, displayShelfMessage(result.reason));
       return;
@@ -3903,6 +3926,7 @@ function handleInteractiveDialog(session, fields) {
         { world: session.world, inventory: session.inventory }), result.x, result.y);
     }
   }
+  if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) sendConsole(session, phoneBoothMessage(result.reason));
   if (fields.dialog_name === "display_shelf_edit") sendConsole(session, displayShelfMessage(result.reason));
   if (fields.dialog_name === "vending_upgrade" && result.changed) {
     sendConsole(session, vendingUpgradeMessage(result.reason));
@@ -3926,7 +3950,7 @@ function handleInteractiveDialog(session, fields) {
     sendPlayerAppearance(session);
     if (fields.dialog_name === "phone_booth_swap") {
       playFeedbackSound(session, "change_clothes.wav");
-      sendConsole(session, "`2Phone Booth outfit swapped locally.``");
+      sendPacketToWorld(session.worldName, encodePhoneBoothSmokePacket(session.x + 16, session.y + 16));
     } else if (fields.dialog_name === "storage_edit") {
       sendConsole(session, "`2The deposited item's last copy was unequipped.``");
     }

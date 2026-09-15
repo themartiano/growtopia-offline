@@ -1,7 +1,6 @@
 import {
   CLOTHING_ITEM_TYPE,
   CLOTHING_SLOTS,
-  createClothingSlots,
 } from "./wearable-effects.mjs";
 
 // Exact Mac v5.55 ARM64 evidence:
@@ -90,98 +89,6 @@ export function dressupClothingObject(value = {}, options = {}) {
   return Object.fromEntries(
     CLOTHING_SLOTS.map((slot, index) => [slot, clothing[index]]),
   );
-}
-
-function checkedOutfit(
-  itemIDs,
-  { inventory, itemLookup, isInventorySafeItem },
-) {
-  if (!(inventory instanceof Map) || !itemLookup?.byID?.get) return null;
-  const checked = [];
-  for (let bodyPart = 0; bodyPart < CLOTHING_SLOTS.length; bodyPart += 1) {
-    const itemID = itemIDs[bodyPart];
-    if (!Number.isInteger(itemID) || itemID < 0 || itemID > 0xffff) return null;
-    if (itemID === 0) {
-      checked.push(0);
-      continue;
-    }
-    const item = itemLookup.byID.get(itemID);
-    if (
-      item?.type !== CLOTHING_ITEM_TYPE ||
-      item.bodyPart !== bodyPart ||
-      !isInventorySafeItem?.(item) ||
-      !Number.isInteger(inventory.get(itemID)) ||
-      inventory.get(itemID) <= 0
-    ) {
-      return null;
-    }
-    checked.push(itemID);
-  }
-  return checked;
-}
-
-/**
- * Atomically exchange a Phone Booth's nine-item outfit with local player
- * clothing. Creative inventory stacks are deliberately not modified, but
- * every item that will be equipped or put on the wire must already be a
- * client-safe stack in that inventory.
- */
-export function swapPhoneBoothOutfit(
-  tile,
-  playerClothing,
-  { inventory = null, itemLookup = null, isInventorySafeItem = null } = {},
-) {
-  if (tile?.fg !== PHONE_BOOTH_ITEM_ID) {
-    return {
-      accepted: false,
-      changed: false,
-      clothingChanged: false,
-      reason: "phone-booth-gone",
-    };
-  }
-  const boothRaw = rawClothing(tile.extra);
-  const playerSlots = createClothingSlots(playerClothing);
-  const playerRaw = CLOTHING_SLOTS.map((slot) => playerSlots[slot]);
-  const context = { inventory, itemLookup, isInventorySafeItem };
-  const boothOutfit = checkedOutfit(boothRaw, context);
-  const playerOutfit = checkedOutfit(playerRaw, context);
-  if (!boothOutfit || !playerOutfit) {
-    return {
-      accepted: false,
-      changed: false,
-      clothingChanged: false,
-      reason: "unsafe-or-missing-phone-booth-outfit",
-    };
-  }
-
-  const nextPlayerClothing = Object.fromEntries(
-    CLOTHING_SLOTS.map((slot, index) => [slot, boothOutfit[index]]),
-  );
-  const changed = playerOutfit.some(
-    (itemID, index) => itemID !== boothOutfit[index],
-  );
-  tile.extra = { clothing: playerOutfit };
-  return {
-    accepted: true,
-    changed,
-    clothingChanged: changed,
-    reason: changed ? "phone-booth-swapped" : "phone-booth-unchanged",
-    playerClothing: nextPlayerClothing,
-  };
-}
-
-export function clearPhoneBoothOutfit(tile) {
-  if (tile?.fg !== PHONE_BOOTH_ITEM_ID) {
-    return { accepted: false, changed: false, reason: "phone-booth-gone" };
-  }
-  const previous = rawClothing(tile.extra);
-  const changed = previous.some((itemID) => itemID !== 0);
-  tile.extra = { clothing: emptyClothing() };
-  return {
-    accepted: true,
-    changed,
-    reason: changed ? "phone-booth-cleared" : "phone-booth-empty",
-  };
 }
 
 export function isWorldPositionOnTile(xPos, yPos, tileX, tileY) {

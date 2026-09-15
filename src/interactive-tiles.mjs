@@ -1,3 +1,4 @@
+import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
 import { DISPLAY_SHELF_PICKER_ORDER, planDisplayShelfTransfer } from "./display-shelf-inventory.mjs";
 import { applyVendingUpgrade } from "./vending-upgrade.mjs";
 import { buildVendingBuyerDialog, confirmVendingPurchase } from "./vending-purchases.mjs";
@@ -77,12 +78,10 @@ import {
   sanitizePathMarkerExtra,
 } from "./path-marker-extra.mjs";
 import {
-  clearPhoneBoothOutfit,
   DRESSUP_ITEM_IDS,
   isWorldPositionOnTile,
   PHONE_BOOTH_ITEM_ID,
   sanitizeDressupExtra,
-  swapPhoneBoothOutfit,
   TRANSMUTABOOTH_ITEM_ID,
 } from "./phone-booth-extra.mjs";
 import {
@@ -567,6 +566,7 @@ export function buildPhoneBoothDialog(
   y,
   itemName = "Phone Booth",
   itemNameForID = () => "unknown clothing",
+  { world = null, playerUserID = 1 } = {},
 ) {
   if (!isPhoneBoothTile(tile)) return null;
   const booth = sanitizeDressupExtra(tile.extra, {
@@ -577,6 +577,7 @@ export function buildPhoneBoothDialog(
     itemNameForID,
   );
   const empty = outfitLines.length === 0;
+  const owner = !phoneBoothPermission(world, tile, playerUserID);
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
@@ -585,10 +586,11 @@ export function buildPhoneBoothDialog(
     ...(empty
       ? ["add_smalltext|This Phone Booth is empty. Stand on it and punch it to store your current outfit.|left|"]
       : outfitLines),
-    ...(!empty
+    ...(!empty && owner
       ? ["add_button|phone_booth_clear|`wTake All Items``|noflags|0|0|"]
       : []),
-    "end_dialog|phone_booth_edit|Close||",
+    ...(!owner ? ["add_smalltext|Only the world owner can use this Phone Booth.|left|"] : []),
+    `end_dialog|${owner ? "phone_booth_edit" : "phone_booth_view"}|Close||`,
   ].join("\n");
 }
 
@@ -1266,61 +1268,20 @@ export function applyPathMarkerDialogReturn(world, fields, options = {}) {
 
 export function applyPhoneBoothDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
-  if (!isPhoneBoothTile(tile)) {
-    return {
-      changed: false,
-      accepted: false,
-      clothingChanged: false,
-      reason: "phone-booth-gone",
-      x,
-      y,
-    };
-  }
+  if (!isPhoneBoothTile(tile)) return { accepted: false, changed: false, reason: "phone-booth-gone", x, y };
   const action = dialogButton(fields?.buttonClicked);
-  if (fields?.dialog_name === "phone_booth_edit") {
-    if (action !== "phone_booth_clear") {
-      return {
-        changed: false,
-        accepted: true,
-        clothingChanged: false,
-        reason: "phone-booth-closed",
-        x,
-        y,
-      };
-    }
-    return { ...clearPhoneBoothOutfit(tile), clothingChanged: false, x, y };
+  const takeAll = fields.dialog_name === "phone_booth_edit" && action === "phone_booth_clear";
+  const swap = fields.dialog_name === "phone_booth_swap" && action === "phone_booth_confirm_swap";
+  if (!takeAll && !swap) return { accepted: true, changed: false, reason: "phone-booth-cancelled", x, y };
+  if (swap && options.requireStanding && !isWorldPositionOnTile(options.playerX, options.playerY, x, y))
+    return { accepted: false, changed: false, reason: "phone-booth-not-standing", x, y };
+  const result = planPhoneBoothTransfer(world, tile, options.inventory, { ...options, takeAll });
+  if (result.accepted && result.changed) {
+    tile.extra = result.extra;
+    options.inventory.clear();
+    for (const [id, count] of result.inventory) options.inventory.set(id, count);
   }
-  if (
-    fields?.dialog_name !== "phone_booth_swap" ||
-    action !== "phone_booth_confirm_swap"
-  ) {
-    return {
-      changed: false,
-      accepted: true,
-      clothingChanged: false,
-      reason: "phone-booth-swap-cancelled",
-      x,
-      y,
-    };
-  }
-  if (
-    options.requireStanding === true &&
-    !isWorldPositionOnTile(options.playerX, options.playerY, x, y)
-  ) {
-    return {
-      changed: false,
-      accepted: false,
-      clothingChanged: false,
-      reason: "phone-booth-not-standing",
-      x,
-      y,
-    };
-  }
-  return {
-    ...swapPhoneBoothOutfit(tile, options.playerClothing, options),
-    x,
-    y,
-  };
+  return { ...result, x, y };
 }
 
 export function applyXenoniteDialogReturn(world, fields) {

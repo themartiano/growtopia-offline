@@ -21,3 +21,12 @@ export function encodeParticleEffectPacket(effectID, x, y) {
   data.writeFloatLE(effectID, 40);
   return data;
 }
+
+// GTopia DressupDialog sends OnParticleEffect(SMOKE, position, 1.0f).
+// The exact-client subtype-17 forwarder maps payload+40 (outer+44)
+// to that first optional float argument, then payload+32 (outer+36).
+export function encodePhoneBoothSmokePacket(x, y) {
+  const packet = encodeParticleEffectPacket(1, x, y);
+  packet.writeFloatLE(1, 44);
+  return packet;
+}
