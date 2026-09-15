@@ -43,9 +43,12 @@ on the same ports. Detailed prerequisites and troubleshooting are in
 7. For two connected local players, Wrench each other and choose **Trade**,
    or use `/trade <local profile handle>` from each player.
    Activate inventory items to offer them, accept the offer, then both confirm.
-8. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
+8. Wrench → **Add as friend** sends a local request; the other player accepts
+   through the same action. Accepted friendships survive restart. The friends
+   list and its settings remain unfinished.
+9. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
    a connected player; `/r <message>` replies to the last incoming sender.
-9. Quit and launch the same profile to continue. Saves are automatic.
+10. Quit and launch the same profile to continue. Saves are automatic.
 
 `/help` lists local tools. This is a creative economy: item grants and profile
 controls are available locally; earning all items, titles and levels through
@@ -58,7 +61,7 @@ may be inert even when an item is available in the browser.
 | --- | --- | --- |
 | Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
 | Backpack and currency | Native drops, collection, gems, trashing, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Recycling, ownership-key trades, special inventory handlers and exact economic parity |
-| Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/who` and private messages | Player controls such as Pull/Kick and continued audit of specialized interactions |
+| Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
 | Profile and settings | Name, level, skin, seven title selections, Player Info, wardrobe, other-player worn-clothes inspection and persistent sandbox controls | Earned progression, achievements, quests, age/playtime and remaining native settings |
 | Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
 | Seasonal events | Persistent manual, scheduled and recurring local timing; notices and item shortcuts | Carnival games, Growch, rewards and seasonal music |
@@ -85,9 +88,9 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **928 tests**, including silent FMOD initialization,
+The unit suite now passes **931 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
-The complete native ENet regression at checkpoint `b9e7ba9` passes **117 groups**,
+The complete native ENet regression at checkpoint `fa4364f` passes **118 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
 restart/recovery. This includes Xenonite multiplayer
 coverage for world-wide power changes, access checks, removal, Undo and restart;
@@ -105,8 +108,10 @@ packet, recipient-scope and suppression checks; see [trade progress](docs/tradin
 Private messaging has focused native coverage for cross-world delivery, replies,
 composer expiry, Jammer location masking and sound suppression; see
 [private messages](docs/private-messages.md).
+The subsequent friend-request integration has focused native coverage for
+reciprocal consent, travel expiry, restart and failed saves; [friendships](docs/friendships.md).
 `npm run audit` passes placement/save checks;
-all 27 referenced sound files are present locally. Actual visuals and
+all 29 referenced sound files are present locally. Actual visuals and
 audio playback remain unverified for this checkpoint. An earlier silent GUI
 session verified only start-screen rendering, then GUI testing was paused at
 the user's request; see [silent launch verification](docs/silent-launch.md).

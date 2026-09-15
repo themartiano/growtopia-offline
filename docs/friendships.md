@@ -17,11 +17,30 @@ instead of being silently replaced. The server must treat a save exception as
 fatal before publishing success, consistent with existing inventory transactions.
 No player inventories, profile records or worlds are touched.
 
-This foundation is not yet called by the server. Friends are **not yet playable**.
-Pending: reciprocal Wrench requests, consent/context invalidation, startup
-validation, native friends list and options, bilateral removal UI, online status,
-location sharing, notifications, mute enforcement, trade blocking and sounds.
-Never call the planner's `add` operation without completed bilateral consent.
+## Native friend requests
+
+Wrench another local avatar and choose **Add as friend**. A single request
+notifies the target but does not change saved friendships. The target accepts
+by choosing Add as friend on the sender. The controller saves the complete
+relationship before publishing either success message or acceptance sound.
+Repeated requests do not duplicate notifications or saved relationships.
+
+Pending consent binds both connection IDs, both user IDs and the current world.
+Travel and disconnect clear requests involving that connection. Returning or
+reconnecting cannot revive them. The first request follows the reference's
+horizontal distance check: players must be less than three tiles apart.
+Reciprocal acceptance checks the outstanding same-world request. Exact official
+vertical reach remains unverified. Self, unlogged and other-world targets reject.
+
+Request and acceptance cues honor each recipient's local Feedback sounds setting.
+Spectators receive neither. Startup validates the social ledger before publishing
+readiness. Save failures stop the server before success feedback; existing
+friendships survive failed writes and restart. Player assets remain untouched.
+
+The friends-list menu is not available yet. Remaining work includes native list
+and options, removal UI, online status, location sharing, notifications, mute
+and trade-block enforcement. The store supports those directional settings, but
+the server does not expose or enforce them yet. Full friendship parity is pending.
 
 ## Primary evidence
 
@@ -40,11 +59,16 @@ These public implementations support interoperability research, not a claim of
 exact current official behavior. The local ID-based single-file format is our
 persistence design, replacing name-based independent profile writes. Capacity,
 invisibility, status timing, complete ignore behavior and original-client UI
-fidelity still need verification. No runtime request or sound is emitted yet.
+fidelity still need verification. The native request and acceptance packets are now implemented; original-client
+rendering and audible playback have not been tested.
 
 ## Tests
 
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 928 tests. All are headless.
+suite passes 931 tests. Three request-controller tests verify consent, connection/
+world expiry, initial reach, directional sound suppression and save-before-feedback.
+`--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
+restart, unchanged player assets, sound recipient scope, failed saves and corrupt
+startup state. Existing `--local-identities-only` also passes. All are headless.

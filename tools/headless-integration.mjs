@@ -1,3 +1,5 @@
+import { LocalFriendshipStore } from "../src/friendship-store.mjs";
+import { friendshipSettings } from "../src/friendships.mjs";
 import { LOCAL_DEATH_COOLDOWN_MS } from "../src/hazards.mjs";
 import { planTradeExchange } from "../src/trade-exchange.mjs";
 import { CHECKPOINT_ITEM_IDS, TILE_FLAG_IS_ON } from "../src/mechanical-tiles.mjs";
@@ -2528,6 +2530,77 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runFriendRequestChecks() {
+  const names=["offline-headless","FriendPeer","FriendThird"];
+  const registry=new LocalIdentityRegistry(dataDirectory), ids=names.map(name=>registry.resolve(name).identity.userID);
+  const fresh=id=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id});
+  const social=new LocalFriendshipStore(dataDirectory);
+  fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
+  for(const [i,id] of ids.entries()) fresh(id).savePlayerState(new Map([[18,1],[32,1],[2,10]]),{},
+    {feedbackSounds:i!==1},null,{displayName:`Friend${i}`},100+i);
+  const before=ids.map(id=>fresh(id).loadPlayerState());
+  let a=await connect(), b=await connect({serverPorts:a.ports,localName:names[1]}), c=await connect({serverPorts:a.ports,localName:names[2],worldName:"OTHER"});
+  for(const client of [a,b,c]) await client.waitInventory(0);
+  const fields=(client,values)=>client.send(TextPacket.from(2,Object.entries(values).map(([k,v])=>`${k}|${v}`).join("\n")));
+  const avatar=client=>Number(/netID\|(\d+)/.exec(variantValues(client.received.find(p=>{const v=variantValues(p);return v[0]==="OnSpawn"&&v[1].includes("type|local");}))[1])[1]);
+  const request=async(client,target)=>{
+    const mark=client.received.length; fields(client,{action:"wrench",netid:avatar(target)});
+    await client.waitVariant("OnDialogRequest",mark,v=>v[1].includes("add_button|friend_add|"));
+    fields(client,{action:"dialog_return",dialog_name:"popup",netID:avatar(target),buttonClicked:"friend_add"});
+  };
+  const fence=async client=>{const mark=client.received.length;client.tile(32,39,1);await client.waitTile(mark,39,1);};
+  const travel=async(client,name)=>{const mark=client.received.length;fields(client,{action:"join_request",name});await client.waitInventory(mark);};
+  const added=p=>{const v=variantValues(p);return v[0]==="OnConsoleMessage"&&v[1].includes("FRIEND ADDED");};
+  const sound=p=>p.readUInt32LE(0)===3&&/file\|audio\/(love_in|tip_start)\.wav/.test(p.subarray(4).toString());
+  let marks=[a,b,c].map(client=>client.received.length);
+  await request(a,b);await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("FRIEND REQUEST"));
+  assert.equal(social.load().pairs.length,0);
+  await request(a,b);await fence(a);await fence(b);
+  assert.equal(b.received.slice(marks[1]).filter(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("FRIEND REQUEST")).length,1);
+  assert.equal(b.received.slice(marks[1]).some(sound),false);
+  await travel(b,"OTHER");await travel(b,"HEADLESS");
+  marks=[a,b,c].map(client=>client.received.length);
+  await request(b,a);await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("FRIEND REQUEST"));
+  assert.equal(social.load().pairs.length,0,"travel discards old reciprocal consent");
+  await a.waitPacket(p=>sound(p)&&p.subarray(4).toString().includes("tip_start"),"request sound",marks[0]);
+  await request(a,b);await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("FRIEND ADDED"));
+  await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("FRIEND ADDED"));
+  assert.ok(friendshipSettings(social.load(),ids[0],ids[1]));
+  assert.ok(friendshipSettings(social.load(),ids[1],ids[0]));
+  await a.waitPacket(p=>sound(p)&&p.subarray(4).toString().includes("love_in"),"friend added sound",marks[0]);
+  await fence(b);await fence(c);
+  assert.equal(b.received.slice(marks[1]).some(sound),false);
+  assert.equal(c.received.slice(marks[2]).some(p=>sound(p)||added(p)),false);
+  await stopServer(); a=await connect();b=await connect({serverPorts:a.ports,localName:names[1]});c=await connect({serverPorts:a.ports,localName:names[2]});
+  for(const client of [a,b,c]) await client.waitInventory(0);
+  let mark=a.received.length;await request(a,b);await a.waitVariant("OnTalkBubble",mark,v=>v[2].includes("already my friend"));
+  assert.equal(social.load().pairs.length,1);
+  mark=c.received.length;await request(a,c);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("FRIEND REQUEST"));
+  await c.waitPacket(p=>sound(p)&&p.subarray(4).toString().includes("tip_start"),"request sound before failed save",mark);
+  for(const client of [a,b,c]) await fence(client);
+  mkdirSync(`${social.path}.tmp`);marks=[a,b,c].map(client=>client.received.length);
+  await request(c,a);await until(()=>child?.exitCode!==null,"friend save failure shuts down");
+  assert.equal(child.exitCode,1);assert.match(logs,/friendship persistence failed/);
+  for(const [i,client] of [a,b,c].entries()) assert.equal(client.received.slice(marks[i]).some(p=>added(p)||sound(p)),false);
+  assert.equal(social.load().pairs.length,1);assert.equal(friendshipSettings(social.load(),ids[0],ids[2]),null);
+  await stopServer();rmSync(`${social.path}.tmp`,{recursive:true});
+  a=await connect();c=await connect({serverPorts:a.ports,localName:names[2]});
+  await a.waitInventory(0);await c.waitInventory(0);
+  mark=a.received.length;await request(c,a);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("FRIEND REQUEST"));
+  assert.equal(social.load().pairs.length,1,"restart cannot revive incomplete consent");
+  assert.deepEqual(ids.map(id=>fresh(id).loadPlayerState()),before);
+  await stopServer();
+  const savedSocial=readFileSync(social.path,"utf8");
+  writeFileSync(social.path,'{"schema":1,"pairs":[{}]}');
+  await assert.rejects(connect(),/Server exited/);
+  assert.equal(child.exitCode,1); assert.doesNotMatch(logs,/ENet listening on/);
+  assert.equal(readFileSync(social.path,"utf8"),'{"schema":1,"pairs":[{}]}');
+  await stopServer(); writeFileSync(social.path,savedSocial);
+  a=await connect(); await a.waitInventory(0);
+  assert.equal(social.load().pairs.length,1); await stopServer();
+  checks.push("native reciprocal Wrench friend requests preserve player assets, suppress duplicate requests, expire on travel, save both IDs before success, scope sounds to enabled participants, survive restart and fail closed on interrupted writes without reviving old consent");
+}
+
 async function runPrivateMessageChecks() {
   const names = ["offline-headless", "MessageTarget", "MessageTwin"];
   const registry = new LocalIdentityRegistry(dataDirectory), ids = names.map(n => registry.resolve(n).identity.userID);
@@ -3588,6 +3661,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--friend-requests-only")) {
+    await runFriendRequestChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6232,6 +6310,7 @@ async function main() {
   await runTradeRecoveryChecks();
   await runPlayerTradingChecks();
   await runPrivateMessageChecks();
+  await runFriendRequestChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

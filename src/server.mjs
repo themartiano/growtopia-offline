@@ -54,6 +54,8 @@ import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
+import { LocalFriendshipStore } from "./friendship-store.mjs";
+import { createFriendRequests } from "./friend-requests.mjs";
 import { createPlayerTrading, resolveTradeCommandPartner } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
 import { planPrivateMessage, redactPrivateMessageLog } from "./private-messages.mjs";
@@ -523,6 +525,13 @@ const server = new Client({
 });
 
 const sessions = new Map();
+const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const friendRequests = createFriendRequests({ store: friendshipStore,
+  send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
+  sound: (session, file) => session.peer.send(TextPacket.from(3, `action|play_sfx\nfile|${file}\ndelayMS|0`)),
+  nameFor: session => playerTitlePresentation(session).name,
+  fatal: error => { console.error("[offline-lab] friendship persistence failed; restart before admitting players", error); process.exit(1); },
+});
 const playerTrading = createPlayerTrading({ itemLookup,
   send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
   console: sendConsole, inventory: session => sendInventory(session.peer, session), appearance: sendPlayerAppearance,
@@ -741,6 +750,7 @@ function showWorldMenu(peer) {
 }
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  friendRequests.cancel(session);
   playerTrading.cancel(session, "A player left. Trade canceled.", { disconnected });
   session.worldResetContext = null;
   for (const candidate of sessions.values()) {
@@ -1667,6 +1677,10 @@ function handlePlayerInspection(session, fields) {
       `add_label_with_icon|big|Message ${target.identityName}|left|18|`,
       `embed_data|netID|${target.avatarNetID}`, `embed_data|message_token|${context.messageToken}`,
       "add_text_input|message|Message||256|", "end_dialog|private_message|Cancel|Send|"].join("\n")));
+  } else if (fields.dialog_name === "popup" && button === "friend_add") {
+    session.playerInspectionContext = null;
+    const result = friendRequests.request(session, target);
+    if (result.reason === "invalid-friend-target") sendConsole(session, "That friend request is no longer available.");
   } else if (fields.dialog_name === "popup" && button === "trade") {
     session.playerInspectionContext = null;
     playerTrading.request(session, target);
@@ -1764,7 +1778,7 @@ function showOfflineFeatureNotice(session, feature) {
     ],
     friends: [
       "Friends",
-      "This is a single-player local sandbox, so online friends and messaging are intentionally disabled.",
+      "Wrench another local player and choose Add as friend to send or accept a request. The friends-list menu is not available yet. Use /msg to send private messages.",
     ],
     eventmenu: [
       "Live Events",
@@ -5227,6 +5241,7 @@ function announceReady() {
   const recovery = sandboxStore.recoverPendingTransaction();
   const checkpointRecovery = PROBE_ONLY ? { recoveredUserIDs: [] }
     : sandboxStore.recoverCheckpointSelections([1, ...localIdentities.load().identities.map(identity => identity.userID)]);
+  if (!PROBE_ONLY) friendshipStore.load();
   persistenceReady = true;
   startupAnnounced = true;
   // Publish only after ENet owns its loopback port. A second failed server

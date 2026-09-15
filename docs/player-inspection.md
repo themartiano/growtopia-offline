@@ -2,7 +2,7 @@
 
 Wrenching another avatar previously redirected to the self-profile warning.
 It now opens a native dialog showing that player's name and level, with
-**Trade**, **Send Message** and **View worn clothes**. The clothing page reads all nine equipment slots from
+**Add as friend**, **Trade**, **Send Message** and **View worn clothes**. The clothing page reads all nine equipment slots from
 the live session, including changes made after opening the menu, and offers
 Back and Close. Empty equipment has an explicit empty state. Inspection never
 writes saves or exposes the target's inventory, gems or profile-edit controls.
@@ -29,7 +29,8 @@ transmuted-item presentation, item-detail links and original-client rendering
 have not been established. Equipment lists actual equipped item IDs.
 Trade now opens the native negotiation flow; see [trading](trading-evidence.md).
 Send Message opens a guarded native composer; see [private messages](private-messages.md).
-Friend, report and moderation actions remain missing.
+Add as friend now supports reciprocal local requests; see [friendships](friendships.md).
+The friend list, report and moderation actions remain missing.
 
 ### Pull permission conflict
 

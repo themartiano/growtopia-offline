@@ -173,9 +173,9 @@ remain supported. Restart the local server after resolving a write failure.
   inventories and preserved profile/gems/settings through two restarts.
 - Existing `--local-identities-only` still passes its avatar, movement, shared
   building, inventory, Wrench, equipment and persistence checks.
-- The full native baseline passed all 117 groups at `b9e7ba9`, including trading
-  and two-player recovery. The subsequent transfer-feedback changes have focused
-  native verification, including recipient scope and sound suppression.
+- The full native baseline passed all 118 groups at `fa4364f`, including trading
+  and two-player recovery, transfer-feedback scope/suppression, `/trade` command
+  initiation, private messaging and `/who`.
 
 World/Guild Keys require ownership transfer, not ordinary stack exchange, and
 remain rejected. Trade history and request-blocking preferences still need
