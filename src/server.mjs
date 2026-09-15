@@ -205,6 +205,7 @@ import {
 import { buildMechanicalDialog, isPunchToggleItem, mechanicalDialogName, mechanicalSnapshot,
   MECHANICAL_DIALOG_NAMES, planMechanicalPunch } from "./mechanical-interactions.mjs";
 import { planCheckpointActivation, removesSavedCheckpoint } from "./checkpoint-interactions.mjs";
+import { planGuardianPunch } from "./guardian-interactions.mjs";
 import { planRandomBlockPunch } from "./random-block-interactions.mjs";
 import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
@@ -2351,6 +2352,7 @@ function handleTileChange(session, tank) {
   let chestBreaks = false;
   let mechanicalBreaks = false;
   let randomBreaks = false;
+  let guardianBreaks = false;
   let weatherBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
@@ -2391,12 +2393,39 @@ function handleTileChange(session, tank) {
     return;
   }
 
-  if (item?.id === 18 && isGuardianPineapple(tileItem)) {
-    tile.flags ^= 0x40;
-    sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    sendConsole(session, `Guardian Pineapple ${tile.flags & 0x40 ? "activated" : "deactivated"}.`);
+  if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
+    extinguishFireForSession(session, x, y);
     return;
+  }
+
+  if (item?.id === 18 && isGuardianPineapple(tileItem)) {
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = planGuardianPunch(world, tile, tileItem, session.breakProgress.get(key),
+      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+    if (!hit.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to use this Guardian Pineapple.");
+      return;
+    }
+    guardianBreaks = hit.breaks;
+    if (!guardianBreaks) {
+      if (hit.toggles) {
+        const afterWorld = cloneWorldAfterImage(world);
+        afterWorld.tileAt(x, y).flags = hit.flags;
+        session.world = sandboxStore.saveWorld(afterWorld);
+      }
+      if (hit.progress) session.breakProgress.set(key, hit.progress);
+      else session.breakProgress.delete(key);
+      // The native client applies the same healthy-hit toggle exception.
+      // Avoid resetting its accumulated damage with a full tile replacement.
+      if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
+        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+      }));
+      else sendTileUpdate(session, x, y);
+      return;
+    }
+    session.breakProgress.delete(key);
   }
 
   if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
@@ -2413,11 +2442,6 @@ function handleTileChange(session, tank) {
           : "You need a Cuddly Bunny in your backpack.");
     }
     sendTileUpdate(session, x, y);
-    return;
-  }
-
-  if (item?.id === 18 && session.characterProfile?.powers.includes(FIRE_HOSE_POWER) && (tile.flags & TILE_FLAG_ON_FIRE)) {
-    extinguishFireForSession(session, x, y);
     return;
   }
 
@@ -3151,6 +3175,7 @@ function handleTileChange(session, tank) {
     !chestBreaks &&
     !mechanicalBreaks &&
     !randomBreaks &&
+    !guardianBreaks &&
     !weatherBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&

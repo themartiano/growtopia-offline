@@ -729,12 +729,16 @@ Interactive local items currently include:
   and remaining client presentation gaps.
   All 131 audited switch and audiovisual blocks now accumulate normal punch
   damage and break through the shared reward transaction. Public-use flags
-  permit toggling without granting destruction or settings access. The 142
-  editable gateways/switches/audio/random blocks use context-bound Wrench dialogs;
+  permit toggling without granting destruction or settings access. The 143
+  editable gateways/switches/audio/random/Guardian blocks use context-bound Wrench dialogs;
   audio editors also persist Silenced. Pickaxe, Fire Hose, instant break,
   capacity rejection and restart state are tested. See
   [mechanical interactions](docs/mechanical-interactions.md) for evidence,
   adventure/special-item gaps and remaining GUI/audio verification.
+  Guardian Pineapple toggles only on healthy hits, takes normal/Pickaxe damage,
+  and returns to the backpack atomically. Its public and Silenced settings
+  persist; full-backpack rejection preserves protection. See
+  [Guardian interactions](docs/guardian-interactions.md).
 - All 128 pinned ordinary type-15 strong tiles use their exact bare eight-byte
   map record. This adds 127 creative blocks beyond the existing Bedrock,
   including the Starship/Federation hull sets, Space, Monochromatic Bedrock,

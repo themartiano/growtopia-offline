@@ -132,6 +132,8 @@ async function connect({ randomModule = null, enetPort = 0 } = {}) {
   return { received, send, chat, tile, waitPacket, waitVariant, waitTile, waitInventory };
 }
 
+const waitPunchDamage = (c, after, x, y) => c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === x && p.readInt32LE(52) === y, 'native punch damage', after);
+
 async function runItemRecoveryChecks() {
   const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
   let c;
@@ -226,6 +228,8 @@ async function runGrowSprayChecks() {
   Object.assign(world.tileAt(6,0),{fg:3616,flags:0});
   const inventory=new Map([[18,1],[32,1],[242,1],...[228,10672,1778,1062,12600,13574].map(id=>[id,1])]);
   store.saveWorldAndPlayerState(world,{inventory});
+  const guardianFixturePlayer = store.loadPlayerState();
+  store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
   let age=plantedAt;
   for(const [id,hours] of [[228,1],[10672,1],[1778,24],[1062,720]]) {
@@ -258,12 +262,13 @@ async function runGrowSprayChecks() {
   assert.deepEqual(freshStore().loadPlayerState(),playerBeforeCancel);
   // Starting another tile interaction invalidates the open confirmation.
   mark=c.received.length;c.tile(12600,3,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("world_grow_spray"));
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   mark=c.received.length;c.send(confirmation());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("confirmation expired"));
   mark=c.received.length;c.send(TankPacket.from({type:10,info:12600}));
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
   assert.equal(freshStore().loadPlayerState().inventory.get(12600),1);
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  await delay(4050); // Guardian toggles again only after Restore.
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   for(const [id,hours] of [[12600,720],[13574,24]]) {
     const before=freshStore().loadWorld("HEADLESS"),previousPlayer=freshStore().loadPlayerState();
     mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
@@ -299,6 +304,8 @@ async function runTileFinishChecks() {
   const inventory=new Map([[18,1],[32,1],[3494,1],[1866,3],...[3478,3480,3482,3484,3486,3488,3490].map(id=>[id,1]),[3492,7]]);
   const player=store.loadPlayerState();
   store.saveWorldAndPlayerState(world,{inventory,clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  const guardianFixturePlayer = store.loadPlayerState();
+  store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
   let mark=c.received.length;c.tile(3478,3,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Equip a Paintbrush"));
@@ -321,7 +328,7 @@ async function runTileFinishChecks() {
   mark=c.received.length;c.tile(1866,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("in your backpack"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).flags,0x800);
   mark=c.received.length;c.chat("/item 1866 1");await c.waitInventory(mark);
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   mark=c.received.length;c.tile(1866,4,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).flags,0x800);
   assert.equal(freshStore().loadPlayerState().inventory.get(1866),1);
@@ -340,11 +347,13 @@ async function runDoorMoverChecks() {
   Object.assign(world.tileAt(6,0),{fg:3616,flags:0x40});
   const inventory=new Map([[18,1],[32,1],[1404,2]]);
   store.saveWorldAndPlayerState(world,{inventory,gems:123});
+  const guardianFixturePlayer = store.loadPlayerState();
+  store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
   let mark=c.received.length;c.tile(1404,10,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
   assert.equal(freshStore().loadPlayerState().inventory.get(1404),2);
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   for(const [x,count] of [[10,1],[12,0]]) {
     mark=c.received.length;c.tile(1404,x,0);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1404)??0,count);
@@ -376,6 +385,8 @@ async function runWaterBucketChecks() {
   const player=store.loadPlayerState();
   store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[822,1]]),firesExtinguished:99,gems:123,
     clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
+  const guardianFixturePlayer = store.loadPlayerState();
+  store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
   const entry=findDoorArrival(world);
   for(const y of [entry.y,entry.y+1]) {
@@ -403,12 +414,13 @@ async function runWaterBucketChecks() {
   assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0);
   assert.equal(freshStore().loadPlayerState().inventory.get(822),scooped);
   mark=c.received.length;c.chat("/item 822 1");await c.waitInventory(mark);
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   for(const x of [3,4]) {
     mark=c.received.length;c.tile(822,x,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
     assert.equal(freshStore().loadPlayerState().inventory.get(822),1);
   }
-  mark=c.received.length;c.tile(18,6,0);await c.waitTile(mark,6,0);
+  await delay(4050); // Guardian protection changes only after Restore.
+  mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   mark=c.received.length;c.tile(822,4,0);
   const extinguished=inventoryEntries(await c.waitInventory(mark));
   assert.equal(extinguished.has(822),false);assert.equal(extinguished.get(3090),1);
@@ -1949,6 +1961,110 @@ async function runWeatherPunchChecks() {
   checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
 }
 
+async function runGuardianChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup }); let c;
+  const setup = async ({ hand = 0, role = 'owner', publicTile = false, active = false, instantBreak = false, full = false, burning = false } = {}) => {
+    await stopServer(); const store = freshStore(), player = store.loadPlayerState(), world = LocalWorld.create('HEADLESS', 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0); Object.assign(lock.extra, { ownerUserID: role === 'owner' || role.startsWith('area-') || role.startsWith('builder-') ? 1 : 2, accessIDs: role === 'listed' ? [1] : [] }); lock.flags = role === 'public' ? 0x80 : 0;
+    const tile = world.tileAt(2, 2); applyBasicTileAction(tile, itemLookup.byID.get(3616), { world });
+    tile.bg = 14; tile.flags = 0x20 | (active ? 0x40 : 0) | (publicTile ? 0x80 : 0) | (burning ? 0x1000 : 0);
+    applyBasicTileAction(world.tileAt(4, 2), itemLookup.byID.get(10), { world });
+    if (role.startsWith('area-') || role.startsWith('builder-')) {
+      Object.assign(world.tileAt(3, 2), { fg: role.startsWith('builder-') ? 4994 : 202, bg: 0, flags: 0, parent: 0,
+        extra: createWorldLockExtra({ ownerUserID: 2, accessIDs: role === 'area-private' ? [] : [1], settings: role === 'builder-build' ? 0xc0 : role === 'builder-break' ? 0x80 : 0 }) }); tile.parent = 83;
+    }
+    const inventory = new Map([[18, 1], [32, 1], [3616, full ? 200 : 1], [196, 2], [3400, 2]]); if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321, firesExtinguished: 0,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand }, controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect(); await c.waitInventory(0);
+    const joined = c.received.length; c.tile(32, 39, 1); await c.waitTile(joined, 39, 1);
+  };
+  const punch = async ({ update = false, damage = 6 } = {}) => {
+    const mark = c.received.length; c.tile(18, 2, 2);
+    if (update) await c.waitTile(mark, 2, 2);
+    else { const packet = await waitPunchDamage(c, mark, 2, 2); assert.equal(packet.readInt32LE(24), damage); assert.equal(packet.readInt32LE(8), 1); }
+    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    const packets = c.received.slice(mark);
+    assert.equal(packets.filter(p => p.readUInt32LE(0) === 4 && p[4] === 8).length, update ? 0 : 1);
+    if (!update) assert.equal(packets.some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2), false, 'damage cannot reset cracks');
+    assert.equal(packets.map(variantValues).some(v => typeof v[1] === 'string' && (v[1] === 'audio/switch.wav' || /Guardian Pineapple (?:activated|deactivated)/.test(v[1]))), false);
+    return mark;
+  };
+  const blockedConsumables = async () => {
+    const world = freshStore().loadWorld('HEADLESS').toJSON(), player = freshStore().loadPlayerState(), effects = freshStore().loadTemporaryEffects();
+    for (const use of [() => c.send(TankPacket.from({ type: 10, info: 196 })), () => c.tile(3400, 4, 2)]) {
+      const mark = c.received.length; use(); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes("Can't use consumables"));
+      assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), world); assert.deepEqual(freshStore().loadPlayerState(), player); assert.deepEqual(freshStore().loadTemporaryEffects(), effects);
+    }
+  };
+  for (const hand of [0, 98]) {
+    await setup({ hand }); const hits = hand ? 23 : 30;
+    for (let n = 1; n <= hits; n++) {
+      const mark = await punch({ update: n === hits, damage: hand ? 8 : 6 });
+      const world = freshStore().loadWorld('HEADLESS'), tile = world.tileAt(2, 2);
+      assert.equal(tile.fg, n === hits ? 0 : 3616); assert.equal(tile.bg, 14); assert.equal(tile.flags & 0x40, n === hits ? 0 : 0x40);
+      if (n === 1 || n === hits - 1) await blockedConsumables();
+      if (n === hits) {
+        assert.equal(freshStore().loadPlayerState().inventory.get(3616), 2); assert.equal(freshStore().loadPlayerState().gems, 321); assert.deepEqual(world.droppedObjects, []);
+        await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 19 && p.readInt32LE(48) === 3616, 'Guardian return to backpack', mark);
+      }
+    }
+    let mark = c.received.length; c.tile(3400, 4, 2); await c.waitInventory(mark); await c.waitTile(mark, 4, 2);
+    assert.equal(freshStore().loadPlayerState().inventory.get(3400), 1); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(4, 2).fg, 392);
+    mark = c.received.length; c.send(TankPacket.from({ type: 10, info: 196 })); await c.waitInventory(mark); assert.equal(freshStore().loadPlayerState().inventory.get(196), 1);
+    mark = c.received.length; c.tile(3616, 5, 2); await c.waitInventory(mark); await c.waitTile(mark, 5, 2);
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(5, 2).fg, 3616, 'removal releases one-Guardian placement restriction');
+    const saved = freshStore().loadWorld('HEADLESS').toJSON(), player = freshStore().loadPlayerState();
+    await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), saved); assert.deepEqual(freshStore().loadPlayerState(), player);
+  }
+  for (const role of ['private', 'listed', 'public', 'area-private', 'area-listed', 'builder-build', 'builder-break']) {
+    await setup({ role }); const denied = ['private', 'area-private'].includes(role), useOnly = role === 'builder-build';
+    const before = freshStore().loadWorld('HEADLESS').toJSON();
+    for (let n = 1; n <= 30; n++) {
+      await punch({ update: denied || useOnly || n === 30 });
+      if (useOnly) assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x40, n % 2 ? 0x40 : 0);
+    }
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, denied || useOnly ? 3616 : 0);
+    if (denied) assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
+  }
+  for (const role of ['private', 'area-private']) {
+    await setup({ role, publicTile: true, instantBreak: true });
+    for (let n = 0; n < 32; n++) await punch({ update: true });
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 3616); assert.equal(freshStore().loadPlayerState().inventory.get(3616), 1);
+  }
+  await setup(); await punch(); await punch(); await delay(4050); await punch();
+  assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x40, 0);
+  for (let n = 2; n <= 30; n++) await punch({ update: n === 30 });
+  await setup({ hand: 3066, instantBreak: true });
+  for (let n = 1; n <= 32; n++) { await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x40, n % 2 ? 0x40 : 0); }
+  await setup(); await punch();
+  let mark = c.received.length; c.chat('/item 3066 1'); await c.waitInventory(mark); mark = c.received.length; c.send(TankPacket.from({ type: 10, info: 3066 })); await c.waitVariant('OnSetClothing', mark);
+  await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x40, 0x40);
+  await delay(4050); await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x40, 0);
+  await setup({ hand: 3066, burning: true }); await punch({ update: true });
+  const wetGuardian = freshStore().loadWorld('HEADLESS').tileAt(2, 2); assert.equal(wetGuardian.flags & (0x1000 | 0x40), 0); assert.equal(wetGuardian.fg, 3616); assert.equal(freshStore().loadPlayerState().firesExtinguished, 1);
+  await setup({ instantBreak: true, active: true }); await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 0);
+  await setup({ full: true }); for (let n = 1; n < 30; n++) await punch();
+  const full = freshStore().loadWorld('HEADLESS').toJSON(), fullPlayer = freshStore().loadPlayerState(); await punch({ update: true });
+  assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); assert.deepEqual(freshStore().loadPlayerState(), fullPlayer); await blockedConsumables();
+  await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); await blockedConsumables();
+  await setup(); const wrench = async () => { const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
+  const submit = (values = {}) => c.send(TextPacket.from(2, Object.entries({ action: 'dialog_return', dialog_name: 'boombox_edit', tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', checkbox_silence: '1', ...values }).map(([k, v]) => `${k}|${v}`).join('\n')));
+  const before = freshStore().loadWorld('HEADLESS').toJSON(); let dialog = await wrench(); assert.ok(dialog.includes('checkbox_silence|Silenced|0'));
+  mark = c.received.length; submit({ buttonClicked: 'Cancel' }); c.chat('/events'); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('Use /event')); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
+  await wrench(); mark = c.received.length; submit({ checkbox_silence: '2' }); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('invalid-mechanical-setting'));
+  await wrench(); mark = c.received.length; submit(); const update = await c.waitTile(mark, 2, 2); assert.equal(update.readUInt16LE(66) & 0x2c0, 0x280);
+  const configured = freshStore().loadWorld('HEADLESS').toJSON(); mark = c.received.length; submit(); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('expired'));
+  assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), configured); await punch(); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x2c0, 0x2c0); await blockedConsumables();
+  const activeSettings = freshStore().loadWorld('HEADLESS').toJSON(); await stopServer(); c = await connect(); await c.waitInventory(0); dialog = await wrench(); assert.ok(dialog.includes('checkbox_silence|Silenced|1')); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), activeSettings);
+  await stopServer(); const store = freshStore(), privateWorld = store.loadWorld('HEADLESS'); privateWorld.tileAt(30, 0).extra.ownerUserID = 2; store.saveWorld(privateWorld);
+  c = await connect(); await c.waitInventory(0); dialog = await wrench(); assert.ok(dialog.includes('need lock access')); assert.equal(dialog.includes('add_checkbox'), false);
+  mark = c.received.length; submit({ checkbox_public: '0' }); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('expired')); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).flags & 0x80, 0x80);
+  await stopServer();
+  checks.push('Guardian Pineapple uses healthy-hit toggling, 30 Fist/23 Pickaxe damage, Restore, covering lock and public-use permissions, Fire Hose extinguishing/use, atomic backpack recovery/full-capacity rejection, persistent public/Silenced settings, and retains consumable protection until deactivation or removal');
+}
+
 async function runRandomBlockChecks() {
   const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
   const entropy = join(root, 'random-block-entropy.mjs'); let c;
@@ -2252,6 +2368,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--guardian-only")) {
+    await runGuardianChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--random-blocks-only")) {
     await runRandomBlockChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4642,15 +4763,15 @@ async function main() {
   const cuddlyStore=freshStore(),cuddlyWorld=cuddlyStore.loadWorld("HEADLESS");
   for(const x of [32,33]) {Object.assign(cuddlyWorld.tileAt(x,0),{fg:0,bg:0,flags:0});delete cuddlyWorld.tileAt(x,0).extra;}
   Object.assign(cuddlyWorld.tileAt(34,0),{fg:3616,bg:0,flags:0x40});delete cuddlyWorld.tileAt(34,0).extra;
-  cuddlyStore.saveWorld(cuddlyWorld);
+  const cuddlyPlayer = cuddlyStore.loadPlayerState();
+  cuddlyStore.saveWorldAndPlayerState(cuddlyWorld, { ...cuddlyPlayer, controls: { ...cuddlyPlayer.controls, instantBreak: false }, clothing: Object.fromEntries(Object.keys(cuddlyPlayer.clothing).map(slot => [slot, 0])) });
   c=await connect();await c.waitInventory(0);
   let cuddlyMark=c.received.length;c.chat("/item 616 1");await c.waitInventory(cuddlyMark);
   c.send(TankPacket.from({type:0,state:0,xPos:1024,yPos:0}));
   cuddlyMark=c.received.length;c.tile(616,32,0);
   await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("Can't use consumables"));
   assert.equal(freshStore().loadPlayerState().inventory.get(616),1);
-  cuddlyMark=c.received.length;c.tile(18,34,0);await c.waitTile(cuddlyMark,34,0);
-  await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("Guardian Pineapple deactivated"));
+  cuddlyMark=c.received.length;c.tile(18,34,0);await waitPunchDamage(c,cuddlyMark,34,0);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(34,0).flags & 0x40,0);
   await stopServer();
   c=await connect();await c.waitInventory(0);c.send(TankPacket.from({type:0,state:0,xPos:1024,yPos:0}));
@@ -4673,7 +4794,7 @@ async function main() {
   guardianStore.saveWorld(guardianWorld);
   c=await connect();await c.waitInventory(0);
   let guardianMark=c.received.length;c.tile(18,34,0);
-  await c.waitVariant("OnConsoleMessage",guardianMark,v=>v[1].includes("Guardian Pineapple activated"));
+  await waitPunchDamage(c,guardianMark,34,0);
   for (const id of [196,3400]) {guardianMark=c.received.length;c.chat(`/item ${id} 2`);await c.waitInventory(guardianMark);}
   const guardedPlayer=freshStore().loadPlayerState(),guardedEffects=freshStore().loadTemporaryEffects(),guardedWorld=freshStore().loadWorld("HEADLESS").toJSON();
   for (const activate of [()=>c.send(TankPacket.from({type:10,info:196})),()=>c.tile(3400,35,0)]) {
@@ -4684,8 +4805,9 @@ async function main() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),guardedWorld);
     assert.equal(c.received.slice(guardianMark).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
   }
+  await delay(4050); // A damaged Guardian cannot toggle before Restore.
   guardianMark=c.received.length;c.tile(18,34,0);
-  await c.waitVariant("OnConsoleMessage",guardianMark,v=>v[1].includes("Guardian Pineapple deactivated"));
+  await waitPunchDamage(c,guardianMark,34,0);
   guardianMark=c.received.length;c.tile(3400,35,0);
   assert.equal(inventoryEntries(await c.waitInventory(guardianMark)).get(3400),1);
   await c.waitTile(guardianMark,35,0);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(35,0).fg,392);
@@ -4840,6 +4962,7 @@ async function main() {
   await runWeatherDefaultChecks();
   await runCheckpointChecks();
   await runRandomBlockChecks();
+  await runGuardianChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
@@ -4848,6 +4971,7 @@ try {
   await main();
 } catch (error) {
   console.error(error);
+  console.error(`Completed native regression groups before failure: ${checks.length}`);
   process.exitCode = 1;
 } finally {
   await stopServer();

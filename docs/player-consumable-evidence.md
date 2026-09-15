@@ -19,7 +19,9 @@ Other item types, inventory management and Guardian toggling remain available.
 Guardian Pineapple's ON bit now survives world normalization and reload, and
 punching it toggles that bit. The native test first loads it active, checks the
 blocked use, then punches it off and restarts before the successful use.
-Guardian removal and complete jammer interactions still need a separate audit.
+Guardian now takes ordinary damage with a healthy-hit toggle exception and
+returns to the backpack atomically; see [Guardian interactions](guardian-interactions.md).
+Other dedicated jammer interactions remain incomplete.
 Shared placement now rejects a second Guardian elsewhere in the same world,
 before changing the target or inventory. Both the current Guardian item page
 and the pinned `TileChangeRequest.cpp` uniqueness check (lines 577–590) establish

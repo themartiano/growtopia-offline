@@ -64,8 +64,8 @@ test('toggle damage heals after Restore and Fire Hose overrides instant breaking
   assert.equal(hose.damage, 0); assert.equal(hose.breaks, false); assert.deepEqual(hose.progress, old);
 });
 
-test('all 142 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
-  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 142);
+test('all 143 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
+  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 143);
   for (const item of family) {
     const f = fixture(item.id); f.tile.flags |= 0x40;
     const before = f.world.toJSON();
@@ -86,14 +86,14 @@ test('all 142 editable mechanical items round-trip owned public/audio settings w
 });
 
 test('Wrench settings reject private visitors, public-switch privilege escalation and malformed fields', () => {
-  for (const id of [60, 1446, 62, 6772, 456, 1300]) {
+  for (const id of [60, 1446, 62, 6772, 456, 1300, 3616]) {
     const f = fixture(id, { owner: 2, publicTile: true });
     assert.match(buildMechanicalDialog(f.world, f.tile, f.item, 2, 2), /need lock access/);
     assert.equal(stageInteractiveDialogReturn(f.world, fields(f.item), { itemLookup }).accepted, false);
     f.lock.extra.accessIDs = [1];
     assert.equal(stageInteractiveDialogReturn(f.world, fields(f.item), { itemLookup }).accepted, true);
     assert.equal(stageInteractiveDialogReturn(f.world, fields(f.item, { buttonClicked: '' }), { itemLookup }).accepted, true);
-    for (const override of [{ buttonClicked: 'Cancel' }, { buttonClicked: 'Close' }, { checkbox_public: '2' }, { checkbox_public: '1junk' }, { tilex: '-1' }, { dialog_name: id === 62 || id === 6772 ? 'switcheroo_edit' : 'boombox_edit' }, { checkbox_silence: 'bogus' }]) {
+    for (const override of [{ buttonClicked: 'Cancel' }, { buttonClicked: 'Close' }, { checkbox_public: '2' }, { checkbox_public: '1junk' }, { tilex: '-1' }, { dialog_name: id === 62 || id === 6772 || id === 3616 ? 'switcheroo_edit' : 'boombox_edit' }, { checkbox_silence: 'bogus' }]) {
       const before = f.world.toJSON();
       assert.equal(stageInteractiveDialogReturn(f.world, fields(f.item, override), { itemLookup }).accepted, false);
       assert.deepEqual(f.world.toJSON(), before);

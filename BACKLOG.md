@@ -29,7 +29,10 @@ verification/checkpoint, then work from this order:
    specialized punch, wrench and consumable paths. Providers now enforce shared
    harvest/break permissions, area precedence and Builder settings;
    see [provider punches](docs/provider-punches.md). Access invitations and
-   multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
+   multiple local identities remain unfinished and are the next shared-system
+   priority before more individual jammer work. Each identity needs isolated
+   player saves and actor-bound transaction recovery while sharing worlds. See
+   [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.
@@ -327,10 +330,12 @@ possible, and track visual/audio gaps explicitly.
    now combine native roll packets with normal damage,
    covering-lock permissions, public-use settings and atomic loot removal; see
    [random block interactions](docs/random-block-interactions.md). Their exact
-   GUI behavior still needs comparison. Next audit Guardian Pineapple, whose
-   early interaction handler still bypasses ordinary damage/access paths. The
-   installed client limits Guardian toggling to healthy hits; retain that
-   exception while restoring damage and recovery.
+   GUI behavior still needs comparison. Guardian Pineapple now preserves
+   the installed client’s healthy-hit toggle exception while restoring normal
+   damage, lock access, atomic backpack recovery, Fire Hose extinguishing and
+   public/Silenced settings. See [Guardian interactions](docs/guardian-interactions.md).
+   Remaining dedicated jammers and generators still need their own rules,
+   uniqueness checks and native interaction verification.
    Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public
    flag 0x0080. Preserve that distinction in further handlers.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree

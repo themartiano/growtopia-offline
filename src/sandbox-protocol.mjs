@@ -1347,10 +1347,9 @@ export function sanitizeBasicWorld(
     if (tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
     if (isSwitcheroo) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
-    } else if (isToggleableAnimated || isAudiovisualAction) {
+    } else if (isToggleableAnimated || isAudiovisualAction || isGuardianPineapple(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;
     } else if (
-      isGuardianPineapple(item) ||
       isClassicChest ||
       isWeatherMachine ||
       isCheckpoint
