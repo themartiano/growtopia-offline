@@ -1,5 +1,25 @@
 # Native transport repairs
 
+## Simultaneous disconnects
+
+The full native run at `4639671` completed 114 groups before simultaneous friend
+disconnects crashed the server. ENet had closed two peers, but JavaScript had
+only processed the first disconnect callback. Removing that avatar broadcast to
+the second peer still present in the session map; the native send correctly
+rejected its closed connection.
+
+Server connections now use `ConnectedPeer`, which checks the live native
+`connected` state before each outbound send. This covers avatar broadcasts,
+trade cancellation and other cleanup messages using the same peer, rather than
+depending on callback ordering. Connected-peer errors still propagate.
+
+Two unit cases exercise multiple closed peers before session retirement,
+continued delivery to an observer, a newly connected native peer and transport
+error propagation. All 1,000 unit tests pass. Native
+`--friend-notifications-only` passes, including simultaneous disconnects,
+remaining-observer notifications and failed-save suppression. This focused
+success does not replace the required full regression.
+
 The unmodified growtopia.js 2.2.0 native client aborts when connecting to UDP port
 65535. This was reproduced with a single client and an exclusive loopback
 listener: overlapping tests are not required. A random test listener can receive

@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **998 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,000 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system
@@ -132,6 +132,10 @@ the test's spawn position. Moving the fixture avatar into clear air fixes the
 sequence; all four groups now pass. A full regression remains required. Failed
 native runs now retain their temporary fixture directory and inventory waits
 report recent server feedback to preserve the evidence needed for diagnosis.
+The next full run at `4639671` stopped after 114 groups during simultaneous
+disconnects: avatar removal attempted to send to a closed native peer. A
+server-wide live-connection guard now covers outbound sends; complete regression
+success remains pending.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

@@ -119,3 +119,9 @@ Failed native runs now retain their temporary fixture path for diagnosis, and
 inventory wait failures include recent console/bubble feedback. Successful runs
 still clean up their generated state. These files contain test profiles only;
 none are added to Git.
+
+The subsequent full run at `4639671` stopped after 114 groups with a server
+crash in simultaneous friend disconnects: avatar removal was sent to another
+peer whose native connection had already closed. This predates XP integration
+and is separate from the corrected Main Door fixture. The full run is terminal
+and does not establish complete regression success.

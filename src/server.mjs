@@ -37,7 +37,8 @@ import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
-import { Client, Peer, TextPacket, TankPacket, Variant } from "./native-transport.mjs";
+import { Client, TextPacket, TankPacket, Variant } from "./native-transport.mjs";
+import { ConnectedPeer } from "./connected-peer.mjs";
 import {
   buildItemLookup,
   decodeItemCatalog,
@@ -5407,7 +5408,7 @@ server.on("error", (error) => {
 });
 
 server.on("connect", (netID) => {
-  const peer = new Peer(server, netID);
+  const peer = new ConnectedPeer(server, netID);
   if (!persistenceReady) {
     console.warn(
       `[offline-lab] rejected peer ${netID} before local persistence recovery`,
