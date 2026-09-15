@@ -1323,7 +1323,7 @@ async function runProviderDropChecks() {
   const saved = freshStore().loadWorld("HEADLESS").toJSON();
   await stopServer(); c = await connect(); await c.waitInventory(0);
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
-  mark = c.received.length; c.tile(18, 2, 2); await c.waitTile(mark, 2, 2);
+  mark = c.received.length; c.tile(18, 2, 2); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("charge time"));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
   mark = c.received.length; c.chat("/item 3890 198"); await c.waitInventory(mark);
   c.send(TankPacket.from({ type: 0, state: 0, xPos: reward.x, yPos: reward.y }));
@@ -1338,7 +1338,89 @@ async function runProviderDropChecks() {
   checks.push("provider native spawn and merge packets, full-stack harvest, equipped Sheep Shears, persisted loot/cooldown across restart and collection-only feedback");
 }
 
+async function runProviderPunchChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const setup = async ({ providerID = 866, mature = true, hand = 0, instantBreak = false, stock = 0, role = "owner" } = {}) => {
+    await stopServer();
+    const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0);
+    lock.extra.ownerUserID = role === "owner" ? 1 : 2;
+    lock.extra.accessIDs = role === "listed" ? [1] : [];
+    lock.flags = role === "public" ? 0x80 : 0;
+    Object.assign(world.tileAt(2, 2), { fg: providerID, bg: 14, parent: 0, flags: 0,
+      extra: { kind: "provider", placedAtMs: mature ? 1_000 : Date.now() } });
+    const inventory = new Map([[18, 1], [32, 1]]); if (hand) inventory.set(hand, 1); if (stock) inventory.set(providerID, stock);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect(); await c.waitInventory(0);
+  };
+  const punch = async () => {
+    const mark = c.received.length; c.tile(18, 2, 2);
+    // Await this punch's response before sending the chat barrier. Tank and
+    // text requests can otherwise race, especially late in the full suite.
+    await c.waitPacket(p => {
+      const v = variantValues(p);
+      return v[0] === "OnConsoleMessage" && /provider|no room/i.test(v[1]) ||
+        p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2 &&
+        p.readInt32LE(52) === 2 && p.readUInt16LE(60) === 0;
+    }, "provider punch response", mark);
+    const barrier = c.received.length; c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", barrier, v => v[1].includes("Use /event"));
+    return mark;
+  };
+  for (const role of ["owner", "listed", "public", "private"]) {
+    await setup({ role });
+    const before = freshStore().loadWorld("HEADLESS").toJSON();
+    for (let i = 0; i < 6; i++) {
+      const mark = await punch();
+      const current = freshStore().loadWorld("HEADLESS");
+      if (role === "private") {
+        assert.deepEqual(current.toJSON(), before);
+        assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 14), false);
+      } else {
+        assert.equal(current.tileAt(2, 2).fg, i === 5 ? 0 : 866);
+        assert.equal(current.droppedObjects.filter(o => o.itemID === 868).reduce((n, o) => n + o.count, 0), 1, `${role} hit ${i + 1}: ${logs.slice(-3500)}`);
+        if (i > 0 && i < 5) assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 5), false, "charging punches retain predicted cracks");
+      }
+    }
+  }
+  await setup({ providerID: 928, mature: false, hand: 98 });
+  for (let i = 0; i < 5; i++) { await punch(); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, i === 4 ? 0 : 928); }
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some(o => [914, 916, 918, 920, 924].includes(o.itemID)), false);
+  await setup({ providerID: 1008, stock: 200 });
+  for (let i = 0; i < 8; i++) await punch();
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 1008);
+  assert.equal(freshStore().loadPlayerState().inventory.get(1008), 200);
+  let mark = c.received.length; c.chat("/item 1008 199"); await c.waitInventory(mark);
+  for (let i = 0; i < 8; i++) { await punch(); assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, i === 7 ? 0 : 1008); }
+  assert.equal(freshStore().loadPlayerState().inventory.get(1008), 200);
+  assert.equal(freshStore().loadPlayerState().gems, 321);
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.length, 0);
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.equal(freshStore().loadPlayerState().inventory.get(1008), 200);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ providerID: 1008, mature: false, instantBreak: true }); await punch();
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  assert.equal(freshStore().loadPlayerState().inventory.get(1008), 1);
+  await setup({ hand: 3066, instantBreak: true, mature: false });
+  const beforeHose = freshStore().loadWorld("HEADLESS").toJSON();
+  for (let i = 0; i < 8; i++) await punch();
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeHose);
+  await stopServer();
+  checks.push("provider harvest/break access for owners, listed players, public and private worlds; normal six-hit Cow, five-hit Pickaxe Science Station, unsupported mature ATM eight-hit recovery with full-stack rollback/restart, instant break and Fire Hose no-damage");
+}
+
 async function main() {
+  if (process.argv.includes("--provider-punch-only")) {
+    if (process.argv.includes("--after-phone-booth")) await runPhoneBoothChecks();
+    await runProviderPunchChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--provider-drops-only")) {
     await runProviderDropChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -2165,7 +2247,7 @@ async function main() {
   assert.ok(Date.now() - harvestedAt < 5000);
   mark = c.received.length;
   c.tile(18, 2, 2);
-  await c.waitTile(mark, 2, 2);
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("charge time"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.placedAtMs, harvestedAt);
   assert.equal((await collectProviderDrop(milk)).get(868), 1);
   mark = c.received.length;
@@ -3861,6 +3943,7 @@ async function main() {
   await runVendingUpgradeChecks();
   await runDisplayShelfChecks();
   await runPhoneBoothChecks();
+  await runProviderPunchChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

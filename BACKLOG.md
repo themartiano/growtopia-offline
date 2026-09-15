@@ -26,7 +26,9 @@ verification/checkpoint, then work from this order:
    Door Mover preserve saved boundaries. Builder’s Lock exposes build-only and
    limited-admin controls; limited admins now retain the selected action. See
    [coverage settings](docs/area-lock-settings.md) and [Builder controls](docs/builder-lock.md). Continue auditing
-   specialized punch, wrench and consumable paths; access invitations and
+   specialized punch, wrench and consumable paths. Providers now enforce shared
+   harvest/break permissions, area precedence and Builder settings;
+   see [provider punches](docs/provider-punches.md). Access invitations and
    multiple local identities remain unfinished. See [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
@@ -276,6 +278,13 @@ possible, and track visual/audio gaps explicitly.
    collection feedback. See [provider drops](docs/provider-drops.md). Equipping
    Sheep Shears in its exact hand slot now applies its description-pinned
    two-Wool reward atomically; other equipped-provider modifiers remain deferred.
+   Providers now accumulate normal damage and can be broken while charging,
+   with catalogue auto-pickup recovery and capacity checks. Ordinary Pickaxe
+   now supplies its Enhanced Digging bonus through the shared equipment table.
+   See [provider punches](docs/provider-punches.md).
+   Next: construction undo can still restore an old provider charge after a
+   harvest. A direct snapshot/harvest/restore/harvest probe reproduced a second
+   payout without waiting; preserve live timer state or reject stale restores.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
    fruit/seed reward batch into a staged inventory clone and journals it with
    tree removal and ground gem rewards;

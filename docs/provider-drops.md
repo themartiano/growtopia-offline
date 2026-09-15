@@ -39,8 +39,10 @@ packet owns animation and sound; no duplicate sound variant is added. See
 [object pickup](object-pickup.md).
 
 Production uses the shared 16-pixel loot scatter policy. Exact online scatter,
-provider access/break rules, XP, probabilities and rendered/audio fidelity
-still need comparison. Unit and native packet checks do not prove GUI fidelity.
+XP, probabilities and rendered/audio fidelity
+still need comparison. Provider access and damage now follow the shared rules;
+see [provider punches](provider-punches.md). Unit and native packet checks do not
+prove GUI fidelity.
 
 ## Verification
 

@@ -285,6 +285,10 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     ...DOUBLE_JUMP_ITEM_IDS.map((id) => [id, DOUBLE_JUMP_EFFECT]),
     ...SLOW_FALL_ITEM_IDS.map((id) => [id, SLOW_FALL_EFFECT]),
     ...HIGH_JUMP_ITEM_IDS.map((id) => [id, HIGH_JUMP_EFFECT]),
+    // Enhanced Digging reduces normal hit count by 25% (GTPS3's pinned
+    // TileChange handler). With six raw damage per Fist hit, eight damage
+    // gives that same ratio while retaining fractional durability progress.
+    [98, gameplayEffect({ blockDamageDelta: 2, powers: ["enhancedDigging"] })],
     ...[496, 1822, 1940].map((id) => [id, SPEED_EFFECT]),
     ...[898, 1830, 1966].map((id) => [id, SLOW_EFFECT]),
     [250, HEAT_RESISTANCE_EFFECT],

@@ -2344,6 +2344,7 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
+  let providerBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
@@ -2973,7 +2974,28 @@ function handleTileChange(session, tank) {
       }
     }
 
-    if (providerRewardSpec(tileItem?.id)) {
+    const providerTile = tileItem?.type === 38 && tile.extra?.kind === "provider";
+    if (providerTile) {
+      const permission = tileBuildPermission(world, tile, { operation: "break", itemLookup });
+      if (!permission.accepted) {
+        clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+        sendTileUpdate(session, x, y);
+        sendConsole(session, "You do not have permission to punch this provider.");
+        return;
+      }
+      // Providers take the same damage as other blocks. Only a surviving
+      // provider can produce a reward; the final hit removes it instead.
+      if (!session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
+        const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+        const hit = session.controls.instantBreak ? { breaks: true }
+          : applyLocalBreakHit(session.breakProgress.get(key), tileItem, session.characterProfile);
+        providerBreaks = hit.breaks;
+        if (hit.breaks) session.breakProgress.delete(key);
+        else session.breakProgress.set(key, hit.progress);
+      }
+    }
+
+    if (!providerBreaks && providerRewardSpec(tileItem?.id)) {
       const provider = stageProviderHarvest(world, x, y, itemLookup, {
         inventory: session.inventory,
         rewardSample: nextLootEntropy(),
@@ -2994,7 +3016,9 @@ function handleTileChange(session, tank) {
         for (const object of provider.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
         for (const object of provider.objects) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(object));
       }
-      sendTileUpdate(session, x, y);
+      // Keep the client's predicted cracks on a charging provider. A real
+      // harvest resets the visible timer through a full tile update.
+      if (provider.reason !== "provider-charging") sendTileUpdate(session, x, y);
       const providerModifier = provider.modifierItemID
         ? ` with ${safeVariantText(itemLookup.byID.get(provider.modifierItemID)?.name ?? "equipped item", 96)}`
         : "";
@@ -3010,12 +3034,12 @@ function handleTileChange(session, tank) {
       return;
     }
 
-    const timed = applyTimedTilePunch(tile, tileItem);
+    const timed = providerBreaks ? { handled: false } : applyTimedTilePunch(tile, tileItem);
     if (timed.handled) {
       if (timed.changed) {
         sandboxStore.saveWorld(world);
       }
-      sendTileUpdate(session, x, y);
+      if (!providerTile || timed.changed) sendTileUpdate(session, x, y);
       const message = timed.reason === "seed-growing"
         ? `\`6This tree needs ${timed.remainingSeconds}s more local growth time.\`\``
         : timed.reason === "provider-charging"
@@ -3076,6 +3100,7 @@ function handleTileChange(session, tank) {
 
   if (
     item?.id === 18 &&
+    !providerBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
     (tile.fg !== 0 || tile.bg !== 0)

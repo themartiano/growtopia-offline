@@ -6,7 +6,7 @@ import { LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { governingLock,tileBuildPermission } from "../src/lock-permissions.mjs";
 import { stageOwnedPlacement } from "../src/owned-placement.mjs";
-import { stageOrdinaryFistBreak,stageMatureTreeHarvest } from "../src/loot-transactions.mjs";
+import { stageOrdinaryFistBreak,stageMatureTreeHarvest,stageProviderHarvest } from "../src/loot-transactions.mjs";
 import { stageInteractiveDialogReturn } from "../src/interactive-transactions.mjs";
 import { buildWorldLockDialog } from "../src/interactive-tiles.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat",import.meta.url))).items);
@@ -17,6 +17,40 @@ function fixture() {
   return world;
 }
 const permission=(world,playerUserID,options={})=>tileBuildPermission(world,world.tileAt(10,0),{playerUserID,item:itemLookup.byID.get(2),...options});
+
+test("all supported provider rewards honor owner, listed, public and Builder's Lock permissions",()=>{
+  for (const providerID of [866,872,1044,1632,2798,3888,5116,928]) {
+    for (const role of ["owner","listed","public","private","build-only","limited-admin"]) {
+      const world=fixture(), lock=world.tileAt(2,0), tile=world.tileAt(10,0);
+      applyBasicTileAction(tile,itemLookup.byID.get(providerID),{world,nowMs:1000});
+      lock.extra.ownerUserID=role==="owner"?1:2;
+      lock.extra.accessIDs=["listed","limited-admin"].includes(role)?[1]:[];
+      lock.flags=role==="public"||role==="build-only"?0x80:0;
+      if (["build-only","limited-admin"].includes(role)) {
+        lock.fg=4994; tile.parent=2; lock.extra.settings=role==="limited-admin"?0xc0:0x40;
+      }
+      const before=world.toJSON(), inventory=new Map([[18,1],[32,1]]);
+      const result=stageProviderHarvest(world,10,0,itemLookup,{inventory,
+        nowMs:1000+itemLookup.byID.get(providerID).growTime*1000,rewardSample:0});
+      assert.equal(result.changed,["owner","listed","public"].includes(role),`${providerID}: ${role}`);
+      assert.deepEqual(world.toJSON(),before); assert.equal(inventory.size,2);
+      if (!result.changed) assert.equal(result.afterWorld,undefined);
+    }
+  }
+});
+
+test("area ownership takes precedence over world ownership for provider harvesting",()=>{
+  const world=fixture(), tile=world.tileAt(10,0);
+  world.tileAt(2,0).extra.ownerUserID=1;
+  applyBasicTileAction(world.tileAt(4,0),itemLookup.byID.get(202),{world});
+  world.tileAt(4,0).extra.ownerUserID=2;
+  applyBasicTileAction(tile,itemLookup.byID.get(866),{world,nowMs:1000}); tile.parent=4;
+  const options={inventory:new Map(),nowMs:86_401_000};
+  assert.equal(stageProviderHarvest(world,10,0,itemLookup,options).reason,"tile-access-required");
+  world.tileAt(4,0).extra.accessIDs=[1];
+  assert.equal(stageProviderHarvest(world,10,0,itemLookup,options).changed,true);
+  assert.equal(stageProviderHarvest(world,10,0,itemLookup,{...options,playerUserID:0}).reason,"invalid-permission-context");
+});
 
 test("ordinary build/break permissions distinguish owner, access list, public and area-lock precedence",()=>{
   const world=fixture(),lock=world.tileAt(2,0);

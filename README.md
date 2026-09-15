@@ -588,8 +588,11 @@ Interactive local items currently include:
   multiplier composes with Tea Basket's direct collection. Their online break
   probabilities are not quantified by the catalogue, so creative mode retains
   both items rather than inventing consumption rolls.
-  Providers without an implemented reward retain their charge and report that
-  limitation. Supported provider rewards and timer resets are staged together
+  Provider punches now honor covering-lock access and normal damage, including
+  Pickaxe Enhanced Digging. Repeated punches can remove providers; auto-pickup
+  items such as ATM return to inventory only when there is room. Providers
+  without an implemented reward retain their charge on surviving punches and
+  report that limitation. See [provider punches](docs/provider-punches.md). Supported provider rewards and timer resets are staged together
   before the durable world/player journal is written, so a failed save cannot
   mutate live drops or charge. Grow
   Spray Fertilizer and My First Grow Spray advance a target by one hour,

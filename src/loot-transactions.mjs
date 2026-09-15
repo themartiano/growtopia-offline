@@ -58,10 +58,13 @@ export function stageProviderHarvest(world, x, y, itemLookup, {
   quantitySample = 0,
   rewardSample = null,
   positionSamples = null,
+  playerUserID = 1,
 } = {}) {
   if (!validTileCoordinate(world, x, y) || !(inventory instanceof Map)) {
     return { handled: false, changed: false, reason: "invalid-provider-harvest" };
   }
+  const permission = tileBuildPermission(world, world.tileAt(x, y), { playerUserID, operation: "break", itemLookup });
+  if (!permission.accepted) return { handled: true, changed: false, reason: permission.reason };
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return { handled: true, changed: false, reason: "invalid-provider-world" };
   const afterInventory = new Map(inventory);

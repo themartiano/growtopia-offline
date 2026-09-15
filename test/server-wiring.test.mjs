@@ -269,7 +269,7 @@ test("Ring of Nature is wired into every local planting and splicing path", () =
 });
 
 test("Sheep provider rewards inspect only the equipped hand-slot item", () => {
-  const start = serverSource.indexOf("if (providerRewardSpec(tileItem?.id))");
+  const start = serverSource.indexOf("if (!providerBreaks && providerRewardSpec(tileItem?.id))");
   const end = serverSource.indexOf("const timed = applyTimedTilePunch", start);
   const source = serverSource.slice(start, end);
   assert.match(
@@ -288,7 +288,7 @@ test("Sheep provider rewards inspect only the equipped hand-slot item", () => {
 
 test("Hand Scythe tree harvest inspects only the equipped hand-slot item", () => {
   const start = serverSource.indexOf("const harvest = stageMatureTreeHarvest(");
-  const end = serverSource.indexOf("if (providerRewardSpec(tileItem?.id))", start);
+  const end = serverSource.indexOf("if (!providerBreaks && providerRewardSpec(tileItem?.id))", start);
   const source = serverSource.slice(start, end);
   assert.match(
     source,
@@ -301,7 +301,7 @@ test("Hand Scythe tree harvest inspects only the equipped hand-slot item", () =>
 
 test("Tea Basket tree harvest uses only the back slot and journals both after-images before packets", () => {
   const start = serverSource.indexOf("const harvest = stageMatureTreeHarvest(");
-  const end = serverSource.indexOf("if (providerRewardSpec(tileItem?.id))", start);
+  const end = serverSource.indexOf("if (!providerBreaks && providerRewardSpec(tileItem?.id))", start);
   const source = serverSource.slice(start, end);
   assert.match(
     source,

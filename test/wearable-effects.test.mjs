@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { localRequiredBreakHits, localPunchBlockDamage } from "../src/sandbox-protocol.mjs";
 import {
   LOCAL_HEAT_CONTACT_STATE_FLAG,
   LOCAL_PAIN_CONTACT_STATE_FLAG,
@@ -31,6 +32,20 @@ import {
   unequipAllWearables,
   wearableEffectForItem,
 } from "../src/wearable-effects.mjs";
+
+test("Pickaxe Enhanced Digging accelerates ordinary blocks and providers without changing knockback", () => {
+  const base = resolveWearableEffects(), pickaxe = resolveWearableEffects({ equipped: { hand: 98 } });
+  assert.ok(pickaxe.powers.includes("enhancedDigging"));
+  assert.equal(localPunchBlockDamage(pickaxe), 8);
+  assert.equal(pickaxe.punchPower, base.punchPower);
+  assert.equal(pickaxe.punchRange, base.punchRange);
+  for (const [id, plainHits, enhancedHits] of [[2,3,3],[866,6,5],[928,6,5],[1008,8,6]]) {
+    const item = wearableByID.get(id);
+    assert.equal(localRequiredBreakHits(item, base), plainHits);
+    assert.equal(localRequiredBreakHits(item, pickaxe), enhancedHits);
+  }
+  assert.equal(resolveWearableEffects({ equipped: {} }).blockDamage, 0);
+});
 
 test("Blueberry layers temporary blue skin without changing saved profile or clothing", () => {
   const base = { skinColor: 0x123456ff };
