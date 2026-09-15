@@ -680,7 +680,9 @@ Supported temporary-effect consumables also award one base XP with their debit
 and effect transaction. Experience Potion inventory activation awards 10,000 XP
 with its debit, and each crossed level receives staggered same-world feedback.
 Its at-cap consumption follows the reference provisionally; official cap
-behavior, tile-targeted use and other consumable families remain unfinished.
+behavior and other consumable families remain unfinished. Direct potion use
+now checks self-overlap and shares the inventory-activation transaction; native
+checks cover self/air/other-player targets and Guardian rejection.
 Ordinary breaking/harvesting formulas still conflict across references; boosts,
 milestone rewards and other earning actions remain unfinished. See
 [XP evidence and transaction requirements](docs/player-xp-evidence.md).

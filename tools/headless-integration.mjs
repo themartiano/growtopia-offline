@@ -2672,6 +2672,9 @@ async function runExperiencePotionChecks() {
   c = await connect(); await c.waitInventory(0);
   let mark = c.received.length; activate();
   await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes("Can't use consumables"));
+  c.send(TankPacket.from({ type: 0, xPos: 320, yPos: 64 })); await fence(c);
+  mark = c.received.length; c.tile(1488, 10, 2);
+  await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes("Can't use consumables"));
   assert.equal(fresh().loadPlayerState().inventory.get(1488), 1);
   assert.deepEqual(fresh().loadPlayerState().progression, { level: 2, xp: 299 });
   await stopServer(); guarded.tileAt(6, 0).flags = 0; fresh().saveWorld(guarded);
@@ -2699,9 +2702,34 @@ async function runExperiencePotionChecks() {
   assert.deepEqual(fresh().loadPlayerState().progression, { level: 125, xp: 0 });
   assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 17), false);
   await stopServer();
+  // Direct use targets the requesting avatar, never the packet's claimed ID.
+  seed(2, 299); c = await connect(); await c.waitInventory(0);
+  const target = await connect({ serverPorts: c.ports, localName: 'PotionTarget' });
+  await target.waitInventory(0);
+  c.send(TankPacket.from({ type: 0, xPos: 320, yPos: 64 }));
+  target.send(TankPacket.from({ type: 0, xPos: 640, yPos: 64 }));
+  await fence(c); await fence(target);
+  const unchanged = fresh().loadPlayerState();
+  for (const x of [11, 20]) {
+    mark = c.received.length; c.tile(1488, x, 2);
+    await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('only be used on yourself'));
+    assert.deepEqual(fresh().loadPlayerState(), unchanged);
+  }
+  mark = c.received.length;
+  c.send(TankPacket.from({ type: 3, info: 1488, netID: 999, xPunch: 10, yPunch: 2 }));
+  await c.waitInventory(mark); await c.waitTile(mark, 10, 2);
+  assert.equal(fresh().loadPlayerState().inventory.has(1488), false);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 });
+  const targetID = new LocalIdentityRegistry(dataDirectory).resolve('PotionTarget').identity.userID;
+  assert.equal(new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: targetID }).loadPlayerState().progression, null);
+  c.tile(1488, 10, 2); await fence(c);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 });
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(fresh().loadPlayerState().progression, { level: 8, xp: 2749 });
+  await stopServer();
   fresh().savePlayerState(original.inventory, original.clothing, original.controls, original.respawn,
     original.profile, original.gems, original.firesExtinguished, original.progression);
-  checks.push('Experience Potion: 10000 XP/debit, six staggered level-up notices and particles in the same world, exhaustion and Guardian rejection, restart, interrupted-save recovery exactly once, capped consumption');
+  checks.push('Experience Potion: 10000 XP/debit, six staggered level-up notices and particles in the same world, exhaustion and Guardian rejection, restart, interrupted-save recovery exactly once, capped consumption, direct self-targeting and air/other-avatar rejection');
 }
 
 async function runConsumableXPChecks() {

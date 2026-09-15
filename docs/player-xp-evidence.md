@@ -255,8 +255,8 @@ requesting player and rejected before writes when a Guardian blocks consumables
 or the stack is exhausted. The planner recomputes each crossed level's cost.
 The reference's capped consumption is retained: a level-125 player consumes
 the potion without further XP or level-up effects. That cap policy remains
-reference-derived, not official-server verified. Tile-targeted use, XP bonuses
-and milestone item rewards remain incomplete.
+reference-derived, not official-server verified. XP bonuses and milestone item
+rewards remain incomplete.
 
 The shared post-commit level-up publisher now sends a bubble, console line and
 particle for every crossed level, with 500-ms increments. The existing native
@@ -278,3 +278,15 @@ fixture replaced a level-73 profile with a default-level profile while retaining
 its XP. That fixture now explicitly clears XP when seeding its independent
 profiles. Its focused native regression passes with pre-existing level-73 XP;
 the production profile/XP consistency guard is unchanged.
+
+Direct tile use of Experience Potion now shares the inventory-activation
+transaction. The catalogue's self-only restriction is enforced using the
+existing 20-by-30 avatar overlap geometry: the selected tile must overlap the
+requesting player's current position. The packet's claimed avatar ID cannot
+select a different recipient. This geometry is the local targeting model;
+official-client edge targeting remains unverified without GUI evidence.
+
+The expanded native potion check passes direct self-use, air and other-avatar
+rejection, forged avatar IDs, Guardian blocking through both entry points,
+exhaustion and restart. All 1,004 unit tests pass. The isolated full regression
+remains frozen at `1edb911`; it does not cover this later direct-use extension.

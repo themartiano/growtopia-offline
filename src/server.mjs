@@ -25,6 +25,7 @@ import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { planBasePlayerXPAward } from "./player-xp.mjs";
+import { overlappingAvatarTiles } from "./hazards.mjs";
 import { EXPERIENCE_POTION_ID, stageExperiencePotion } from "./experience-potion.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
@@ -2697,6 +2698,26 @@ function publishPlayerXPAward(session, xp) {
   }
 }
 
+function consumeExperiencePotion(session) {
+  const item = itemLookup.byID.get(EXPERIENCE_POTION_ID);
+  if (guardianBlocksConsumable(session.world, item)) {
+    sendConsole(session, "Can't use consumables here!");
+    return;
+  }
+  const activated = stageExperiencePotion(session.inventory, item, session.profile, session.store.loadPlayerState().progression);
+  if (!activated.accepted) return;
+  session.store.saveWorldAndPlayerState(session.world, {
+    inventory: activated.inventory, clothing: session.clothing,
+    controls: session.controls, respawn: session.respawn,
+    profile: activated.xp.profile, progression: activated.xp.progression,
+    gems: session.gems,
+  });
+  session.inventory = activated.inventory;
+  sendInventory(session.peer, session);
+  session.peer.send(Variant.from("OnTalkBubble", session.avatarNetID, "`5GULP! You got smarter!``", 0, 1));
+  publishPlayerXPAward(session, activated.xp);
+}
+
 function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
   const savedPlayer = session.store.loadPlayerState();
   const firesExtinguished = savedPlayer.firesExtinguished;
@@ -2802,6 +2823,15 @@ function handleTileChange(session, tank) {
   let tile = world.tileAt(x, y);
   const item = itemLookup.byID.get(tank.info);
   if (!tile) return;
+  if (item?.id === EXPERIENCE_POTION_ID) {
+    if (overlappingAvatarTiles(world, session.x, session.y).some(target => target.x === x && target.y === y)) {
+      consumeExperiencePotion(session);
+    } else {
+      sendConsole(session, "Experience Potion can only be used on yourself.");
+    }
+    sendTileUpdate(session, x, y);
+    return;
+  }
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world, session.userID);
   const tileItem = itemLookup.byID.get(tile.fg);
@@ -5140,18 +5170,7 @@ function handleItemActivation(session, tank) {
   }
 
   if (item.id === EXPERIENCE_POTION_ID) {
-    const activated = stageExperiencePotion(session.inventory, item, session.profile, session.store.loadPlayerState().progression);
-    if (!activated.accepted) return;
-    session.store.saveWorldAndPlayerState(session.world, {
-      inventory: activated.inventory, clothing: session.clothing,
-      controls: session.controls, respawn: session.respawn,
-      profile: activated.xp.profile, progression: activated.xp.progression,
-      gems: session.gems,
-    });
-    session.inventory = activated.inventory;
-    sendInventory(session.peer, session);
-    session.peer.send(Variant.from("OnTalkBubble", session.avatarNetID, "`5GULP! You got smarter!``", 0, 1));
-    publishPlayerXPAward(session, activated.xp);
+    consumeExperiencePotion(session);
     return;
   }
 
