@@ -1,3 +1,5 @@
+import { LOCAL_DEATH_COOLDOWN_MS } from "../src/hazards.mjs";
+import { CHECKPOINT_ITEM_IDS } from "../src/mechanical-tiles.mjs";
 import { DEFAULT_WEATHER_ID, toggleWeatherMachine, WEATHER_MACHINE_WEATHER_BY_ITEM_ID } from "../src/weather.mjs";
 import { isPunchToggleItem, mechanicalDialogName } from "../src/mechanical-interactions.mjs";
 import { blockGemAmount } from "../src/gem-loot.mjs";
@@ -20,7 +22,7 @@ import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
-import { droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
+import { MAX_DROPPED_OBJECT_UID, droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
 import { stageOrdinaryFistBreak } from "../src/loot-transactions.mjs";
 import { PUMPKIN_CANDY_REQUIREMENTS, HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
 import { clothingSlotForItem } from "../src/wearable-effects.mjs";
@@ -1947,6 +1949,111 @@ async function runWeatherPunchChecks() {
   checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
 }
 
+async function runCheckpointChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const entropy = join(root, 'checkpoint-entropy.mjs'); let c;
+  const setup = async ({ ids = [410], hand = 0, role = 'owner', instantBreak = false, fullObjects = false } = {}) => {
+    await stopServer(); writeFileSync(entropy, `Math.random = () => ${fullObjects ? 0 : 0.99};\n`);
+    const store = freshStore(), player = store.loadPlayerState(), world = LocalWorld.create('HEADLESS', 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0); Object.assign(lock.extra, { ownerUserID: role === 'owner' || role.startsWith('area-') || role.startsWith('builder-') ? 1 : 2, accessIDs: role === 'listed' ? [1] : [] });
+    lock.flags = role === 'public' ? 0x80 : 0;
+    const inventory = new Map([[18, 1], [32, 1]]);
+    ids.forEach((id, i) => { const tile = world.tileAt(2 + i % 20, 2 + Math.floor(i / 20));
+      applyBasicTileAction(tile, itemLookup.byID.get(id), { world }); tile.bg = 14; inventory.set(id, 1); });
+    if (role.startsWith('area-') || role.startsWith('builder-')) {
+      Object.assign(world.tileAt(3, 2), { fg: role.startsWith('builder-') ? 4994 : 202, bg: 0, flags: 0, parent: 0,
+        extra: createWorldLockExtra({ ownerUserID: 2, accessIDs: role === 'area-private' ? [] : [1], settings: role === 'builder-build' ? 0xc0 : role === 'builder-break' ? 0x80 : 0 }) });
+      world.tileAt(2, 2).parent = 83;
+    }
+    if (fullObjects) world.lastDroppedObjectUID = MAX_DROPPED_OBJECT_UID;
+    if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321, respawn: null,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect({ randomModule: entropy }); await c.waitInventory(0);
+  };
+  const touch = async (x = 2, y = 2, { denied = false, move = true } = {}) => {
+    const mark = c.received.length;
+    if (move) c.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: y * 32 }));
+    c.send(TankPacket.from({ type: 7, xPunch: x, yPunch: y }));
+    if (denied) await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('too far away'));
+    else await c.waitVariant('SetRespawnPos', mark, v => v[1] === x + y * 40);
+    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    const variants = c.received.slice(mark).map(variantValues);
+    assert.equal(variants.filter(v => v[0] === 'SetRespawnPos').length, denied ? 0 : 1);
+    assert.equal(variants.some(v => v[1] === 'audio/switch.wav'), false);
+    return mark;
+  };
+  const punch = async (x = 2, y = 2, { update = false, resets = false } = {}) => {
+    const mark = c.received.length; c.tile(18, x, y);
+    if (update) await c.waitTile(mark, x, y);
+    if (resets) {
+      await c.waitVariant('SetRespawnPos', mark, v => v[1] === -1);
+    }
+    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    assert.equal(c.received.slice(mark).map(variantValues).filter(v => v[0] === 'SetRespawnPos').length, resets ? 1 : 0);
+  };
+  const ids = [...CHECKPOINT_ITEM_IDS];
+  for (const hand of [0, 98]) {
+    await setup({ ids, hand });
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20), hits = Math.ceil(itemLookup.byID.get(id).breakDamage / (hand ? 8 : 6));
+      await touch(x, y);
+      assert.deepEqual(freshStore().loadPlayerState().respawn, { worldName: 'HEADLESS', x, y });
+      let mark = c.received.length; c.chat('/respawn');
+      await c.waitVariant('OnSetPos', mark, v => v[1][0] === x * 32 && v[1][1] === y * 32);
+      for (let n = 1; n <= hits; n++) {
+        await punch(x, y, { update: n === hits, resets: n === hits });
+        const tile = freshStore().loadWorld('HEADLESS').tileAt(x, y);
+        assert.equal(tile.fg, n === hits ? 0 : id, `${id} hand ${hand} hit ${n}`); assert.equal(tile.bg, 14);
+        assert.equal(freshStore().loadPlayerState().respawn === null, n === hits);
+      }
+      assert.equal(freshStore().loadPlayerState().inventory.get(id), 1);
+    }
+    const before = freshStore().loadPlayerState(), worldBefore = freshStore().loadWorld('HEADLESS').toJSON();
+    await stopServer(); c = await connect(); await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadPlayerState(), before); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), worldBefore);
+  }
+  for (const role of ['private', 'listed', 'public', 'area-private', 'area-listed', 'builder-build', 'builder-break']) {
+    await setup({ role }); await touch();
+    const denied = ['private', 'area-private', 'builder-build'].includes(role);
+    for (let n = 1; n <= 7; n++) await punch(2, 2, { update: denied || n === 7, resets: !denied && n === 7 });
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, denied ? 410 : 0);
+    assert.equal(freshStore().loadPlayerState().respawn === null, !denied);
+  }
+  await setup(); await punch();
+  assert.equal(freshStore().loadPlayerState().respawn, null, 'punching never sets respawn');
+  await touch(); await punch(); await delay(4050);
+  for (let n = 1; n <= 7; n++) await punch(2, 2, { update: n === 7, resets: n === 7 });
+  await setup({ ids: [410, 1770] }); await touch(3, 2);
+  for (let n = 1; n <= 7; n++) await punch(2, 2, { update: n === 7 });
+  assert.deepEqual(freshStore().loadPlayerState().respawn, { worldName: 'HEADLESS', x: 3, y: 2 });
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  let mark = c.received.length; c.chat('/respawn'); await c.waitVariant('OnSetPos', mark, v => v[1][0] === 96 && v[1][1] === 64);
+  await setup({ instantBreak: true }); await touch(); await punch(2, 2, { update: true, resets: true });
+  await setup({ hand: 3066, instantBreak: true }); await touch();
+  for (let n = 0; n < 10; n++) await punch(2, 2, { update: true });
+  assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 410);
+  await setup(); await touch(2, 2, { denied: true, move: false });
+  assert.equal(freshStore().loadPlayerState().respawn, null);
+  await setup({ fullObjects: true }); await touch();
+  const fullWorld = freshStore().loadWorld('HEADLESS').toJSON(), fullPlayer = freshStore().loadPlayerState();
+  for (let n = 1; n <= 7; n++) await punch(2, 2, { update: n === 7 });
+  assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), fullWorld); assert.deepEqual(freshStore().loadPlayerState(), fullPlayer);
+  await setup(); await touch();
+  mark = c.received.length; c.chat('/place 162 10 2'); await c.waitTile(mark, 10, 2);
+  mark = c.received.length; c.send(TankPacket.from({ type: 0, xPos: 320, yPos: 64 }));
+  await c.waitVariant('OnKilled', mark); await c.waitVariant('OnSetPos', mark, v => v[1][0] === 64 && v[1][1] === 64);
+  for (let n = 1; n <= 7; n++) await punch(2, 2, { update: n === 7, resets: n === 7 });
+  await delay(LOCAL_DEATH_COOLDOWN_MS + 50);
+  const fallback = findDoorArrival(freshStore().loadWorld('HEADLESS'));
+  mark = c.received.length; c.send(TankPacket.from({ type: 0, xPos: 320, yPos: 64 }));
+  await c.waitVariant('OnKilled', mark); await c.waitVariant('OnSetPos', mark, v => v[1][0] === fallback.x * 32 && v[1][1] === fallback.y * 32);
+  await stopServer();
+  checks.push('all 27 checkpoints activate through type-7 contact and use ordinary Fist/Pickaxe damage; checks cover public contact vs lock/area/Builder break access, hazard death/respawn and restart, transactional removal fallback, inactive removal, Restore, Fire Hose, instant break, distant rejection and loot-capacity denial');
+}
+
 async function runWeatherDefaultChecks() {
   for (const schema of [3, 4]) for (const sunny of [false, true]) for (const pending of [false, true]) {
     await stopServer();
@@ -2039,6 +2146,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--checkpoints-only")) {
+    await runCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--weather-default-only")) {
     await runWeatherDefaultChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4615,6 +4727,7 @@ async function main() {
   await runMechanicalInteractionChecks();
   await runWeatherPunchChecks();
   await runWeatherDefaultChecks();
+  await runCheckpointChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

@@ -319,9 +319,13 @@ possible, and track visual/audio gaps explicitly.
    original-client rendering/audio remain unfinished or unverified. Default weather now uses
    client ID 0 and Sunny uses ID 4. Legacy clear/Sunny saves and pending
    transactions migrate while preserving balances and normal-file backups;
-   see [weather IDs](docs/weather-ids.md). Next audit
-   random blocks, Guardian Pineapple and checkpoints, whose
-   early interaction handlers still bypass ordinary damage/access paths.
+   see [weather IDs](docs/weather-ids.md). All 27 checkpoints now separate
+   type-7 contact from normal punch damage, with lock/Builder break access.
+   Activation and active removal journal the respawn with the world; inactive
+   removal and rejected loot admission preserve it. See
+   [checkpoint interactions](docs/checkpoint-interactions.md). Next audit
+   random blocks and Guardian Pineapple, whose early interaction handlers
+   still bypass ordinary damage/access paths.
    Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public
    flag 0x0080. Preserve that distinction in further handlers.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree

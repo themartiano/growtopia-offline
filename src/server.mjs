@@ -198,7 +198,6 @@ import {
   restoreWorldEditSnapshot,
 } from "./world-edit.mjs";
 import {
-  activateCheckpointTile,
   isCheckpointItem,
   isRandomBlockItem,
   resolveCheckpointRespawn,
@@ -206,6 +205,7 @@ import {
 } from "./mechanical-tiles.mjs";
 import { buildMechanicalDialog, isPunchToggleItem, mechanicalDialogName, mechanicalSnapshot,
   MECHANICAL_DIALOG_NAMES, planMechanicalPunch } from "./mechanical-interactions.mjs";
+import { planCheckpointActivation, removesSavedCheckpoint } from "./checkpoint-interactions.mjs";
 import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
   buildWorldValidationMessage,
@@ -2216,15 +2216,19 @@ function activateLocalCheckpoint(session, x, y) {
   const tile = world?.tileAt(x, y);
   const item = itemLookup.byID.get(tile?.fg);
   if (!world || !tile || !isCheckpointItem(item)) return false;
-  const activation = activateCheckpointTile(world, x, y, itemLookup);
-  if (!activation.accepted) return false;
-  session.respawn = { worldName: world.name, x, y };
-  if (activation.changedTileIndices.length > 0) {
-    saveSessionAndWorld(session, world);
-    sendTileUpdates(session, activation.changedTileIndices);
-  } else {
-    saveSessionPlayer(session);
+  const activation = planCheckpointActivation(world, x, y, { playerX: session.x, playerY: session.y, itemLookup });
+  if (!activation.accepted) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, activation.reason === "checkpoint-too-far" ? "That checkpoint is too far away." : "That checkpoint could not be activated.");
+    return true;
   }
+  const committed = sandboxStore.saveWorldAndPlayerState(activation.world, {
+    inventory: session.inventory, clothing: session.clothing, controls: session.controls,
+    respawn: activation.respawn, profile: session.profile, gems: session.gems,
+  });
+  session.world = committed.world;
+  session.respawn = activation.respawn;
+  sendTileUpdates(session, activation.changedTileIndices);
   session.peer.send(
     Variant.from(
       { netID: 1, delay: 0 },
@@ -2232,7 +2236,6 @@ function activateLocalCheckpoint(session, x, y) {
       activation.activeIndex,
     ),
   );
-  playFeedbackSound(session, "switch.wav");
   sendConsole(
     session,
     `\`2Local checkpoint set at ${x},${y} in ${world.name}.\`\``,
@@ -2731,11 +2734,6 @@ function handleTileChange(session, tank) {
       );
       return;
     }
-  }
-
-  if (item?.id === 18 && isCheckpointItem(tileItem)) {
-    activateLocalCheckpoint(session, x, y);
-    return;
   }
 
   if (isMannequinTile(tile) && item?.type === CLOTHING_ITEM_TYPE) {
@@ -3353,19 +3351,24 @@ function handleTileChange(session, tank) {
       return;
     }
 
-    // Tile removal, lock/weather side effects, and reward objects are one
-    // durable after-image. Only then do we adopt it and notify the client.
-    if (stagedBreak.inventory) {
+    // Checkpoint removal must clear its saved respawn in the same durable
+    // transaction, even when its ordinary reward goes onto the ground.
+    const clearRespawn = removesSavedCheckpoint(world, x, y, session.respawn, itemLookup);
+    if (stagedBreak.inventory || clearRespawn) {
+      const inventory = stagedBreak.inventory ?? session.inventory;
       const committed = sandboxStore.saveWorldAndPlayerState(stagedBreak.afterWorld, {
-        inventory: stagedBreak.inventory, clothing: session.clothing, controls: session.controls,
-        respawn: session.respawn, profile: session.profile, gems: session.gems,
+        inventory, clothing: session.clothing, controls: session.controls,
+        respawn: clearRespawn ? null : session.respawn, profile: session.profile, gems: session.gems,
       });
       session.world = committed.world;
-      session.inventory = stagedBreak.inventory;
-      sendInventory(session.peer, session);
-      if (stagedBreak.recoveredItemIDs) {
-        sendConsole(session, phoneBoothMessage("phone-booth-returned"));
-      } else sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+      session.inventory = inventory;
+      if (clearRespawn) session.respawn = null;
+      if (stagedBreak.inventory) {
+        sendInventory(session.peer, session);
+        if (stagedBreak.recoveredItemIDs) {
+          sendConsole(session, phoneBoothMessage("phone-booth-returned"));
+        } else sendPacketToWorld(world.name, encodeItemRecoveryEffect(stagedBreak.recoveredItemID ?? stagedBreak.removedItemID, x * 32 + 16, y * 32 + 16));
+      }
     } else {
       session.world = sandboxStore.saveWorld(stagedBreak.afterWorld);
     }
@@ -3375,6 +3378,11 @@ function handleTileChange(session, tank) {
     // selects the exact break cue from the removed item's material metadata.
     sendTileUpdate(session, x, y);
     sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
+    if (clearRespawn) {
+      // The native client uses -1 for no checkpoint. A Main Door index
+      // would instead mark that tile ON and run its checkpoint audio path.
+      session.peer.send(Variant.from({ netID: 1 }, "SetRespawnPos", -1));
+    }
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     for (const object of stagedBreak.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
     for (const object of stagedBreak.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));

@@ -719,8 +719,12 @@ Interactive local items currently include:
 - Audited mechanical tiles: Gateways expose public access through a Wrench
   editor; opening the editor no longer changes access. SwitcherROOs toggle
   on punch, Dice and Roshambo persist a bounded
-  random result with a three-second roll cooldown, and Checkpoints persist the
-  selected local respawn tile across restarts.
+  random result with a three-second roll cooldown. All 27 Checkpoints activate
+  through contact requests and take ordinary punch damage with covering-lock
+  access. Activation and active-checkpoint destruction save respawn atomically;
+  removing the active one restores the Main Door/default fallback. See
+  [checkpoint interactions](docs/checkpoint-interactions.md) for tested behavior
+  and remaining client presentation gaps.
   All 131 audited switch and audiovisual blocks now accumulate normal punch
   damage and break through the shared reward transaction. Public-use flags
   permit toggling without granting destruction or settings access. The 140
