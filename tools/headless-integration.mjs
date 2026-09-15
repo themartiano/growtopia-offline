@@ -1,4 +1,5 @@
 import { LOCAL_DEATH_COOLDOWN_MS } from "../src/hazards.mjs";
+import { planTradeExchange } from "../src/trade-exchange.mjs";
 import { CHECKPOINT_ITEM_IDS } from "../src/mechanical-tiles.mjs";
 import { DEFAULT_WEATHER_ID, toggleWeatherMachine, WEATHER_MACHINE_WEATHER_BY_ITEM_ID } from "../src/weather.mjs";
 import { isPunchToggleItem, mechanicalDialogName } from "../src/mechanical-interactions.mjs";
@@ -2510,6 +2511,42 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runTradeRecoveryChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const names = ["offline-headless", "TradeRecovery"];
+  const ids = names.map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  const store = fresh(ids[0]), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  store.saveWorld(world);
+  for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20 + index], [242, 10 + index]]),
+    {}, { feedbackSounds: false }, null, { displayName: `TradeRecovery${id}`, level: 30 + index }, 4000 + id, 40 + id);
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  const plan = planTradeExchange({ ...before[0], userID: ids[0], offer: new Map([[2, 10]]) },
+    { ...before[1], userID: ids[1], offer: new Map([[242, 3]]) }, { itemLookup });
+  assert.equal(plan.accepted, true);
+  const after = [plan.left, plan.right].map((p, index) => ({ ...before[index], inventory: p.inventory, clothing: p.clothing }));
+  const worldBlock = `${store.worldPath("HEADLESS")}.tmp`; mkdirSync(worldBlock);
+  assert.throws(() => store.saveWorldAndPlayersState(world, [plan.left, plan.right]), /EISDIR/);
+  rmSync(worldBlock, { recursive: true });
+  const playerBlock = `${fresh(ids[1]).playerPath("player.json")}.tmp`; mkdirSync(playerBlock);
+  await assert.rejects(connect(), /Server exited|Timed out waiting for isolated server startup/);
+  assert.doesNotMatch(logs, /ENet listening on/);
+  assert.equal(existsSync(store.transactionJournalPath()), true);
+  assert.deepEqual(fresh(ids[0]).loadPlayerState(), after[0]);
+  assert.deepEqual(fresh(ids[1]).loadPlayerState(), before[1]);
+  await stopServer(); rmSync(playerBlock, { recursive: true });
+  for (let restart = 0; restart < 2; restart++) {
+    const a = await connect(), b = await connect({ serverPorts: a.ports, localName: names[1] });
+    for (const [index, client] of [a, b].entries()) {
+      assert.deepEqual(inventoryEntries(await client.waitInventory(0)), after[index].inventory);
+      assert.deepEqual(fresh(ids[index]).loadPlayerState(), after[index]);
+    }
+    assert.equal(existsSync(store.transactionJournalPath()), false);
+    await stopServer();
+  }
+  checks.push("two-player exchange recovery blocks admission on an unwritable second profile, completes both inventories before native login, preserves profile/gems/settings and replays no transfer on a second restart; trade UI remains separate");
+}
+
 async function runCheckpointRecoveryChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const ids = ["offline-headless", "RecoveryOffline"].map(name => registry.resolve(name).identity.userID);
@@ -3279,6 +3316,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--trade-recovery-only")) {
+    await runTradeRecoveryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5905,6 +5947,7 @@ async function main() {
   await runSharedResetChecks();
   await runSharedCheckpointChecks();
   await runCheckpointRecoveryChecks();
+  await runTradeRecoveryChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

@@ -475,6 +475,24 @@ function cloneJSON(value) {
 }
 
 function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
+  if (value?.schema === 4) {
+    if (!exactObjectKeys(value, ["schema", "transactionID", "world", "players"])
+      || !Array.isArray(value.players) || value.players.length !== 2
+      || value.players.some(player => !exactObjectKeys(player, ["userID", "value"]))
+      || value.players[0].userID === value.players[1].userID) {
+      throw new Error("Invalid pending two-player transaction journal");
+    }
+    // Reuse the strict single-actor validator, including legacy migrations.
+    // Validate BOTH payloads before recovery writes any target.
+    const players = value.players.map(player => validateWorldPlayerTransaction({
+      schema: 3, transactionID: value.transactionID, world: value.world,
+      playerUserID: player.userID, player: player.value,
+    }, { itemLookup }));
+    return { transactionID: value.transactionID, worldName: players[0].worldName,
+      worldValue: players[0].worldValue, players: players.map(player => ({
+        playerUserID: player.playerUserID, playerValue: player.playerValue,
+      })) };
+  }
   const withActor = value?.schema === 3;
   const playerUserID = withActor ? value.playerUserID : 1;
   const withEffects = value?.schema === 2 || (withActor && Object.hasOwn(value, "temporaryEffects"));
@@ -783,10 +801,9 @@ export class LocalSandboxStore {
       itemLookup: this.itemLookup,
     });
     atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
-    atomicWriteJSON(
-      this.playerPath("player.json", transaction.playerUserID),
-      transaction.playerValue,
-    );
+    for (const player of transaction.players ?? [transaction]) {
+      atomicWriteJSON(this.playerPath("player.json", player.playerUserID), player.playerValue);
+    }
     if (transaction.temporaryEffectsValue) {
       atomicWriteJSON(this.playerPath("temporary-effects.json", transaction.playerUserID), transaction.temporaryEffectsValue);
     }
@@ -825,6 +842,37 @@ export class LocalSandboxStore {
       recoveredUserIDs.push(userID);
     }
     return { recoveredUserIDs };
+  }
+
+  saveWorldAndPlayersState(world, players) {
+    const path = this.transactionJournalPath();
+    if (existsSync(path)) throw new Error("Cannot start a two-player transaction while recovery is pending");
+    if (!world || typeof world.toJSON !== "function") throw new Error("Invalid local world transaction target");
+    if (!Array.isArray(players) || players.length !== 2
+      || players.some(player => !Number.isSafeInteger(player?.userID) || player.userID < 1 || player.userID > MAX_LOCAL_USER_ID)
+      || players[0].userID === players[1].userID) throw new Error("Invalid two-player transaction participants");
+    const journal = {
+      schema: 4, transactionID: randomUUID(), world: { name: world.name, value: world.toJSON() },
+      players: players.map(player => {
+        // Changes may include inventory/equipment only. Keep the participant's
+        // other saved fields instead of using the calling store's defaults.
+        const saved = this.forPlayer(player.userID).loadPlayerState();
+        const state = { ...saved, ...player };
+        return { userID: player.userID, value: playerStateToJSON(state.inventory,
+          state.clothing, state.controls, state.respawn, state.profile, state.gems, state.firesExtinguished) };
+      }),
+    };
+    const transaction = validateWorldPlayerTransaction(cloneJSON(journal), { itemLookup: this.itemLookup });
+    atomicWriteJSON(path, journal);
+    atomicWriteJSON(this.worldPath(transaction.worldName), transaction.worldValue);
+    for (const player of transaction.players) {
+      atomicWriteJSON(this.playerPath("player.json", player.playerUserID), player.playerValue);
+    }
+    unlinkSync(path);
+    syncDirectory(this.baseDirectory);
+    world.repairedOnLoad = false;
+    return { transactionID: transaction.transactionID, worldName: transaction.worldName,
+      playerUserIDs: transaction.players.map(player => player.playerUserID), world: this.adoptWorldAfterImage(world) };
   }
 
   saveWorldAndPlayerState(

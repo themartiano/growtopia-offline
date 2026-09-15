@@ -82,8 +82,26 @@ yet connected to server messages or persistence and does not establish native
 trade playability or official timing.
 
 Eight unit tests cover these cases, malformed inputs, full backpacks, stack
-overflow and 500 generated conservation checks. The complete unit suite passes
-897 tests. No native trade flow has been exercised yet.
+overflow and 500 generated conservation checks. No native negotiation flow has
+been exercised yet.
+
+`LocalSandboxStore.saveWorldAndPlayersState` now writes both participant
+after-images and the world through schema 4 of the existing shared journal.
+It preserves each participant's saved fields unless explicitly replaced.
+The existing startup recovery validates both payloads before any write and
+finishes them before admitting players. Both old and new transaction methods
+refuse another journal while recovery is pending; legacy schemas 1-3 remain
+supported. Runtime trade integration must stop processing the affected sessions
+after a commit error until recovery; it must not overwrite a partially committed
+player with an old in-memory inventory.
+
+Five persistence tests inject failures at journal, world, first-player and
+second-player writes, check idempotent retry and reject malformed journals
+before any recovery write. `--trade-recovery-only` verifies actual server startup
+refuses readiness when the second profile is unwritable, then checks both
+native inventories and unchanged profile/gems/settings through two restarts.
+The full unit suite passes 902 tests. The preceding full native baseline passed
+115 groups at `00bff02`; the new recovery group has focused native verification.
 
 1. Bind invitations, offers and confirmations to both current connections and
    the same world. Cancel on travel, disconnect or superseding trade. Reject
@@ -92,10 +110,10 @@ overflow and 500 generated conservation checks. The complete unit suite passes
    Any offer change invalidates both acceptances and final confirmations.
 3. Plan both inventories without mutating either; check stack and backpack
    capacity after the complete exchange. Revalidate before committing.
-4. Add a durable journal covering both player after-images. The current
-   `.pending-world-player.json` covers a world and one player. Two independent
-   player saves can lose or duplicate items after interruption. Recovery must
-   finish before player admission and refuse malformed or overlapping journals.
+4. Use the new two-player journal for the final exchange. Two independent player
+   saves can lose or duplicate items after interruption. The implemented schema
+   4 recovery completes before admission and rejects malformed journals; connect
+   this to the final bilateral confirmation and runtime failure handling.
 5. Publish inventory and trade completion only after durable success. Preserve
    unrelated profile, gems, controls and effects; update equipment if a final
    owned copy leaves the backpack under the established equipment rules.
