@@ -1,3 +1,4 @@
+import { lockAccessSnapshot, planLockInvitation, stageLockInvitationAcceptance, stageOwnerLockAccessRemoval } from "./lock-invitations.mjs";
 import { phoneBoothHasContents, phoneBoothPermission, phoneBoothMessage, phoneBoothSnapshot } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents, displayShelfMessage, displayShelfSnapshot } from "./display-shelf-inventory.mjs";
 import { requestVendingUpgrade, vendingUpgradeMessage } from "./vending-upgrade.mjs";
@@ -21,7 +22,7 @@ import { stageWearableActivation } from "./wearable-activation.mjs";
 import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
 import process from "node:process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
@@ -410,6 +411,7 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
   "local_inventory_trash_confirm",
   "local_inventory_favorites",
   "sandbox_player_dashboard",
+  "acceptaccess",
   "sandbox_help",
   "offline_feature_notice",
 ]);
@@ -633,6 +635,7 @@ function bindSessionIdentity(session, requestedName) {
     store,
     userID: identity.userID,
     identityName: identity.name,
+    connectionID: randomUUID(),
     avatarNetID,
     loggedIn: false,
     inWorld: false,
@@ -712,6 +715,12 @@ function showWorldMenu(peer) {
 }
 
 function removeAvatarFromWorld(session) {
+  for (const candidate of sessions.values()) {
+    if (candidate === session || candidate.lockInvitation?.ownerConnectionID === session.connectionID) {
+      candidate.lockInvitation = null;
+      candidate.lockInvitationConfirmation = null;
+    }
+  }
   if (session.inWorld) {
     sendPacketToWorld(session.worldName, Variant.from("OnRemove", `netID|${session.avatarNetID}\n`), session);
   }
@@ -753,6 +762,10 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     ...(match[1] === "password_reply" ? { passwordSnapshot: passwordDoorSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
       textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
+    } : {}),
+    ...(match[1] === "lock_edit" ? {
+      lockSnapshot: lockAccessSnapshot(session.world?.tileAt(x, y)),
+      lockRevision: publishedTileRevision(session.world, x, y),
     } : {}),
     ...(match[1] === "displayblock_edit" ? { displaySnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra) } : {}),
     ...(["mannequin_edit", "mannequin_put"].includes(match[1]) ? {
@@ -1357,10 +1370,18 @@ function adoptDroppedObjectState(world, staged) {
 }
 
 const publishedWorldTiles = new Map();
+const publishedTileRevisions = new Map();
+const tileRevisionKey = (world, x, y) => `${world.name}:${x}:${y}`;
+const publishedTileRevision = (world, x, y) => publishedTileRevisions.get(tileRevisionKey(world, x, y)) ?? 0;
 
 function rememberPublishedTile(world, x, y) {
   const states = publishedWorldTiles.get(world.name);
-  if (states) states.set(x + y * world.width, JSON.stringify(world.tileAt(x, y)));
+  const index = x + y * world.width;
+  const current = JSON.stringify(world.tileAt(x, y));
+  if (states && states.get(index) !== current) {
+    publishedTileRevisions.set(tileRevisionKey(world, x, y), publishedTileRevision(world, x, y) + 1);
+  }
+  if (states) states.set(index, current);
 }
 
 function sendPacketToWorld(worldName, packet, exclude = null) {
@@ -1587,6 +1608,8 @@ function showSandboxPlayerDashboard(session, rawNetID) {
         x: session.x,
         y: session.y,
         favoriteCount: favorites.itemIDs.length,
+        pendingLockName: pendingLockAcceptance(session)?.accepted
+          ? itemLookup.byID.get(session.lockInvitation.itemID)?.name : null,
       }),
     ),
   );
@@ -1601,7 +1624,16 @@ function showSandboxHelp(session) {
 
 function handleSandboxPlayerDashboard(session, fields) {
   const button = cleanDialogButton(fields.buttonClicked);
-  if (button === "dashboard_items") {
+  if (button === "acceptlock") {
+    const result = pendingLockAcceptance(session);
+    if (!result?.accepted) { sendConsole(session, "That lock invitation expired."); return; }
+    session.lockInvitationConfirmation = session.lockInvitation;
+    session.peer.send(Variant.from("OnDialogRequest", [
+      "set_default_color|`o", "add_label_with_icon|big|Accept Lock Access|left|242|",
+      `add_textbox|Accept access from ${safeVariantText(localPlayerDisplayName(session.lockInvitation.ownerUserID), 24)}?|left|`,
+      "end_dialog|acceptaccess|No|Yes|",
+    ].join("\n")));
+  } else if (button === "dashboard_items") {
     showCreativeItemBrowser(session, session.itemBrowser);
   } else if (button === "dashboard_controls") {
     session.peer.send(
@@ -3438,6 +3470,7 @@ function handleTileChange(session, tank) {
       dialog = buildWorldLockDialog(tile, x, y, itemName, { playerUserID: session.userID,
         world,
         ownerName: localPlayerDisplayName(tile.extra?.ownerUserID),
+        accessName: localPlayerDisplayName,
       });
     } else if (isXenoniteTile(tile)) {
       dialog = buildXenoniteDialog(tile, x, y, itemName);
@@ -3933,6 +3966,93 @@ function handleSpotlightDialog(session, fields, context) {
   );
 }
 
+function pendingLockAcceptance(session) {
+  const invitation = session.lockInvitation;
+  if (!invitation || !session.world) return null;
+  const owner = [...sessions.values()].find(candidate => candidate.connectionID === invitation.ownerConnectionID);
+  return stageLockInvitationAcceptance(session.world, invitation, owner, session, {
+    confirmed: true, revision: publishedTileRevision(session.world, invitation.x, invitation.y), itemLookup,
+  });
+}
+
+function handleLockAcceptance(session, fields) {
+  const confirmed = session.lockInvitationConfirmation;
+  session.lockInvitationConfirmation = null;
+  if (!confirmed || confirmed !== session.lockInvitation) return;
+  if (cleanDialogButton(fields.buttonClicked) !== "Yes") { session.lockInvitation = null; return; }
+  const result = pendingLockAcceptance(session);
+  if (!result?.accepted) { session.lockInvitation = null; sendConsole(session, "That lock invitation expired."); return; }
+  // Publish access and feedback only after the durable world write succeeds.
+  try { session.world = session.store.saveWorld(result.world); }
+  catch (error) {
+    console.error("[offline-lab] lock acceptance save failed", error);
+    sendConsole(session, "Lock access could not be saved. Wrench yourself to try again."); return;
+  }
+  session.lockInvitation = null;
+  sendTileUpdate(session, result.x, result.y);
+  playFeedbackSound(session, "secret.wav");
+  sendPacketToWorld(session.worldName, Variant.from("OnConsoleMessage",
+    `${safeVariantText(session.displayName, 24)} was given access to a ${safeVariantText(itemLookup.byID.get(confirmed.itemID)?.name, 96)}.`));
+}
+
+function handleLockOwnerDialog(session, fields, context) {
+  if (["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;
+  const world = session.world, tile = world.tileAt(context.x, context.y);
+  if (context.lockSnapshot !== lockAccessSnapshot(tile) ||
+      context.lockRevision !== publishedTileRevision(world, context.x, context.y)) {
+    sendConsole(session, "That lock changed. Open its editor again."); return;
+  }
+  const removedIDs = [];
+  for (const [key, value] of Object.entries(fields)) {
+    if (!/^checkbox_\d+$/.test(key)) continue;
+    const id = Number(key.slice(9));
+    if (!tile.extra.accessIDs.includes(id) || !/^[01]\|*$/.test(value)) {
+      sendConsole(session, "Invalid lock access selection."); return;
+    }
+    if (Number.parseInt(value, 10) === 0) removedIDs.push(id);
+  }
+  const removal = stageOwnerLockAccessRemoval(world, context.x, context.y, session.userID, removedIDs, {
+    snapshot: context.lockSnapshot, itemLookup,
+  });
+  if (!removal.accepted) { sendConsole(session, "Only the owner can change lock access."); return; }
+  const result = stageInteractiveDialogReturn(removal.world ?? world, fields, { playerUserID: session.userID, itemLookup });
+  if (!result.accepted) { sendConsole(session, `The lock edit was ignored (${result.reason}).`); return; }
+  if (result.changed || removal.changed) {
+    try { session.world = session.store.saveWorld(result.world); }
+    catch (error) {
+      console.error("[offline-lab] lock edit save failed", error);
+      sendConsole(session, "Lock changes could not be saved. Open the editor to try again."); return;
+    }
+  }
+  sendTileUpdate(session, result.x, result.y);
+  sendTileUpdates(session, result.affectedTileIndices);
+  if (result.lockedTileIndices) sendAreaLockVisualization(session, result.x, result.y, tile.fg, result.lockedTileIndices);
+  for (const userID of removal.removedUserIDs ?? []) {
+    const target = [...sessions.values()].find(candidate => candidate.loggedIn && candidate.userID === userID);
+    if (target) {
+      const message = `${safeVariantText(session.displayName, 24)} removed your lock access in ${world.name}.`;
+      target.peer.send(Variant.from("OnTalkBubble", target.avatarNetID, message, 0, 0));
+      sendConsole(target, message);
+      playFeedbackSound(target, "dialog_cancel.wav");
+    }
+    sendPacketToWorld(world.name, Variant.from("OnConsoleMessage", `${safeVariantText(localPlayerDisplayName(userID), 24)} was removed from a lock.`));
+  }
+  if (fields.playerNetID === undefined || fields.playerNetID === "-1") return;
+  const targetID = parseWrenchNetID(fields.playerNetID);
+  const target = [...sessions.values()].find(candidate => candidate.avatarNetID === targetID && candidate.inWorld && candidate.worldName === world.name);
+  const plan = planLockInvitation(session.world, context.x, context.y, session, target, {
+    revision: publishedTileRevision(session.world, context.x, context.y),
+  });
+  if (!plan.accepted) { sendConsole(session, `Access invitation unavailable (${plan.reason}).`); return; }
+  target.lockInvitation = plan.invitation;
+  target.lockInvitationConfirmation = null;
+  const message = `${safeVariantText(session.displayName, 24)} offered you lock access. Wrench yourself to accept it.`;
+  target.peer.send(Variant.from("OnTalkBubble", target.avatarNetID, message, 0, 0));
+  sendConsole(target, message);
+  playFeedbackSound(target, "secret.wav");
+  sendConsole(session, "Lock access invitation sent.");
+}
+
 function handleInteractiveDialog(session, fields) {
   const context = session.interactiveDialogContext;
   session.interactiveDialogContext = null;
@@ -4021,7 +4141,7 @@ function handleInteractiveDialog(session, fields) {
     return;
   }
   if (fields.dialog_name === "lock_view" && fields.buttonClicked !== "lock_remove_access") return;
-  if (fields.dialog_name === "lock_edit" && ["Cancel", "Close"].includes(fields.buttonClicked)) return;
+  if (fields.dialog_name === "lock_edit") return handleLockOwnerDialog(session, fields, context);
   if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name)) {
     if (["Cancel", "Close", "No"].includes(fields.buttonClicked)) return;
     if (context.mannequinSnapshot !== JSON.stringify(session.world.tileAt(context.x, context.y)?.extra) ||
@@ -4593,7 +4713,9 @@ function handleCreativeDialog(session, fields) {
   if (fields.dialog_name === "local_inventory_favorites") {
     return;
   }
-  if (fields.dialog_name === "sandbox_player_dashboard") {
+  if (fields.dialog_name === "acceptaccess") {
+    handleLockAcceptance(session, fields);
+  } else if (fields.dialog_name === "sandbox_player_dashboard") {
     handleSandboxPlayerDashboard(session, fields);
   } else if (fields.dialog_name === "sandbox_help") {
     handleSandboxHelp(session, fields);

@@ -4,8 +4,9 @@ The server supports separate local players in one state directory. A proven
 loopback connection selects its profile through the native `tankIDName` login
 field. Player files are loaded and repaired only after that selection. A second
 connection using an already connected profile is rejected before loading another
-copy of its state. Profile selection in the launcher UI and lock invitations
-remain unfinished.
+copy of its state. Profile selection in the launcher UI remains unfinished.
+[Lock invitations and owner revocation](lock-invitations.md) now work through
+the native lock editor and self-Wrench dialog.
 
 `LocalIdentityRegistry` records stable positive user IDs in
 `local-identities.json`. Local handles contain 1–32 ASCII letters, digits,
@@ -95,8 +96,8 @@ user ID 2 receives avatar ID 1. The 858-test unit suite also passes.
 Runtime checkpoint validation: all 106 groups in the full native run passed.
 The expanded identity checks (invalid handles, fresh-profile defaults and native
 skin/name updates) and the new probe regression also passed separately. The
-suite now contains 107 native groups; no GUI or audible playback was involved.
+suite contained 107 native groups at that checkpoint; no GUI or audible
+playback was involved.
 
-Remaining runtime work includes owner-issued lock invitations and revocation,
-shared tile damage, remote Spotlight selection, broader multiplayer effects and
-specialized item permissions. Rendering and audible playback remain unverified.
+Remaining runtime work includes shared tile damage, remote Spotlight selection,
+broader multiplayer effects and specialized item permissions. Rendering and audible playback remain unverified.

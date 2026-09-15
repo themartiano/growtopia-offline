@@ -1,3 +1,4 @@
+import { MAX_LOCK_ACCESS_PLAYERS } from "./lock-invitations.mjs";
 import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
 import { applyMechanicalDialogReturn, MECHANICAL_DIALOG_NAMES } from "./mechanical-interactions.mjs";
 import { DISPLAY_SHELF_PICKER_ORDER, planDisplayShelfTransfer } from "./display-shelf-inventory.mjs";
@@ -261,7 +262,7 @@ export function buildWorldLockDialog(
   x,
   y,
   itemName = "World Lock",
-  { world = null, ownerName = "OfflineScientist", playerUserID = LOCAL_OWNER_USER_ID } = {},
+  { world = null, ownerName = "OfflineScientist", playerUserID = LOCAL_OWNER_USER_ID, accessName = id => `Local player ${id}` } = {},
 ) {
   if (!isWorldLockTile(tile)) return null;
   if (!ownsLock(tile, playerUserID)) return [
@@ -288,6 +289,10 @@ export function buildWorldLockDialog(
     areaLock
       ? `add_smalltext|This area lock currently protects ${protectedCount} local tiles.|`
       : "add_smalltext|This lock owns the whole local world outside area-lock coverage.|",
+    ...(tile.extra?.accessIDs ?? []).filter(id => id > 0).map(id =>
+      `add_checkbox|checkbox_${id}|${dialogText(accessName(id))}|1|`),
+    ...((tile.extra?.accessIDs ?? []).filter(id => id > 0).length < MAX_LOCK_ACCESS_PLAYERS
+      ? ["add_player_picker|playerNetID|`wAdd``|"] : []),
     `add_checkbox|checkbox_public|${tile.fg === 4994 ? "Allow anyone to build or break" : "Allow anyone to build"}|${isPublic ? 1 : 0}|`,
     ...(areaLock
       ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,

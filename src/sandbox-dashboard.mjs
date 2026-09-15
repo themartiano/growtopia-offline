@@ -20,6 +20,7 @@ export function buildSandboxPlayerDialog({
   x = 0,
   y = 0,
   favoriteCount = 0,
+  pendingLockName = null,
 } = {}) {
   const safeLevel = Number.isInteger(level)
     ? Math.max(1, Math.min(125, level))
@@ -35,6 +36,7 @@ export function buildSandboxPlayerDialog({
     `add_textbox|Local world: \`w${dialogText(worldName, 24)}\`\` at tile ${tileX},${tileY}.|left|`,
     `add_smalltext|Creative backpack favorites: ${favorites}/20. This dashboard contains only offline sandbox actions.|`,
     "add_spacer|small|",
+    ...(pendingLockName ? [`add_button|acceptlock|\`2Accept Access on ${dialogText(pendingLockName)}|noflags|0|0|`] : []),
     "add_button|dashboard_items|`wCreative Items``|noflags|0|0|",
     "add_button|dashboard_controls|`wSandbox Controls``|noflags|0|0|",
     "add_button|dashboard_profile|`wName, Level, and Skin``|noflags|0|0|",

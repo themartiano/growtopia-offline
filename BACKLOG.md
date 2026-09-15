@@ -32,8 +32,12 @@ verification/checkpoint, then work from this order:
    select isolated player files at login, share worlds, and use actor-bound
    transaction recovery. Native clients exchange avatar/movement/appearance and
    changed tile updates, with separate inventory/gem transfers and duplicate-login
-   rejection. Access invitations, a launcher profile picker and shared tile damage
+   rejection. A launcher profile picker and shared tile damage
    remain the next shared-system priorities before more individual jammer work.
+   Owner-issued invitations now use the native player picker, explicit self-Wrench
+   acceptance and owner revocation for every supported lock. They bind stable
+   users to current sessions, expire after travel/disconnect/tile changes, and
+   save before publishing access; [lock invitations](docs/lock-invitations.md).
    See [local identities](docs/local-identities.md). Lock creation and Door
    Mover now accept an acting player ID; all 25 placeable locks are checked for
    ownership and inventory isolation. See

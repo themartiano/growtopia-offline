@@ -12,7 +12,7 @@ import { createStorageExtra } from "../src/storage-extra.mjs";
 // No game client, window, renderer, or audio engine is created.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -2550,7 +2550,112 @@ async function runLocalIdentityChecks() {
   checks.push("two local identities keep inventory, gems, clothes, skin and profile state separate; native avatars join/move/leave with server-assigned IDs, share placement and drop/collect effects, enforce owner/public lock rules, reject duplicate and prelogin actions, and retain user IDs when avatar order changes after restart");
 }
 
+async function runLockInvitationChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  assert.equal(registry.resolve("offline-headless").identity.userID, 1);
+  assert.equal(registry.resolve("BuilderTwo").identity.userID, 2);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  for (const id of [1, 2]) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [242, 3], [2, 20]]), {},
+    { instantBreak: true, feedbackSounds: true }, null, { displayName: id === 2 ? "Owner" : "Guest" }, 123 * id);
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 2 }) });
+  fresh(2).saveWorld(world);
+  let owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0);
+  let guest = await connect({ serverPorts: owner.ports }); await guest.waitInventory(0);
+  const beforePlayers = [fresh(1).loadPlayerState(), fresh(2).loadPlayerState()];
+  const access = () => fresh(1).loadWorld("HEADLESS").tileAt(30, 0).extra.accessIDs;
+  const fence = async c => { const mark = c.received.length; c.tile(32, 39, 1); await c.waitTile(mark, 39, 1); };
+  const edit = async (fields = "playerNetID|2") => {
+    const mark = owner.received.length; owner.tile(32, 30, 0);
+    const dialog = await owner.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|lock_edit"));
+    owner.send(TextPacket.from(2, `action|dialog_return\ndialog_name|lock_edit\ntilex|30\ntiley|0\ncheckbox_public|0\nbuttonClicked|OK\n${fields}`));
+    await fence(owner);
+    return variantValues(dialog);
+  };
+  const invite = async () => {
+    const mark = guest.received.length;
+    const dialog = await edit();
+    assert.match(dialog[1], /add_player_picker\|playerNetID/);
+    await guest.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Wrench yourself"));
+    await guest.waitVariant("OnPlayPositioned", mark, v => String(v[1]).includes("secret.wav"));
+    assert.deepEqual(access(), []);
+  };
+  const openAcceptance = async () => {
+    let mark = guest.received.length; guest.send(TextPacket.from(2, "action|wrench\nnetid|2"));
+    await guest.waitVariant("OnDialogRequest", mark, v => v[1].includes("add_button|acceptlock|"));
+    mark = guest.received.length;
+    guest.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|acceptlock"));
+    await guest.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|acceptaccess|No|Yes|"));
+  };
+  const answer = async value => {
+    guest.send(TextPacket.from(2, `action|dialog_return\ndialog_name|acceptaccess\nbuttonClicked|${value}`));
+    await fence(guest);
+  };
+  // A forged Yes cannot bypass either invitation or confirmation.
+  await answer("Yes"); assert.deepEqual(access(), []);
+  await invite(); await answer("Yes"); assert.deepEqual(access(), []);
+  await openAcceptance(); await answer("No"); await answer("Yes"); assert.deepEqual(access(), []);
+  await invite(); await openAcceptance();
+  const blockedWrite = fresh(1).worldPath("HEADLESS") + ".tmp";
+  mkdirSync(blockedWrite);
+  await answer("Yes"); assert.deepEqual(access(), []);
+  rmSync(blockedWrite, { recursive: true });
+  await openAcceptance();
+  let mark = owner.received.length;
+  await answer("Yes"); await owner.waitTile(mark, 30, 0);
+  assert.deepEqual(access(), [1]); // Guest is avatar 2 but persistent UID 1.
+  await answer("Yes"); assert.deepEqual(access(), [1]);
+  assert.deepEqual([fresh(1).loadPlayerState(), fresh(2).loadPlayerState()], beforePlayers);
+  mark = guest.received.length;
+  mkdirSync(blockedWrite);
+  await edit("checkbox_1|0"); assert.deepEqual(access(), [1]);
+  rmSync(blockedWrite, { recursive: true });
+  const dialog = await edit("checkbox_1|0"); await guest.waitTile(mark, 30, 0);
+  await guest.waitVariant("OnPlayPositioned", mark, v => v[1] === "audio/dialog_cancel.wav");
+  assert.match(dialog[1], /add_checkbox\|checkbox_1\|Guest\|1/); assert.deepEqual(access(), []);
+  // Unknown checkbox IDs cannot change public settings or access.
+  await edit("checkbox_99|0"); assert.deepEqual(access(), []);
+  await invite(); await openAcceptance();
+  mark = guest.received.length; owner.disconnect();
+  await guest.waitVariant("OnRemove", mark, v => v[1].includes("netID|1")); owner.close();
+  owner = await connect({ serverPorts: guest.ports, localName: "BuilderTwo" }); await owner.waitInventory(0);
+  await answer("Yes"); assert.deepEqual(access(), []);
+  // Destroy/rebuild with the identical owner, item and empty access list is stale.
+  await invite(); await openAcceptance();
+  mark = owner.received.length; owner.tile(18, 30, 0); await owner.waitTile(mark, 30, 0);
+  mark = owner.received.length; owner.tile(242, 30, 0); await owner.waitTile(mark, 30, 0);
+  await answer("Yes"); assert.deepEqual(access(), []);
+  // Travel invalidates both the pending offer and its confirmation.
+  await invite(); await openAcceptance();
+  mark = owner.received.length;
+  const guestTravelMark = guest.received.length;
+  guest.send(TextPacket.from(3, "action|join_request\nname|INVITETRAVEL"));
+  await owner.waitVariant("OnRemove", mark, v => v[1].includes("netID|2"));
+  await guest.waitInventory(guestTravelMark); await fence(guest);
+  mark = guest.received.length; guest.send(TextPacket.from(3, "action|join_request\nname|HEADLESS"));
+  await guest.waitInventory(mark); await fence(guest);
+  await answer("Yes"); assert.deepEqual(access(), []);
+  await invite(); await openAcceptance(); await answer("Yes"); assert.deepEqual(access(), [1]);
+  await stopServer();
+  owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0);
+  guest = await connect({ serverPorts: owner.ports }); await guest.waitInventory(0);
+  assert.deepEqual(access(), [1]);
+  mark = guest.received.length; guest.tile(2, 4, 2); await guest.waitInventory(mark);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(4, 2).fg, 2);
+  await edit("checkbox_1|0");
+  mark = guest.received.length; guest.tile(2, 5, 2); await guest.waitTile(mark, 5, 2);
+  assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(5, 2).fg, 0);
+  assert.equal(fresh(1).loadPlayerState().inventory.get(2), 19);
+  await stopServer();
+  checks.push("native lock picker resolves avatar IDs to persistent users; self-Wrench requires explicit confirmed acceptance, broadcasts access, persists across restart, revokes building immediately, and rejects forged/replayed replies, cancelled offers, disconnects, travel and identical lock replacement without changing player assets");
+}
+
 async function main() {
+  if (process.argv.includes("--lock-invitations-only")) {
+    await runLockInvitationChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--probe-logging-only")) {
     await runProbeLoggingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -5157,6 +5262,7 @@ async function main() {
   await runRandomBlockChecks();
   await runGuardianChecks();
   await runLocalIdentityChecks();
+  await runLockInvitationChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));

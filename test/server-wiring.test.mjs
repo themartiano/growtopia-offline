@@ -813,7 +813,7 @@ test("native Spotlight wrench returns are routed through the guarded local handl
 
   const handlerSource = serverSource.slice(
     spotlightHandlerStart,
-    interactiveStart,
+    serverSource.indexOf("function pendingLockAcceptance(", spotlightHandlerStart),
   );
   assert.match(
     handlerSource,
