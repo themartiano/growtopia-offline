@@ -30,3 +30,33 @@ status implementation must use capacity, not Map size minus one.
 This is a confirmed code-level gap. No GUI was launched or save modified during
 the investigation. Runtime correction is pending completion of the full native
 regression running against checkpoint `3f81d4b`.
+
+## Larger-count format established
+
+Pinned GTopia
+[PlayerInventory.cpp](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/Player/PlayerInventory.cpp#L34)
+serializes a uint16 count for nonzero versions, retaining four bytes per item
+(ID, amount, flags). Its SetVersion currently forces zero, so that source alone
+was insufficient to establish compatibility with the installed client.
+
+Read-only LLDB disassembly of the installed universal client (SHA-256
+`f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4`)
+settles that question for its ARM64 slice:
+
+- Tank subtype 9's jump-table entry resolves to `0x1007f8c34`; it obtains
+  extended data and calls inventory serialization at `0x100a7e1c4` in read mode.
+- The decoder reads the version byte, then four-byte capacity. At
+  `0x100a7e270`–`0x100a7e284` it requires both a feature flag and nonzero version
+  for the wider count. `0x100a7e2cc` loads a uint16 count; the alternative at
+  `0x100a7e2b8` loads a uint8 count. Entries then retain the established layout.
+- Settings parsing compares `bigBackpack` at `0x100411864` and sets that feature
+  flag at `0x1004118f0` only when its value is the string `1`.
+- Current local login already supplies `bigBackpack=1`.
+
+`src/inventory-codec.mjs` now implements both formats with strict overflow,
+capacity, ID, amount and duplicate validation. Three focused tests pass, covering
+0/1/250/255/256/499/500 entries, flags above 255, exact legacy bytes and rejection
+without truncation. It is not yet wired into the running server: that runtime is
+being held at `3f81d4b` until its full regression completes. Next integrate v1,
+raise admission consistently, update headless decoding, and verify full-backpack
+transactions and restart. No GUI or audio playback was involved.
