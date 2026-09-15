@@ -351,3 +351,11 @@ world powers, trade recovery and player trading consecutively, including the
 observed custom-level transition. Both headless argument/filter unit checks
 pass. A fresh complete regression is still needed for the current runtime and
 all corrected fixture sequences.
+
+Trading now has native checks with distinct nonzero progress for both players,
+rather than unknown-history fixtures. Successful exchanges preserve level and
+XP; interrupted final commits and startup recovery retain each player's balance
+and show it through native `/status` after restart. The four-group fixture
+transition sequence passes, alongside all three XP persistence unit tests. See
+[trade XP coverage](trading-evidence.md#earned-xp-preservation). The live full
+regression remains frozen at `4c56ff7` and does not include these stronger checks.

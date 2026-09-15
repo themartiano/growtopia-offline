@@ -3504,9 +3504,11 @@ async function runPlayerTradingChecks() {
   const ids = names.map(name => registry.resolve(name).identity.userID);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
-  for (const id of ids) {
+  for (const [index, id] of ids.entries()) {
     fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 100], [242, 10], [156, 1]]),
-      { back: 156 }, { feedbackSounds: id === ids[0] }, null, { displayName: `Trader${id}` }, 3000 + id, undefined, null);
+      { back: 156 }, { feedbackSounds: id === ids[0] }, null,
+      { displayName: `Trader${id}`, level: 20 + index }, 3000 + id, undefined,
+      { level: 20 + index, xp: 499 + index });
     fresh(id).saveTemporaryEffects(new Map());
   }
   let a = await connect(), b = await connect({ serverPorts: a.ports, localName: names[1] });
@@ -3598,6 +3600,10 @@ async function runPlayerTradingChecks() {
   assert.equal(fresh(ids[0]).loadPlayerState().clothing.back, 0);
   assert.equal(fresh(ids[1]).loadPlayerState().inventory.get(156), 2);
   const completed = ids.map(id => fresh(id).loadPlayerState());
+  for (const [index, state] of completed.entries()) {
+    assert.deepEqual(state.progression, before[index].progression);
+    assert.deepEqual(state.profile, before[index].profile);
+  }
   const completedFeedbackCount = a.received.filter(isTransfer).length;
   const completedSoundCount = a.received.filter(isTradeSound).length;
   confirm(a, tokens[0]); confirm(b, tokens[1]);
@@ -3649,7 +3655,15 @@ async function runPlayerTradingChecks() {
   assert.equal(inventoryEntries(await a.waitInventory(0)).get(2), changed[0].inventory.get(2) - 5);
   assert.equal(inventoryEntries(await b.waitInventory(0)).get(2), changed[1].inventory.get(2) + 5);
   assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), false);
-  for (const [i, id] of ids.entries()) assert.equal(fresh(id).loadPlayerState().gems, before[i].gems);
+  for (const [i, id] of ids.entries()) {
+    const recovered = fresh(id).loadPlayerState();
+    assert.equal(recovered.gems, before[i].gems);
+    assert.deepEqual(recovered.profile, before[i].profile);
+    assert.deepEqual(recovered.progression, before[i].progression);
+    const client = [a,b][i], start = client.received.length;
+    client.chat('/status');
+    await client.waitVariant('OnConsoleMessage',start,v=>v[1].includes(`XP: ${499+i} /`));
+  }
   const survivor = await connect({ serverPorts: a.ports, localName: "TradeSurvivor" }); await survivor.waitInventory(0);
   const disconnectedState = ids.map(id => fresh(id).loadPlayerState());
   await begin(); await offer(a, 2, 5); tokens = await accept();
@@ -3678,7 +3692,7 @@ async function runTradeRecoveryChecks() {
   const store = fresh(ids[0]), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   store.saveWorld(world);
   for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20 + index], [242, 10 + index]]),
-    {}, { feedbackSounds: false }, null, { displayName: `TradeRecovery${id}`, level: 30 + index }, 4000 + id, 40 + id, null);
+    {}, { feedbackSounds: false }, null, { displayName: `TradeRecovery${id}`, level: 30 + index }, 4000 + id, 40 + id, { level: 30 + index, xp: 17 + index });
   const before = ids.map(id => fresh(id).loadPlayerState());
   const plan = planTradeExchange({ ...before[0], userID: ids[0], offer: new Map([[2, 10]]) },
     { ...before[1], userID: ids[1], offer: new Map([[242, 3]]) }, { itemLookup });
@@ -3699,11 +3713,13 @@ async function runTradeRecoveryChecks() {
     for (const [index, client] of [a, b].entries()) {
       assert.deepEqual(inventoryEntries(await client.waitInventory(0)), after[index].inventory);
       assert.deepEqual(fresh(ids[index]).loadPlayerState(), after[index]);
+      const start = client.received.length; client.chat('/status');
+      await client.waitVariant('OnConsoleMessage',start,v=>v[1].includes(`XP: ${17+index} /`));
     }
     assert.equal(existsSync(store.transactionJournalPath()), false);
     await stopServer();
   }
-  checks.push("two-player exchange recovery blocks admission on an unwritable second profile, completes both inventories before native login, preserves profile/gems/settings and replays no transfer on a second restart; trade UI remains separate");
+  checks.push("two-player exchange recovery blocks admission on an unwritable second profile, completes both inventories before native login, preserves profile/gems/settings/nonzero XP with native status after both restarts and replays no transfer on a second restart; trade UI remains separate");
 }
 
 async function runCheckpointRecoveryChecks() {

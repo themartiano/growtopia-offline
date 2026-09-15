@@ -184,3 +184,21 @@ implementation; per-friend blocking is available. Exact original wording and acc
 verification. Native animation and sound instructions follow the pinned
 reference. Packet and persistence checks do not certify original-client rendering
 or audible playback. GUI and sound testing remain paused by user request.
+
+## Earned XP preservation
+
+The native trading fixtures now start both players with distinct nonzero XP:
+levels 20/21 with balances 499/500 for the interactive flow, and levels 30/31
+with balances 17/18 for startup recovery. A successful item exchange preserves
+both profiles and XP balances. Forged confirmations, cancellation and disconnect
+continue to compare the complete saved states.
+
+After an actual second-player write failure, native login and `/status` show the
+same respective XP balances. The separate interrupted-journal case verifies the
+complete player after-images and native XP display through two restarts. No XP
+is transferred, cleared or awarded by trading.
+
+The four-group `--xp-fixture-transitions-only` sequence passes with these stronger
+fixtures, as do all three XP persistence unit tests. The full regression frozen
+at `4c56ff7` predates this coverage extension. Production trade behavior did not
+need a change for these cases.
