@@ -2518,11 +2518,17 @@ async function runPlayerTradingChecks() {
   fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
   for (const id of ids) {
     fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 100], [242, 10], [156, 1]]),
-      { back: 156 }, { feedbackSounds: false }, null, { displayName: `Trader${id}` }, 3000 + id);
+      { back: 156 }, { feedbackSounds: id === ids[0] }, null, { displayName: `Trader${id}` }, 3000 + id);
     fresh(id).saveTemporaryEffects(new Map());
   }
   let a = await connect(), b = await connect({ serverPorts: a.ports, localName: names[1] });
   await a.waitInventory(0); await b.waitInventory(0);
+  const observer = await connect({ serverPorts: a.ports, localName: "TradeObserver" });
+  const elsewhere = await connect({ serverPorts: a.ports, localName: "TradeElsewhere", worldName: "TRADEELSEWHERE" });
+  await observer.waitInventory(0); await elsewhere.waitInventory(0);
+  const isTransfer = p => p.readUInt32LE(0) === 4 && p[4] === 19 && p[7] === 3;
+  const isTradeSound = p => { const v = variantValues(p); return v[0] === "OnPlayPositioned" && ["audio/change_clothes.wav", "audio/keypad_hit.wav"].includes(v[1]); };
+  const feedbackMarks = [a, b, observer, elsewhere].map(c => c.received.length);
   const fields = (c, values) => c.send(TextPacket.from(2, Object.entries(values).map(([k, v]) => `${k}|${v}`).join("\n")));
   const avatar = c => Number(/netID\|(\d+)/.exec(variantValues(c.received.find(p => {
     const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
@@ -2562,23 +2568,43 @@ async function runPlayerTradingChecks() {
   confirm(a, "forged"); confirm(b, tokens[1]);
   await b.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Waiting for the other player's confirmation"));
   assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), before);
+  for (const [i, c] of [a, b, observer, elsewhere].entries()) assert.equal(c.received.slice(feedbackMarks[i]).some(isTransfer), false);
   confirm(a, tokens[0]);
   const first = inventoryEntries(await a.waitInventory(mark));
   assert.equal(first.has(156), false); assert.equal(first.get(242), 13);
   await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Trade completed"));
   await b.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Trade completed"));
+  for (const [i, c] of [a, b, observer].entries()) {
+    await c.waitPacket(p => isTransfer(p) && p.readInt32LE(48) === 242, "trade transfer feedback", feedbackMarks[i]);
+    const effects = c.received.slice(feedbackMarks[i]).filter(isTransfer);
+    assert.equal(effects.length, 2);
+    assert.deepEqual(effects.map(p => [p.readInt32LE(48), p.readInt32LE(12), p.readInt32LE(8), p.readInt32LE(24), p.readInt32LE(52)]),
+      [[156, avatar(a), avatar(b), 450, 156], [242, avatar(b), avatar(a), 900, 242]]);
+  }
+  await a.waitVariant("OnPlayPositioned", feedbackMarks[0], v => v[1] === "audio/keypad_hit.wav");
+  assert.deepEqual(a.received.slice(feedbackMarks[0]).filter(isTradeSound).map(p => [variantValues(p)[1], p.readInt32LE(8), p.readInt32LE(24)]),
+    [["audio/change_clothes.wav", avatar(a), 450], ["audio/change_clothes.wav", avatar(a), 900], ["audio/keypad_hit.wav", avatar(b), 1250]]);
+  let fenceMark = elsewhere.received.length; elsewhere.tile(32, 39, 1); await elsewhere.waitTile(fenceMark, 39, 1);
+  assert.equal(elsewhere.received.slice(feedbackMarks[3]).some(isTransfer), false);
+  for (const [i, c] of [b, observer, elsewhere].entries()) assert.equal(c.received.slice(feedbackMarks[i + 1]).some(isTradeSound), false);
   assert.equal(fresh(ids[0]).loadPlayerState().clothing.back, 0);
   assert.equal(fresh(ids[1]).loadPlayerState().inventory.get(156), 2);
   const completed = ids.map(id => fresh(id).loadPlayerState());
+  const completedFeedbackCount = a.received.filter(isTransfer).length;
+  const completedSoundCount = a.received.filter(isTradeSound).length;
   confirm(a, tokens[0]); confirm(b, tokens[1]);
   mark = a.received.length; a.tile(32, 39, 1); await a.waitTile(mark, 39, 1);
   assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), completed);
+  assert.equal(a.received.filter(isTransfer).length, completedFeedbackCount);
+  assert.equal(a.received.filter(isTradeSound).length, completedSoundCount);
   // Removal clears both acceptances and leaves no item transferred on Cancel.
   await begin(); await offer(a, 2, 10);
   mark = a.received.length; fields(a, { action: "rem_trade", itemID: 2 });
   await a.waitVariant("OnTradeStatus", mark, v => v[1] === avatar(a) && v[4].includes("reset_locks|1") && !v[4].includes("add_slot|2|"));
   fields(b, { action: "trade_cancel" }); await a.waitVariant("OnForceTradeEnd", mark);
   assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), completed);
+  assert.equal(a.received.filter(isTransfer).length, completedFeedbackCount);
+  assert.equal(a.received.filter(isTradeSound).length, completedSoundCount);
   // Inventory changes during final confirmation invalidate the agreement.
   await begin(); await offer(a, 2, 10); tokens = await accept();
   mark = a.received.length; a.chat("/item Dirt 77");
@@ -2604,8 +2630,10 @@ async function runPlayerTradingChecks() {
   // A real commit failure shuts down before either inventory is published.
   await begin(); await offer(a, 2, 5); tokens = await accept();
   const blocked = `${fresh(ids[1]).playerPath("player.json")}.tmp`; mkdirSync(blocked);
+  const failedMarks = [a.received.length, b.received.length];
   confirm(a, tokens[0]); confirm(b, tokens[1]);
   await until(() => child?.exitCode === 1, "fatal trade persistence failure");
+  for (const [i, c] of [a, b].entries()) assert.equal(c.received.slice(failedMarks[i]).some(p => isTransfer(p) || isTradeSound(p)), false);
   assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), true);
   assert.deepEqual(fresh(ids[1]).loadPlayerState(), changed[1]);
   await stopServer(); rmSync(blocked, { recursive: true });
@@ -2615,7 +2643,7 @@ async function runPlayerTradingChecks() {
   assert.equal(existsSync(fresh(ids[0]).transactionJournalPath()), false);
   for (const [i, id] of ids.entries()) assert.equal(fresh(id).loadPlayerState().gems, before[i].gems);
   await stopServer();
-  checks.push("native Wrench trading joins both players, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login");
+  checks.push("native Wrench trading joins both players, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login; transfer effects reach only same-world participants/observers after success, reference sound packets honor individual settings, and replay/cancel/failed saves emit no transfer feedback");
 }
 
 async function runTradeRecoveryChecks() {

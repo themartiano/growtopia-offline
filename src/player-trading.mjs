@@ -10,7 +10,7 @@ const fingerprint = player => JSON.stringify([...player.inventory].sort((a, b) =
 export const TRADE_ACCEPT_DELAY_MS = 2000;
 
 export function createPlayerTrading({ itemLookup, send, console: message, inventory: publishInventory,
-  appearance, fatal, now = Date.now }) {
+  appearance, fatal, completed = () => {}, now = Date.now }) {
   const trades = new Map();
   const active = player => {
     const trade = trades.get(player.connectionID);
@@ -154,6 +154,7 @@ export function createPlayerTrading({ itemLookup, send, console: message, invent
         publishInventory(p); if (after.clothingChanged) appearance(p);
         send(p, "OnForceTradeEnd"); message(p, "Trade completed.");
       }
+      completed(trade);
       return true;
     }
     if (trade.phase !== "offer") return true;

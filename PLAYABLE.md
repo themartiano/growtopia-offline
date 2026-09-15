@@ -84,7 +84,7 @@ item or a serializable tile does not establish its complete gameplay behavior.
 
 The unit suite now passes **913 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
-The complete native ENet regression at checkpoint `00bff02` passes **115 groups**,
+The complete native ENet regression at checkpoint `b9e7ba9` passes **117 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
 restart/recovery. This includes Xenonite multiplayer
 coverage for world-wide power changes, access checks, removal, Undo and restart;
@@ -97,9 +97,10 @@ Startup recovery also checks interrupted checkpoint cleanup before player
 admission, including failed writes and retry.
 The subsequent native trading flow and two-player journal have focused headless
 coverage for negotiation, confirmation, cancellation, interrupted exchange recovery
-and both inventories after restart; see [trade progress](docs/trading-evidence.md).
+and both inventories after restart. Native transfer effects and sound cues have
+packet, recipient-scope and suppression checks; see [trade progress](docs/trading-evidence.md).
 `npm run audit` passes placement/save checks;
-all 25 referenced sound files are present locally. Actual visuals and
+all 26 referenced sound files are present locally. Actual visuals and
 audio playback remain unverified for this checkpoint. An earlier silent GUI
 session verified only start-screen rendering, then GUI testing was paused at
 the user's request; see [silent launch verification](docs/silent-launch.md).

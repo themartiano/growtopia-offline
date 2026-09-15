@@ -6,7 +6,7 @@ import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 const itemLookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 function fixture({ failure = false } = {}) {
   let clock = 0;
-  const packets = [], commits = [], errors = [];
+  const packets = [], commits = [], errors = [], completions = [];
   const players = [1, 2, 3].map(userID => ({ userID, connectionID: `connection${userID}`, avatarNetID: userID,
     inWorld: true, worldName: "TRADE", world: {}, displayName: `Trader${userID}`,
     inventory: new Map([[2, 100], [242, 10], [156, 1]]), clothing: { back: 156 },
@@ -14,7 +14,8 @@ function fixture({ failure = false } = {}) {
   const controller = createPlayerTrading({ itemLookup, now: () => clock,
     send: (p, ...values) => packets.push([p.userID, ...values]), console: (p, text) => packets.push([p.userID, "console", text]),
     inventory: p => { packets.push([p.userID, "inventory"]); controller.inventoryChanged(p); },
-    appearance: p => packets.push([p.userID, "appearance"]), fatal: e => errors.push(e) });
+    appearance: p => packets.push([p.userID, "appearance"]), fatal: e => errors.push(e),
+    completed: trade => { assert.equal(commits.length, 1); assert.equal(packets.filter(row => row[1] === "inventory").length, 2); completions.push(trade); } });
   const action = (p, action, fields = {}) => controller.handle(p, { action, ...fields });
   const dialog = (p, name) => packets.findLast(row => row[0] === p.userID && row[1] === "OnDialogRequest" && row[2].includes(`end_dialog|${name}|`))?.[2];
   const token = text => /embed_data\|trade_token\|([^\n]+)/.exec(text)[1];
@@ -27,7 +28,7 @@ function fixture({ failure = false } = {}) {
   const accept = () => { clock += 2001; for (const p of players.slice(0, 2)) action(p, "trade_accept", { status: "1" }); };
   const confirm = (p, override = {}) => action(p, "dialog_return", { dialog_name: "trade_confirm", buttonClicked: "accept",
     trade_token: token(dialog(p, "trade_confirm")), ...override });
-  return { controller, players, packets, commits, errors, action, dialog, token, open, offer, accept, confirm };
+  return { controller, players, packets, commits, errors, completions, action, dialog, token, open, offer, accept, confirm };
 }
 
 test("bilateral native trade requires both offer and final acceptances and journals before publication", () => {
@@ -36,10 +37,13 @@ test("bilateral native trade requires both offer and final acceptances and journ
   assert.equal(a.inventory.get(156), 1);
   f.accept(); assert.equal(f.commits.length, 0);
   f.confirm(a); assert.equal(f.commits.length, 0);
+  assert.equal(f.completions.length, 0);
   f.confirm(b); assert.equal(f.commits.length, 1);
+  assert.equal(f.completions.length, 1);
   assert.equal(a.inventory.has(156), false); assert.equal(a.clothing.back, 0);
   assert.equal(a.inventory.get(242), 13); assert.equal(b.inventory.get(156), 2);
   f.confirm(b); assert.equal(f.commits.length, 1);
+  assert.equal(f.completions.length, 1);
   assert.equal(f.controller.activate(a, 2), false);
 });
 
@@ -94,6 +98,7 @@ test("failed durable commit invokes fatal handling without publishing either inv
   assert.equal(f.errors.length, 1); assert.match(f.errors[0].message, /write failed/);
   assert.deepEqual([a.inventory, b.inventory], before);
   assert.equal(f.packets.some(row => row[1] === "inventory"), false);
+  assert.equal(f.completions.length, 0);
 });
 
 test("native offers reject protected items, bound four slots and recheck capacity before confirmation", () => {

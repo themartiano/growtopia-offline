@@ -4,8 +4,9 @@ Ordinary item trading now uses the native Wrench Trade button, offer window,
 quantity dialog and final confirmation. Both players must Wrench one another
 and choose Trade. Inventory activation then offers an item instead of wearing,
 consuming or converting it. Either player can cancel. World/Guild Key ownership
-transfers, exact original presentation and trade sound/animation fidelity remain
-unimplemented or unverified.
+transfers remain unimplemented. Native transfer effects and sound cues now publish
+after durable success; exact rendered presentation and audible fidelity remain
+unverified.
 
 ## Installed client protocol
 
@@ -94,9 +95,13 @@ reference behavior, not proof of current official timing.
 
 `src/trade-feedback.mjs` now encodes this sequence with bounds checks and per-player
 feedback-sound suppression. Three unit tests check byte layout, direction,
-stack sequencing, sound suppression and malformed inputs. This helper is not
-yet connected to completed trades while the preceding full regression runs;
-no transfer animation or sound playback is certified by these tests.
+stack sequencing, sound suppression and malformed inputs. Completed trades now
+publish transfer effects to both participants and other same-world avatars.
+Only participants receive the reference sound cues, each honoring their own
+feedback setting. These packets follow durable inventory publication, and do not
+repeat after replay, cancellation, failed saves or recovery. Native tests check
+the actual byte fields, delay, recipient scope and sound suppression with four
+headless clients. Rendered motion and audible playback remain unverified.
 
 ## Exchange and persistence
 
@@ -144,11 +149,13 @@ remain supported. Restart the local server after resolving a write failure.
   inventories and preserved profile/gems/settings through two restarts.
 - Existing `--local-identities-only` still passes its avatar, movement, shared
   building, inventory, Wrench, equipment and persistence checks.
-- The preceding full native baseline passed 115 groups at `00bff02`. The two new
-  trade groups have focused verification; the expanded full suite has 117 groups.
+- The full native baseline passed all 117 groups at `b9e7ba9`, including trading
+  and two-player recovery. The subsequent transfer-feedback changes have focused
+  native verification, including recipient scope and sound suppression.
 
 World/Guild Keys require ownership transfer, not ordinary stack exchange, and
-remain rejected. Trade history, request-blocking preferences, exact original
-wording, acceptance timing, transfer animations and trade-specific sounds still
-need work. Packet and persistence checks do not certify original-client rendering
+remain rejected. Trade history and request-blocking preferences still need
+implementation. Exact original wording and acceptance/transfer timing need
+verification. Native animation and sound instructions follow the pinned
+reference. Packet and persistence checks do not certify original-client rendering
 or audible playback. GUI and sound testing remain paused by user request.

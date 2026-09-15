@@ -54,6 +54,7 @@ import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
 import { createPlayerTrading } from "./player-trading.mjs";
+import { planTradeFeedback } from "./trade-feedback.mjs";
 import { buildOtherPlayerDialog, buildWornClothesDialog, resolvePlayerInspection } from "./player-inspection.mjs";
 import { TEA_BASKET_ITEM_ID } from "./tree-harvest-modifiers.mjs";
 import { inventoryConversionSpec, stageInventoryConversion } from "./inventory-conversions.mjs";
@@ -522,6 +523,12 @@ const sessions = new Map();
 const playerTrading = createPlayerTrading({ itemLookup,
   send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
   console: sendConsole, inventory: session => sendInventory(session.peer, session), appearance: sendPlayerAppearance,
+  completed: trade => {
+    const feedback = planTradeFeedback(trade.players, trade.offers);
+    for (const transfer of feedback.transfers) sendPacketToWorld(trade.worldName, transfer.packet);
+    for (const sound of feedback.sounds) trade.players[sound.recipient].peer.send(
+      Variant.from({ netID: sound.avatarNetID, delay: sound.delayMs }, "OnPlayPositioned", sound.file));
+  },
   fatal: error => {
     console.error("[offline-lab] trade persistence failed; restart to recover before admitting players", error);
     // No disconnect-time save may overwrite either durable after-image.
