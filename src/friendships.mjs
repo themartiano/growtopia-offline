@@ -88,3 +88,18 @@ export function friendLastSeenLabel(lastSeen, nowSeconds) {
   if (seconds < 86400) return `${Math.floor(seconds / 3600)}h`;
   return `${Math.floor(seconds / 86400)}d`;
 }
+
+// Validate the complete selection before changing any relationship.
+export function planFriendBatch(state, userID, otherIDs, operation) {
+  let checked = validateFriendships(state);
+  const reject = () => ({ accepted: false, changed: false, reason: "invalid-friend-selection" });
+  if (!validID(userID) || !Array.isArray(otherIDs) || !otherIDs.length ||
+      new Set(otherIDs).size !== otherIDs.length || !["mute", "block_trade", "remove"].includes(operation)) return reject();
+  for (const id of otherIDs) if (!validID(id) || id === userID || !pairFor(checked, userID, id)) return reject();
+  for (const id of otherIDs) {
+    const current = friendshipSettings(checked, userID, id);
+    const patch = operation === "mute" ? { ...current, mute: !current.mute } : { ...current, blockTrade: !current.blockTrade };
+    checked = planFriendshipChange(checked, userID, id, operation === "remove" ? "remove" : "settings", operation === "remove" ? null : patch).state;
+  }
+  return { accepted: true, changed: true, state: checked };
+}

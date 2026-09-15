@@ -2530,6 +2530,39 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runFriendBatchChecks() {
+  const names=["offline-headless","BatchOnline","BatchOffline","BatchUntouched"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID),social=new LocalFriendshipStore(dataDirectory);
+  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{displayName:`Batch${id}`},100);
+  for(const id of ids.slice(1))social.change(ids[0],id,"add");
+  social.change(ids[0],ids[1],"settings",{mute:true,blockTrade:false});
+  const settings=id=>friendshipSettings(social.load(),ids[0],id);
+  let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  const fields=values=>a.send(TextPacket.from(2,Object.entries(values).map(([k,v])=>`${k}|${v}`).join("\n")));
+  const dialog=async(mark,name)=>variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes(`end_dialog|${name}|`)))[1];
+  const reply=(text,buttonClicked,extras={})=>fields({action:"dialog_return",dialog_name:/end_dialog\|([^|]+)/.exec(text)[1],friend_token:/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked,...extras});
+  const open=async()=>{let mark=a.received.length;fields({action:"friends"});let text=await dialog(mark,"friends");assert.ok(text.includes("Edit Friends"));mark=a.received.length;reply(text,"all_friends");return dialog(mark,"all_friends");};
+  const select=async operation=>{const text=await open(),mark=a.received.length;reply(text,operation,{[`cf_${ids[1]}`]:1,[`cf_${ids[2]}`]:1});return dialog(mark,"friend_batch_confirm");};
+  const confirm=async operation=>{const text=await select(operation),mark=a.received.length;reply(text,"confirm");await dialog(mark,"all_friends");return text;};
+  const fence=async()=>{const mark=a.received.length;a.chat("/who");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Who's in"));};
+  let text=await open();assert.ok(text.includes("BatchOffline"));let mark=a.received.length;reply(text,"remove");await dialog(mark,"friend_batch_confirm");assert.ok(settings(ids[1]));
+  text=await open();reply(text,"remove",{cf_2147483647:1});await fence();assert.ok(settings(ids[1]));
+  text=await select("remove");reply(text,"Close");await fence();assert.ok(settings(ids[1]));
+  text=await select("remove");reply(text,"confirm",{friend_token:"forged"});await fence();assert.ok(settings(ids[1]));
+  const replay=await confirm("mute");assert.equal(settings(ids[1]).mute,false);assert.equal(settings(ids[2]).mute,true);assert.equal(settings(ids[3]).mute,false);
+  reply(replay,"confirm");await fence();assert.equal(settings(ids[1]).mute,false);assert.equal(settings(ids[2]).mute,true);
+  await confirm("block_trade");for(const id of ids.slice(1,3)){assert.equal(settings(id).blockTrade,true);assert.equal(friendshipSettings(social.load(),id,ids[0]).blockTrade,false);}
+  text=await select("remove");mark=a.received.length;fields({action:"join_request",name:"BATCHOTHER"});await a.waitInventory(mark);reply(text,"confirm");await fence();assert.ok(settings(ids[1]));
+  await stopServer();a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  assert.equal(settings(ids[1]).blockTrade,true);assert.equal(settings(ids[2]).mute,true);
+  text=await select("remove");const before=readFileSync(social.path,"utf8");mkdirSync(`${social.path}.tmp`);mark=b.received.length;reply(text,"confirm");
+  await until(()=>child?.exitCode!==null,"failed batch write terminates server");assert.equal(child.exitCode,1);assert.equal(readFileSync(social.path,"utf8"),before);assert.equal(b.received.slice(mark).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("removed you")),false);
+  await stopServer();rmSync(`${social.path}.tmp`,{recursive:true});a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  mark=b.received.length;await confirm("remove");await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("removed you"));
+  for(const id of ids.slice(1,3)){assert.equal(settings(id),null);assert.equal(friendshipSettings(social.load(),id,ids[0]),null);}assert.ok(settings(ids[3]));
+  await stopServer();a=await connect();await a.waitInventory(0);assert.equal(settings(ids[2]),null);assert.ok(settings(ids[3]));await stopServer();
+  checks.push("native selected-friend batch controls: mixed mute toggles, directional trade blocks, offline selection, empty/forged/canceled/replayed/traveled confirmations, atomic failed saves, online/offline bilateral removal and restart");
+}
+
 async function runFriendNotificationChecks() {
   const names=["offline-headless","AlertFriend","AlertObserver"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID);
   const social=new LocalFriendshipStore(dataDirectory);
@@ -3834,6 +3867,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--friend-batch-only")) {
+    await runFriendBatchChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6496,6 +6534,7 @@ async function main() {
   await runFriendRequestChecks();
   await runFriendMenuChecks();
   await runFriendNotificationChecks();
+  await runFriendBatchChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

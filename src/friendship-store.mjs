@@ -1,7 +1,7 @@
 import { closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { validateFriendOptions, friendOptionsFor, planFriendOptions } from "./friend-options.mjs";
-import { emptyFriendships, planFriendLastSeen, planFriendshipChange, validateFriendships } from "./friendships.mjs";
+import { emptyFriendships, planFriendBatch, planFriendLastSeen, planFriendshipChange, validateFriendships } from "./friendships.mjs";
 
 // The server is the single writer. A friendship and both players' settings live
 // in one file, so a crash cannot leave only one side of an accepted relationship.
@@ -24,6 +24,11 @@ export class LocalFriendshipStore {
     const result = planFriendshipChange(this.load(), userID, otherID, action, patch, this.now());
     if (!result.changed) return result;
     this.write(this.path,validateFriendships(result.state));
+    return result;
+  }
+  batch(userID, otherIDs, operation) {
+    const result = planFriendBatch(this.load(), userID, otherIDs, operation);
+    if (result.changed) this.write(this.path, result.state);
     return result;
   }
   recordLogout(actorID, observerIDs) {

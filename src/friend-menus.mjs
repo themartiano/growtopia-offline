@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { friendshipSettings, friendLastSeenLabel } from "./friendships.mjs";
-const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message","friends_options"]);
+const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message","friends_options","all_friends","friend_batch_confirm"]);
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
@@ -28,8 +28,49 @@ export function createFriendMenus({store,identities,players,send,sendMessage,war
     }
     if(!visible.length) lines.push(`add_textbox|${friends.length?"No friends match this view.":"Wrench another player and choose Add as friend to make a local friend."}|left|`);
     lines.push(`add_button|${all?"online_friends":"friend_all"}|${all?"Show online friends":"Show offline and muted too"}|noflags|0|0|`);
+    lines.push("add_button|all_friends|Edit Friends|noflags|0|0|");
     lines.push("add_button|friends_options|Friend Options|noflags|0|0|");
     dialog(player,{dialog:"friends",ids:visible.map(p=>p.id)},lines);
+  }
+  function editAll(player) {
+    const friends=store.load().pairs.filter(pair=>pair.users.includes(player.userID)).map(pair=>{
+      const id=pair.users.find(id=>id!==player.userID);
+      return {id,settings:pair.settings[pair.users.indexOf(player.userID)]};
+    });
+    dialog(player,{dialog:"all_friends",friends},[
+      "add_label_with_icon|big|All Friends|left|1366|",
+      "add_button|remove|Remove|noflags|0|0|", "add_button|block_trade|Block / Unblock Trade|noflags|0|0|", "add_button|mute|Mute / Unmute|noflags|0|0|",
+      ...friends.map(p=>`add_checkbox|cf_${p.id}|${clean(name(p.id))}${p.settings.mute?" <Muted>":""}${p.settings.blockTrade?" <Trade Block>":""}|0|`),
+      "add_button|back|Back|noflags|0|0|",
+    ]);
+  }
+  function batchHandle(player,context,clicked,fields) {
+    if(clicked==="back") {if(context.dialog==="friend_batch_confirm")editAll(player);else show(player,true);return;}
+    if(context.dialog==="all_friends") {
+      if(!["mute","block_trade","remove"].includes(clicked))return;
+      const selected=[];
+      for(const [key,value] of Object.entries(fields))if(key.startsWith("cf_")) {
+        const entry=context.friends.find(p=>key===`cf_${p.id}`);
+        if(!entry||!/^[01]\|*$/.test(value))return;
+        if(Number.parseInt(value,10)===1)selected.push(entry);
+      }
+      if(!selected.length) {
+        dialog(player,{dialog:"friend_batch_confirm",friends:[]},["add_label_with_icon|big|Confirm|left|1366|","add_textbox|You have not selected any friends.|left|","add_button|back|Back|noflags|0|0|"]);return;
+      }
+      const label=clicked==="mute"?"Toggle mute for":clicked==="block_trade"?"Toggle trade blocking for":"Remove";
+      dialog(player,{dialog:"friend_batch_confirm",friends:selected,operation:clicked},[
+        "add_label_with_icon|big|Confirm|left|1366|",`add_textbox|${label} ${selected.length} friends?|left|`,
+        ...selected.map(p=>`add_smalltext|${clean(name(p.id))}|left|`),
+        "add_button|confirm|Yes|noflags|0|0|","add_button|back|Back|noflags|0|0|",
+      ]);return;
+    }
+    if(clicked!=="confirm"||!context.friends.length)return;
+    const state=store.load();
+    if(context.friends.some(p=>JSON.stringify(friendshipSettings(state,player.userID,p.id))!==JSON.stringify(p.settings))) {editAll(player);return;}
+    const result=store.batch(player.userID,context.friends.map(p=>p.id),context.operation);
+    if(!result.accepted)throw Error("Friend batch rejected");
+    if(context.operation==="remove")for(const other of players())if(other.loggedIn&&context.friends.some(p=>p.id===other.userID))send(other,"OnConsoleMessage",`FRIEND ALERT: ${clean(name(player.userID))} has removed you as a friend.`);
+    editAll(player);
   }
   function showOptions(player) {
     const current=options(player.userID);
@@ -66,11 +107,13 @@ export function createFriendMenus({store,identities,players,send,sendMessage,war
       cancel(player);
       if(!clicked||clicked==="Close")return true;
       if(context.dialog==="friends") {
-        if(clicked==="friends_options")showOptions(player);
+        if(clicked==="all_friends")editAll(player);
+        else if(clicked==="friends_options")showOptions(player);
         else if(clicked==="friend_all"||clicked==="online_friends")show(player,clicked==="friend_all");
         else {const id=Number(/^friend_(\d+)$/.exec(clicked)?.[1]);if(context.ids.includes(id))detail(player,id);}
         return true;
       }
+      if(context.dialog==="all_friends"||context.dialog==="friend_batch_confirm"){batchHandle(player,context,clicked,fields);return true;}
       if(context.dialog==="friends_options") {
         if(clicked==="back"){show(player);return true;}
         if(clicked!=="save"||!/^[01]\|*$/.test(fields.checkbox_public??""))return true;

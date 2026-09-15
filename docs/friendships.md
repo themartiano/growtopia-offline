@@ -69,7 +69,7 @@ the selected stable friend ID; submitted target IDs cannot redirect the message.
 Close/Back, replay, sender travel, changed friendship settings and a friend going
 offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
 
-Remaining: bulk actions, non-friend ignore behavior, and further
+Remaining: non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
 
@@ -98,7 +98,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 947 tests. Three request-controller tests verify consent, connection/
+suite passes 950 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -194,7 +194,7 @@ Three controller tests cover connection lifecycle, recipient scope and both
 preferences. `--friend-notifications-only` passes native packet checks for
 login/logout, repeated entry, travel, nonfriend exclusion, mute independence,
 notification checkbox persistence across restart, silent feedback and simultaneous
-disconnects with a surviving friend. The full unit suite passes 947 tests. The
+disconnects with a surviving friend. The full unit suite passes 950 tests. The
 asset audit finds all 31 referenced sounds; no GUI or audio playback was used.
 The complete 118-group native regression remains the earlier `fa4364f` run;
 subsequent friend features have focused native coverage.
@@ -224,3 +224,29 @@ writes. The expanded headless notification test verifies elapsed menu packets,
 observation persistence across restart, notification-disabled observations and a
 forced logout-save failure preserving the previous ledger. No GUI or audio was
 used. Exact rendered layout and official live-server equivalence remain unverified.
+
+
+## Selected-friend batch editing
+
+Friends → Edit Friends lists online and offline relationships with checkboxes and
+current mute/trade-block labels. Select friends, then choose **Mute / Unmute**,
+**Block / Unblock Trade**, or **Remove** and confirm the displayed selection.
+Mute and trade blocking toggle each selected friend's current value independently,
+including mixed selections; they do not overwrite the other user's preferences.
+Removal deletes both directions. Unselected relationships retain their settings
+and observation timestamps.
+
+The [reference editor](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L7642)
+and [selection handlers](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L14299)
+establish these controls and toggle semantics. Locally, checkboxes bind stable
+user IDs from the issued menu, rather than mutable list indices. Confirmation
+rechecks selected relationships and settings; empty, malformed, canceled, stale,
+forged, replayed or travel-expired requests cannot change the graph. Each batch
+uses one atomic write before refreshed menus or online removal alerts. Failed
+writes terminate the server and preserve the previous complete ledger.
+
+Three new unit tests cover mixed toggles, selection validation, unaffected users,
+atomic writes, restart and menu confirmation guards. `--friend-batch-only` passes
+native packet checks for online/offline selections, both toggles, cancel/forgery/
+replay/travel, failed saves, bilateral removal and restart. Original-client
+rendering and sound playback remain unverified; testing stayed headless.
