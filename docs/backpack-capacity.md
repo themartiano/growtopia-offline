@@ -92,5 +92,7 @@ to 255 entries. They now share the 500 limit, including the filled-booth break
 path. A unit test checks both Take All and breaking at 499/500 occupied entries,
 with complete rollback when full. The focused native Phone Booth group passes.
 The corrected navigation and home fixtures also pass their focused native checks.
-The isolated full run at `aa0a132` remains in progress and predates these follow-up
-fixes; it must not be reported as validation of them.
+The isolated full run at `aa0a132` completed 117 groups, then failed at the same
+visit-history fixture already corrected on main. It predates these follow-up
+fixes and does not validate them. Both full runs are terminal; neither is a
+complete passing regression.
