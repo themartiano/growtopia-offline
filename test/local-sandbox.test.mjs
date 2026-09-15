@@ -264,6 +264,8 @@ test("reset replaces arbitrary builds with exactly one generated Main Door", () 
     store.saveWorld(built);
 
     const reset = store.resetWorld("RESETDOOR");
+    assert.equal(reset, built, "reset retains the world object held by connected peers");
+    assert.equal(store.loadWorld("RESETDOOR"), built);
     assert.equal(reset.tileAt(spawn.x, spawn.y).fg, MAIN_DOOR_ITEM_ID);
     assert.equal(reset.tileAt(spawn.x, spawn.y + 1).fg, BEDROCK_ITEM_ID);
     assert.equal(

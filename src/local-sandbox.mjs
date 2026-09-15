@@ -867,10 +867,10 @@ export class LocalSandboxStore {
     const world = LocalWorld.create(normalized, DEFAULT_WIDTH, DEFAULT_HEIGHT, {
       itemLookup: this.itemLookup,
     });
-    this.worlds.set(normalized, world);
-    if (playerState === null) this.saveWorld(world);
-    else this.saveWorldAndPlayerState(world, playerState);
-    return world;
+    // Retain the shared object only after the reset has been durably written.
+    // Connected peers must not keep an old object that can overwrite the reset.
+    if (playerState === null) return this.saveWorld(world);
+    return this.saveWorldAndPlayerState(world, playerState).world;
   }
 
   loadPlayerState(defaultEntries = []) {

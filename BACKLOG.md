@@ -63,6 +63,8 @@ verification/checkpoint, then work from this order:
    Xenonite edits, placement, removal and Undo now refresh every same-world
    player's powers. Its editor rechecks direct covering-lock access and offers
    read-only visitor settings; see [Xenonite multiplayer](docs/xenonite-multiplayer.md).
+   Creative world reset now preserves shared world identity, reloads every
+   occupant and rejects stale confirmations; [shared reset](docs/shared-world-reset.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

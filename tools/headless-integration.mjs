@@ -2510,6 +2510,60 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runSharedResetChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const ids = ["offline-headless", "ResetGuest"].map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  for (const id of ids) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20]]), {},
+    { feedbackSounds: false }, { worldName: "HEADLESS", x: 3, y: 2 }, { displayName: `ResetPlayer${id}` }, 1234 + id);
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(3, 2), { fg: 224, extra: {} });
+  world.tileAt(5, 2).fg = 2;
+  fresh(ids[0]).saveWorld(world);
+  const a = await connect(), b = await connect({ serverPorts: a.ports, localName: "ResetGuest" });
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  const confirm = () => a.send(TextPacket.from(2, "action|dialog_return\ndialog_name|world_reset\nreset_world|HEADLESS\nbuttonClicked|confirm_reset_world"));
+  const request = async () => {
+    const mark = a.received.length; a.chat("/resetworld");
+    await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|world_reset"));
+  };
+  let mark = a.received.length; confirm();
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("confirmation expired"));
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(5, 2).fg, 2);
+  await request();
+  mark = a.received.length; a.send(TextPacket.from(3, "action|join_request\nname|RESETOTHER"));
+  await a.waitInventory(mark);
+  mark = a.received.length; confirm();
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("confirmation expired"));
+  mark = a.received.length; a.send(TextPacket.from(3, "action|join_request\nname|HEADLESS"));
+  await a.waitInventory(mark);
+  await request();
+  const marks = [a.received.length, b.received.length]; confirm();
+  for (const [index, c] of [a, b].entries()) {
+    await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 4, "reset world reload", marks[index]);
+    await c.waitInventory(marks[index]);
+  }
+  for (const [index, id] of ids.entries()) {
+    const state = fresh(id).loadPlayerState();
+    assert.equal(state.respawn, null);
+    assert.equal(state.gems, before[index].gems);
+    assert.deepEqual(state.inventory, before[index].inventory);
+    assert.deepEqual(state.profile, before[index].profile);
+  }
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(5, 2).fg, 0);
+  const backup = JSON.parse(readFileSync(join(dataDirectory, "worlds", "HEADLESS.json.pre-reset.json"), "utf8"));
+  assert.equal(backup.tiles[2 * backup.width + 5].fg, 2);
+  mark = a.received.length;
+  b.tile(2, 6, 2); await a.waitTile(mark, 6, 2);
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(5, 2).fg, 0, "another player's save cannot restore old terrain");
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(6, 2).fg, 2);
+  mark = a.received.length; confirm();
+  await a.waitVariant("OnConsoleMessage", mark, v => v[1].includes("confirmation expired"));
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(6, 2).fg, 2);
+  await stopServer();
+  checks.push("world reset requires a live world-bound confirmation, reloads every occupant, preserves inventories/gems/profiles, clears removed checkpoints, retains a backup and prevents stale peers or replay from restoring/resetting terrain");
+}
+
 async function runWorldPowerChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const names = ["offline-headless", "PowerGuest", "PowerElsewhere"];
@@ -3125,6 +3179,11 @@ async function main() {
   }
   if (process.argv.includes("--world-powers-only")) {
     await runWorldPowerChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--shared-reset-only")) {
+    await runSharedResetChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5743,6 +5802,7 @@ async function main() {
   await runLocalIdentityChecks();
   await runWorldChatChecks();
   await runWorldPowerChecks();
+  await runSharedResetChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

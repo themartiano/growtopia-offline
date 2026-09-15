@@ -721,6 +721,7 @@ function showWorldMenu(peer) {
 }
 
 function removeAvatarFromWorld(session) {
+  session.worldResetContext = null;
   for (const candidate of sessions.values()) {
     if (candidate === session || candidate.playerInspectionContext?.connectionID === session.connectionID) {
       candidate.playerInspectionContext = null;
@@ -2153,12 +2154,14 @@ function handleChatInput(session, text) {
       sendConsole(session, "`6Join a local world before resetting it.``");
       return;
     }
+    session.worldResetContext = { worldName: session.world.name };
     session.peer.send(
       Variant.from(
         "OnDialogRequest",
         [
           "set_default_color|`o",
           "add_label_with_icon|big|`wReset Local World``|left|8|",
+          `embed_data|reset_world|${session.world.name}`,
           `add_textbox|This will replace every tile in \`w${session.world.name}\`\` with fresh half-air/half-underground terrain.|left|`,
           "add_smalltext|A recoverable .pre-reset.json copy is written beside the world save first.|",
           "add_button|confirm_reset_world|`4Reset this world now``|noflags|0|0|",
@@ -4715,29 +4718,36 @@ function handleLockCurrencyDialog(session, fields) {
 }
 
 function handleWorldResetDialog(session, fields) {
+  const context = session.worldResetContext;
+  session.worldResetContext = null;
   if (cleanDialogButton(fields.buttonClicked) !== "confirm_reset_world") return;
   const name = session.world?.name;
-  if (!name) return;
-  session.worldUndo = null;
-  const clearsRespawn = session.respawn?.worldName === name;
-  if (session.respawn?.worldName === name) {
-    session.respawn = null;
+  if (!name || !session.inWorld || context?.worldName !== name || fields.reset_world !== name) {
+    sendConsole(session, "That reset confirmation expired. Open /resetworld again.");
+    return;
   }
+  const occupants = [...sessions.values()].filter(candidate => candidate.inWorld && candidate.worldName === name);
+  const clearsRespawn = session.respawn?.worldName === name;
   session.store.resetWorld(name, {
     playerState: clearsRespawn
       ? {
           inventory: session.inventory,
           clothing: session.clothing,
           controls: session.controls,
-          respawn: session.respawn,
+          respawn: null,
           profile: session.profile,
+          gems: session.gems,
         }
       : null,
   });
+  if (clearsRespawn) session.respawn = null;
   for (const key of worldBreakProgress.keys()) {
     if (key.startsWith(`${name}:`)) worldBreakProgress.delete(key);
   }
-  enterWorld(session.peer, name);
+  publishedWorldTiles.delete(name);
+  for (const candidate of occupants) removeAvatarFromWorld(candidate);
+  for (const candidate of occupants) candidate.inWorld = false;
+  for (const candidate of occupants) enterWorld(candidate.peer, name);
   sendConsole(
     session,
     `\`2${name} was regenerated. The previous save is beside it as ${name}.json.pre-reset.json.\`\``,
