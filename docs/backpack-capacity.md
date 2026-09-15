@@ -96,3 +96,11 @@ The isolated full run at `aa0a132` completed 117 groups, then failed at the same
 visit-history fixture already corrected on main. It predates these follow-up
 fixes and does not validate them. Both full runs are terminal; neither is a
 complete passing regression.
+
+Oversized saved inventories now fail login before any player data is rewritten,
+rather than silently discarding entries after slot 500. Login also rejects a
+full save missing mandatory Fist/Wrench tools when restoring them would exceed
+capacity. The focused native inventory test verifies both failures preserve the
+exact saved bytes, send no partial inventory, and allow login after the save is
+repaired. The complete unit suite passes 989 tests. These checks are headless;
+original-client rendering and audio playback remain unverified.

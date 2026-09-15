@@ -683,6 +683,7 @@ function bindSessionIdentity(session, requestedName) {
   const inventory = normalizeCreativeInventory(loadedPlayer.inventory, itemLookup);
   inventory.set(18, 1);
   inventory.set(32, 1);
+  if (inventory.size > MAX_INVENTORY_ENTRIES) throw new Error("Saved inventory has no room for mandatory tools");
   const clothing = createClothingSlots(loadedPlayer.clothing);
   const controls = createCreativeControls(loadedPlayer.controls);
   const profile = createLocalProfile(identity.userID !== 1 && !existsSync(store.playerPath("player.json"))

@@ -2634,7 +2634,17 @@ async function runWideInventoryChecks() {
   mark=c.received.length;c.chat(`/take ${extra}`);await c.waitInventory(mark);
   mark=c.received.length;collect();assert.deepEqual(inventoryEntries(await c.waitInventory(mark)),new Map([...inventory].filter(([id])=>id!==2).concat([[2,1]])));assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid),false);
   const saved=fresh().loadPlayerState();await stopServer();c=await connect();packet=await c.waitInventory(0);assert.equal(inventoryEntries(packet).size,500);assert.deepEqual(inventoryEntries(packet),saved.inventory);assert.equal(fresh().loadPlayerState().clothing.hand,98);await stopServer();
-  checks.push('500-slot inventory: v1 16-bit count and equipped flags past 255, complete login/restart, full grant rejection, drop frees final slot, refill blocks collection without loss, freed slot restores collection');
+  for (const candidate of [new Map([...saved.inventory,[extra,1]]), new Map([...saved.inventory].filter(([id])=>id!==18).concat([[extra,1]]))]) {
+    fresh().savePlayerState(candidate,saved.clothing,saved.controls,saved.respawn,saved.profile,saved.gems,saved.firesExtinguished);
+    const bytes=readFileSync(fresh().playerPath("player.json"),"utf8");
+    c=await connect({autoLogin:false});c.send(TextPacket.from(2,"protocol|225\ngame_version|5.55\ntankIDName|offline-headless"));
+    await c.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));
+    assert.equal(readFileSync(fresh().playerPath("player.json"),"utf8"),bytes);
+    assert.equal(c.received.some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);await stopServer();
+  }
+  fresh().savePlayerState(saved.inventory,saved.clothing,saved.controls,saved.respawn,saved.profile,saved.gems,saved.firesExtinguished);
+  c=await connect();assert.deepEqual(inventoryEntries(await c.waitInventory(0)),saved.inventory);await stopServer();
+  checks.push('500-slot inventory: v1 16-bit count and equipped flags past 255, complete login/restart, full grant rejection, drop frees final slot, refill blocks collection without loss, freed slot restores collection, oversized or tool-overflow login preserves saved bytes and succeeds after repair');
 }
 
 async function runProfileSharingChecks() {

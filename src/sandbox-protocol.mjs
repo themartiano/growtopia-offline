@@ -657,10 +657,10 @@ export function creditCreativeStack(
 export function normalizeCreativeInventory(inventory, itemLookup) {
   const normalized = new Map();
   for (const [id, count] of inventory) {
-    if (normalized.size >= MAX_INVENTORY_ENTRIES) break;
     const item = itemLookup.byID.get(id);
     const amount = creativeStackAmount(item, count);
     if (amount === null) continue;
+    if (!normalized.has(item.id) && normalized.size >= MAX_INVENTORY_ENTRIES) throw new Error("Saved inventory exceeds backpack capacity");
     normalized.set(item.id, amount);
   }
   return normalized;
