@@ -15,7 +15,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Client, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
+import { Host, Client, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
@@ -33,6 +33,7 @@ const root = mkdtempSync(join(tmpdir(), "growtopia-protocol-"));
 const dataDirectory = join(root, "data");
 let child = null;
 let serviceTimer = null;
+let activeClient = null;
 let logs = "";
 const checks = [];
 
@@ -51,6 +52,7 @@ async function until(predicate, description, timeoutMs = 10_000) {
 
 async function stopServer() {
   if (serviceTimer) { clearInterval(serviceTimer); serviceTimer = null; }
+  if (activeClient) { activeClient.host.close(); activeClient = null; }
   if (!child) return;
   const running = child;
   child = null;
@@ -100,6 +102,7 @@ async function connect({ randomModule = null, enetPort = 0 } = {}) {
   assert.equal((await proof(token)).status, 403);
 
   const client = new Client({ enet: { ip: "127.0.0.1", port: 0, maxPeers: 2, channelLimit: 2, useNewPacket: { asClient: true } } });
+  activeClient = client;
   const received = [];
   let peerID;
   client.host.setEmitter((event, ...args) => {
@@ -1944,7 +1947,48 @@ async function runWeatherPunchChecks() {
   checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
 }
 
+function runNativeLifecycleChecks() {
+  const retained = []; // Prove close releases sockets even while wrappers remain reachable.
+  for (const asClient of [false, true]) {
+    const create = port => new Host("127.0.0.1", port, 2, 2, asClient, false);
+    let host = create(0), port = host.port;
+    try {
+      assert.throws(() => create(port), /Failed to bind ENet socket/);
+      assert.ok(host.port > 0); // A bind error must leave the running host intact.
+      assert.throws(() => host.connect("invalid", port), /Invalid ENet address/);
+      assert.equal(host.connect("127.0.0.1", port), true);
+      const peer = host.getPeer(0);
+      host.setEmitter(() => {}); host.setEmitter(() => {});
+      host.close(); host.close();
+      const operations = [
+        ...["ipAddress", "port", "peerLimit", "channelLimit", "mtu"].map(key => () => host[key]),
+        () => host.connect("127.0.0.1", port), () => host.connect("invalid", port), () => host.getPeer(0),
+        () => host.checkEvents(), () => host.peerCount(), () => host.now(),
+        () => host.send(0, Buffer.alloc(4), 0), () => host.flush(),
+        () => host.broadcast(Buffer.alloc(4), 0), () => host.setChannelLimit(2),
+        () => host.setBandwidthLimit(null, null), () => host.getBandwidthLimit(),
+        () => host.setMtu(1400), () => host.setEmitter(() => {}), () => host.service(),
+        () => peer.ping(host), () => peer.send(host, 0, Buffer.alloc(4)),
+        () => peer.disconnect(host, 0), () => peer.disconnectNow(host, 0),
+        () => peer.disconnectLater(host, 0), () => peer.reset(host),
+        () => peer.setTimeout(host, 0, 0, 0), () => peer.setPingInterval(host, 500),
+        () => peer.setThrottle(host, 1000, 2, 2), () => peer.setMtu(host, 1400),
+      ];
+      for (const operation of operations) assert.throws(operation, /ENet host is closed/);
+      retained.push(host);
+      for (let i = 0; i < 100; i++) {
+        host = create(port); host.setEmitter(() => {});
+        assert.equal(host.port, port); host.close(); retained.push(host);
+      }
+    } finally { host.close(); }
+  }
+  assert.throws(() => new Host("invalid", 0, 2, 2, false, false), /Invalid ENet address/);
+  assert.throws(() => new Host("127.0.0.1", 0, 0, 2, false, false), /Failed to create ENet host/);
+  checks.push("native hosts close idempotently, release occupied ports for 200 immediate rebinds with retained wrappers, reject every host/peer operation after close, and surface bind/address/settings errors without process abort");
+}
+
 async function runNativePortChecks() {
+  runNativeLifecycleChecks();
   for (const enetPort of [65534, 65535]) {
     await stopServer();
     const c = await connect({ enetPort }); await c.waitInventory(0);

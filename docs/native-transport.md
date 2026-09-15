@@ -1,4 +1,4 @@
-# Native transport overflow repair
+# Native transport repairs
 
 The unmodified growtopia.js 2.2.0 native client aborts when connecting to UDP port
 65535. This was reproduced with a single client and an exclusive loopback
@@ -15,6 +15,23 @@ by zero. This is a native process abort, outside JavaScript error handling.
 The local helper computes `(u32::from(random) % (u32::from(port) + 1)) as u16`.
 It preserves the original low-16-bit random input and every result for ports
 below 65535. The largest divisor is now representable: 65536.
+
+## Host cleanup
+
+The headless harness previously stopped servicing clients but retained native
+hosts until garbage collection. Their referenced callbacks could retain the
+client closures, leaving sockets bound across hundreds of isolated server
+restarts. A full run subsequently failed to bind its final maximum-port server.
+
+The local native Host now owns an optional transport and exposes `close()`.
+Closing drops the transport immediately, releases the callback reference and
+is safe to repeat. Every host operation and peer operation that uses the host
+returns a JavaScript error after close. Replacing a callback releases the old
+reference. Constructor bind/address/settings errors and invalid connect
+addresses also return JavaScript errors instead of aborting the process.
+The harness clears its service timer and closes the active client on every
+stop, including cleanup after a failed check. Callers must explicitly close
+hosts; this is not a replacement for a general native finalizer.
 
 ## Build and load
 
@@ -58,7 +75,11 @@ The Node suite compiles and runs the actual Rust helper's tests. They exercise
 all 65,536 random samples at port 65535 and representative samples at every
 lower port against the original arithmetic. The focused native test uses ports
 65534 and 65535 for authenticated login, fragmented world transfer, inventory
-mutation and reliable request/reply. Those ports must be free for that check.
+mutation and reliable request/reply. It also keeps closed wrappers reachable
+while rebinding the same port 200 times, checks idempotent close, exercises
+all host operations and peer methods after close, and verifies occupied-port,
+invalid-address and invalid-settings errors are catchable. Those two explicit
+edge ports must be free of other processes for the protocol check.
 The full suite includes it after the gameplay regressions.
 
 These are headless transport and gameplay checks. They do not verify client

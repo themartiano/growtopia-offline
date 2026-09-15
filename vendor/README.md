@@ -15,6 +15,9 @@ SDK and packet serializers continue to come from the npm lockfile.
 Local changes:
 
 - `growtopia-native/Cargo.toml` resolves ENet through `../rusty-enet`.
+- `growtopia-native/src/host.rs` adds explicit, idempotent socket/callback close,
+  guards operations after close, releases replaced callbacks, and returns
+  JavaScript errors for invalid addresses, socket binding and host settings.
 - `growtopia-native/Cargo.lock` pins the native build's registry dependencies.
   Upstream did not provide a lockfile in this SDK revision.
 - `rusty-enet/Cargo.toml` omits its unused `ci` workspace member.

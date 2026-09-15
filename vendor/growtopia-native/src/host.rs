@@ -5,14 +5,24 @@ use napi::{Env, JsFunction};
 use rusty_enet as enet;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::str::FromStr;
-use std::sync::{Arc, Mutex};
+use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 use std::{net::SocketAddr, net::UdpSocket};
 
 #[napi(js_name = "Host")]
 pub struct Host {
-  host: Arc<Mutex<enet::Host<UdpSocket>>>,
+  host: Option<Mutex<enet::Host<UdpSocket>>>,
   emitter: Option<Ref<()>>,
+}
+
+impl Host {
+  fn lock_host(&self) -> Result<MutexGuard<'_, enet::Host<UdpSocket>>> {
+    self.host
+      .as_ref()
+      .ok_or_else(|| Error::new(Status::GenericFailure, "ENet host is closed"))?
+      .lock()
+      .map_err(|_| Error::new(Status::GenericFailure, "ENet host lock is poisoned"))
+  }
 }
 
 #[napi]
@@ -43,7 +53,7 @@ impl Host {
     enable_compressor: Option<bool>,
     enable_checksum: Option<bool>,
     seed: Option<u32>,
-  ) -> Self {
+  ) -> Result<Self> {
     let host_addr: String = format!("{ip_address}:{port}");
 
     let socket = if using_new_packet {
@@ -51,10 +61,12 @@ impl Host {
         Ipv4Addr::UNSPECIFIED,
         port,
       )))
-      .unwrap()
     } else {
-      UdpSocket::bind(SocketAddr::from_str(&host_addr).unwrap()).unwrap()
-    };
+      let address = SocketAddr::from_str(&host_addr)
+        .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid ENet address: {e}")))?;
+      UdpSocket::bind(address)
+    }
+    .map_err(|e| Error::new(Status::GenericFailure, format!("Failed to bind ENet socket: {e}")))?;
 
     let host = enet::Host::new(
       socket,
@@ -79,52 +91,62 @@ impl Host {
         ..Default::default()
       },
     )
-    .expect("Failed to create host");
+    .map_err(|e| Error::new(Status::InvalidArg, format!("Failed to create ENet host: {e}")))?;
 
-    Host {
-      host: Arc::new(Mutex::new(host)),
+    Ok(Host {
+      host: Some(Mutex::new(host)),
       emitter: None,
+    })
+  }
+
+  /// Immediately release the UDP socket and event callback. Safe to repeat.
+  #[napi]
+  pub fn close(&mut self, env: Env) -> Result<()> {
+    self.host.take();
+    if let Some(mut emitter) = self.emitter.take() {
+      emitter.unref(env)?;
     }
+    Ok(())
   }
 
   /// Get the IP address of the host socket.
   /// @returns The IP address as a string
   #[napi(getter)]
-  pub fn ip_address(&self) -> String {
-    let host = self.host.lock().unwrap();
-    host.socket().local_addr().unwrap().ip().to_string()
+  pub fn ip_address(&self) -> Result<String> {
+    let host = self.lock_host()?;
+    Ok(host.socket().local_addr().unwrap().ip().to_string())
   }
 
   /// Get the port number of the host socket.
   /// @returns The port number
   #[napi(getter)]
-  pub fn port(&self) -> u16 {
-    let host = self.host.lock().unwrap();
-    host.socket().local_addr().unwrap().port()
+  pub fn port(&self) -> Result<u16> {
+    let host = self.lock_host()?;
+    Ok(host.socket().local_addr().unwrap().port())
   }
 
   /// Get the maximum number of peers that can connect to this host.
   /// @returns The peer limit
   #[napi(getter)]
-  pub fn peer_limit(&self) -> u32 {
-    let host = self.host.lock().unwrap();
-    host.peer_limit() as u32
+  pub fn peer_limit(&self) -> Result<u32> {
+    let host = self.lock_host()?;
+    Ok(host.peer_limit() as u32)
   }
 
   /// Get the maximum allowed channels for future incoming connections.
   /// @returns The channel limit
   #[napi(getter)]
-  pub fn channel_limit(&self) -> u32 {
-    let host = self.host.lock().unwrap();
-    host.channel_limit() as u32
+  pub fn channel_limit(&self) -> Result<u32> {
+    let host = self.lock_host()?;
+    Ok(host.channel_limit() as u32)
   }
 
   /// The maximum transmission unit (MTU), or the maximum packet size that will be sent by this host.
   /// @returns The MTU value
   #[napi(getter)]
-  pub fn mtu(&self) -> u16 {
-    let host = self.host.lock().unwrap();
-    host.mtu()
+  pub fn mtu(&self) -> Result<u16> {
+    let host = self.lock_host()?;
+    Ok(host.mtu())
   }
 
   /// Initiates a connection to a foreign host.
@@ -133,9 +155,10 @@ impl Host {
   /// @returns True if connection initiated successfully, false otherwise
   #[napi]
   pub fn connect(&mut self, ip_address: String, port: u16) -> Result<bool> {
+    let mut host = self.lock_host()?;
     let addr = format!("{ip_address}:{port}");
-    let socket = SocketAddr::from_str(&addr).unwrap();
-    let mut host = self.host.lock().unwrap();
+    let socket = SocketAddr::from_str(&addr)
+      .map_err(|e| Error::new(Status::InvalidArg, format!("Invalid ENet address: {e}")))?;
     match host.connect(socket, 2, 0) {
       Ok(_peer) => Ok(true),
       Err(_err) => Ok(false),
@@ -149,7 +172,7 @@ impl Host {
   /// @throws Error if peer not found
   #[napi]
   pub fn get_peer(&self, net_id: u32) -> Result<NativePeer> {
-    let host = self.host.lock().unwrap();
+    let host = self.lock_host()?;
     let peer = host
       .get_peer(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -196,24 +219,24 @@ impl Host {
   /// @returns True if there are queued events, false otherwise
   #[napi]
   pub fn check_events(&mut self) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     Ok(host.check_events().is_some())
   }
 
   /// Get the number of connected peers.
   /// @returns The count of currently connected peers
   #[napi]
-  pub fn peer_count(&self) -> u32 {
-    let mut host = self.host.lock().unwrap();
-    host.connected_peers().count() as u32
+  pub fn peer_count(&self) -> Result<u32> {
+    let mut host = self.lock_host()?;
+    Ok(host.connected_peers().count() as u32)
   }
 
   /// Get the current time according to this host.
   /// @returns Time in milliseconds since epoch
   #[napi]
-  pub fn now(&self) -> u32 {
-    let host = self.host.lock().unwrap();
-    host.now().as_millis() as u32
+  pub fn now(&self) -> Result<u32> {
+    let host = self.lock_host()?;
+    Ok(host.now().as_millis() as u32)
   }
 
   /// Send a reliable packet to a specific peer.
@@ -224,7 +247,7 @@ impl Host {
   /// @throws Error if peer not found or send fails
   #[napi]
   pub fn send(&mut self, net_id: u32, data: Buffer, channel_id: u8) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -243,7 +266,7 @@ impl Host {
 
   // Internal methods for NativePeer to use
   pub(crate) fn ping_peer(&mut self, net_id: u32) -> Result<()> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -252,7 +275,7 @@ impl Host {
   }
 
   pub(crate) fn disconnect_peer(&mut self, net_id: u32, data: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -261,7 +284,7 @@ impl Host {
   }
 
   pub(crate) fn disconnect_now_peer(&mut self, net_id: u32, data: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -270,7 +293,7 @@ impl Host {
   }
 
   pub(crate) fn disconnect_later_peer(&mut self, net_id: u32, data: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -279,7 +302,7 @@ impl Host {
   }
 
   pub(crate) fn reset_peer(&mut self, net_id: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -294,7 +317,7 @@ impl Host {
     minimum: u32,
     maximum: u32,
   ) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -303,7 +326,7 @@ impl Host {
   }
 
   pub(crate) fn set_ping_interval_peer(&mut self, net_id: u32, ping_interval: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -318,7 +341,7 @@ impl Host {
     acceleration: u32,
     deceleration: u32,
   ) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -327,7 +350,7 @@ impl Host {
   }
 
   pub(crate) fn set_mtu_peer(&mut self, net_id: u32, mtu: u16) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let peer = host
       .get_peer_mut(enet::PeerID(net_id.try_into().unwrap()))
       .ok_or_else(|| Error::new(Status::InvalidArg, "Peer not found"))?;
@@ -344,7 +367,7 @@ impl Host {
   /// @returns True on success
   #[napi]
   pub fn flush(&mut self) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     host.flush();
     Ok(true)
   }
@@ -355,7 +378,7 @@ impl Host {
   /// @returns True on success
   #[napi]
   pub fn broadcast(&mut self, data: Buffer, channel_id: u8) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     let packet = enet::Packet::reliable(data.as_ref());
     host.broadcast(channel_id, &packet);
     Ok(true)
@@ -367,7 +390,7 @@ impl Host {
   /// @throws Error if channel_limit is 0
   #[napi]
   pub fn set_channel_limit(&mut self, channel_limit: u32) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     if let Err(e) = host.set_channel_limit(channel_limit as usize) {
       return Err(Error::new(
         Status::InvalidArg,
@@ -390,7 +413,7 @@ impl Host {
     incoming: Option<u32>,
     outgoing: Option<u32>,
   ) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     if let Err(e) = host.set_bandwidth_limit(incoming, outgoing) {
       return Err(Error::new(
         Status::InvalidArg,
@@ -404,7 +427,7 @@ impl Host {
   /// @returns Object with optional 'incoming' and 'outgoing' properties (bytes/second), undefined if no limit
   #[napi]
   pub fn get_bandwidth_limit(&self, env: Env) -> Result<napi::JsObject> {
-    let host = self.host.lock().unwrap();
+    let host = self.lock_host()?;
     let (incoming, outgoing) = host.bandwidth_limit();
 
     let mut obj = env.create_object()?;
@@ -424,7 +447,7 @@ impl Host {
   /// @throws Error if MTU is out of valid range
   #[napi]
   pub fn set_mtu(&mut self, mtu: u16) -> Result<bool> {
-    let mut host = self.host.lock().unwrap();
+    let mut host = self.lock_host()?;
     if let Err(e) = host.set_mtu(mtu) {
       return Err(Error::new(
         Status::InvalidArg,
@@ -439,7 +462,13 @@ impl Host {
   /// @param emitter - The callback function to handle events (connect, raw, disconnect)
   #[napi]
   pub fn set_emitter(&mut self, env: Env, emitter: JsFunction) -> Result<()> {
-    self.emitter = Some(env.create_reference(emitter).unwrap());
+    if self.host.is_none() {
+      return Err(Error::new(Status::GenericFailure, "ENet host is closed"));
+    }
+    let next = env.create_reference(emitter)?;
+    if let Some(mut previous) = self.emitter.replace(next) {
+      previous.unref(env)?;
+    }
 
     Ok(())
   }
@@ -450,6 +479,9 @@ impl Host {
   /// @throws Error if emitter is not set
   #[napi]
   pub fn service(&mut self, env: Env) -> Result<()> {
+    if self.host.is_none() {
+      return Err(Error::new(Status::GenericFailure, "ENet host is closed"));
+    }
     if self.emitter.is_none() {
       return Err(Error::new(
         Status::GenericFailure,
@@ -462,7 +494,7 @@ impl Host {
 
       // Extract event data while holding the lock, then drop lock before calling JS
       let event_data: Option<(String, Vec<u32>, Option<Vec<u8>>)> = {
-        let mut host = self.host.lock().unwrap();
+        let mut host = self.lock_host()?;
         match host.service() {
           Ok(Some(event)) => match event {
             enet::Event::Connect { peer, .. } => {
