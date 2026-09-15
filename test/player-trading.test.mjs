@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
-import { createPlayerTrading } from "../src/player-trading.mjs";
+import { createPlayerTrading, resolveTradeCommandPartner } from "../src/player-trading.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 const itemLookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 function fixture({ failure = false } = {}) {
@@ -124,4 +124,27 @@ test("disconnect cancellation retires both sessions without sending to the close
   assert.ok(f.packets.slice(mark).some(row => row[0] === a.userID && row[1] === "OnForceTradeEnd"));
   assert.equal(f.controller.activate(a, 2), false);
   assert.equal(f.controller.activate(b, 2), false);
+});
+
+
+test("trade commands prefer exact handles and require unique current-world three-character prefixes", () => {
+  const self = { loggedIn: true, inWorld: true, worldName: "LAB", userID: 1, identityName: "Alice" };
+  const make = (userID, identityName, extra = {}) => ({ ...self, userID, identityName, ...extra });
+  const bob = make(2, "Bob"), bobby = make(3, "Bobby"), boris = make(4, "Boris");
+  const peers = [self, bob, bobby, boris, make(5, "AliceOther", { worldName: "OTHER" })];
+  assert.equal(resolveTradeCommandPartner(self, peers, "BOB").partner, bob);
+  assert.equal(resolveTradeCommandPartner(self, peers, "bobB").partner, bobby);
+  assert.equal(resolveTradeCommandPartner(self, peers, "bo").partner, undefined);
+  assert.equal(resolveTradeCommandPartner(self, [bobby, make(6, "Bobcat")], "bob").partner, undefined);
+  for (const text of ["Alice", "AliceOther", "", "Bob extra", "Bob|", "missing"]) assert.ok(resolveTradeCommandPartner(self, peers, text).reason);
+});
+
+test("trade commands exclude lobby, unlogged and other-world sessions without changing candidates", () => {
+  const self = { loggedIn: true, inWorld: true, worldName: "LAB", userID: 1, identityName: "Alice" };
+  const peers = [{ ...self, userID: 2, identityName: "Bob", inWorld: false },
+    { ...self, userID: 3, identityName: "Bobby", loggedIn: false }];
+  const before = structuredClone(peers);
+  assert.ok(resolveTradeCommandPartner(self, peers, "Bob").reason);
+  assert.ok(resolveTradeCommandPartner({ ...self, inWorld: false }, peers, "Bob").reason);
+  assert.deepEqual(peers, before);
 });

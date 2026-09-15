@@ -2663,7 +2663,27 @@ async function runPlayerTradingChecks() {
   };
   const confirm = (c, tradeToken, buttonClicked = "accept") => fields(c, { action: "dialog_return", dialog_name: "trade_confirm", trade_token: tradeToken, buttonClicked });
   const before = ids.map(id => fresh(id).loadPlayerState());
-  await begin(); await offer(a, 156); await offer(b, 242, 3);
+  const commandMarks = [a, b, observer, elsewhere].map(c => c.received.length);
+  for (const [text, expected] of [["/trade", "Usage:"], ["/trade offline-headless", "yourself"],
+    ["/trade Trade", "More than one"], ["/trade TradeElsewhere", "not in this world"]]) {
+    const start = a.received.length; a.chat(text);
+    await a.waitVariant("OnConsoleMessage", start, v => v[1].includes(expected));
+  }
+  for (const [i, client] of [a, b, observer, elsewhere].entries()) {
+    const start = client.received.length; client.tile(32, 39, 1); await client.waitTile(start, 39, 1);
+    assert.equal(client.received.slice(commandMarks[i]).some(p => variantValues(p)[0] === "OnStartTrade"), false);
+  }
+  const commandTrade = async (client, handle, partner) => {
+    const start = client.received.length; client.chat(`/trade ${handle}`);
+    assert.equal(variantValues(await client.waitVariant("OnStartTrade", start))[2], avatar(partner));
+    fields(client, { action: "trade_started", netid: avatar(partner) });
+    await client.waitVariant("OnTradeStatus", start);
+  };
+  await commandTrade(a, "tRaDePaRtNeR", b);
+  const busyMark = observer.received.length; observer.chat("/trade offline-headless");
+  await observer.waitVariant("OnConsoleMessage", busyMark, v => v[1].includes("busy trading"));
+  await commandTrade(b, "off", a);
+  await offer(a, 156); await offer(b, 242, 3);
   assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), before, "offers do not remove owned items");
   let tokens = await accept(), mark = a.received.length;
   confirm(a, "forged"); confirm(b, tokens[1]);
@@ -2760,7 +2780,7 @@ async function runPlayerTradingChecks() {
   assert.deepEqual(ids.map(id => fresh(id).loadPlayerState()), disconnectedState);
   await begin(); fields(a, { action: "trade_cancel" });
   await stopServer();
-  checks.push("native Wrench trading joins both players, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login; transfer effects reach only same-world participants/observers after success, reference sound packets honor individual settings, and replay/cancel/failed saves emit no transfer feedback");
+  checks.push("native Wrench and /trade commands join both players; command targeting rejects self, ambiguous, absent and busy peers, inventory activation offers instead of consumes/wears, four-slot status and quantity dialogs lead to bilateral final confirmation; forged/replayed confirmations, Cancel, inventory changes, travel and disconnect/reconnect cannot transfer stale offers; completed swaps and last-copy clothing persist, and interrupted final saves shut down and recover both inventories before login; transfer effects reach only same-world participants/observers after success, reference sound packets honor individual settings, and replay/cancel/failed saves emit no transfer feedback");
 }
 
 async function runTradeRecoveryChecks() {

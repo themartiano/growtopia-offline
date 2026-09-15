@@ -40,7 +40,8 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    self-Wrench for Player Info, titles, wardrobe and lock invitations.
 6. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
-7. For two connected local players, Wrench each other and choose **Trade**.
+7. For two connected local players, Wrench each other and choose **Trade**,
+   or use `/trade <local profile handle>` from each player.
    Activate inventory items to offer them, accept the offer, then both confirm.
 8. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
    a connected player; `/r <message>` replies to the last incoming sender.
@@ -84,7 +85,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **920 tests**, including silent FMOD initialization,
+The unit suite now passes **922 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `b9e7ba9` passes **117 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

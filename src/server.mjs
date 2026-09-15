@@ -54,7 +54,7 @@ import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, encodeChatVariant } from "./world-chat.mjs";
-import { createPlayerTrading } from "./player-trading.mjs";
+import { createPlayerTrading, resolveTradeCommandPartner } from "./player-trading.mjs";
 import { planTradeFeedback } from "./trade-feedback.mjs";
 import { planPrivateMessage, redactPrivateMessageLog } from "./private-messages.mjs";
 import { buildOtherPlayerDialog, buildWornClothesDialog, resolvePlayerInspection } from "./player-inspection.mjs";
@@ -2009,6 +2009,13 @@ function handleChatInput(session, text) {
 
   const command = commandMatch[1].toLocaleLowerCase("en-US");
   const argumentsText = commandMatch[2] ?? "";
+
+  if (command === "trade") {
+    const result = resolveTradeCommandPartner(session, sessions.values(), argumentsText);
+    if (result.partner) playerTrading.request(session, result.partner);
+    else sendConsole(session, result.reason);
+    return;
+  }
 
   if (command === "who") {
     const presence = planWorldPresence(session, sessions.values(), { nameFor: player => playerTitlePresentation(player).name });

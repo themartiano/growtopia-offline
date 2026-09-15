@@ -62,7 +62,7 @@ export function buildSandboxHelpDialog() {
     "add_label_with_icon|small|`wUseful chat commands``|left|18|",
     "add_smalltext|/items [search]   /item <name or ID> [amount]   /take <name or ID>|left|",
     "add_smalltext|/world <name>   /worlds   /who   /respawn   /repairdoor   /undo|left|",
-    "add_smalltext|/msg <local handle> [message]   /r <reply>   Wrench another player to trade.|left|",
+    "add_smalltext|/msg <local handle> [message]   /r <reply>   /trade <local handle> or Wrench another player to trade.|left|",
     "add_smalltext|/place <item> <x> <y>   /fill ...   /clear ...   /drop <item> [amount]|left|",
     "add_smalltext|/profile   /controls   /zoom <100-10000 or reset>   /weather <name, ID, list, or reset>|left|",
     "add_smalltext|/events   /event <carnival or winterfest> <start, stop, auto, schedule, or items>|left|",

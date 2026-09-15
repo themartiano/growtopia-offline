@@ -64,7 +64,7 @@ verification/checkpoint, then work from this order:
    guarded Send Message composer. Signal Jammer toggles and masks message
    locations; its saved-world discovery behavior remains incomplete.
    See [private messages](docs/private-messages.md).
-   Ordinary trading now joins both players through Wrench, uses native inventory
+   Ordinary trading now joins both players through Wrench or `/trade <handle>`, uses native inventory
    activation/quantity offers and bilateral final confirmation, and journals both
    inventories before publication. Offer changes, inventory changes, travel,
    disconnect and stale replies cannot complete old terms. Failed commits stop

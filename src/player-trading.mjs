@@ -9,6 +9,24 @@ const button = value => String(value ?? "").replace(/\|+$/, "");
 const fingerprint = player => JSON.stringify([...player.inventory].sort((a, b) => a[0] - b[0]));
 export const TRADE_ACCEPT_DELAY_MS = 2000;
 
+// Resolve account handles in the current world, independently of display names.
+// The pinned command accepts three-character prefixes; require uniqueness so
+// connection iteration order cannot select the wrong trading partner.
+export function resolveTradeCommandPartner(player, candidates, text) {
+  if (!player?.loggedIn || !player.inWorld) return { reason: "Enter a world before trading." };
+  const name = String(text ?? "").trim().toLowerCase();
+  if (!/^[a-z0-9_-]{1,32}$/.test(name)) return { reason: "Usage: /trade <local profile handle>." };
+  if (name === player.identityName?.toLowerCase()) return { reason: "You cannot trade with yourself." };
+  const players = [...candidates].filter(p => p.loggedIn && p.inWorld && p.worldName === player.worldName &&
+    p.userID !== player.userID && typeof p.identityName === "string");
+  const exact = players.find(p => p.identityName.toLowerCase() === name);
+  if (exact) return { partner: exact };
+  const matches = name.length >= 3 ? players.filter(p => p.identityName.toLowerCase().startsWith(name)) : [];
+  if (matches.length === 1) return { partner: matches[0] };
+  return { reason: matches.length ? "More than one player matches. Use the full local profile handle."
+    : "That local player is not in this world. Use their full handle or a unique prefix of at least three characters." };
+}
+
 export function createPlayerTrading({ itemLookup, send, console: message, inventory: publishInventory,
   appearance, fatal, completed = () => {}, now = Date.now }) {
   const trades = new Map();

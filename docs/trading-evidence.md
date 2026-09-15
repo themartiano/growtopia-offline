@@ -1,12 +1,28 @@
 # Trading implementation evidence
 
-Ordinary item trading now uses the native Wrench Trade button, offer window,
-quantity dialog and final confirmation. Both players must Wrench one another
-and choose Trade. Inventory activation then offers an item instead of wearing,
+Ordinary item trading uses Wrench → Trade or `/trade <local profile handle>`,
+followed by the native offer window, quantity dialog and final confirmation.
+Both players must request each other, using either entry point. Inventory activation then offers an item instead of wearing,
 consuming or converting it. Either player can cancel. World/Guild Key ownership
 transfers remain unimplemented. Native transfer effects and sound cues now publish
 after durable success; exact rendered presentation and audible fidelity remain
 unverified.
+
+## Trade command
+
+The pinned [GTPS3 command handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9122)
+resolves same-world players, rejects self-trading and busy targets, and starts
+the same native negotiation UI. It accepts case-insensitive names and a
+three-character prefix fallback. Local commands address profile handles,
+independent of editable display names. Exact matches take priority; prefixes
+must uniquely identify a connected player in the same world. The reference can
+select the first matching prefix, so unique resolution is an explicit local
+choice to prevent connection order from choosing the wrong partner.
+
+The command delegates to the existing controller: no separate exchange logic,
+automatic reciprocal acceptance or bypass of final confirmation is introduced.
+Missing, ambiguous, other-world and lobby targets do not create trade sessions.
+Friend-based trade blocking remains pending with the broader social system.
 
 ## Installed client protocol
 
@@ -136,15 +152,20 @@ remain supported. Restart the local server after resolving a write failure.
 
 ## Verification and remaining work
 
-- The full unit suite passes 913 tests. Eight exchange tests include 500 generated
+- The full unit suite passes 922 tests. Eight exchange tests include 500 generated
   conservation checks; eight controller tests cover bilateral consent, stale
   tokens, inventory changes, capacity, four slots and fatal persistence errors.
 - Five persistence tests inject failures at journal, world, first-player and
   second-player writes and reject malformed journals before any recovery write.
+- Two command resolver tests cover exact/prefix selection, ambiguous and short
+  prefixes, self-trading, malformed names, lobby and unlogged sessions.
 - `--player-trading-only` exercises actual native Wrench/activation/quantity/
   status/confirmation packets, a completed swap, last-copy unequipping, gift
   confirmation, forged/replayed replies, removal, cancellation, inventory changes,
   travel, disconnect/reconnect, restart and a failed final save with recovery.
+  The completed swap now begins through `/trade` in both directions, covering
+  mixed-case exact handles and unique prefixes. Invalid, self, ambiguous,
+  other-world and busy-target commands cannot open a new trade.
   It also keeps a third player connected while both traders disconnect after
   only one final confirmation. Both inventories remain unchanged, old tokens
   fail after reconnection, and a fresh trade can start on the same server.
