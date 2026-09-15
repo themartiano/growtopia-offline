@@ -38,7 +38,7 @@ test("Cuddly Bunny targets avatar overlap, consumes one and rejects missing targ
   const world=LocalWorld.create("BUNNY",10,10,{itemLookup}),inventory=new Map([[616,2]]),before=structuredClone(world.toJSON());
   const result=stageCuddlyBunny(world,inventory,2,2,64,64);
   assert.equal(result.accepted,true);assert.equal(result.inventory.get(616),1);
-  assert.equal(result.message,"Awwww!");assert.equal(result.action,"/love");
+  assert.equal(result.message,"`4'Awwwww!'``");assert.equal(result.action,"/love");
   assert.equal(stageCuddlyBunny(world,new Map([[616,1]]),2,2,64,64).inventory.has(616),false);
   assert.equal(stageCuddlyBunny(world,inventory,3,2,76,64).accepted,false,"edge contact is not overlap");
   assert.equal(stageCuddlyBunny(world,inventory,3,2,77,64).accepted,true);

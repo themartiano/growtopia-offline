@@ -17,5 +17,5 @@ export function stageCuddlyBunny(world, inventory, x, y, avatarX, avatarY, { ite
   if (!Number.isInteger(x) || !Number.isInteger(y) || !overlappingAvatarTiles(world, avatarX, avatarY).some(tile => tile.x === x && tile.y === y)) return reject("person-required");
   const afterInventory = new Map(inventory);
   if (owned === 1) afterInventory.delete(CUDDLY_BUNNY_ITEM_ID); else afterInventory.set(CUDDLY_BUNNY_ITEM_ID, owned - 1);
-  return { accepted: true, inventory: afterInventory, message: "Awwww!", action: "/love" };
+  return { accepted: true, inventory: afterInventory, message: "`4'Awwwww!'``", action: "/love" };
 }

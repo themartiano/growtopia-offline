@@ -2717,6 +2717,8 @@ function consumeCuddlyBunny(session, x, y) {
     publishPlayerXPAward(session, xp);
     sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnTalkBubble", target.avatarNetID, result.message, 0, 1));
     sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnAction", result.action));
+    sendPacketToWorld(world.name, encodeItemRecoveryEffect(CUDDLY_BUNNY_ITEM_ID,
+      session.x + 10, session.y + 16, target.avatarNetID));
     for (const recipient of sessions.values()) {
       if (recipient.inWorld && recipient.worldName === world.name && recipient.controls.feedbackSounds !== false) {
         recipient.peer.send(Variant.from({ netID: target.avatarNetID }, "OnPlayPositioned", "audio/eat.wav"));

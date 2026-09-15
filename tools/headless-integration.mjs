@@ -2773,7 +2773,7 @@ async function runConsumableXPChecks() {
   await c.waitVariant('OnAction',mark,v=>v[1]==='/love');
   assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
   mark=c.received.length;c.tile(616,10,2);await c.waitInventory(mark);
-  await c.waitVariant('OnTalkBubble',mark,v=>v[2]==='Awwww!');
+  await c.waitVariant('OnTalkBubble',mark,v=>v[2]==="`4'Awwwww!'``");
   assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
   mark=c.received.length;c.tile(616,10,2);
   await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('need a Cuddly Bunny'));
@@ -2782,7 +2782,7 @@ async function runConsumableXPChecks() {
   const bunnyBlocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(bunnyBlocked);
   mark=c.received.length;c.send(TankPacket.from({type:10,info:616}));
   await until(()=>child?.exitCode!==null,'failed Cuddly Bunny XP save');assert.equal(child.exitCode,1);
-  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9||variantValues(p)[0]==='OnAction'),false);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[9,19].includes(p[4])||variantValues(p)[0]==='OnAction'),false);
   await stopServer();rmSync(bunnyBlocked,{recursive:true});c=await connect();await c.waitInventory(0);
   assert.equal(fresh().loadPlayerState().inventory.has(616),false);
   assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
@@ -2803,12 +2803,17 @@ async function runConsumableXPChecks() {
   c.send(TankPacket.from({type:3,info:616,netID:999,xPunch:20,yPunch:2}));
   assert.equal(inventoryEntries(await c.waitInventory(feedingMarks[0])).has(616),false);
   for(const [index,client] of [c,bunnyRecipient].entries()) {
-    await client.waitVariant('OnTalkBubble',feedingMarks[index],v=>v[1]===recipientAvatar&&v[2]==='Awwww!');
+    await client.waitVariant('OnTalkBubble',feedingMarks[index],v=>v[1]===recipientAvatar&&v[2]==="`4'Awwwww!'``");
     const action=await client.waitVariant('OnAction',feedingMarks[index],v=>v[1]==='/love');
     assert.equal(action.readInt32LE(8),recipientAvatar);
+    const flying=await client.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p[7]===5,'Cuddly Bunny flight',feedingMarks[index]);
+    assert.equal(flying.readInt32LE(12),recipientAvatar);
+    assert.equal(flying.readFloatLE(28),330);assert.equal(flying.readFloatLE(32),80);
+    assert.equal(flying.readInt32LE(48),616);assert.equal(flying.readInt32LE(52),1);
   }
   fenceMark=bunnyElsewhere.received.length;bunnyElsewhere.chat('/events');await bunnyElsewhere.waitVariant('OnConsoleMessage',fenceMark,v=>v[1].includes('Use /event'));
   assert.equal(bunnyElsewhere.received.slice(feedingMarks[2]).some(p=>['OnTalkBubble','OnAction'].includes(variantValues(p)[0])),false);
+  assert.equal(bunnyElsewhere.received.slice(feedingMarks[2]).some(p=>p.readUInt32LE(0)===4&&p[4]===19),false);
   assert.deepEqual(recipientStore().loadPlayerState(),recipientBefore);
   const eating=await bunnyRecipient.waitVariant('OnPlayPositioned',feedingMarks[1],v=>v[1]==='audio/eat.wav');
   assert.equal(eating.readInt32LE(8),recipientAvatar);
@@ -6959,7 +6964,7 @@ async function main() {
   assert.equal(c.received.slice(cuddlyMark).some(p=>variantValues(p)[0]==="OnAction"),false);
   cuddlyMark=c.received.length;c.tile(616,32,0);
   assert.equal(inventoryEntries(await c.waitInventory(cuddlyMark)).has(616),false);
-  await c.waitVariant("OnTalkBubble",cuddlyMark,v=>v[1]===1 && v[2]==="Awwww!");
+  await c.waitVariant("OnTalkBubble",cuddlyMark,v=>v[1]===1 && v[2]==="`4'Awwwww!'``");
   await c.waitVariant("OnAction",cuddlyMark,v=>v[1]==="/love");
   cuddlyMark=c.received.length;c.tile(616,32,0);
   await c.waitVariant("OnConsoleMessage",cuddlyMark,v=>v[1].includes("need a Cuddly Bunny"));

@@ -319,6 +319,18 @@ The expanded native consumable check passes with three clients: giver, recipient
 and another world. It verifies giver debit/XP, unchanged recipient save,
 recipient-attributed bubble/action, exclusion of the other world and the
 `audio/eat.wav` cue positioned on the recipient. Muted observers receive no cue.
-The complete unit suite passes 1,004 tests; no audio was played. The reference's
-additional flying-item animation and exact bubble typography remain unaudited;
-this is not complete Cuddly Bunny presentation parity.
+The complete unit suite passes 1,004 tests; no audio was played.
+
+The presentation follow-up adds the flying-item packet after commit and matches
+the pinned reference's colored, quoted reaction text. The flight uses the
+already verified subtype-19/mode-5 codec: source at giver position plus (10,16),
+target at packet offset 12, item 616 at offset 48 and quantity one at offset 52.
+GTPS3 places its giver ID in the quantity slot; the local packet instead keeps
+the single-item quantity used by the corroborated GTopia codec. Existing private
+client byte checks prove that codec's dispatch and recipient routing.
+
+All 1,004 unit tests and the expanded native consumable check pass. Two
+same-world clients receive the correct position/recipient/item/quantity fields;
+another world receives no flight. The interrupted-save assertion also excludes
+premature item-effect packets. Actual rendered motion and audible fidelity still
+require GUI verification, which remains paused at the user's request.
