@@ -290,3 +290,19 @@ The expanded native potion check passes direct self-use, air and other-avatar
 rejection, forged avatar IDs, Guardian blocking through both entry points,
 exhaustion and restart. All 1,004 unit tests pass. The isolated full regression
 remains frozen at `1edb911`; it does not cover this later direct-use extension.
+
+## Cuddly Bunny consumption
+
+Cuddly Bunny (616) now awards the same one base XP used for supported temporary
+consumables. Its existing self-targeted action and inventory activation share
+one handler, committing the debit, profile and XP before its Awwww/love feedback.
+Inventory activation selects the requesting avatar's tile. Guardian blocking,
+empty targets and exhausted stacks grant no XP and consume nothing.
+
+All 1,004 unit tests pass. The expanded `--consumable-xp-only` native check covers
+both bunny entry points, a level transition, Guardian and air rejection, last
+item use, exhausted replay, restart and a forced player-save failure. Recovery
+completes the debit and XP once, with no premature inventory or love action;
+a second restart grants nothing again. This does not establish the XP rules of
+every remaining consumable, and bonuses/milestone rewards remain unfinished.
+The full regression at `1edb911` does not include this follow-up.

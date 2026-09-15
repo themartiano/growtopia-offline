@@ -2698,6 +2698,28 @@ function publishPlayerXPAward(session, xp) {
   }
 }
 
+function consumeCuddlyBunny(session, x, y) {
+  const world = session.world;
+  const result = stageCuddlyBunny(world, session.inventory, x, y, session.x, session.y, { itemLookup });
+  if (result.accepted) {
+    const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression, 1);
+    session.store.saveWorldAndPlayerState(world, {
+      inventory: result.inventory, clothing: session.clothing, controls: session.controls,
+      respawn: session.respawn, profile: xp.profile, progression: xp.progression, gems: session.gems,
+    });
+    session.inventory = result.inventory;
+    sendInventory(session.peer, session);
+    publishPlayerXPAward(session, xp);
+    sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, result.message, 0, 1));
+    sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", result.action));
+  } else {
+    sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
+      : result.reason === "consumables-blocked" ? "Can't use consumables here!"
+        : "You need a Cuddly Bunny in your backpack.");
+  }
+  sendTileUpdate(session, x, y);
+}
+
 function consumeExperiencePotion(session) {
   const item = itemLookup.byID.get(EXPERIENCE_POTION_ID);
   if (guardianBlocksConsumable(session.world, item)) {
@@ -2922,19 +2944,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
-    const result = stageCuddlyBunny(world, session.inventory, x, y, session.x, session.y, { itemLookup });
-    if (result.accepted) {
-      session.store.savePlayerState(result.inventory, session.clothing, session.controls, session.respawn, session.profile, session.gems);
-      session.inventory = result.inventory;
-      sendInventory(session.peer, session);
-      sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, result.message, 0, 1));
-      sendPacketToWorld(world.name, Variant.from({ netID: session.avatarNetID }, "OnAction", result.action));
-    } else {
-      sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
-        : result.reason === "consumables-blocked" ? "Can't use consumables here!"
-          : "You need a Cuddly Bunny in your backpack.");
-    }
-    sendTileUpdate(session, x, y);
+    consumeCuddlyBunny(session, x, y);
     return;
   }
 
@@ -5166,6 +5176,11 @@ function handleItemActivation(session, tank) {
     const x = Math.max(0, Math.min(session.world.width - 1, Math.floor(session.x / 32)));
     const y = Math.max(0, Math.min(session.world.height - 1, Math.floor(session.y / 32)));
     handleGrowSprayUse(session, item, x, y);
+    return;
+  }
+
+  if (item.id === CUDDLY_BUNNY_ITEM_ID) {
+    consumeCuddlyBunny(session, Math.floor(session.x / 32), Math.floor(session.y / 32));
     return;
   }
 

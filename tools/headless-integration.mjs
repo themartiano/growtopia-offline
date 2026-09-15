@@ -2750,8 +2750,45 @@ async function runConsumableXPChecks() {
   assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);
   await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().inventory.has(196),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadTemporaryEffects().size,1);await stopServer();
   c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
+  // Cuddly Bunny uses the same base consumable XP rule through both inputs.
+  fresh().savePlayerState(new Map([[18,1],[32,1],[616,2]]),{},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
+  const bunnyWorld=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  Object.assign(bunnyWorld.tileAt(6,0),{fg:3616,flags:0x40});fresh().saveWorld(bunnyWorld);
+  c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:320,yPos:64}));
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:616}));
+  await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes("Can't use consumables"));
+  mark=c.received.length;c.tile(616,10,2);
+  await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes("Can't use consumables"));
+  assert.equal(fresh().loadPlayerState().inventory.get(616),2);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});await stopServer();
+  bunnyWorld.tileAt(6,0).flags=0;fresh().saveWorld(bunnyWorld);
+  c=await connect();await c.waitInventory(0);c.send(TankPacket.from({type:0,xPos:320,yPos:64}));
+  mark=c.received.length;c.tile(616,11,2);
+  await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Must be used on a person'));
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:616}));
+  assert.equal(inventoryEntries(await c.waitInventory(mark)).get(616),1);
+  await c.waitVariant('OnTalkBubble',mark,v=>v[2].includes('is now level 3!'));
+  await c.waitVariant('OnAction',mark,v=>v[1]==='/love');
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
+  mark=c.received.length;c.tile(616,10,2);await c.waitInventory(mark);
+  await c.waitVariant('OnTalkBubble',mark,v=>v[2]==='Awwww!');
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  mark=c.received.length;c.tile(616,10,2);
+  await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('need a Cuddly Bunny'));
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  mark=c.received.length;c.chat('/item 616 1');await c.waitInventory(mark);
+  const bunnyBlocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(bunnyBlocked);
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:616}));
+  await until(()=>child?.exitCode!==null,'failed Cuddly Bunny XP save');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9||variantValues(p)[0]==='OnAction'),false);
+  await stopServer();rmSync(bunnyBlocked,{recursive:true});c=await connect();await c.waitInventory(0);
+  assert.equal(fresh().loadPlayerState().inventory.has(616),false);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
+  c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
-  checks.push('temporary consumable XP: one base XP per consumed item, level-up, exhaustion rejection, saved effect/debit/XP through restart, interrupted effect-save recovery and no replayed award');
+  checks.push('temporary consumable and Cuddly Bunny XP: inventory activation/direct self-use, Guardian and air rejection, one base XP per consumed item, level-up, exhaustion rejection, saved effect/debit/XP through restart, interrupted effect-save recovery and no replayed award');
 }
 
 async function runProviderXPChecks() {

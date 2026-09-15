@@ -677,7 +677,9 @@ one base XP with native level-up feedback after the transaction commits. Success
 harvests of the eight supported provider reward mappings now award one base XP
 through the same transaction and feedback path.
 Supported temporary-effect consumables also award one base XP with their debit
-and effect transaction. Experience Potion inventory activation awards 10,000 XP
+and effect transaction. Cuddly Bunny now awards one XP through both direct
+self-use and inventory activation, with native rejection and recovery checks.
+Experience Potion inventory activation awards 10,000 XP
 with its debit, and each crossed level receives staggered same-world feedback.
 Its at-cap consumption follows the reference provisionally; official cap
 behavior and other consumable families remain unfinished. Direct potion use
