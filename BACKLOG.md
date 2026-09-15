@@ -286,9 +286,13 @@ possible, and track visual/audio gaps explicitly.
    restores and rejects harvested-tree resurrection or incompatible later growth
    changes. Explicit creative clears remain undoable using captured post-edit
    growth state. See [growth undo](docs/growth-undo.md).
-   Next audit immature-tree removal: the current Fist path returns the growing
-   status before ordinary damage handling. Verify its expected damage/removal
-   rules against the client and reference implementations.
+   Growing trees now reach shared permission/damage/removal, with same-seed
+   ground recovery and no early fruit/gems. Mature trees still harvest first;
+   the 50% seed return is explicitly a community compatibility rate pending
+   live verification. See [growing-tree removal](docs/immature-trees.md).
+   Next audit classic chest punches: their toggle path currently returns before
+   shared damage and permissions. Compare toggle/break ordering for ordinary
+   Treasure Chests and Refrigerators before extending special chest variants.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
    fruit/seed reward batch into a staged inventory clone and journals it with
    tree removal and ground gem rewards;

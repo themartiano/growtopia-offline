@@ -1474,7 +1474,78 @@ async function runGrowthUndoChecks() {
   checks.push("construction undo preserves harvested provider cooldown/drops and paid growth sprays, rejects harvested-tree resurrection atomically across a mixed rectangle, retains one-use undo and restores explicit creative clears with restart persistence");
 }
 
+async function runImmatureTreeChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const setup = async ({ hand = 0, instantBreak = false, owner = 1 } = {}) => {
+    await stopServer();
+    const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    world.tileAt(30, 0).extra.ownerUserID = owner;
+    Object.assign(world.tileAt(2, 2), { fg: 3, bg: 14, flags: 0,
+      extra: { kind: "seed", placedAtMs: Date.now(), fruitCount: 4, willSpawnSeed: true } });
+    const inventory = new Map([[18, 1], [32, 1], [228, 1], [3, 200]]); if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect(); await c.waitInventory(0);
+  };
+  const punch = async ({ final = false } = {}) => {
+    const mark = c.received.length; c.tile(18, 2, 2);
+    if (final) await c.waitTile(mark, 2, 2);
+    // Growing punches intentionally have no tile response. A Wrench request
+    // on a separate empty tile uses the same tank channel as an ordered fence.
+    c.tile(32, 6, 2); await c.waitTile(mark, 6, 2);
+    return mark;
+  };
+  for (const [hand, hits] of [[0, 20], [98, 15]]) {
+    await setup({ hand });
+    const before = freshStore().loadWorld("HEADLESS").toJSON();
+    for (let n = 1; n <= hits; n++) {
+      const mark = await punch({ final: n === hits });
+      const current = freshStore().loadWorld("HEADLESS");
+      assert.equal(current.tileAt(2, 2).fg, n === hits ? 0 : 3);
+      if (n < hits) {
+        assert.deepEqual(current.toJSON(), before);
+        assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2), false, "growing punch retains client cracks");
+      }
+    }
+    const current = freshStore().loadWorld("HEADLESS");
+    assert.equal(current.tileAt(2, 2).bg, 14);
+    assert.ok(current.droppedObjects.every(o => o.itemID === 3 && o.count === 1));
+    assert.ok(current.droppedObjects.length <= 1);
+    assert.equal(freshStore().loadPlayerState().inventory.get(3), 200);
+    assert.equal(freshStore().loadPlayerState().gems, 321);
+    await stopServer(); c = await connect(); await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), current.toJSON());
+  }
+  await setup();
+  for (let n = 0; n < 19; n++) await punch();
+  let mark = c.received.length; c.tile(228, 2, 2); await c.waitInventory(mark); await c.waitTile(mark, 2, 2);
+  mark = c.received.length; c.tile(18, 2, 2);
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Mature tree harvested"));
+  assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.filter(o => o.itemID === 2).reduce((n, o) => n + o.count, 0), 4);
+  assert.equal(freshStore().loadPlayerState().inventory.has(228), false);
+  await setup({ owner: 2 });
+  const locked = freshStore().loadWorld("HEADLESS").toJSON();
+  await punch({ final: true }); assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), locked);
+  await setup({ instantBreak: true }); await punch({ final: true });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ hand: 3066, instantBreak: true });
+  const hose = freshStore().loadWorld("HEADLESS").toJSON();
+  for (let n = 0; n < 20; n++) await punch({ final: true });
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), hose);
+  await stopServer();
+  checks.push("immature trees break after 20 normal or 15 Pickaxe hits without crack-reset packets, never give early fruit/gems, preserve full seed inventory/background/restart state, switch to mature harvest after paid growth, obey locks, instant break and Fire Hose");
+}
+
 async function main() {
+  if (process.argv.includes("--immature-trees-only")) {
+    await runImmatureTreeChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--growth-undo-only")) {
     await runGrowthUndoChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4010,6 +4081,7 @@ async function main() {
   await runPhoneBoothChecks();
   await runProviderPunchChecks();
   await runGrowthUndoChecks();
+  await runImmatureTreeChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

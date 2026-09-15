@@ -27,6 +27,9 @@ export const CATALOG_ITEM_FLAG_2_GEMLESS = 0x0002_0000;
 
 export const SEED_ITEM_TYPE = 19;
 
+// Pinned GTPS3 immature-tree recovery policy; the online rate is unverified.
+export const IMMATURE_TREE_SEED_RETURN_CHANCE = 1 / 2;
+
 // These are deliberately a local approximation, not a claim about the
 // current online service. They preserve the corroborated community-server
 // split while making every boundary deterministic and directly testable.
@@ -119,6 +122,25 @@ export function planDestroyedTileLoot(
   }
   if ((canonical.flags & CATALOG_ITEM_FLAG_AUTOPICKUP) !== 0) {
     return policyResult(true, "creative-autopickup-retained");
+  }
+
+  // Mature trees use their persisted harvest plan before ordinary breaking.
+  // Removing a growing tree can recover only its own seed, never its fruit.
+  if (canonical.type === SEED_ITEM_TYPE) {
+    const fruit = canonicalItem(canonical.id - 1, itemLookup);
+    if (
+      canonical.id % 2 !== 1 || !fruit || !validItemFlags(fruit) ||
+      fruit.type === SEED_ITEM_TYPE ||
+      fruit.rarity === 999 ||
+      (fruit.flags & CATALOG_ITEM_FLAG_DROPLESS) !== 0 ||
+      (canonical.flags & CATALOG_ITEM_FLAG_DROPLESS) !== 0 ||
+      !isSafeDroppedObjectItem(canonical)
+    ) return policyResult(true, "immature-seed-ineligible");
+    return sample < IMMATURE_TREE_SEED_RETURN_CHANCE
+      ? policyResult(true, "immature-seed-return", Object.freeze([
+          frozenReward(canonical.id, 1, "immature-tree-seed"),
+        ]))
+      : policyResult(true, "no-drop");
   }
 
   if (sample < DESTROYED_TILE_BLOCK_DROP_CHANCE) {

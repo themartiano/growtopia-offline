@@ -2347,6 +2347,7 @@ function handleTileChange(session, tank) {
   const hadLocalOwnership = isLocallyOwnedWorld(world);
   const tileItem = itemLookup.byID.get(tile.fg);
   let providerBreaks = false;
+  let growingTree = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
@@ -2867,7 +2868,10 @@ function handleTileChange(session, tank) {
           gemPositionSample: nextLootEntropy,
         },
       );
-      if (harvest.handled) {
+      // Ready trees harvest before damage. Growing trees instead reach the
+      // shared permission/durability/removal path, retaining predicted cracks.
+      growingTree = harvest.reason === "seed-growing";
+      if (harvest.handled && !growingTree) {
         if (harvest.changed) {
           const collectedToInventory =
             harvest.collectionModifierItemID === TEA_BASKET_ITEM_ID;
@@ -2953,21 +2957,14 @@ function handleTileChange(session, tank) {
           );
         } else {
           sendTileUpdate(session, x, y);
-          if (harvest.reason === "seed-growing") {
-            sendConsole(
-              session,
-              `\`6This tree needs ${harvest.remainingSeconds}s more local growth time.\`\``,
-            );
-          } else {
-            sendConsole(
-              session,
-              ["tile-access-required", "builder-admin-limited", "builder-build-only"].includes(harvest.reason)
-                ? "You do not have permission to harvest this tree."
-                : harvest.reason === "tree-inventory-stage-rejected"
-                ? `\`6Tea Basket left the tree intact because the complete fruit/seed harvest does not fit in the local backpack (${safeVariantText(harvest.stageReason ?? "inventory-rejected", 64)}).\`\``
-                : `\`6Tree left intact because its complete local reward could not be staged safely (${safeVariantText(harvest.stageReason ?? harvest.lootReason ?? harvest.reason, 64)}).\`\``,
-            );
-          }
+          sendConsole(
+            session,
+            ["tile-access-required", "builder-admin-limited", "builder-build-only"].includes(harvest.reason)
+              ? "You do not have permission to harvest this tree."
+              : harvest.reason === "tree-inventory-stage-rejected"
+              ? `\`6Tea Basket left the tree intact because the complete fruit/seed harvest does not fit in the local backpack (${safeVariantText(harvest.stageReason ?? "inventory-rejected", 64)}).\`\``
+              : `\`6Tree left intact because its complete local reward could not be staged safely (${safeVariantText(harvest.stageReason ?? harvest.lootReason ?? harvest.reason, 64)}).\`\``,
+          );
         }
         console.log(
           `[offline-lab] ${world.name} tree ${x},${y} action=${harvest.reason}`,
@@ -3036,7 +3033,7 @@ function handleTileChange(session, tank) {
       return;
     }
 
-    const timed = providerBreaks ? { handled: false } : applyTimedTilePunch(tile, tileItem);
+    const timed = providerBreaks || growingTree ? { handled: false } : applyTimedTilePunch(tile, tileItem);
     if (timed.handled) {
       if (timed.changed) {
         sandboxStore.saveWorld(world);

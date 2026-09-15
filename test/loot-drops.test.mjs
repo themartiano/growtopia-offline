@@ -493,6 +493,7 @@ test("exhaustively pins safe loot coverage for the bundled v22 catalogue", () =>
   let normalTreeSeedSpecCount = 0;
   let blockRewardCount = 0;
   let seedRewardCount = 0;
+  let immatureSeedRewardCount = 0;
   let safeHarvestPairCount = 0;
   const unsafeHarvestSeedIDs = [];
 
@@ -524,8 +525,9 @@ test("exhaustively pins safe loot coverage for the bundled v22 catalogue", () =>
     assert.equal(seed.accepted, true);
     assertSafeRewards(block.rewards);
     assertSafeRewards(seed.rewards);
-    blockRewardCount += block.rewards.length;
-    seedRewardCount += seed.rewards.length;
+    blockRewardCount += block.rewards.filter(r => r.source === "block-break").length;
+    seedRewardCount += seed.rewards.filter(r => r.source === "block-seed").length;
+    immatureSeedRewardCount += block.rewards.filter(r => r.source === "immature-tree-seed").length;
 
     if (catalogueItem.type === SEED_ITEM_TYPE) {
       const harvest = planPersistedTreeLoot(
@@ -548,8 +550,9 @@ test("exhaustively pins safe loot coverage for the bundled v22 catalogue", () =>
   // proven-safe surface; the new records then need an explicit audit.
   assert.equal(safeAdjacentSeedCount, 903);
   assert.equal(normalTreeSeedSpecCount, 805);
-  assert.equal(blockRewardCount, 9_299);
+  assert.equal(blockRewardCount, 1_401);
   assert.equal(seedRewardCount, 875);
+  assert.equal(immatureSeedRewardCount, 1_199);
   assert.equal(safeHarvestPairCount, 7_893);
   assert.deepEqual(unsafeHarvestSeedIDs, [1, 981, 1_627, 5_815, 5_997]);
 });

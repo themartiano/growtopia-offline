@@ -591,7 +591,9 @@ Interactive local items currently include:
   Provider punches now honor covering-lock access and normal damage, including
   Pickaxe Enhanced Digging. Construction undo preserves spent cooldowns and
   paid seed growth, rejects harvested-tree resurrection, and still reverses
-  explicit creative clears; see [growth undo](docs/growth-undo.md).
+  explicit creative clears; see [growth undo](docs/growth-undo.md). Growing trees
+  now take normal damage and can recover their own seed without early fruit or
+  gems; see [growing-tree removal](docs/immature-trees.md).
   Repeated punches can remove providers; auto-pickup
   items such as ATM return to inventory only when there is room. Providers
   without an implemented reward retain their charge on surviving punches and
