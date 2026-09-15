@@ -39,7 +39,7 @@ import {
   isExactLocalProfile,
 } from "./player-profile.mjs";
 import { isAreaLockItemID } from "./lock-behavior.mjs";
-import { DEFAULT_WEATHER_ID, normalizeWeatherID } from "./weather.mjs";
+import { DEFAULT_WEATHER_ID, migrateLegacyWeatherID, normalizeWeatherID } from "./weather.mjs";
 import {
   normalizeDroppedObjectState,
   serializeDroppedObjectFooter,
@@ -274,14 +274,17 @@ export class LocalWorld {
     ) {
       throw new Error("Schema-4 world is missing dropped-object state");
     }
-    return new LocalWorld(value.name, value.width, value.height, value.tiles, {
+    const weatherID = migrateLegacyWeatherID(value.weatherID, value.weatherSourceIndex, value.tiles);
+    const world = new LocalWorld(value.name, value.width, value.height, value.tiles, {
       sourceSchema: value.schema,
       itemLookup,
-      weatherID: value.weatherID,
+      weatherID,
       weatherSourceIndex: value.weatherSourceIndex,
       lastDroppedObjectUID: value.lastDroppedObjectUID,
       droppedObjects: value.droppedObjects,
     });
+    if (weatherID !== value.weatherID) world.repairedOnLoad = true;
+    return world;
   }
 
   get surfaceY() {
@@ -511,9 +514,13 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
     throw new Error("Invalid legacy pending transaction world payload");
   }
 
+  // Migrate only the two known legacy weather encodings before canonical
+  // validation. Other malformed state must still fail without replaying it.
+  const migratedWorldValue = cloneJSON(worldValue);
+  migratedWorldValue.weatherID = migrateLegacyWeatherID(worldValue.weatherID, worldValue.weatherSourceIndex, worldValue.tiles);
   let validatedWorld;
   try {
-    validatedWorld = LocalWorld.fromJSON(cloneJSON(worldValue), { itemLookup });
+    validatedWorld = LocalWorld.fromJSON(cloneJSON(migratedWorldValue), { itemLookup });
   } catch (error) {
     throw new Error("Invalid pending transaction world payload", {
       cause: error,
@@ -531,7 +538,7 @@ function validateWorldPlayerTransaction(value, { itemLookup = null } = {}) {
     : normalizedWorldValue;
   if (
     validatedWorld.repairedOnLoad ||
-    !isDeepStrictEqual(comparableWorldValue, worldValue)
+    !isDeepStrictEqual(comparableWorldValue, migratedWorldValue)
   ) {
     throw new Error("Pending transaction world payload requires repair");
   }
@@ -673,6 +680,10 @@ export class LocalSandboxStore {
       !existsSync(`${path}.pre-schema4.json`)
     ) {
       atomicWriteJSON(`${path}.pre-schema4.json`, persisted);
+    }
+    if (persisted && migrateLegacyWeatherID(persisted.weatherID, persisted.weatherSourceIndex, persisted.tiles) !== persisted.weatherID &&
+        !existsSync(`${path}.pre-weather-ids.json`)) {
+      atomicWriteJSON(`${path}.pre-weather-ids.json`, persisted);
     }
     const world = persisted
       ? LocalWorld.fromJSON(persisted, { itemLookup: this.itemLookup })

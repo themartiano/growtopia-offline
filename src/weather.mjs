@@ -1,13 +1,14 @@
 import { TILE_FLAG_IS_ON } from "./tile-extra.mjs";
 
-export const DEFAULT_WEATHER_ID = 41;
+export const DEFAULT_WEATHER_ID = 0;
 
-// Weather IDs cross-checked against the pinned Gurotopia command table.
+// Fixed weather IDs cross-checked against the pinned Gurotopia table, with
+// Sunny corrected to the original client's SUNNY enum (4).
 // Some mapped machines carry configurable TileExtra records; their values
 // are preserved, but their controller dialogs remain unimplemented. Infinity
 // and other controllers without a fixed mapping are excluded here.
 export const WEATHER_MACHINE_WEATHER_BY_ITEM_ID = new Map([
-  [932, 0],
+  [932, 4],
   [934, 2],
   [946, 3],
   [984, 5],
@@ -54,9 +55,10 @@ export const WEATHER_MACHINE_WEATHER_BY_ITEM_ID = new Map([
 ]);
 
 export const WEATHER_NAMES = new Map([
-  [0, "sunny"],
+  [0, "clear"],
   [2, "night"],
   [3, "arid"],
+  [4, "sunny"],
   [5, "rainy city"],
   [8, "spooky"],
   [10, "nothingness"],
@@ -78,7 +80,6 @@ export const WEATHER_NAMES = new Map([
   [35, "autumn"],
   [36, "valentine's"],
   [37, "st. paddy's day"],
-  [41, "clear"],
   [42, "digital rain"],
   [44, "frozen cliffs"],
   [47, "stargazing"],
@@ -120,6 +121,16 @@ function normalizeWeatherName(value) {
     .trim();
 }
 
+// Storage-only migration of the lab's former IDs. The original client names
+// 0 DEFAULT, 4 SUNNY and 41 MASCOT. The lab formerly used 41 for clear and 0
+// for active Sunny machines; migrate those precise cases before validation.
+export function migrateLegacyWeatherID(weatherID, sourceIndex, tiles) {
+  if (weatherID === 41) return DEFAULT_WEATHER_ID;
+  if (weatherID === 0 && Number.isInteger(sourceIndex) && sourceIndex >= 0 &&
+      Array.isArray(tiles) && sourceIndex < tiles.length && tiles[sourceIndex]?.fg === 932) return 4;
+  return weatherID;
+}
+
 export function normalizeWeatherID(value, fallback = DEFAULT_WEATHER_ID) {
   return Number.isInteger(value) && WEATHER_NAMES.has(value)
     ? value
@@ -135,7 +146,9 @@ export function parseWeatherArgument(argument) {
   const source = String(argument ?? "").trim();
   if (source === "") return { accepted: false, reason: "missing-weather" };
   if (/^\d{1,3}$/.test(source)) {
-    const weatherID = Number.parseInt(source, 10);
+    // Preserve the old /weather 41 clear shortcut without emitting Mascot.
+    const parsedID = Number.parseInt(source, 10);
+    const weatherID = parsedID === 41 ? DEFAULT_WEATHER_ID : parsedID;
     return WEATHER_NAMES.has(weatherID)
       ? { accepted: true, weatherID }
       : { accepted: false, reason: "invalid-weather" };

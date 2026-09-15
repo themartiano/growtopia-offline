@@ -681,6 +681,9 @@ Interactive local items currently include:
   preserves another active source. `/weather list` exposes the same audited
   presets directly. [Weather punching](docs/weather-punches.md) records the
   verification and remaining configurable-controller and GUI/audio gaps.
+  New worlds and weather reset use client ID 0; Sunny machines use ID 4.
+  Legacy saves and pending transactions migrate with preserved inventory/gems;
+  see [weather IDs](docs/weather-ids.md).
 - Persistent sandbox controls for command-locked camera zoom, speed,
   acceleration, gravity, punch knockback, build/punch range, instant breaking,
   placement/break sounds, developer UI state, and world weather. Instant break

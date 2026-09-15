@@ -316,11 +316,10 @@ possible, and track visual/audio gaps explicitly.
    weather toggle off by weather ID, and inactive removal preserves another
    source. See [weather punching](docs/weather-punches.md). Configurable weather
    dialogs, Infinity/Guild/Epoch controllers, default-weather lock effects and
-   original-client rendering/audio remain unfinished or unverified. Next resolve
-   the inherited default-weather ID 41 versus the reference's default ID 0,
-   checking the original client and preserving old saves/pending transactions.
-   The current weather tests verify local default behavior, not that ID's live
-   fidelity. Then audit
+   original-client rendering/audio remain unfinished or unverified. Default weather now uses
+   client ID 0 and Sunny uses ID 4. Legacy clear/Sunny saves and pending
+   transactions migrate while preserving balances and normal-file backups;
+   see [weather IDs](docs/weather-ids.md). Next audit
    random blocks, Guardian Pineapple and checkpoints, whose
    early interaction handlers still bypass ordinary damage/access paths.
    Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public

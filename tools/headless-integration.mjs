@@ -1899,9 +1899,9 @@ async function runWeatherPunchChecks() {
   await setup({ ids: [934, 932, 934] });
   await punch({ weather: 2 }); await punch({ x: 4, weather: DEFAULT_WEATHER_ID });
   await punch(); assert.equal(freshStore().loadWorld("HEADLESS").weatherID, DEFAULT_WEATHER_ID);
-  await punch({ x: 3, weather: 0 });
+  await punch({ x: 3, weather: 4 });
   for (let n = 3; n <= 10; n++) await punch({ final: n === 10 });
-  assert.equal(freshStore().loadWorld("HEADLESS").weatherID, 0, "inactive removal keeps the other machine's weather");
+  assert.equal(freshStore().loadWorld("HEADLESS").weatherID, 4, "inactive removal keeps the other machine's weather");
   for (let n = 2; n <= 10; n++) await punch({ x: 3, final: n === 10, weather: n === 10 ? DEFAULT_WEATHER_ID : null });
   await setup(); await punch({ weather: 2 }); await punch();
   await delay(2050); await punch({ weather: DEFAULT_WEATHER_ID }); await punch();
@@ -1945,6 +1945,43 @@ async function runWeatherPunchChecks() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.value, 14);
   await stopServer();
   checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
+}
+
+async function runWeatherDefaultChecks() {
+  for (const schema of [3, 4]) for (const sunny of [false, true]) for (const pending of [false, true]) {
+    await stopServer();
+    const store = new LocalSandboxStore(dataDirectory, { itemLookup });
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    if (sunny) {
+      assert.equal(applyBasicTileAction(world.tileAt(2, 2), itemLookup.byID.get(932), { world }).changed, true);
+      toggleWeatherMachine(world, 2, 2);
+    }
+    store.saveWorldAndPlayerState(world, { inventory: new Map([[2, 20], [932, 1]]), gems: 41 });
+    const raw = world.toJSON(); raw.weatherID = sunny ? 0 : 41; raw.schema = schema;
+    if (schema === 3) { delete raw.droppedObjects; delete raw.lastDroppedObjectUID; }
+    if (pending) {
+      const player = JSON.parse(readFileSync(join(dataDirectory, "player.json"), "utf8"));
+      player.inventory = [[2, 19], [932, 2]]; player.gems = 123;
+      writeFileSync(store.transactionJournalPath(), JSON.stringify({ schema: 1,
+        transactionID: "12345678-1234-4123-8123-123456789abc", world: { name: world.name, value: raw }, player }));
+    } else writeFileSync(store.worldPath(world.name), JSON.stringify(raw));
+    let c = await connect(); const inventory = inventoryEntries(await c.waitInventory(0));
+    await c.waitVariant("OnSetCurrentWeather", 0, v => v[1] === (sunny ? 4 : 0));
+    const restored = new LocalSandboxStore(dataDirectory, { itemLookup });
+    assert.equal(restored.loadWorld("HEADLESS").weatherID, sunny ? 4 : 0);
+    assert.equal(restored.loadWorld("HEADLESS").weatherSourceIndex, sunny ? 82 : null);
+    assert.equal(inventory.get(2), pending ? 19 : 20); assert.equal(inventory.get(932), pending ? 2 : 1);
+    assert.equal(restored.loadPlayerState().gems, pending ? 123 : 41);
+    for (const [command, id] of [["sunny", 4], ["default", 0], ["night", 2], ["41", 0]]) {
+      const mark = c.received.length; c.chat(`/weather ${command}`);
+      await c.waitVariant("OnSetCurrentWeather", mark, v => v[1] === id);
+    }
+    await stopServer(); c = await connect();
+    await c.waitVariant("OnSetCurrentWeather", 0, v => v[1] === 0);
+    assert.deepEqual(inventoryEntries(await c.waitInventory(0)), inventory);
+  }
+  await stopServer();
+  checks.push("default weather emits client ID 0 and Sunny emits 4; legacy clear and active Sunny schema-3/4 saves and pending inventory journals migrate before login, preserve balances, accept weather command aliases and survive restart");
 }
 
 function runNativeLifecycleChecks() {
@@ -2002,6 +2039,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--weather-default-only")) {
+    await runWeatherDefaultChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--weather-punches-only")) {
     await runWeatherPunchChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4572,6 +4614,7 @@ async function main() {
   await runPickupAccessChecks();
   await runMechanicalInteractionChecks();
   await runWeatherPunchChecks();
+  await runWeatherDefaultChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

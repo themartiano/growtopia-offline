@@ -70,12 +70,10 @@ The full integration suite includes this group.
 
 The fixed mappings include several machines with configurable extra records;
 their controller dialogs and parameter-dependent rendering remain incomplete.
-The lab still uses its inherited clear/default ID 41. The pinned
-[GTopia weather enum](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/WorldInfo.h#L15)
-defines default as 0, and Gurotopia's mapping falls back to 0. Resolve this
-discrepancy against the original client next, including compatibility for old
-saves and pending world/player transactions; the passing tests currently
-verify the lab's existing default, not that ID's fidelity to the live game.
+Default weather now uses client ID 0, and the Sunny machine uses ID 4.
+The former clear ID 41 is actually the client's Mascot enum. Legacy saves and
+pending transactions now migrate; see [weather IDs](weather-ids.md) for the
+read-only client evidence, compatibility rules and regression checks.
 Infinity, Guild and Epoch behavior, world-lock default weather, seasonal world
 overrides and exact v5.55 catalogue/media matching remain separate gaps. This
 checkpoint does not claim those controllers or all weather effects are complete.

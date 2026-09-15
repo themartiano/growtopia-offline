@@ -27,7 +27,7 @@ test("the audited weather-machine catalogue has 44 unique item/weather pairs", (
     new Set(WEATHER_MACHINE_WEATHER_BY_ITEM_ID.values()).size,
     WEATHER_MACHINE_WEATHER_BY_ITEM_ID.size,
   );
-  assert.deepEqual(WEATHER_MACHINE_WEATHER_BY_ITEM_ID.get(932), 0);
+  assert.deepEqual(WEATHER_MACHINE_WEATHER_BY_ITEM_ID.get(932), 4);
   assert.deepEqual(WEATHER_MACHINE_WEATHER_BY_ITEM_ID.get(934), 2);
   assert.deepEqual(WEATHER_MACHINE_WEATHER_BY_ITEM_ID.get(15240), 80);
 
@@ -89,10 +89,10 @@ test("placing and punching weather machines activates exactly one machine at a t
     handled: true,
     changed: true,
     reason: "weather-enabled",
-    weatherID: 0,
+    weatherID: 4,
     changedTileIndices: [sunnyIndex],
   });
-  assert.equal(world.weatherID, 0);
+  assert.equal(world.weatherID, 4);
   assert.equal(world.weatherSourceIndex, sunnyIndex);
   assert.equal(sunny.flags & TILE_FLAG_IS_ON, TILE_FLAG_IS_ON);
   assert.equal(night.flags & TILE_FLAG_IS_ON, 0);
@@ -243,7 +243,7 @@ test("weather sanitization derives active weather from its source and clears str
   world.weatherSourceIndex = firstIndex;
 
   assert.equal(sanitizeWorldWeather(world), true);
-  assert.equal(world.weatherID, 0);
+  assert.equal(world.weatherID, 4);
   assert.equal(world.weatherSourceIndex, firstIndex);
   assert.equal(first.flags & TILE_FLAG_IS_ON, TILE_FLAG_IS_ON);
   assert.equal(second.flags & TILE_FLAG_IS_ON, 0);
