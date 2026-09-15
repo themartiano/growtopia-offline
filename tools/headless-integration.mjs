@@ -2626,7 +2626,7 @@ async function runFireXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
   const originalPlayer=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
-  for(const x of [3,4,5])Object.assign(world.tileAt(x,2),{fg:2,bg:0,flags:0x1000});
+  for(const x of [3,4,5,6,8])Object.assign(world.tileAt(x,2),{fg:2,bg:0,flags:0x1000});
   fresh().saveWorld(world);fresh().savePlayerState(new Map([[18,1],[32,1],[3066,1]]),{hand:3066},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
   let c=await connect();await c.waitInventory(0);
   const b=await connect({serverPorts:c.ports,localName:'XPObserver'});await b.waitInventory(0);
@@ -2646,8 +2646,19 @@ async function runFireXPChecks() {
   await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
   const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;c.tile(18,5,2);await until(()=>child?.exitCode!==null,'failed fire XP save stops server');assert.equal(child.exitCode,1);
   assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnConsoleMessage'&&variantValues(p)[1].includes('Fire extinguished.')),false);
-  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadPlayerState().firesExtinguished,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).flags&0x1000,0);await stopServer();
-  checks.push('fire XP: one base XP per extinguished fire, level boundary, same-world level-up bubble/console/particle, replay rejection, restart and interrupted world/player recovery');
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadPlayerState().firesExtinguished,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).flags&0x1000,0);
+  const status=async expected=>{const start=c.received.length;c.chat('/status');await c.waitVariant('OnConsoleMessage',start,v=>v[1].includes(expected));};
+  // Missing buckets cannot earn credit, and filling ordinary air is not a fire.
+  c.tile(822,6,2);await status('XP: 2 / 550');assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).flags&0x1000,0x1000);
+  mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);
+  mark=c.received.length;c.tile(822,6,2);await c.waitInventory(mark);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().inventory.has(822),false);assert.equal(fresh().loadPlayerState().firesExtinguished,4);
+  c.tile(822,6,2);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().firesExtinguished,4);
+  mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);mark=c.received.length;c.tile(822,7,2);await c.waitInventory(mark);await status('XP: 3 / 550');
+  mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);
+  mkdirSync(blocked);mark=c.received.length;c.tile(822,8,2);await until(()=>child?.exitCode!==null,'failed bucket XP save stops server');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);await status('XP: 4 / 550');assert.equal(fresh().loadPlayerState().inventory.has(822),false);assert.equal(fresh().loadPlayerState().firesExtinguished,5);assert.equal(fresh().loadWorld('HEADLESS').tileAt(8,2).flags&0x1000,0);await stopServer();
+  checks.push('fire XP: hose and owned bucket base awards, level boundary, same-world feedback, missing-item/dry-tile/replay rejection, bucket debit and XP recovery together, restart and interrupted world/player recovery');
   // Later scenarios can seed creative profiles independently of this tracked
   // level fixture. Restore the complete original after-image explicitly.
   fresh().savePlayerState(originalPlayer.inventory,originalPlayer.clothing,originalPlayer.controls,originalPlayer.respawn,originalPlayer.profile,originalPlayer.gems,originalPlayer.firesExtinguished,originalPlayer.progression);

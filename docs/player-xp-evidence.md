@@ -166,3 +166,12 @@ of another world, restart, and recovery after an actual player-save failure.
 The packet tests do not prove rendered effects or audible feedback. Bonuses,
 level-50 item entitlements and other XP-earning actions remain unfinished;
 this is base firefighting XP, not complete XP parity.
+
+The native fire-XP fixture now also exercises Water Buckets directly. A missing
+bucket leaves the fire and XP unchanged; extinguishing with one bucket removes
+that bucket and awards one XP. A replay without another bucket and a successful
+ordinary water fill earn no XP. A forced player-save failure then verifies that
+startup recovery completes the bucket debit, extinguished tile, fire count and
+XP together before native login, without publishing a premature inventory
+update. The expanded `--fire-xp-only` group passes. Unit coverage remains 1,000
+passing tests; this follow-up changes the native fixture, not runtime behavior.
