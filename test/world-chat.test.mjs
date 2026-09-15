@@ -39,3 +39,11 @@ test("chat removes control characters and bounds code points without cutting a U
   assert.equal(decode(chat(message).bubble)[2], `CP:0_PL:0_OID:_player_chat=${"🌱".repeat(MAX_WORLD_CHAT_CHARACTERS)}`);
   assert.equal(decode(chat("lone \ud800").bubble)[2], "CP:0_PL:0_OID:_player_chat=lone �");
 });
+
+test("world chat preserves server-supplied title and lock name markup without decorating the message", () => {
+  for (const formattedName of ["`2Alice``", "`^Alice``", "`4Dr. Alice of Legend``"]) {
+    const result = chat("Olá 🌱", { formattedName });
+    assert.equal(decode(result.console)[1], `CP:0_PL:0_OID:_CT:[W]_ \`6<${formattedName}>\`\` \`$Olá 🌱\`\``);
+    assert.deepEqual(decode(result.bubble), ["OnTalkBubble", 7, "CP:0_PL:0_OID:_player_chat=Olá 🌱"]);
+  }
+});

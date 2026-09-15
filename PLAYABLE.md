@@ -80,11 +80,11 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **880 tests**, including silent FMOD initialization,
-UTF-8 world chat and player inspection. Focused native player-identity checks
-pass with the new Wrench flow; see [inspection verification](docs/player-inspection.md).
-The preceding [chat checkpoint](docs/world-chat.md) also passed focused native
-world-chat checks.
+The unit suite now passes **882 tests**, including silent FMOD initialization,
+UTF-8 world chat and player inspection. Focused native world-chat checks also
+cover title, name, lock-access and Doctor Repulsion changes across chat and
+Wrench pages; see [chat verification](docs/world-chat.md) and
+[inspection verification](docs/player-inspection.md).
 The complete native ENet regression at checkpoint `92d0aad`
 passes **110 groups**, including login, gameplay, multiple local players,
 restart/recovery and the final fire protection changes. `npm run audit` passes placement/save checks;

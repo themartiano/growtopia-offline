@@ -23,7 +23,7 @@ function encodeChatVariant(values) {
   return Buffer.concat([Buffer.from([values.length]), ...fields]);
 }
 
-export function planWorldChat({ text, displayName, avatarNetID, inWorld = false }) {
+export function planWorldChat({ text, displayName, formattedName = null, avatarNetID, inWorld = false }) {
   if (!inWorld || !Number.isInteger(avatarNetID) || avatarNetID < 1 || avatarNetID > 0x7fff_ffff ||
       typeof text !== "string" || typeof displayName !== "string" || !displayName) {
     return { accepted: false };
@@ -31,10 +31,11 @@ export function planWorldChat({ text, displayName, avatarNetID, inWorld = false 
   const normalized = Buffer.from(text, "utf8").toString("utf8").replace(/[\u0000-\u001f\u007f]/gu, " ").trim();
   if (!normalized || normalized.startsWith("/")) return { accepted: false };
   const message = [...normalized].slice(0, MAX_WORLD_CHAT_CHARACTERS).join("");
-  const name = displayName.replace(/[\u0000-\u001f\u007f]/gu, " ");
+  // formattedName comes only from the server's current title/lock presentation.
+  const name = (formattedName ?? `\`w${displayName}\`\``).replace(/[\u0000-\u001f\u007f]/gu, " ");
   return {
     accepted: true,
     bubble: encodeChatVariant(["OnTalkBubble", avatarNetID, `CP:0_PL:0_OID:_player_chat=${message}`]),
-    console: encodeChatVariant(["OnConsoleMessage", `CP:0_PL:0_OID:_CT:[W]_ \`6<\`w${name}\`\`>\`\` \`$${message}\`\``]),
+    console: encodeChatVariant(["OnConsoleMessage", `CP:0_PL:0_OID:_CT:[W]_ \`6<${name}>\`\` \`$${message}\`\``]),
   };
 }

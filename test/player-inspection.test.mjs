@@ -39,3 +39,9 @@ test("inspection is bound to the active world, avatar and connection rather than
   actor.worldName = "ELSEWHERE"; assert.equal(resolve(), null);
   assert.equal(resolvePlayerInspection(player, [player], context), null);
 });
+
+test("both inspection pages retain the authoritative formatted avatar name", () => {
+  const formattedName = "`4Dr. Bob of Legend``";
+  assert.ok(buildOtherPlayerDialog(target(), { formattedName }).includes(formattedName));
+  assert.ok(buildWornClothesDialog(target(), null, { formattedName }).includes(formattedName));
+});

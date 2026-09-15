@@ -4,12 +4,14 @@ function text(value) {
   return String(value ?? "").replace(/[^\x20-\x7e]/gu, "?").replace(/[|`]/gu, " ").slice(0, 96);
 }
 
-export function buildOtherPlayerDialog(target) {
+// Only the server's title formatter supplies formattedName; user text still
+// passes through text() before entering native dialog markup.
+export function buildOtherPlayerDialog(target, { formattedName = `\`w${text(target.displayName)}\`\`` } = {}) {
   return [
     "set_default_color|`o",
     `embed_data|netID|${target.avatarNetID}`,
     "add_popup_name|WrenchMenu|",
-    `add_label_with_icon|big|\`w${text(target.displayName)}\`\` (\`2${target.profile.level}\`\`)|left|18|`,
+    `add_label_with_icon|big|${formattedName} (\`2${target.profile.level}\`\`)|left|18|`,
     "add_spacer|small|",
     "add_button|show_clothes|`wView worn clothes``|noflags|0|0|",
     "add_quick_exit|",
@@ -17,13 +19,13 @@ export function buildOtherPlayerDialog(target) {
   ].join("\n");
 }
 
-export function buildWornClothesDialog(target, itemLookup) {
+export function buildWornClothesDialog(target, itemLookup, { formattedName = `\`w${text(target.displayName)}\`\`` } = {}) {
   const clothing = createClothingSlots(target.clothing);
   const equipped = CLOTHING_SLOTS.filter(slot => clothing[slot] > 0);
   return [
     "set_default_color|`o",
     `embed_data|netID|${target.avatarNetID}`,
-    `add_label_with_icon|big|\`w${text(target.displayName)} - Worn clothes\`\`|left|18|`,
+    `add_label_with_icon|big|${formattedName} - Worn clothes|left|18|`,
     "add_spacer|small|",
     ...equipped.map(slot => `add_label_with_icon|small|${text(itemLookup?.byID?.get(clothing[slot])?.name ?? `Item ${clothing[slot]}`)}|left|${clothing[slot]}|`),
     ...(!equipped.length ? ["add_textbox|No clothes equipped.|left|"] : []),

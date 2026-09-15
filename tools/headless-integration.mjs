@@ -2405,9 +2405,17 @@ async function runWorldChatChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const ids = ["offline-headless", "ChatPeer", "ChatElsewhere"].map(name => registry.resolve(name).identity.userID);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
-  for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1]]), {},
-    { feedbackSounds: false }, null, { displayName: ["Alice", "Bob", "Carol"][index] });
-  fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
+  const previousPresentation = ids.map(id => ({ titles: fresh(id).loadTitlePreferences(), effects: fresh(id).loadTemporaryEffects() }));
+  for (const [index, id] of ids.entries()) {
+    fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [676, 1]]), {},
+      { feedbackSounds: false }, null, { displayName: ["Alice", "Bob", "Carol"][index] });
+    fresh(id).saveTitlePreferences(createTitlePreferences());
+    fresh(id).saveTemporaryEffects(new Map());
+  }
+  const chatWorld = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(chatWorld.tileAt(30, 0), { fg: 242,
+    extra: createWorldLockExtra({ ownerUserID: ids[0], accessIDs: [ids[1]] }) });
+  fresh(ids[0]).saveWorld(chatWorld);
   const a = await connect();
   const b = await connect({ serverPorts: a.ports, localName: "ChatPeer" });
   const elsewhere = await connect({ serverPorts: a.ports, localName: "ChatElsewhere", worldName: "CHATOTHER" });
@@ -2429,7 +2437,7 @@ async function runWorldChatChecks() {
       const bubble = variantValues(await c.waitVariant("OnTalkBubble", start));
       assert.deepEqual(bubble, ["OnTalkBubble", id, `CP:0_PL:0_OID:_player_chat=${text}`]);
       const line = variantValues(await c.waitVariant("OnConsoleMessage", start, v => v[1].includes("_CT:[W]_")));
-      assert.equal(line[1], `CP:0_PL:0_OID:_CT:[W]_ \`6<\`w${name}\`\`>\`\` \`$${text}\`\``);
+      assert.equal(line[1], `CP:0_PL:0_OID:_CT:[W]_ \`6<${sender === a ? "`2" : "`^"}${name}\`\`>\`\` \`$${text}\`\``);
       await fence(c);
       assert.equal(chatPackets(c, start).length, 2);
     }
@@ -2447,6 +2455,40 @@ async function runWorldChatChecks() {
   const longBubble = variantValues(await b.waitVariant("OnTalkBubble", marks[1]));
   assert.equal(longBubble[2], `CP:0_PL:0_OID:_player_chat=${"🌱".repeat(256)}`);
   for (const c of clients) await fence(c);
+  for (const [index, id] of ids.entries()) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
+
+  const checkPresentation = async (expectedName) => {
+    let mark = b.received.length;
+    a.chat("Name presentation 🌱");
+    const line = variantValues(await b.waitVariant("OnConsoleMessage", mark, v => v[1].includes("_CT:[W]_")))[1];
+    assert.equal(line, `CP:0_PL:0_OID:_CT:[W]_ \`6<${expectedName}>\`\` \`$Name presentation 🌱\`\``);
+    mark = b.received.length; b.send(TextPacket.from(2, `action|wrench\nnetid|${actorID}`));
+    const menu = variantValues(await b.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|popup")))[1];
+    assert.ok(menu.includes(expectedName));
+    mark = b.received.length;
+    b.send(TextPacket.from(2, `action|dialog_return\ndialog_name|popup\nnetID|${actorID}\nbuttonClicked|show_clothes`));
+    const clothes = variantValues(await b.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|worn_clothes")))[1];
+    assert.ok(clothes.includes(expectedName));
+  };
+  let nameMark = b.received.length;
+  const selectedTitles = createTitlePreferences({ doctor: true, legendary: true });
+  a.send(TextPacket.from(2, `action|dialog_return\ndialog_name|sandbox_titles\nbuttonClicked|Save\n${Object.entries(selectedTitles).map(([key, value]) => `title_${key}|${value ? 1 : 0}`).join("\n")}`));
+  await b.waitVariant("OnNameChanged", nameMark, v => v[1] === "`4Dr. Alice of Legend``");
+  await checkPresentation("`4Dr. Alice of Legend``");
+  nameMark = b.received.length;
+  a.send(TextPacket.from(2, "action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|Save\nprofile_name|Alice Renamed\nprofile_level|17\nprofile_skin|0xff224466"));
+  await b.waitVariant("OnNameChanged", nameMark, v => v[1] === "`4Dr. Alice Renamed of Legend``");
+  await checkPresentation("`4Dr. Alice Renamed of Legend``");
+  nameMark = b.received.length;
+  a.send(TankPacket.from({ type: 10, info: 676 }));
+  await b.waitVariant("OnNameChanged", nameMark, v => v[1] === "`2Alice Renamed``");
+  await checkPresentation("`2Alice Renamed``");
+  assert.deepEqual(fresh(ids[0]).loadTitlePreferences(), selectedTitles);
+  nameMark = a.received.length; b.chat("/unaccess");
+  await a.waitVariant("OnNameChanged", nameMark, v => v[1] === "`wBob``");
+  nameMark = a.received.length; b.chat("No longer an admin");
+  const guestLine = variantValues(await a.waitVariant("OnConsoleMessage", nameMark, v => v[1].includes("_CT:[W]_")))[1];
+  assert.ok(guestLine.includes("`6<`wBob``>"));
   // Leaving a world removes both send and receive privileges for its chat.
   let mark = a.received.length;
   b.send(TextPacket.from(3, "action|quit_to_exit"));
@@ -2459,9 +2501,13 @@ async function runWorldChatChecks() {
   assert.equal(chatPackets(a, marks[0]).length, 2);
   assert.equal(chatPackets(b, marks[1]).length, 0);
   assert.equal(chatPackets(elsewhere, marks[2]).length, 0);
-  for (const [index, id] of ids.entries()) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
+  for (const [index, id] of ids.entries()) if (index > 0) assert.deepEqual(fresh(id).loadPlayerState(), before[index]);
   await stopServer();
-  checks.push("world chat broadcasts one native speech bubble and console line to same-world players including the speaker, preserves UTF-8 and avatar attribution, bounds complete code points, keeps commands private, and excludes other worlds and lobby players without changing saves");
+  for (const [index, id] of ids.entries()) {
+    fresh(id).saveTitlePreferences(previousPresentation[index].titles);
+    fresh(id).saveTemporaryEffects(previousPresentation[index].effects);
+  }
+  checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
 async function runLocalIdentityChecks() {

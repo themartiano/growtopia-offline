@@ -58,6 +58,8 @@ verification/checkpoint, then work from this order:
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
    trading, friends, chat moderation and original-client presentation remain
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).
+   Chat and both inspection pages now use current avatar name formatting,
+   including lock access, titles, rename and temporary title suppression.
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

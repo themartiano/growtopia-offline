@@ -1611,7 +1611,8 @@ function showSandboxPlayerDashboard(session, rawNetID) {
     if (!target) { sendConsole(session, "Hmm, that person left."); return; }
     session.playerInspectionContext = { worldName: session.worldName,
       avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
-    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target)));
+    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
+      { formattedName: playerTitlePresentation(target).name })));
     return;
   }
   const favorites = reconcileFavoriteItems(session);
@@ -1643,10 +1644,12 @@ function handlePlayerInspection(session, fields) {
   const button = cleanDialogButton(fields.buttonClicked);
   if (fields.dialog_name === "popup" && button === "show_clothes") {
     context.dialogName = "worn_clothes";
-    session.peer.send(Variant.from("OnDialogRequest", buildWornClothesDialog(target, itemLookup)));
+    session.peer.send(Variant.from("OnDialogRequest", buildWornClothesDialog(target, itemLookup,
+      { formattedName: playerTitlePresentation(target).name })));
   } else if (fields.dialog_name === "worn_clothes" && button === "back") {
     context.dialogName = "popup";
-    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target)));
+    session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
+      { formattedName: playerTitlePresentation(target).name })));
   } else {
     session.playerInspectionContext = null;
   }
@@ -1954,6 +1957,7 @@ function handleChatInput(session, text) {
       return;
     }
     const chat = planWorldChat({ text: trimmed, displayName: session.displayName,
+      formattedName: playerTitlePresentation(session).name,
       avatarNetID: session.avatarNetID, inWorld: session.inWorld && Boolean(session.world) });
     if (chat.accepted) {
       for (const payload of [chat.bubble, chat.console]) {

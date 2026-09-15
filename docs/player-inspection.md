@@ -7,6 +7,12 @@ the live session, including changes made after opening the menu, and offers
 Back and Close. Empty equipment has an explicit empty state. Inspection never
 writes saves or exposes the target's inventory, gems or profile-edit controls.
 
+Both pages now use the same current formatted name as the target's avatar,
+including lock-access colors, Dr./Legendary and temporary title suppression.
+The pinned GTopia popup uses `GetDisplayName(true)` for its heading; that name
+formatter includes world owner/admin colors and titles. The server computes
+the heading when each page opens, so a rename or title change is not cached.
+
 The native `action|wrench` net ID selects an avatar in the same world.
 The server binds the menu to that avatar's connection and the current world.
 Replies must match the issued dialog and target; travel and disconnect clear
@@ -43,7 +49,7 @@ either reference's partial implementation as verified official behavior.
 
 ## Verification
 
-- `npm test`: 880 passing tests. New cases cover nine slots, empty clothing,
+- `npm test`: 882 passing tests. Inspection cases cover nine slots, empty clothing,
   text escaping, omission of private fields, and world/avatar/connection binding.
 - `npm run test:integration -- --local-identities-only`: passes real ENet
   other-player Wrench, Back, live equipment changes, forged-target rejection,
@@ -51,6 +57,9 @@ either reference's partial implementation as verified official behavior.
   Existing inventory, lock, self appearance and restart checks also pass.
 - `npm run test:integration -- --lock-invitations-only`: passes existing
   self-Wrench invitation, acceptance, revocation and persistence checks.
+- `npm run test:integration -- --world-chat-only`: title selection, rename,
+  owner/admin colors and Doctor Repulsion are checked across chat and both
+  inspection pages using native packets. Access removal updates chat color.
 
 No GUI or audio testing was performed. The last complete native suite remains
 the 110-group run at `92d0aad`; subsequent checks are focused regressions.
