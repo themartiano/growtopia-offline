@@ -29,8 +29,8 @@ independent implementation, not official-server validation.
 
 A candidate pure model was initially kept outside the repository because the
 cost indexing was unresolved. The independent calculator follow-up below now
-corroborates the current-level indexing; the model is covered separately from
-runtime gameplay, which still does not award XP.
+corroborates the current-level indexing. The model has since been integrated
+with the limited gameplay awards documented below.
 
 ## Rewards and feedback still to establish
 
@@ -125,7 +125,8 @@ paired players, an interrupted level transition, idempotent recovery, corrupt
 journals and byte preservation. Native `--wide-inventory-only` passes with a
 tracked XP fixture through inventory transfers, restart, rejected oversized
 saves, name/skin edits and a creative level override. Gameplay awards and their
-native level-up feedback are still unimplemented.
+native level-up feedback were still unimplemented at that persistence checkpoint;
+the later sections document their subsequent integration.
 The existing native `--trade-recovery-only` group also passes with schema 7,
 including admission blocking, both participant saves and a second restart.
 

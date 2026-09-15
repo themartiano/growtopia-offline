@@ -69,7 +69,7 @@ may be inert even when an item is available in the browser.
 | Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
 | Backpack and currency | 500-slot backpacks with version-1 packets, native drops, collection, gems, trashing, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Recycling, ownership-key trades, special inventory handlers and exact economic parity |
 | Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/me`, `/status`, `/stats`, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
-| Profile and settings | Name, level, skin, seven title selections, Player Info, age/home sharing with preview, wardrobe, other-player worn-clothes inspection and persistent sandbox controls | Earned progression, achievements, quests, historical activity and remaining native settings |
+| Profile and settings | Name, level, skin, seven title selections, Player Info, age/home sharing with preview, wardrobe, other-player worn-clothes inspection, persistent sandbox controls and saved XP with limited gameplay awards | Ordinary farming XP, XP bonuses and milestone rewards, achievements, quests, historical activity and remaining native settings |
 | Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
 | Seasonal events | Persistent manual, scheduled and recurring local timing; notices and item shortcuts | Carnival games, Growch, rewards and seasonal music |
 | Presentation | Original installed graphics/audio assets; tested packet and binary contracts for many actions | Original-client GUI regression and actual sound/effect playback checks |
@@ -139,6 +139,12 @@ success remains pending.
 The full run at `9fb79d5` stopped after 67 groups on an inventory-only fixture
 save: omitting its profile reset the level while preserving XP. Partial saves
 now retain the saved profile by default; the XP consistency check remains strict.
+Partial saves also retain equipment, controls and respawn when omitted. Focused
+native checks pass for that follow-up and for base XP from extinguishing fires,
+supported-provider harvests and supported temporary consumables, including
+restart and interrupted-save recovery. The running full regression is frozen
+at `206dfbc`, before the equipment/settings preservation and consumable-XP
+follow-ups; its result cannot validate those later changes.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).
