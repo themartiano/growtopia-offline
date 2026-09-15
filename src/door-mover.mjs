@@ -4,6 +4,7 @@ import { MAIN_DOOR_ITEM_ID, MAIN_DOOR_ITEM_IDS, createDoorExtra } from "./tile-e
 import { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile } from "./strong-tiles.mjs";
 import { tileEnvironmentFlags } from "./tile-water.mjs";
 import { guardianBlocksConsumable } from "./player-consumables.mjs";
+import { ownsLock } from "./lock-permissions.mjs";
 
 export const DOOR_MOVER_ITEM_ID = 1404;
 
@@ -11,14 +12,14 @@ export function isDoorMoverItem(item) {
   return item?.id === DOOR_MOVER_ITEM_ID && item.type === 8;
 }
 
-export function stageOwnedDoorMove(world, inventory, item, x, y, { itemLookup = world?.itemLookup } = {}) {
+export function stageOwnedDoorMove(world, inventory, item, x, y, { itemLookup = world?.itemLookup, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   const reject = reason => ({ accepted: false, reason });
   const canonical = itemLookup?.byID?.get(item?.id);
   if (!isDoorMoverItem(canonical) || canonical.maxAmount !== 200) return reject("not-door-mover");
   if (guardianBlocksConsumable(world, canonical)) return reject("consumables-blocked");
   const count = inventory?.get?.(canonical.id);
   if (!(inventory instanceof Map) || !Number.isInteger(count) || count < 1 || count > canonical.maxAmount) return reject("item-not-owned");
-  const result = stageDoorMove(world, canonical, x, y, { itemLookup });
+  const result = stageDoorMove(world, canonical, x, y, { itemLookup, playerUserID });
   if (!result.accepted) return result;
   const afterInventory = new Map(inventory);
   if (count === 1) afterInventory.delete(canonical.id);
@@ -31,10 +32,10 @@ export function stageOwnedDoorMove(world, inventory, item, x, y, { itemLookup = 
 // 74603b427823dea5ebe0bc35aa1efdd0311ae80e's door_mover / tile_change handlers.
 // Unusual, missing, or duplicate entrances are rejected instead of guessing
 // which saved blocks to erase. The input world remains untouched until saved.
-export function stageDoorMove(world, item, x, y, { itemLookup } = {}) {
+export function stageDoorMove(world, item, x, y, { itemLookup, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   const reject = (reason) => ({ accepted: false, reason });
   if (!isDoorMoverItem(item)) return reject("not-door-mover");
-  if (worldLockTile(world)?.tile.extra?.ownerUserID !== LOCAL_OWNER_USER_ID) return reject("world-lock-required");
+  if (!ownsLock(worldLockTile(world)?.tile, playerUserID)) return reject("world-lock-required");
   const target = world.tileAt(x, y);
   const footing = world.tileAt(x, y + 1);
   if (!target || !footing) return reject("door-position-out-of-bounds");

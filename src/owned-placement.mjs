@@ -8,7 +8,7 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
   allowOccupiedForeground = false,
   consumeAmount = 1,
   playerUserID = 1,
-  applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld }),
+  applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld, playerUserID }),
 } = {}) {
   const reject = reason => ({ changed: false, supported: false, reason });
   if (![0,1].includes(consumeAmount)) return reject("invalid-use-consumption");

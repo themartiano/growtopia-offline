@@ -44,6 +44,19 @@ legacy weather/save/journal migration regression. The additional skin, clothing,
 settings, respawn and firefighting isolation assertions passed in the focused
 player-store run.
 
+Lock creation now accepts the acting `playerUserID` through basic, owned and
+rectangle placement instead of writing owner ID 1. This covers all 25 placeable
+locks, including the one-item My First World Lock stack. Invalid owner IDs fail
+without mutation or inventory consumption, and another player's area locks
+prevent World Lock capture. Door Mover also accepts the acting ID and still
+requires ownership rather than listed/public access. These helper changes keep
+the legacy default for existing callers; session wiring must pass the actual ID.
+
+Ownership checkpoint validation: all 856 unit tests passed. Focused native
+ordinary-placement and Door Mover regressions also passed. Actor tests cover
+serialized/reloaded ownership, inventory isolation, area-lock capture denial,
+creative rectangle ownership and Door Mover's persisted inventory charge.
+
 Remaining runtime work: bind stores and permission checks to authenticated local
 sessions, distinguish persistent user IDs from avatar IDs, reject duplicate
 profile sessions deliberately, route shared-world changes between avatars, and

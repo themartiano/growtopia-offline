@@ -34,7 +34,9 @@ verification/checkpoint, then work from this order:
    player saves and actor-bound transaction recovery while sharing worlds. The
    [storage foundation](docs/local-identities.md) now separates player files,
    shares worlds and binds recovery journals to their actor; session selection
-   and access invitations still need runtime wiring. See
+   and access invitations still need runtime wiring. Lock creation and Door
+   Mover now accept an acting player ID; all 25 placeable locks are checked for
+   ownership and inventory isolation. See
    [permission coverage](docs/lock-permissions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;

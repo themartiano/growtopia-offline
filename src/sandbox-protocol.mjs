@@ -752,6 +752,7 @@ export function applyBasicTileAction(
     seedWillSpawnSeed = false,
     equippedHandItem = null,
     placementCountry = null,
+    playerUserID = 1,
   } = {},
 ) {
   if (!tile || !item || item.id === 0) {
@@ -935,6 +936,9 @@ export function applyBasicTileAction(
   }
 
   if (LOCK_ITEM_IDS.has(item.id)) {
+    if (!Number.isSafeInteger(playerUserID) || playerUserID < 1 || playerUserID > 0x7fffffff) {
+      return { changed: false, supported: false, reason: "invalid-lock-owner" };
+    }
     const placementKind = lockPlacementKind(item.id);
     if (placementKind === "currency-or-special") {
       return {
@@ -958,7 +962,7 @@ export function applyBasicTileAction(
     }
     const placed = replaceForeground(
       item.id,
-      createWorldLockExtra({ ownerUserID: 1 }),
+      createWorldLockExtra({ ownerUserID: playerUserID }),
       placementKind === "world" ? "world-lock" : "area-lock",
       { keepParent: false },
     );
@@ -976,7 +980,7 @@ export function applyBasicTileAction(
     }
     return {
       ...placed,
-      ownerUserID: 1,
+      ownerUserID: playerUserID,
     };
   }
 

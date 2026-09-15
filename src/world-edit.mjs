@@ -308,6 +308,7 @@ export function applyRectangleEdit(
     seedWillSpawnSeedFor = null,
     equippedHandItem = null,
     placementCountry = null,
+    playerUserID = 1,
   } = {},
 ) {
   if (!rectangle?.accepted || !world || (!clear && !item)) {
@@ -342,6 +343,7 @@ export function applyRectangleEdit(
           seedWillSpawnSeed,
           equippedHandItem,
           placementCountry,
+          playerUserID,
         });
         if (result.changed && result.growthModifierItemID) {
           seedGrowthModifiedTileCount += 1;
