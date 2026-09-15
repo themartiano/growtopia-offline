@@ -26,9 +26,10 @@ player advancing from 5 to 10. GTPS3's loop instead checks current levels 5
 through 9. This introduces another indexing discrepancy. The calculator is an
 independent implementation, not official-server validation.
 
-A candidate pure model was evaluated locally for transitions, overflow and cap
-handling, then kept outside the repository because passing arithmetic tests does
-not settle these gameplay differences. Do not count it as runtime coverage.
+A candidate pure model was initially kept outside the repository because the
+cost indexing was unresolved. The independent calculator follow-up below now
+corroborates the current-level indexing; the model is covered separately from
+runtime gameplay, which still does not award XP.
 
 ## Rewards and feedback still to establish
 
@@ -41,9 +42,12 @@ firefighting and achievement XP are separate paths. Boosted XP involves
 additional playmods and randomness whose exact behavior remains unverified.
 
 Its level-up feedback uses a world-scoped bubble, console line and particle 46,
-with staggered effects for repeated levels. Mini-You at level 50 is an inventory
-reward with its own entitlement state; it cannot be implemented as a cosmetic
-level label change.
+with staggered effects for repeated levels. Its Mini-You-at-50 reward is also
+disputed: the community [leveling guide](https://growtopia.fandom.com/wiki/Leveling)
+distinguishes Mini Growtopian at 50 from Mini-You at 50 plus two years of account
+age. The catalogue confirms these are distinct IDs (1400 and 2278). Therefore
+do not copy the reference's reward branch without establishing entitlement
+conditions. Rewards cannot be implemented as cosmetic level label changes.
 
 ## Required local integration
 
@@ -77,3 +81,27 @@ transitions. The source's stated real-data derivation is not accompanied by
 captures or a versioned measurement dataset. Its level-zero start also differs
 from the local editable profile's minimum level one. This narrows the model
 choice but does not establish all reward rules, boosters or migration policy.
+
+## Tested progression model
+
+`src/player-xp.mjs` now implements that corroborated cost schedule for levels
+0 through 125, with a pure award transition and strict state validation.
+It recomputes cost for each crossed level, returns every level-up for later
+feedback, and saturates at level 125 with no residual credit. This is the
+model's bounded representation; it does not claim an exact official at-cap
+UI or save representation. Awards up to the largest safe integer remain safe
+because subtraction is bounded by the 125 possible transitions.
+
+Tests cover known totals, all 125 boundaries, split versus combined awards,
+multiple levels, residual credit, immutable input, cap handling and corrupt
+state. The model is not connected to player saves or gameplay yet. Migration,
+earned rewards, UI updates and atomic action integration remain required.
+The complete unit suite passes 993 tests; no native XP or level-up behavior has
+been claimed or tested by this model-only checkpoint.
+
+Further reward research also found a concrete discrepancy: the community guide
+and a [2016 player calculation](https://growtopia.fandom.com/wiki/User_blog:LightningWizardz/GROWTOPIA_FORMULA_(Rough_Calculation_Mode))
+describe `1 + floor(rarity / 5)`, while GTPS3 uses `max(1, floor(rarity / 5))`.
+These differ for ordinary rarities of five and above; rarity 100 gives 21
+versus 20. The guide's own introductory rounding description also differs from
+its formula. This remains unresolved reward evidence, not a runtime award rule.
