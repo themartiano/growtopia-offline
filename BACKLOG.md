@@ -666,3 +666,7 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
 The integrated wide-inventory implementation now supports the advertised 500
 slots with version-1 packets and shared admission limits. Purchased expansion
 and per-profile capacity remain pending; [capacity evidence](docs/backpack-capacity.md).
+
+`/status` now privately reports current world/position/population, actual backpack
+capacity, visit history and tracked effects; [status coverage](docs/player-status.md).
+Complete original playmod names and unmapped effects remain pending.

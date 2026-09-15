@@ -7,7 +7,7 @@ import { createTitlePreferences, effectiveTitlePreferences, PLAYER_TITLES } from
 import { pruneTemporaryEffects } from "./temporary-effects.mjs";
 import { CLOTHING_SLOTS, createClothingSlots } from "./wearable-effects.mjs";
 
-const EFFECT_LABELS = Object.freeze({
+export const EFFECT_LABELS = Object.freeze({
   blueSkin: "Blue skin",
   highJump: "High jump",
   speedy: "Speed",

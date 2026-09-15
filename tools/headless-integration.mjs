@@ -2487,6 +2487,10 @@ async function runWorldChatChecks() {
     for (const index of [0, 2]) assert.equal(clients[index].received.slice(whoMarks[index]).some(p => {
       const v = variantValues(p); return v[0] === "OnTalkBubble" || v[0] === "OnConsoleMessage" && v[1].includes("Who's in");
     }), false);
+    const statusMarks=clients.map(c=>c.received.length);a.chat("/status");
+    const status=variantValues(await a.waitVariant("OnConsoleMessage",statusMarks[0],v=>v[1].includes("'s Status:")))[1];
+    assert.ok(status.includes(expectedName));assert.match(status,/Current world: HEADLESS \(\d+, \d+\) \(2 people\)/);assert.match(status,/Backpack slots: 500/);assert.match(status,/Last visited: HEADLESS/);
+    for(const [index,client] of clients.entries()){await fence(client);if(index>0)assert.equal(client.received.slice(statusMarks[index]).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("'s Status:")),false);}
     let mark = b.received.length;
     a.chat("Name presentation 🌱");
     const line = variantValues(await b.waitVariant("OnConsoleMessage", mark, v => v[1].includes("_CT:[W]_")))[1];
@@ -2523,6 +2527,7 @@ async function runWorldChatChecks() {
   b.send(TextPacket.from(3, "action|quit_to_exit"));
   await a.waitVariant("OnRemove", mark);
   marks = clients.map(c => c.received.length);
+  b.chat("/status");await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("Current world: World selector (0 people)"));
   b.chat("lobby must not speak"); b.chat("/me looks around"); await fence(b);
   a.chat("only Alice remains");
   await a.waitVariant("OnTalkBubble", marks[0]);
