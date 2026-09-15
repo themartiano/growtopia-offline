@@ -12,7 +12,9 @@
     "patch-profile": "node tools/patch-local-profile.mjs",
     "test": "node --test",
     "audit": "node tools/audit-offline.mjs",
-    "test:integration": "node tools/headless-integration.mjs"
+    "test:integration": "node tools/headless-integration.mjs",
+    "build:native": "node tools/build-native-transport.mjs",
+    "postinstall": "npm run build:native"
   },
   "dependencies": {
     "growtopia.js": "2.2.0"

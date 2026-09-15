@@ -541,11 +541,12 @@ possible, and track visual/audio gaps explicitly.
     dialogs, title effects, skin appearance and audio playback remain unverified
     pending the authorized original-client GUI checks.
 
-14. **Native transport reliability.** Reproduced a growtopia.js 2.2.0 native
-    client abort when connecting to loopback port 65535. The pinned rusty_enet
-    revision b67cf73c9b00fb59b097938fa938dca2b2d9d521, src/c/protocol.rs:2172,
-    computes `(random as u16) % (port + 1)`. At port 65535 the u16 divisor
-    wraps to zero. This explains the observed full-test runtime abort when a
-    random listener receives that port; overlap is not needed to reproduce it.
-    Fix the upstream arithmetic in the local native dependency and retain a
-    port-65535 regression check. A serial passing run alone does not fix it.
+14. **Native transport reliability.** Fixed the reproduced growtopia.js 2.2.0
+    abort at port 65535 by widening the new-header divisor to u32 while keeping
+    the original low-16-bit random sample. The pinned MIT native sources and
+    Cargo lockfile build a local binding used by both server and headless client.
+    Arithmetic tests cover every port and every sample at port 65535; real
+    authenticated connections on 65534/65535 check fragmented world transfer,
+    inventory and reliable replies. An offline rebuild passes with the cached
+    dependencies. Other operating systems and architectures remain unverified.
+    See [native transport](docs/native-transport.md).

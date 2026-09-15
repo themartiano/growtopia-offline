@@ -50,7 +50,7 @@ trap 'exit 143' TERM
 trap 'exit 129' HUP
 
 if ! command -v node >/dev/null 2>&1; then
-  print -u2 "Node.js is required. Install dependencies first with: npm install --ignore-scripts"
+  print -u2 "Node.js and Rust/Cargo are required. Install dependencies first with: npm ci"
   exit 1
 fi
 

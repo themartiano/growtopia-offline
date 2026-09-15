@@ -13,7 +13,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Client, TextPacket, TankPacket, Variant } from "growtopia.js";
+import { Client, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
@@ -76,9 +76,9 @@ function inventoryEntries(packet) {
   }));
 }
 
-async function connect({ randomModule = null } = {}) {
+async function connect({ randomModule = null, enetPort = 0 } = {}) {
   logs = "";
-  child = spawn(process.execPath, [...(randomModule ? ["--import", randomModule] : []), serverPath, "--state-dir", root, "--port", "0", "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
+  child = spawn(process.execPath, [...(randomModule ? ["--import", randomModule] : []), serverPath, "--state-dir", root, "--port", String(enetPort), "--login-port", "0"], { stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.on("data", (chunk) => { logs += chunk; });
   child.stderr.on("data", (chunk) => { logs += chunk; });
   let launchError;
@@ -1695,7 +1695,25 @@ async function runPickupAccessChecks() {
   checks.push("pickup rejects solid destinations and sealed routes for items/gems, traverses platform routes and accessible gateways, protects Display Box/Transmatter contents against public and private visitors, ignores forged starting positions, responds to opened routes, rejects replay and persists exact balances across restart");
 }
 
+async function runNativePortChecks() {
+  for (const enetPort of [65534, 65535]) {
+    await stopServer();
+    const c = await connect({ enetPort }); await c.waitInventory(0);
+    let mark = c.received.length; c.chat("/item 2 5");
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(2), 5);
+    mark = c.received.length; c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event"));
+    await stopServer();
+  }
+  checks.push("patched native new-header transport completes authenticated login, fragmented world transfer, inventory and reliable request/reply on ports 65534 and 65535");
+}
+
 async function main() {
+  if (process.argv.includes("--native-ports-only")) {
+    await runNativePortChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--pickup-access-only")) {
     await runPickupAccessChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4249,6 +4267,7 @@ async function main() {
   await runImmatureTreeChecks();
   await runChestChecks();
   await runPickupAccessChecks();
+  await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }
 

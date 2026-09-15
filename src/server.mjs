@@ -25,7 +25,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
-import { Client, Peer, TextPacket, TankPacket, Variant } from "growtopia.js";
+import { Client, Peer, TextPacket, TankPacket, Variant } from "./native-transport.mjs";
 import {
   buildItemLookup,
   decodeItemCatalog,

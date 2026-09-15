@@ -1,0 +1,66 @@
+# Native transport overflow repair
+
+The unmodified growtopia.js 2.2.0 native client aborts when connecting to UDP port
+65535. This was reproduced with a single client and an exclusive loopback
+listener: overlapping tests are not required. A random test listener can receive
+that valid port, so simply retrying the suite or excluding the port hides the bug.
+
+The SDK pins rusty_enet revision
+`b67cf73c9b00fb59b097938fa938dca2b2d9d521`. Its
+[`src/c/protocol.rs`](https://github.com/StileDevs/rusty_enet/blob/b67cf73c9b00fb59b097938fa938dca2b2d9d521/src/c/protocol.rs#L2172)
+uses `(enet_host_random(host) as u16) % (port + 1)` in the new-header handshake.
+At 65535 the release build wraps the u16 divisor to zero and panics on remainder
+by zero. This is a native process abort, outside JavaScript error handling.
+
+The local helper computes `(u32::from(random) % (u32::from(port) + 1)) as u16`.
+It preserves the original low-16-bit random input and every result for ports
+below 65535. The largest divisor is now representable: 65536.
+
+## Build and load
+
+`npm ci` runs `npm run build:native` after installing the locked JavaScript SDK.
+With lifecycle scripts disabled, run the build explicitly. Rust/Cargo and the
+platform's native linker are required; the Rust host must match Node's platform
+and architecture. macOS arm64 with Rust 1.95.0 has been exercised. Other targets
+are not yet verified.
+
+The [vendored sources](../vendor/README.md) retain their MIT licenses. Cargo
+builds with `--release --locked`; its registry dependencies, target artifacts,
+and the resulting `.node` binding live under ignored `runtime/native-build/`.
+The first build needs registry access. After populating that cache:
+
+```sh
+npm run build:native -- --offline --force
+```
+
+rebuilds with Cargo network access disabled. Without `--force`, an unchanged
+source/toolchain fingerprint reuses the existing binding. Installing from a
+fresh checkout still needs the locked npm and Cargo packages; this does not
+claim that a fresh machine can bootstrap without those dependencies available.
+
+`src/native-transport.mjs` loads the local binding and replaces the SDK's native
+Host/NativePeer exports before Client construction. The server and headless
+client both import this facade. JavaScript packet serializers are unchanged;
+the installed npm native files and original game client remain unchanged.
+A missing local binding produces an explicit build instruction instead of
+falling back to the faulty binary. Future SDK upgrades require updating and
+verifying the vendored source: the builder currently requires exactly 2.2.0.
+
+## Checks
+
+```sh
+npm test
+npm run test:integration -- --native-ports-only
+npm run test:integration
+```
+
+The Node suite compiles and runs the actual Rust helper's tests. They exercise
+all 65,536 random samples at port 65535 and representative samples at every
+lower port against the original arithmetic. The focused native test uses ports
+65534 and 65535 for authenticated login, fragmented world transfer, inventory
+mutation and reliable request/reply. Those ports must be free for that check.
+The full suite includes it after the gameplay regressions.
+
+These are headless transport and gameplay checks. They do not verify client
+rendering or audible playback, and they do not establish general transport
+correctness outside the tested cases.

@@ -10,13 +10,23 @@ The current workspace expects:
 
 - `/Users/dudas/Downloads/Growtopia.app`, matching the inspected 5.55
   executable hash enforced by the client launcher;
-- Node dependencies installed reproducibly with `npm ci --ignore-scripts`;
+- Node dependencies installed reproducibly with `npm ci`, which builds the
+  pinned, patched native transport using Rust/Cargo. If lifecycle scripts are
+  disabled, run `npm ci --ignore-scripts` followed by `npm run build:native`;
 - an Apple Silicon Mac with Xcode Command Line Tools (`xcrun clang`) for the
   arm64 process-local override;
 - `runtime/items-v5.33-osx.dat`, the pinned provisional item catalogue checked
   at startup by size and SHA-256; and
 - the synthetic offline profile installed while Growtopia is closed. It must
   not contain credentials from a real account.
+
+The native build needs a Rust toolchain matching Node's architecture. Its first
+build downloads the locked Cargo dependencies; gameplay needs no registry
+access. Once cached, `npm run build:native -- --offline --force` rebuilds without
+network access. Native sources and licenses are tracked under `vendor/`; build
+outputs and dependency caches stay in ignored `runtime/native-build/`. See
+[native transport](docs/native-transport.md) for provenance and the port-65535
+regression checks. This build has been verified on macOS arm64.
 
 Start everything with one command:
 
