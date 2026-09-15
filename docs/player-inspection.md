@@ -87,6 +87,33 @@ actor authorization, target protections, movement and trade cancellation remain
 required before Pull/Kick can be considered implemented. Exact avatar-overlap
 selection at boundaries remains unverified against the original client.
 
+## Pull integration
+
+`/pull <local handle>` and eligible other-player Wrench menus now use the live
+target-area lookup. Exact account handles take precedence over unique prefixes
+of at least three characters; ambiguous matches are rejected. The actor must
+own or have listed access to the controlling lock. Public editing does not grant
+Pull privileges. The controlling lock's owner is protected, following GTopia's
+owner guard. Same-world presence, target position and access are checked again
+on submission. Consumed menu contexts cannot be replayed.
+
+A successful pull cancels the target's trade, clears their interactive context,
+moves them to the actor's current position and sends the native position update,
+observer movement and pulled overlay. Other same-world players receive the
+announcement and teleport sound cue, with individual sound settings respected.
+Inventory, XP, profile and saved checkpoint are unchanged.
+
+All 1,011 unit tests pass. Native `--player-pull-only` passes command/Wrench
+movement, position broadcast, overlay, stale-menu rejection, trade cancellation,
+unchanged saves, target movement out of an area and access revocation after a
+menu opens. Another world receives no position/overlay updates. Unit checks
+cover listed access, public denial, owner protection and command ambiguity.
+
+This implements the documented ordinary permission model; it does not establish
+official mixed-owner area precedence, Builder's Lock variants or avatar-boundary
+selection. Native sound/render fidelity also remains unverified. Kick is still
+unimplemented. The live full regression at `4c56ff7` predates this addition.
+
 ## Verification
 
 - `npm test`: 882 passing tests. Inspection cases cover nine slots, empty clothing,

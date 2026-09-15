@@ -1,5 +1,6 @@
 export const HEADLESS_FILTERS = Object.freeze([
   "--list-checks",
+  "--player-pull-only",
   "--xp-fixture-transitions-only",
   "--ordinary-food-only",
   '--activity-checkpoint-only',

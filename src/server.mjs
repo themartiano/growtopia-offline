@@ -28,6 +28,7 @@ import { planBasePlayerXPAward } from "./player-xp.mjs";
 import { overlappingAvatarTiles } from "./hazards.mjs";
 import { EXPERIENCE_POTION_ID, stageExperiencePotion } from "./experience-potion.mjs";
 import { isOrdinaryFood, stageOrdinaryFood } from "./ordinary-food.mjs";
+import { planPlayerPull, resolvePullTarget } from "./player-pull.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
@@ -1692,6 +1693,32 @@ function showFavoriteItems(session) {
   );
 }
 
+function pullPlayer(session, target) {
+  if (session.peer.native?.connected !== true || target.peer.native?.connected !== true) return;
+  const plan = planPlayerPull(session.world, session, target);
+  if (!plan.accepted) {
+    sendConsole(session, plan.reason === "self" ? "Ouch!" : plan.reason === "lock-owner-protected"
+      ? "You cannot pull the owner of that lock."
+      : "Can't pull, that player is not standing in an area you control!");
+    return;
+  }
+  playerTrading.cancel(target, "A player was pulled. Trade canceled.");
+  target.interactiveDialogContext = null;
+  target.x = plan.x; target.y = plan.y;
+  for (const candidate of sessions.values()) {
+    if (candidate === target || candidate.playerInspectionContext?.connectionID === target.connectionID) candidate.playerInspectionContext = null;
+  }
+  target.peer.send(Variant.from({netID:target.avatarNetID}, "OnSetPos", [target.x,target.y]),
+    Variant.from("OnTextOverlay", `You were pulled by ${session.displayName}`));
+  publishAvatarPosition(target);
+  for (const recipient of sessions.values()) {
+    if (recipient !== session && recipient.inWorld && recipient.worldName === session.worldName) {
+      sendConsole(recipient, `${session.displayName} pulls ${target.displayName}!`);
+      if (recipient.controls.feedbackSounds) recipient.peer.send(TextPacket.from(3, "action|play_sfx\nfile|audio/teleport.wav\ndelayMS|0"));
+    }
+  }
+}
+
 function showSandboxPlayerDashboard(session, rawNetID) {
   if (!session.inWorld || !session.world) return;
   session.playerInspectionContext = null;
@@ -1704,7 +1731,7 @@ function showSandboxPlayerDashboard(session, rawNetID) {
       avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted })));
     return;
   }
   const favorites = reconcileFavoriteItems(session);
@@ -1752,6 +1779,9 @@ function handlePlayerInspection(session, fields) {
     session.playerInspectionContext = null;
     const result = friendRequests.request(session, target);
     if (result.reason === "invalid-friend-target") sendConsole(session, "That friend request is no longer available.");
+  } else if (fields.dialog_name === "popup" && button === "Pull") {
+    session.playerInspectionContext = null;
+    pullPlayer(session, target);
   } else if (fields.dialog_name === "popup" && button === "trade") {
     session.playerInspectionContext = null;
     playerTrading.request(session, target);
@@ -1763,7 +1793,7 @@ function handlePlayerInspection(session, fields) {
     context.dialogName = "popup";
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted })));
   } else {
     session.playerInspectionContext = null;
   }
@@ -2121,6 +2151,13 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (command === "pull") {
+    const result = resolvePullTarget(session, sessions.values(), argumentsText);
+    if (result.target) pullPlayer(session, result.target);
+    else sendConsole(session, result.reason);
+    return;
+  }
+
   if (command === "stats") {
     const stats = serverStatistics(sessions.values(), {uptimeSeconds: process.uptime()});
     session.peer.send(TankPacket.from({type: 1, netID: -1, state: 8, data: () => encodeChatVariant(["OnConsoleMessage", stats])}));
@@ -2367,7 +2404,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;

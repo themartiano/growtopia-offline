@@ -2733,6 +2733,55 @@ async function runExperiencePotionChecks() {
   checks.push('Experience Potion: 10000 XP/debit, six staggered level-up notices and particles in the same world, exhaustion and Guardian rejection, restart, interrupted-save recovery exactly once, capped consumption, direct self-targeting and air/other-avatar rejection');
 }
 
+async function runPlayerPullChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','PullGuest','PullElsewhere'];
+  const ids=names.map(name=>registry.resolve(name).identity.userID);
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  Object.assign(world.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0]})});fresh().saveWorld(world);
+  let a,b,other;
+  const fence=async c=>{const mark=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));};
+  const connectAll=async()=>{a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);other=await connect({serverPorts:a.ports,localName:names[2],worldName:'PULLELSE'});await other.waitInventory(0);};
+  const position=async()=>{a.send(TankPacket.from({type:0,xPos:320,yPos:64}));b.send(TankPacket.from({type:0,xPos:640,yPos:64}));await fence(a);await fence(b);};
+  const avatar=c=>Number(/netID\|(\d+)/.exec(variantValues(c.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1])[1]);
+  const menu=async()=>{const mark=a.received.length;a.send(TextPacket.from(2,`action|wrench
+netid|${avatar(b)}`));return variantValues(await a.waitVariant('OnDialogRequest',mark,v=>v[1].includes('end_dialog|popup')))[1];};
+  const click=()=>a.send(TextPacket.from(2,`action|dialog_return
+dialog_name|popup
+netID|${avatar(b)}
+buttonClicked|Pull`));
+  await connectAll();await position();
+  const before=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState());
+  assert.match(await menu(),/add_button\|Pull\|/);
+  let marks=[a,b,other].map(c=>c.received.length);a.chat('/pull PullGuest');
+  assert.deepEqual(variantValues(await b.waitVariant('OnSetPos',marks[1]))[1],[320,64]);
+  await b.waitVariant('OnTextOverlay',marks[1],v=>v[1].includes('pulled by'));
+  await a.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===0&&p.readInt32LE(8)===avatar(b)&&p.readFloatLE(28)===320,'pulled avatar movement',marks[0]);
+  await fence(other);assert.equal(other.received.slice(marks[2]).some(p=>variantValues(p)[0]==='OnSetPos'||variantValues(p)[0]==='OnTextOverlay'),false);
+  let mark=a.received.length;click();await a.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));
+  await position();await menu();marks=[a,b].map(c=>c.received.length);click();await b.waitVariant('OnSetPos',marks[1]);
+  mark=b.received.length;b.chat('/pull offline-headless');await b.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('area you control'));
+  // Pulling a trader cancels the exchange before moving the target.
+  await position();mark=a.received.length;a.chat('/trade PullGuest');await a.waitVariant('OnStartTrade',mark);
+  mark=b.received.length;b.chat('/trade offline-headless');await b.waitVariant('OnStartTrade',mark);
+  marks=[a,b].map(c=>c.received.length);a.chat('/pull PullGuest');
+  await a.waitVariant('OnForceTradeEnd',marks[0]);await b.waitVariant('OnForceTradeEnd',marks[1]);await b.waitVariant('OnSetPos',marks[1]);
+  assert.deepEqual(ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState()),before);
+  await stopServer();
+  const area=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  Object.assign(area.tileAt(3,0),{fg:202,extra:createWorldLockExtra({ownerUserID:ids[2],accessIDs:[ids[0]]})});
+  Object.assign(area.tileAt(20,2),{fg:2,parent:3});fresh().saveWorld(area);
+  await connectAll();await position();assert.match(await menu(),/add_button\|Pull\|/);
+  b.send(TankPacket.from({type:0,xPos:672,yPos:64}));await fence(b);mark=a.received.length;const targetMark=b.received.length;click();
+  await a.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('area you control'));await fence(b);
+  assert.equal(b.received.slice(targetMark).some(p=>variantValues(p)[0]==='OnSetPos'),false);
+  await position();await menu();mark=a.received.length;a.chat('/unaccess');await a.waitVariant('OnConsoleMessage',mark,v=>/access/i.test(v[1]));
+  mark=a.received.length;click();await a.waitVariant('OnConsoleMessage',mark,v=>/area you control|expired/.test(v[1]));
+  assert.doesNotMatch(await menu(),/add_button\|Pull\|/);
+  await stopServer();
+  checks.push('Pull command and Wrench: owner movement, native position/broadcast/overlay, stale menu rejection, trade cancellation, unchanged saves, area-target movement and access revocation checked at submission, other-world exclusion');
+}
+
 async function runOrdinaryFoodChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -4524,6 +4573,10 @@ async function main() {
     await runWorldPowerChecks();
     await runTradeRecoveryChecks();
     await runPlayerTradingChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--player-pull-only")) {
+    await runPlayerPullChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--ordinary-food-only")) {
@@ -7253,6 +7306,7 @@ async function main() {
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();
+  await runPlayerPullChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

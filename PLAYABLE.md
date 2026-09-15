@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **1,008 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,011 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system
@@ -148,6 +148,9 @@ scope, rejection and interrupted-save recovery. Official capped consumption and
 milestone rewards remain unverified or incomplete.
 Eleven ordinary foods now have native coverage for activation, feeding another
 player, debit/XP, recipient feedback and recovery; see [ordinary food](docs/ordinary-food.md).
+Pull now works through `/pull <local handle>` and eligible Wrench menus, with
+native target-area, revoked-access, movement and trade-cancellation checks;
+see [player controls](docs/player-inspection.md#pull-integration). Kick remains pending.
 The full run at `206dfbc` failed after 103 groups when the local-identity fixture
 reset a profile while retaining its old XP. The fixture now explicitly clears
 XP with that reset, and its focused check passes with inherited lower-level XP.

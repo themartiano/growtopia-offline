@@ -70,6 +70,10 @@ verification/checkpoint, then work from this order:
    elapsed time since acceptance or an observed logout. Edit Friends now toggles mute/trade blocking and removes selected online/offline
    friends in one confirmed atomic batch. Non-friend ignore remains pending; [friendships](docs/friendships.md).
    See [inspection and Pull evidence](docs/player-inspection.md).
+   Pull now has command/Wrench integration with target-area checks, listed/owner
+   access, controlling-owner protection, stale-context rejection and trade
+   cancellation. Native checks pass; Kick, Builder-specific and mixed-owner
+   edge rules still need work.
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a
    guarded Send Message composer. Signal Jammer toggles and masks message
    locations; the shared saved-world selector now hides actively jammed worlds,
