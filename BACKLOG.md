@@ -59,7 +59,9 @@ verification/checkpoint, then work from this order:
    See [world chat](docs/world-chat.md). Other-player Wrench now shows live worn
    clothes with menu contexts invalidated by travel/disconnect. Pull/Kick,
    friends, chat moderation and original-client presentation remain
-   unfinished; [inspection and Pull evidence](docs/player-inspection.md).
+   unfinished. A strict bilateral friendship model and atomic graph store are
+   tested but not wired to the server; [friendship foundation](docs/friendships.md).
+   See [inspection and Pull evidence](docs/player-inspection.md).
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a
    guarded Send Message composer. Signal Jammer toggles and masks message
    locations; its saved-world discovery behavior remains incomplete.

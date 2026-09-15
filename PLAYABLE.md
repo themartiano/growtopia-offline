@@ -85,7 +85,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **922 tests**, including silent FMOD initialization,
+The unit suite now passes **928 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `b9e7ba9` passes **117 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
