@@ -2711,6 +2711,8 @@ function handleTileChange(session, tank) {
     }
     sendConsole(session, result.reason === "fire-started" ? "Fire started. One Pocket Lighter was used."
       : result.reason === "fire-needs-block" ? "There is nothing here to burn."
+        : result.reason === "fire-target-protected" ? "This tile cannot catch fire."
+        : result.reason === "fire-below-spawn" ? "You cannot start a fire beneath a checkpoint or team flag."
         : result.reason === "fire-target-wet" ? "Water prevents this tile from catching fire."
           : result.reason === "already-burning" ? "This tile is already on fire."
             : result.reason === "world-fire-limit" ? "This world already has 150 fires."

@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "play": "./tools/run-offline-lab.sh",
     "start": "node src/server.mjs",
     "probe": "node src/server.mjs --probe",
     "profile": "node tools/create-local-profile.mjs",

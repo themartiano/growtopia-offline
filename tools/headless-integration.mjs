@@ -3852,6 +3852,23 @@ async function main() {
   let fireMark = c.received.length;
   c.chat("/item 3062 4");
   await c.waitInventory(fireMark);
+  for (const [id, x, y] of [[410, 38, 1], [2, 38, 2]]) {
+    fireMark = c.received.length;
+    c.chat(`/place ${id} ${x} ${y}`);
+    await c.waitTile(fireMark, x, y);
+  }
+  for (const [y, message] of [[1, "cannot catch fire"], [2, "beneath a checkpoint"]]) {
+    const before = freshStore().loadWorld("HEADLESS").toJSON();
+    fireMark = c.received.length;
+    c.tile(3062, 38, y);
+    await c.waitVariant("OnConsoleMessage", fireMark, (values) => values[1].includes(message));
+    assert.equal(c.received.slice(fireMark).some(isParticle), false);
+    assert.equal(freshStore().loadPlayerState().inventory.get(3062), 4);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+  }
+  fireMark = c.received.length;
+  c.chat("/clear 38 1 38 2");
+  await c.waitTile(fireMark, 38, 2);
   for (const [x, message] of [[14, "nothing here to burn"], [12, "Water prevents"]]) {
     fireMark = c.received.length;
     c.tile(3062, x, 2);

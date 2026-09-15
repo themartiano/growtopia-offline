@@ -1,0 +1,105 @@
+# Playable checkpoint
+
+This workspace provides an offline creative sandbox using the installed macOS
+Growtopia 5.55 client. Build worlds, collect and manage items, dress your player,
+edit your profile, and save your progress. Full game parity is still unfinished.
+
+## Start playing
+
+Double-click **Play Growtopia.command** in this folder, or run:
+
+```sh
+cd /Users/dudas/martiano/growtopia
+npm run play
+```
+
+Choose an existing local player or create a new handle. To skip the picker:
+
+```sh
+npm run play -- --profile OfflineScientist
+```
+
+The launcher starts the local server and original client. Close the game or
+press Ctrl-C in its terminal to stop both. Launching opens the game and may play
+its normal audio; the automated checks do neither. Don't start another server
+on the same ports. Detailed prerequisites and troubleshooting are in
+[README](README.md#run-the-lab).
+
+## First session
+
+1. Enter `LAB`, or enter a new world name to create your own saved world.
+2. Open the pause menu's **Items** browser, or type `/items`. Search for an item
+   and add it to your backpack. `/item Dirt 200` supplies a specific stack.
+3. Select blocks to build, use Fist to break, and Wrench to configure supported
+   objects. Seeds grow and the audited splicing recipes work locally.
+4. Use the inventory's native Info, Drop, Trash and activation actions.
+   Collect dropped items and gems by moving over them. Wearables equip through
+   inventory activation; supported consumables and conversions use that same
+   native action, including 100 World Locks to one Diamond Lock.
+5. Open `/profile` and `/controls` for appearance and sandbox settings. Use
+   self-Wrench for Player Info, titles, wardrobe and lock invitations.
+6. Place a World Lock to claim the world. Separate local profiles keep their
+   inventories and settings while sharing saved worlds.
+7. Quit and launch the same profile to continue. Saves are automatic.
+
+`/help` lists local tools. This is a creative economy: item grants and profile
+controls are available locally; earning all items, titles and levels through
+the original progression is not implemented. Unsupported item-specific actions
+may be inert even when an item is available in the browser.
+
+## What is covered
+
+| Area | Current state | Remaining work |
+| --- | --- | --- |
+| Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
+| Backpack and currency | Native drops, collection, gems, trashing, favorites, equipment, supported activation recipes and lock conversions | Recycling, special inventory handlers and exact economic parity |
+| Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds and avatars | Continued audit of specialized interactions |
+| Profile and settings | Name, level, skin, seven title selections, Player Info, wardrobe and persistent sandbox controls | Earned progression, achievements, quests, age/playtime and remaining native settings |
+| Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
+| Seasonal events | Persistent manual, scheduled and recurring local timing; notices and item shortcuts | Carnival games, Growch, rewards and seasonal music |
+| Presentation | Original installed graphics/audio assets; tested packet and binary contracts for many actions | Original-client GUI regression and actual sound/effect playback checks |
+
+## Measured coverage
+
+The 2026-09-15 catalogue audit reports:
+
+| Measurement | Result |
+| --- | ---: |
+| Catalogue records | 15,796 |
+| Records admitted by the inventory safety check | 15,793 |
+| Successful placement and save round trips | 10,599 |
+| Placement errors / save mismatches | 0 / 0 |
+| Wearable records | 3,830 |
+| Wearables with explicitly mapped powers | 120 |
+| Consumables with mapped timed powers | 8 |
+| Classic provider reward mappings | 8 of 41 provider records |
+
+These are separate measurements, not a completion percentage. Wearables and
+consumables generally aren't placeable, and many clothes are cosmetic. The
+provider placement codec supports 23 of 41 records, while eight have working
+reward mappings. An admitted
+item or a serializable tile does not establish its complete gameplay behavior.
+
+The unit suite passes **873 tests**, and the complete native ENet regression
+passes **110 groups**, including login, gameplay, multiple local players,
+restart/recovery and the final fire protection changes. `npm run audit` passes placement/save checks;
+all 25 referenced sound files are present locally. Actual visuals and
+audio playback remain unverified for this checkpoint.
+
+The catalogue is a provisional v5.33 bridge used with the exact inspected
+v5.55 client. Newer items and some media can be missing or mismatched. The
+remaining work is substantial; there is no defensible overall percentage until
+the full set of required behaviors has been enumerated and checked. The
+[ordered backlog](BACKLOG.md) retains the detailed common-first work list.
+
+## Saves and portability
+
+Player/world state lives in `data/` in this workspace. With the game and server
+closed, copy that whole directory for a backup, keeping profiles, worlds and
+journals together. Don't delete it to update the code. Runtime assets, native
+build outputs and launch capabilities live in `runtime/` and remain private.
+
+This checkpoint uses the already installed original app and local catalogue;
+it is not a self-contained distributable game bundle. The original assets,
+credentials and player/world saves are excluded from Git. Other operating
+systems and client builds have not been verified.

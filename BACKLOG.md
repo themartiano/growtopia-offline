@@ -4,6 +4,11 @@ This list tracks the remaining work required for full offline parity, including
 UI interactions, gameplay, item behaviors, effects, sounds and timed events.
 Passing headless tests alone does not establish rendering or audio fidelity.
 
+The [playable checkpoint](PLAYABLE.md) summarizes launch instructions and measured
+coverage. Pocket Lighter now rejects the protected tile families and blocks
+beneath checkpoints/team flags without consuming supplies, while retaining
+public ignition of ordinary dry blocks; see [fire immunity](docs/fire-immunity.md).
+
 ## Execution order: common gameplay first
 
 Prioritize by how often players use a feature, as requested by the user. The

@@ -4,6 +4,9 @@ This is a local-only preservation and protocol experiment using the
 user-provided macOS Growtopia 5.55 app. It keeps the original app unchanged on
 disk and connects it only to a local server.
 
+For the playable checkpoint, start with [Play now and coverage](PLAYABLE.md).
+Double-click `Play Growtopia.command` or run `npm run play` in this workspace.
+
 Native login now supports separate local profiles sharing the same worlds, with
 isolated inventories and settings and distinct avatars. Owners can invite local
 players to locks, recipients accept through self-Wrench, and owners can revoke

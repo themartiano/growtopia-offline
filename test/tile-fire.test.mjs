@@ -77,6 +77,48 @@ test("empty Highly Combustible Box becomes Combusted Box; unknown contents remai
   assert.deepEqual(world.toJSON(), before);
 });
 
+test("all protected catalogue families and Ultra Pinata reject ignition without consuming supplies", () => {
+  const protectedItems = [...lookup.byID.values()].filter((entry) => [2, 3, 13, 15, 26, 27, 43, 52, 101].includes(entry.type) || entry.id === 718);
+  assert.ok(protectedItems.length > 100);
+  for (const entry of protectedItems) {
+    const world = fixture();
+    Object.assign(world.tileAt(3, 3), { fg: entry.id, bg: 14 });
+    const before = structuredClone(world.toJSON());
+    const inventory = new Map([[3062, 2]]);
+    assert.equal(use(world, inventory).reason, "fire-target-protected", entry.name);
+    assert.deepEqual(world.toJSON(), before);
+    assert.equal(inventory.get(3062), 2);
+  }
+});
+
+test("checkpoint and team flag footing is protected using the displayed layer without row wrap", () => {
+  for (const entry of [...lookup.byID.values()].filter((entry) => [27, 52].includes(entry.type))) {
+    for (const layer of ["fg", "bg"]) {
+      const world = fixture();
+      world.tileAt(3, 3).fg = 2;
+      world.tileAt(3, 2)[layer] = entry.id;
+      const before = structuredClone(world.toJSON());
+      const inventory = new Map([[3062, 2]]);
+      assert.equal(use(world, inventory).reason, "fire-below-spawn", `${entry.name} ${layer}`);
+      assert.deepEqual(world.toJSON(), before);
+      assert.equal(inventory.get(3062), 2);
+      world.tileAt(3, 2).fg = 2;
+      assert.equal(use(world).accepted, true);
+    }
+  }
+  const world = fixture();
+  world.tileAt(0, 0).fg = 2;
+  assert.equal(stageTargetedTileConsumable(world, new Map([[3062, 1]]), item(3062), 0, 0).accepted, true);
+});
+
+test("Pocket Lighter still ignites ordinary tiles in another player's locked world", () => {
+  assert.match(item(3062).description, /whether you own it or not/u);
+  const world = fixture();
+  applyBasicTileAction(world.tileAt(7, 3), item(242), { world, playerUserID: 99 });
+  world.tileAt(3, 3).fg = 2;
+  assert.equal(use(world).accepted, true);
+});
+
 test("water and hose extinguishing preserve contents without adding water or repeating an effect", () => {
   for (const extinguish of [extinguishTile, (tile) => applyWaterBucket(tile, item(822)).reason === "fire-extinguished"]) {
     const tile = { fg: 20, bg: 14, parent: 9, flags: 0x3820, extra: { text: "Keep" } };
