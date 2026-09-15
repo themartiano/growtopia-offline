@@ -67,10 +67,13 @@ verification/checkpoint, then work from this order:
    occupant and rejects stale confirmations; [shared reset](docs/shared-world-reset.md).
    Checkpoint removal now clears matching respawns across connected, traveling
    and offline profiles, including creative removal and replacement. Shared
-   presentation and atomic multi-profile crash recovery still need work;
+   presentation still needs work;
    [checkpoint coverage](docs/checkpoint-interactions.md).
    Full-world reset uses the same cleanup, including offline profiles, while
    preserving checkpoint selections in other worlds.
+   Startup recovers incomplete checkpoint cleanup after the existing transaction
+   journal and before player admission. Failed profile writes prevent readiness;
+   retry is idempotent. This recovery uses sequential profile saves.
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

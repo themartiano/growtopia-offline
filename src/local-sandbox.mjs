@@ -1,4 +1,5 @@
 import { MAX_LOCAL_USER_ID } from "./local-identities.mjs";
+import { isCheckpointItem } from "./mechanical-tiles.mjs";
 import {
   closeSync,
   existsSync,
@@ -796,6 +797,34 @@ export class LocalSandboxStore {
       transactionID: transaction.transactionID,
       worldName: transaction.worldName,
     };
+  }
+
+  recoverCheckpointSelections(playerUserIDs = [1]) {
+    if (this.worlds.size || existsSync(this.transactionJournalPath())) {
+      throw new Error("Checkpoint recovery requires transaction recovery before loading worlds");
+    }
+    if (!(this.itemLookup?.byID instanceof Map)) throw new Error("Checkpoint recovery requires an item catalogue");
+    const recoveredUserIDs = [];
+    const worlds = new Map();
+    for (const userID of new Set(playerUserIDs)) {
+      const path = this.playerPath("player.json", userID);
+      if (!existsSync(path)) continue;
+      const store = this.forPlayer(userID);
+      const saved = store.loadPlayerState();
+      if (!saved.respawn) continue;
+      const { worldName, x, y } = saved.respawn;
+      if (!worlds.has(worldName)) {
+        const path = this.worldPath(worldName);
+        worlds.set(worldName, existsSync(path)
+          ? LocalWorld.fromJSON(JSON.parse(readFileSync(path, "utf8")), { itemLookup: this.itemLookup }) : null);
+      }
+      const world = worlds.get(worldName);
+      if (isCheckpointItem(this.itemLookup.byID.get(world?.tileAt(x, y)?.fg))) continue;
+      store.savePlayerState(saved.inventory, saved.clothing, saved.controls, null,
+        saved.profile, saved.gems, saved.firesExtinguished);
+      recoveredUserIDs.push(userID);
+    }
+    return { recoveredUserIDs };
   }
 
   saveWorldAndPlayerState(

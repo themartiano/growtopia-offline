@@ -5158,6 +5158,8 @@ let persistenceReady = false;
 function announceReady() {
   if (!enetReady || !loginReady || startupAnnounced) return;
   const recovery = sandboxStore.recoverPendingTransaction();
+  const checkpointRecovery = PROBE_ONLY ? { recoveredUserIDs: [] }
+    : sandboxStore.recoverCheckpointSelections([1, ...localIdentities.load().identities.map(identity => identity.userID)]);
   persistenceReady = true;
   startupAnnounced = true;
   // Publish only after ENet owns its loopback port. A second failed server
@@ -5170,6 +5172,9 @@ function announceReady() {
     console.log(
       `[offline-lab] recovered local transaction ${recovery.transactionID} for ${recovery.worldName}`,
     );
+  }
+  if (checkpointRecovery.recoveredUserIDs.length) {
+    console.log(`[offline-lab] recovered ${checkpointRecovery.recoveredUserIDs.length} stale checkpoint selection(s)`);
   }
   console.log(
     `[offline-lab] provisional Mac item DB schema=${itemData.readUInt16LE(0)} items=${itemData.readUInt32LE(2)} hash=${itemDataHash} compressed=${compressedItemData.length}`,

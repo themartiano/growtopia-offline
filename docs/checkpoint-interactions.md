@@ -69,8 +69,12 @@ The breaker retains the existing atomic world/player removal transaction.
 Other profiles are updated after the durable world change, using sequential
 player saves. Those additional writes are not a single atomic multi-profile
 transaction. Re-entry reconciles a missing checkpoint after interruption;
-crash recovery spanning removal, replacement and an unfinished offline-profile
-update still needs stronger journaling coverage.
+startup now also reconciles every registered profile before admitting players,
+after recovering any pending world/player journal. It clears selections whose
+committed world or checkpoint is absent. A failed profile write keeps the server
+unready; retry resumes the remaining cleanup. This prevents rebuilding after a
+restart from reviving selections left by interrupted removal/reset cleanup.
+The writes remain sequential rather than one atomic multi-profile transaction.
 
 World ON flags remain shared. Multiple-player checkpoint presentation,
 original-client touch timing and exact animation/audio remain unverified.
@@ -96,3 +100,9 @@ visiting another world, an offline profile, unrelated-checkpoint removal,
 replacement, creative clear/Undo and restart. It checks preserved player assets,
 cleared selections and fallback to the Main Door without manually re-equipping
 or reconnecting the affected in-world player.
+
+`--checkpoint-recovery-only` verifies the startup gate with an injected profile
+write failure, successful retry, rebuilding and offline login. Three unit tests
+cover partial recovery, journal ordering, valid selections, missing worlds and
+idempotence. All 889 unit tests pass. Recovery does not create missing worlds
+or profiles and leaves valid checkpoint selections unchanged.

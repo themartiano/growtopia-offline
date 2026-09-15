@@ -20,8 +20,9 @@ unchanged. A new checkpoint placed at the old coordinates does not restore an
 offline player's previous selection.
 
 The initiator's checkpoint change uses the existing world/player transaction;
-other profiles use subsequent saves. The multi-profile crash-recovery gap
-described in [checkpoint coverage](checkpoint-interactions.md) still applies.
+other profiles use subsequent saves. Startup now recovers incomplete cleanup
+before admitting players, as described in [checkpoint coverage](checkpoint-interactions.md).
+These writes are still sequential rather than one atomic transaction.
 
 ## Verification
 
@@ -37,8 +38,9 @@ described in [checkpoint coverage](checkpoint-interactions.md) still applies.
   restarts. The offline profile keeps a cleared selection, its assets remain
   intact, and another profile's selection in a different world is untouched.
 
-All 886 unit tests and both `--shared-reset-only` and
-`--shared-checkpoints-only` pass for this extension.
+The reset extension passed both `--shared-reset-only` and
+`--shared-checkpoints-only`. With startup recovery added, all 889 unit tests,
+`--checkpoint-recovery-only` and the reset regression pass.
 
 This is a sandbox command, not a claim about an official gameplay command.
 Tests run headlessly; original-client rendering and audio remain unverified.

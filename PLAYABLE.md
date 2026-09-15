@@ -80,7 +80,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **886 tests**, including silent FMOD initialization,
+The unit suite now passes **889 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `4675c57` passes **111 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
@@ -91,6 +91,8 @@ Shared creative reset also has focused native coverage for occupant reloads,
 preserved player assets and confirmation expiry; see [shared reset](docs/shared-world-reset.md).
 Focused checkpoint checks cover other-player removal and saved selections for
 traveling/offline profiles; [checkpoint coverage](docs/checkpoint-interactions.md).
+Startup recovery also checks interrupted checkpoint cleanup before player
+admission, including failed writes and retry.
 `npm run audit` passes placement/save checks;
 all 25 referenced sound files are present locally. Actual visuals and
 audio playback remain unverified for this checkpoint. An earlier silent GUI

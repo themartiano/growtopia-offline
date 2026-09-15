@@ -2510,6 +2510,34 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runCheckpointRecoveryChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const ids = ["offline-headless", "RecoveryOffline"].map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
+  for (const id of ids) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [410, 1]]), {}, { feedbackSounds: false },
+    { worldName: "HEADLESS", x: 2, y: 2 }, { displayName: `RecoveryPlayer${id}` }, 100 + id);
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  const blocked = `${fresh(ids[1]).playerPath("player.json")}.tmp`; mkdirSync(blocked);
+  await assert.rejects(connect(), /Server exited|Timed out waiting for isolated server startup/);
+  assert.doesNotMatch(logs, /ENet listening on/);
+  assert.equal(fresh(ids[0]).loadPlayerState().respawn, null);
+  assert.deepEqual(fresh(ids[1]).loadPlayerState(), before[1]);
+  await stopServer(); rmSync(blocked, { recursive: true });
+  const owner = await connect();
+  for (const [index, id] of ids.entries()) assert.deepEqual(fresh(id).loadPlayerState(), { ...before[index], respawn: null });
+  let mark = owner.received.length; owner.tile(410, 2, 2); await owner.waitTile(mark, 2, 2);
+  const offline = await connect({ serverPorts: owner.ports, localName: "RecoveryOffline" });
+  await offline.waitInventory(0);
+  assert.equal(fresh(ids[1]).loadPlayerState().respawn, null);
+  mark = offline.received.length; offline.chat("/respawn");
+  const pos = variantValues(await offline.waitVariant("OnSetPos", mark))[1];
+  const door = findDoorArrival(fresh(ids[0]).loadWorld("HEADLESS"));
+  assert.deepEqual(pos, [door.x * 32, door.y * 32]);
+  await stopServer();
+  checks.push("startup completes interrupted checkpoint cleanup before admission, fails readiness on an unwritable profile, retries without changing assets and prevents rebuilt checkpoints from reviving an offline player's stale selection");
+}
+
 async function runSharedCheckpointChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const names = ["offline-headless", "CheckpointGuest", "CheckpointTraveler", "CheckpointOffline"];
@@ -3251,6 +3279,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--checkpoint-recovery-only")) {
+    await runCheckpointRecoveryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5871,6 +5904,7 @@ async function main() {
   await runWorldPowerChecks();
   await runSharedResetChecks();
   await runSharedCheckpointChecks();
+  await runCheckpointRecoveryChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
