@@ -60,6 +60,9 @@ verification/checkpoint, then work from this order:
    unfinished; [inspection and Pull evidence](docs/player-inspection.md).
    Chat and both inspection pages now use current avatar name formatting,
    including lock access, titles, rename and temporary title suppression.
+   Xenonite edits, placement, removal and Undo now refresh every same-world
+   player's powers. Its editor rechecks direct covering-lock access and offers
+   read-only visitor settings; see [Xenonite multiplayer](docs/xenonite-multiplayer.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

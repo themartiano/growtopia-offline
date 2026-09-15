@@ -627,12 +627,22 @@ export function buildPhoneBoothSwapDialog(
   ].join("\n");
 }
 
-export function buildXenoniteDialog(tile, x, y, itemName = "Xenonite Crystal") {
+export function canEditXenonite(world, tile, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
+  if (!world || !isXenoniteTile(tile) || !Number.isInteger(playerUserID) || playerUserID < 1) return false;
+  const lock = governingLock(world, tile);
+  // GTopia PlayerHasAccessOnTile uses lock owner/listed access for this dialog;
+  // public building alone does not grant world-power administration.
+  return !lock || hasDirectLockAccess(lock, playerUserID);
+}
+
+export function buildXenoniteDialog(tile, x, y, itemName = "Xenonite Crystal", { world = null, playerUserID = LOCAL_OWNER_USER_ID } = {}) {
   if (!isXenoniteTile(tile)) return null;
   const flags = tile.extra?.flags ?? 0;
   const flags2 = tile.extra?.flags2 ?? 0;
+  const editable = !world || canEditXenonite(world, tile, { playerUserID });
   const checkbox = (name, label, checked) =>
-    `add_checkbox|${name}|${label}|${checked ? 1 : 0}|`;
+    editable ? `add_checkbox|${name}|${label}|${checked ? 1 : 0}|`
+      : `add_smalltext|${label}: ${checked ? "Yes" : "No"}|left|`;
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`w${dialogText(itemName)}\`\`|left|${tile.fg}|`,
@@ -654,7 +664,7 @@ export function buildXenoniteDialog(tile, x, y, itemName = "Xenonite Crystal") {
     checkbox("checkbox_force_lngb", "Force Long Build", flags2 & XENONITE_FLAGS_2.FORCE_LONG_BUILD),
     checkbox("checkbox_block_lngb", "Block Long Build", flags2 & XENONITE_FLAGS_2.BLOCK_LONG_BUILD),
     checkbox("checkbox_block_pwr", "Block Use of Powerups", flags2 & XENONITE_FLAGS_2.BLOCK_TEMPORARY_POWERUPS),
-    "end_dialog|xenonite_edit|Cancel|Update|",
+    editable ? "end_dialog|xenonite_edit|Cancel|Update|" : "end_dialog|xenonite_edit||Close|",
   ].join("\n");
 }
 
@@ -1289,11 +1299,13 @@ export function applyPhoneBoothDialogReturn(world, fields, options = {}) {
   return { ...result, x, y };
 }
 
-export function applyXenoniteDialogReturn(world, fields) {
+export function applyXenoniteDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (!isXenoniteTile(tile)) {
     return { changed: false, accepted: false, reason: "xenonite-gone", x, y };
   }
+  if (!canEditXenonite(world, tile, options)) return { changed: false, accepted: false, reason: "xenonite-access-required", x, y };
+  if (!/^Update\|*$/u.test(fields.buttonClicked ?? "")) return { changed: false, accepted: false, reason: "not-submitted", x, y };
 
   const pairs = [
     ["checkbox_force_dbl", "checkbox_block_dbl", XENONITE_FLAGS.FORCE_DOUBLE_JUMP, XENONITE_FLAGS.BLOCK_DOUBLE_JUMP, 1],
@@ -1398,7 +1410,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyPhoneBoothDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "xenonite_edit") {
-    return applyXenoniteDialogReturn(world, fields);
+    return applyXenoniteDialogReturn(world, fields, options);
   }
   return { changed: false, accepted: false, reason: "unknown-dialog" };
 }

@@ -254,6 +254,7 @@ test("edits Xenonite force/block policy with force taking precedence", () => {
   );
   const result = applyInteractiveDialogReturn(world, {
     dialog_name: "xenonite_edit",
+    buttonClicked: "Update",
     tilex: "5|",
     tiley: "4|",
     checkbox_force_dbl: "1",

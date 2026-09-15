@@ -61,5 +61,5 @@ either reference's partial implementation as verified official behavior.
   owner/admin colors and Doctor Repulsion are checked across chat and both
   inspection pages using native packets. Access removal updates chat color.
 
-No GUI or audio testing was performed. The last complete native suite remains
-the 110-group run at `92d0aad`; subsequent checks are focused regressions.
+No GUI or audio testing was performed. The subsequent complete native suite
+passed all 111 groups at `4675c57`, including the expanded inspection checks.

@@ -80,16 +80,16 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **882 tests**, including silent FMOD initialization,
-UTF-8 world chat and player inspection. Focused native world-chat checks also
-cover title, name, lock-access and Doctor Repulsion changes across chat and
-Wrench pages; see [chat verification](docs/world-chat.md) and
-[inspection verification](docs/player-inspection.md).
-The complete native ENet regression at checkpoint `92d0aad`
-passes **110 groups**, including login, gameplay, multiple local players,
-restart/recovery and the final fire protection changes. `npm run audit` passes placement/save checks;
+The unit suite now passes **885 tests**, including silent FMOD initialization,
+UTF-8 world chat, player inspection and Xenonite editing permissions.
+The complete native ENet regression at checkpoint `4675c57` passes **111 groups**,
+including login, gameplay, multiple local players, chat, Wrench inspection and
+restart/recovery. The subsequent Xenonite multiplayer fix has focused native
+coverage for world-wide power changes, access checks, removal, Undo and restart;
+see [Xenonite multiplayer](docs/xenonite-multiplayer.md).
+`npm run audit` passes placement/save checks;
 all 25 referenced sound files are present locally. Actual visuals and
-audio playback remain unverified for this checkpoint. A subsequent silent GUI
+audio playback remain unverified for this checkpoint. An earlier silent GUI
 session verified only start-screen rendering, then GUI testing was paused at
 the user's request; see [silent launch verification](docs/silent-launch.md).
 

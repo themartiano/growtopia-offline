@@ -1085,7 +1085,6 @@ function placeAuditedWorldItem(session, argumentsText) {
     sendConsole(session, "`6That item ID or tile coordinate does not exist.``");
     return;
   }
-  const hadXenonite = session.world.tiles.some(isXenoniteTile);
   const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const previousWeatherID = session.world.weatherID;
   const result = item?.type === 19
@@ -1125,7 +1124,6 @@ function placeAuditedWorldItem(session, argumentsText) {
     sendTileUpdates(session, result.affectedTileIndices);
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     if (
-      hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
       hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
@@ -1175,7 +1173,6 @@ function editWorldRectangle(session, command, argumentsText) {
     return;
   }
   const previousWeatherID = session.world.weatherID;
-  const hadXenonite = session.world.tiles.some(isXenoniteTile);
   const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = applyRectangleEdit(session.world, rectangle, item, { playerUserID: session.userID,
     clear: command === "clear",
@@ -1196,7 +1193,6 @@ function editWorldRectangle(session, command, argumentsText) {
     sendTileUpdates(session, result.changedTileIndices);
     if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
     if (
-      hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
       hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
@@ -1224,7 +1220,6 @@ function undoWorldEdit(session) {
     return;
   }
   const previousWeatherID = session.world.weatherID;
-  const hadXenonite = session.world.tiles.some(isXenoniteTile);
   const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = restoreWorldEditSnapshot(session.world, session.worldUndo);
   if (!result.accepted) {
@@ -1251,7 +1246,6 @@ function undoWorldEdit(session) {
   sendTileUpdates(session, result.changedTileIndices);
   if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
   if (
-    hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
     hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
   ) {
     sendPlayerAppearance(session);
@@ -1269,7 +1263,6 @@ function repairMainDoor(session) {
     return;
   }
   const previousWeatherID = session.world.weatherID;
-  const hadXenonite = session.world.tiles.some(isXenoniteTile);
   const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = repairCanonicalMainDoor(
     session.world,
@@ -1296,7 +1289,6 @@ function repairMainDoor(session) {
   sendTileUpdates(session, result.changedTileIndices);
   if (session.world.weatherID !== previousWeatherID) sendWorldWeather(session);
   if (
-    hadXenonite !== session.world.tiles.some(isXenoniteTile) ||
     hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
   ) {
     sendPlayerAppearance(session);
@@ -2369,8 +2361,11 @@ function sendTileUpdate(session, x, y) {
   const data = world?.serializeTile(x, y);
   if (!data) return;
   const states = publishedWorldTiles.get(world.name);
+  const previous = states?.get(x + y * world.width);
   const current = JSON.stringify(world.tileAt(x, y));
-  const changed = states?.get(x + y * world.width) !== current;
+  const changed = previous !== current;
+  const xenoniteChanged = changed && (isXenoniteTile(world.tileAt(x, y)) ||
+    (previous && isXenoniteTile(JSON.parse(previous))));
   rememberPublishedTile(world, x, y);
   const packet = TankPacket.from({ type: 5, state: 0x8, xPunch: x, yPunch: y, data: () => data });
   for (const observer of sessions.values()) {
@@ -2378,6 +2373,13 @@ function sendTileUpdate(session, x, y) {
     clearSessionSpotlightAt(observer, x, y);
     observer.peer.send(packet);
     if (changed) refreshPlayerTitles(observer);
+  }
+  // Recompute every affected avatar after publishing the durable tile change.
+  // This shared path also covers placement, destruction, creative edits and undo.
+  if (xenoniteChanged) {
+    for (const observer of sessions.values()) {
+      if (observer.inWorld && observer.worldName === world.name) sendPlayerAppearance(observer);
+    }
   }
 }
 
@@ -2556,7 +2558,6 @@ function handleTileChange(session, tank) {
   let tile = world.tileAt(x, y);
   const item = itemLookup.byID.get(tank.info);
   if (!tile) return;
-  const previousForeground = tile.fg;
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world, session.userID);
   const tileItem = itemLookup.byID.get(tile.fg);
@@ -3510,7 +3511,7 @@ function handleTileChange(session, tank) {
         accessName: localPlayerDisplayName,
       });
     } else if (isXenoniteTile(tile)) {
-      dialog = buildXenoniteDialog(tile, x, y, itemName);
+      dialog = buildXenoniteDialog(tile, x, y, itemName, { world, playerUserID: session.userID });
     } else if (isDisplayBlockTile(tile)) {
       dialog = buildDisplayBlockDialog(
         tile,
@@ -3631,8 +3632,6 @@ function handleTileChange(session, tank) {
     }
     const currentTile = session.world.tileAt(x, y);
     if (
-      previousForeground === 2072 ||
-      currentTile?.fg === 2072 ||
       hadLocalOwnership !== isLocallyOwnedWorld(session.world, session.userID)
     ) {
       sendPlayerAppearance(session);
@@ -3708,8 +3707,6 @@ function handleTileChange(session, tank) {
   if (
     result.changed &&
     (
-      previousForeground === 2072 ||
-      tile.fg === 2072 ||
       hadLocalOwnership !== isLocallyOwnedWorld(world, session.userID)
     )
   ) {
@@ -4099,6 +4096,7 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  if (fields.dialog_name === "xenonite_edit" && cleanDialogButton(fields.buttonClicked) !== "Update") return;
   if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) {
     if (!["phone_booth_clear", "phone_booth_confirm_swap"].includes(cleanDialogButton(fields.buttonClicked))) return;
     if (context.boothSnapshot !== phoneBoothSnapshot(session.world.tileAt(context.x, context.y))) {
@@ -4304,6 +4302,9 @@ function handleInteractiveDialog(session, fields) {
     refreshPlayerTitles(session);
     sendConsole(session, "Removed your access from this lock.");
   }
+  if (fields.dialog_name === "xenonite_edit" && result.changed) {
+    sendPacketToWorld(session.worldName, Variant.from("OnConsoleMessage", "The Xenonite Crystal has shifted..."));
+  }
   if (
     fields.dialog_name === "lock_edit" &&
     Array.isArray(result.lockedTileIndices)
@@ -4345,7 +4346,6 @@ function handleInteractiveDialog(session, fields) {
     playFeedbackSound(session, "cash_register.wav");
     sendPacketToWorld(session.worldName, encodeItemRecoveryEffect(result.itemID, result.x * 32 + 16, result.y * 32 + 16, session.avatarNetID));
   }
-  if (fields.dialog_name === "xenonite_edit") sendPlayerAppearance(session);
   if (["mannequin_edit", "mannequin_put"].includes(fields.dialog_name) && result.inventoryChanged) {
     playFeedbackSound(session, "change_clothes.wav");
     sendConsole(session, fields.dialog_name === "mannequin_put" ? "Clothing put on the mannequin. Any replaced item was returned to your backpack." : "Clothing returned to your backpack.");

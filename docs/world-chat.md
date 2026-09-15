@@ -44,9 +44,8 @@ All checks ran without opening the game or playing audio:
 - `npm run test:integration -- --local-identities-only`: passes the existing
   multi-player login, movement, inventory/lock isolation and restart checks.
 
-The last complete native regression remains the 110-group run at `92d0aad`.
-The new chat group is included in the full runner but only focused native
-checks were run for this change.
+The subsequent complete native regression passed all 111 groups at `4675c57`,
+including the chat group and the expanded presentation checks.
 
 ## Remaining work
 

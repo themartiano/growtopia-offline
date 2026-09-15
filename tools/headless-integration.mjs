@@ -2510,6 +2510,112 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runWorldPowerChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const names = ["offline-headless", "PowerGuest", "PowerElsewhere"];
+  const ids = names.map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  const previousEffects = ids.map(id => fresh(id).loadTemporaryEffects());
+  for (const id of ids) {
+    fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [98, 1], [156, 1], [2072, 1]]), {},
+      { feedbackSounds: false, instantBreak: true }, null, { displayName: `PowerPlayer${id}` });
+    fresh(id).saveTemporaryEffects(new Map());
+  }
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: ids[0] }) });
+  Object.assign(world.tileAt(3, 2), { fg: 2072, extra: { flags: 0, flags2: 0 } });
+  fresh(ids[0]).saveWorld(world);
+  const owner = await connect();
+  const guest = await connect({ serverPorts: owner.ports, localName: names[1] });
+  const elsewhere = await connect({ serverPorts: owner.ports, localName: names[2], worldName: "POWEROTHER" });
+  const clients = [owner, guest, elsewhere];
+  const ownID = c => Number(/netID\|(\d+)/u.exec(variantValues(c.received.find(p => {
+    const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
+  }))[1])[1]);
+  const actorIDs = clients.map(ownID);
+  const isState = (p, id) => p.readUInt32LE(0) === 4 && p[4] === 20 && p.readInt32LE(8) === id;
+  const baseline = await Promise.all(clients.map((c, index) => c.waitPacket(p => isState(p, actorIDs[index]), "initial character state", 0)));
+  const fence = async c => {
+    const mark = c.received.length; c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event"));
+  };
+  const edit = async fields => {
+    let mark = owner.received.length; owner.tile(32, 3, 2);
+    await owner.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|xenonite_edit"));
+    const marks = clients.map(c => c.received.length);
+    owner.send(TextPacket.from(2, `action|dialog_return\ndialog_name|xenonite_edit\ntilex|3\ntiley|2\nbuttonClicked|Update\n${fields}`));
+    await owner.waitTile(marks[0], 3, 2);
+    for (const c of [owner, guest]) await c.waitVariant("OnConsoleMessage", marks[clients.indexOf(c)],
+      v => v[1] === "The Xenonite Crystal has shifted...");
+    return marks;
+  };
+  let marks = await edit("checkbox_force_dbl|1\ncheckbox_force_spd|1\ncheckbox_force_pun|1");
+  for (const c of [owner, guest]) {
+    for (const id of actorIDs.slice(0, 2)) {
+      const state = await c.waitPacket(p => isState(p, id) && (p.readUInt32LE(24) & 2) !== 0,
+        `Xenonite double jump applied to avatar ${id}`, marks[clients.indexOf(c)]);
+      assert.ok(state.readFloatLE(28) > baseline[0].readFloatLE(28));
+      assert.ok(state.readFloatLE(32) > baseline[0].readFloatLE(32));
+    }
+  }
+  await fence(elsewhere);
+  assert.equal(elsewhere.received.slice(marks[2]).some(p => p.readUInt32LE(0) === 4 && p[4] === 20), false);
+  marks = await edit("checkbox_force_dbl|0\ncheckbox_force_spd|0\ncheckbox_force_pun|0");
+  for (const c of [owner, guest]) for (const [index, id] of actorIDs.slice(0, 2).entries()) {
+    const state = await c.waitPacket(p => isState(p, id) && (p.readUInt32LE(24) & 2) === 0,
+      `Xenonite powers removed from avatar ${id}`, marks[clients.indexOf(c)]);
+    assert.equal(state.readFloatLE(28), baseline[index].readFloatLE(28));
+  }
+  const verifyJump = async (marks, enabled) => {
+    for (const c of [owner, guest]) {
+      await c.waitPacket(p => isState(p, actorIDs[1]) && Boolean(p.readUInt32LE(24) & 2) === enabled,
+        `guest double jump ${enabled ? "enabled" : "disabled"}`, marks[clients.indexOf(c)]);
+    }
+    await fence(elsewhere);
+    assert.equal(elsewhere.received.slice(marks[2]).some(p => p.readUInt32LE(0) === 4 && p[4] === 20), false);
+  };
+  marks = clients.map(c => c.received.length);
+  guest.send(TankPacket.from({ type: 10, info: 156 }));
+  await verifyJump(marks, true);
+  marks = await edit("checkbox_block_dbl|1"); await verifyJump(marks, false);
+  // Denied edits must not change the crystal or republish another player's powers.
+  marks = clients.map(c => c.received.length);
+  guest.tile(32, 3, 2);
+  const visitorView = variantValues(await guest.waitVariant("OnDialogRequest", marks[1], v => v[1].includes("end_dialog|xenonite_edit")))[1];
+  assert.doesNotMatch(visitorView, /add_checkbox\|/);
+  assert.match(visitorView, /Block Double Jump: Yes/);
+  guest.send(TextPacket.from(2, "action|dialog_return\ndialog_name|xenonite_edit\ntilex|3\ntiley|2\nbuttonClicked|Update\ncheckbox_force_dbl|1"));
+  await fence(guest); await fence(owner);
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(3, 2).extra.flags, 2);
+  assert.equal(owner.received.slice(marks[0]).some(p => p.readUInt32LE(0) === 4 && p[4] === 20), false);
+  marks = clients.map(c => c.received.length); owner.tile(32, 3, 2);
+  await owner.waitVariant("OnDialogRequest", marks[0], v => v[1].includes("end_dialog|xenonite_edit"));
+  owner.send(TextPacket.from(2, "action|dialog_return\ndialog_name|xenonite_edit\ntilex|3\ntiley|2\nbuttonClicked|Cancel\ncheckbox_force_dbl|1"));
+  await fence(owner);
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(3, 2).extra.flags, 2);
+  assert.equal(owner.received.slice(marks[0]).some(p => p.readUInt32LE(0) === 4 && p[4] === 20), false);
+  for (const [command, enabled] of [["/clear 3 2 3 2", true], ["/undo", false]]) {
+    marks = clients.map(c => c.received.length); owner.chat(command);
+    await owner.waitTile(marks[0], 3, 2); await verifyJump(marks, enabled);
+  }
+  marks = clients.map(c => c.received.length); owner.tile(18, 3, 2);
+  await owner.waitTile(marks[0], 3, 2); await verifyJump(marks, true);
+  assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(3, 2).fg, 0);
+  marks = clients.map(c => c.received.length); owner.tile(2072, 3, 2);
+  await owner.waitTile(marks[0], 3, 2); await verifyJump(marks, true);
+  marks = await edit("checkbox_block_dbl|1"); await verifyJump(marks, false);
+  assert.equal(fresh(ids[1]).loadPlayerState().clothing.back, 156);
+  assert.equal(fresh(ids[1]).loadPlayerState().inventory.get(156), 1);
+  await stopServer();
+  const restarted = await connect({ localName: names[1] });
+  const restoredState = await restarted.waitPacket(p => isState(p, 1), "restored Xenonite policy", 0);
+  assert.equal(restoredState.readUInt32LE(24) & 2, 0);
+  assert.equal(fresh(ids[1]).loadPlayerState().clothing.back, 156);
+  await stopServer();
+  for (const [index, id] of ids.entries()) fresh(id).saveTemporaryEffects(previousEffects[index]);
+  checks.push("Xenonite edits, removal, undo and replacement update every same-world avatar's powers; equipment survives blocking and restart, visitors see read-only settings, denied/cancelled edits have no effect and other worlds remain isolated");
+}
+
 async function runLocalIdentityChecks() {
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   const registry = new LocalIdentityRegistry(dataDirectory);
@@ -3014,6 +3120,11 @@ async function main() {
   }
   if (process.argv.includes("--world-chat-only")) {
     await runWorldChatChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--world-powers-only")) {
+    await runWorldPowerChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5631,6 +5742,7 @@ async function main() {
   await runGuardianChecks();
   await runLocalIdentityChecks();
   await runWorldChatChecks();
+  await runWorldPowerChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
