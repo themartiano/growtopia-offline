@@ -1,3 +1,4 @@
+import { DEFAULT_WEATHER_ID, toggleWeatherMachine, WEATHER_MACHINE_WEATHER_BY_ITEM_ID } from "../src/weather.mjs";
 import { isPunchToggleItem, mechanicalDialogName } from "../src/mechanical-interactions.mjs";
 import { blockGemAmount } from "../src/gem-loot.mjs";
 import { createTitlePreferences } from "../src/player-titles.mjs";
@@ -1825,6 +1826,124 @@ async function runMechanicalInteractionChecks() {
   checks.push("all 131 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
+async function runWeatherPunchChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const setup = async ({ ids = [934], role = "owner", hand = 0, instantBreak = false, full = false, active = false, configured = false } = {}) => {
+    await stopServer(); const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0);
+    Object.assign(lock.extra, { ownerUserID: ["owner", "area-private", "builder-build", "builder-break"].includes(role) ? 1 : 2, accessIDs: role === "listed" ? [1] : [] });
+    lock.flags = role === "public" ? 0x80 : 0;
+    const inventory = new Map([[18, 1], [32, 1], [3066, 1]]); if (hand) inventory.set(hand, 1);
+    ids.forEach((id, i) => {
+      const tile = world.tileAt(2 + i % 16, 2 + Math.floor(i / 16));
+      assert.equal(applyBasicTileAction(tile, itemLookup.byID.get(id), { world }).changed, true);
+      tile.bg = 14; inventory.set(id, full ? 200 : 1);
+      if (configured && tile.extra && Object.hasOwn(tile.extra, "value")) tile.extra.value = 14;
+    });
+    if (role.startsWith("area-") || role.startsWith("builder-")) {
+      const area = world.tileAt(3, 2), id = role.startsWith("builder-") ? 4994 : 202;
+      Object.assign(area, { fg: id, bg: 0, parent: 0, flags: 0, extra: createWorldLockExtra({ ownerUserID: 2, accessIDs: role === "area-private" ? [] : [1], settings: role === "builder-build" ? 0xc0 : role === "builder-break" ? 0x80 : 0 }) });
+      world.tileAt(2, 2).parent = 83;
+    }
+    if (active) toggleWeatherMachine(world, 2, 2);
+    world.lastDroppedObjectUID = 1; world.droppedObjects = [{ uid: 1, itemID: 2, count: 3, x: 64, y: 64, flags: 0 }];
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect(); await c.waitInventory(0);
+  };
+  const punch = async ({ x = 2, y = 2, weather = null, damage = 6, final = false, denied = false } = {}) => {
+    const mark = c.received.length; c.tile(18, x, y);
+    if (!final && !denied && damage > 0) {
+      const p = await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === x && p.readInt32LE(52) === y, "weather machine damage", mark);
+      assert.equal(p.readInt32LE(8), 1); assert.equal(p.readInt32LE(24), damage);
+    } else if (final || denied || weather === null) await c.waitTile(mark, x, y);
+    if (weather !== null) await c.waitVariant("OnSetCurrentWeather", mark, v => v[1] === weather);
+    // Fence every expected absence after the action's actual response.
+    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    const packets = c.received.slice(mark), changes = packets.map(variantValues).filter(v => v[0] === "OnSetCurrentWeather");
+    assert.equal(changes.length, weather === null ? 0 : 1);
+    if (!final && !denied && damage > 0 && weather === null) assert.equal(packets.some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === x && p.readInt32LE(52) === y), false, "partial hits must retain native cracks");
+    if (!final && weather !== null && damage > 0) {
+      const changed = packets.findIndex(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === x && p.readInt32LE(52) === y);
+      const hit = packets.findIndex(p => p.readUInt32LE(0) === 4 && p[4] === 8);
+      if (changed !== -1) assert.ok(changed < hit, "source flag update must precede damage");
+    }
+    return mark;
+  };
+  const ids = [...WEATHER_MACHINE_WEATHER_BY_ITEM_ID.keys()];
+  await setup({ ids });
+  const contents = freshStore().loadWorld("HEADLESS").droppedObjects;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i], x = 2 + i % 16, y = 2 + Math.floor(i / 16), item = itemLookup.byID.get(id);
+    const extra = structuredClone(freshStore().loadWorld("HEADLESS").tileAt(x, y).extra);
+    for (let n = 1; n <= item.breakHits; n++) {
+      await punch({ x, y, final: n === item.breakHits, weather: n === 1 ? WEATHER_MACHINE_WEATHER_BY_ITEM_ID.get(id) : n === item.breakHits ? DEFAULT_WEATHER_ID : null });
+      const world = freshStore().loadWorld("HEADLESS"), tile = world.tileAt(x, y);
+      assert.equal(tile.fg, n === item.breakHits ? 0 : id, `${item.name} hit ${n}`); assert.equal(tile.bg, 14);
+      if (n < item.breakHits) { assert.equal(tile.flags & 0x40, 0x40); assert.deepEqual(tile.extra, extra); }
+      assert.deepEqual(world.droppedObjects, contents);
+    }
+    assert.equal(freshStore().loadPlayerState().inventory.get(id), 2);
+    assert.equal(freshStore().loadPlayerState().gems, 321);
+  }
+  const broken = freshStore().loadWorld("HEADLESS").toJSON(), balances = freshStore().loadPlayerState();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), broken); assert.deepEqual(freshStore().loadPlayerState(), balances);
+  await setup({ ids: [934, 932, 934] });
+  await punch({ weather: 2 }); await punch({ x: 4, weather: DEFAULT_WEATHER_ID });
+  await punch(); assert.equal(freshStore().loadWorld("HEADLESS").weatherID, DEFAULT_WEATHER_ID);
+  await punch({ x: 3, weather: 0 });
+  for (let n = 3; n <= 10; n++) await punch({ final: n === 10 });
+  assert.equal(freshStore().loadWorld("HEADLESS").weatherID, 0, "inactive removal keeps the other machine's weather");
+  for (let n = 2; n <= 10; n++) await punch({ x: 3, final: n === 10, weather: n === 10 ? DEFAULT_WEATHER_ID : null });
+  await setup(); await punch({ weather: 2 }); await punch();
+  await delay(2050); await punch({ weather: DEFAULT_WEATHER_ID }); await punch();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.equal(freshStore().loadWorld("HEADLESS").weatherID, DEFAULT_WEATHER_ID);
+  await punch({ weather: 2 });
+  await setup(); let mark = c.received.length; c.chat("/weather night");
+  await c.waitVariant("OnSetCurrentWeather", mark, v => v[1] === 2);
+  await punch({ weather: DEFAULT_WEATHER_ID });
+  for (const role of ["listed", "public", "private", "area-private", "area-listed", "builder-build", "builder-break"]) {
+    await setup({ role }); const before = freshStore().loadWorld("HEADLESS").toJSON();
+    const denied = ["private", "area-private", "builder-build"].includes(role);
+    await punch({ denied, weather: denied ? null : 2 });
+    if (denied) assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+  }
+  await setup({ hand: 98 });
+  for (let n = 1; n <= 8; n++) await punch({ damage: 8, final: n === 8, weather: n === 1 ? 2 : n === 8 ? DEFAULT_WEATHER_ID : null });
+  for (const active of [false, true]) {
+    await setup({ instantBreak: true, active });
+    await punch({ final: true, weather: active ? DEFAULT_WEATHER_ID : null });
+    assert.equal(freshStore().loadPlayerState().inventory.get(934), 2);
+  }
+  await setup({ hand: 3066, instantBreak: true });
+  for (let n = 0; n < 12; n++) await punch({ damage: 0, weather: n % 2 ? DEFAULT_WEATHER_ID : 2 });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 934);
+  assert.equal(freshStore().loadPlayerState().inventory.get(934), 1);
+  await setup(); await punch({ weather: 2 }); await punch();
+  mark = c.received.length; c.send(TankPacket.from({ type: 10, info: 3066 }));
+  await c.waitVariant("OnSetClothing", mark); await punch({ damage: 0 });
+  await delay(2050); await punch({ damage: 0, weather: DEFAULT_WEATHER_ID });
+  await setup({ full: true }); await punch({ weather: 2 });
+  for (let n = 2; n < 10; n++) await punch();
+  const fullWorld = freshStore().loadWorld("HEADLESS").toJSON(), fullPlayer = freshStore().loadPlayerState();
+  mark = await punch({ final: true });
+  await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("no room to pick it up"));
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), fullWorld); assert.deepEqual(freshStore().loadPlayerState(), fullPlayer);
+  await setup({ ids: [5000], configured: true }); await punch({ weather: 34 }); await punch();
+  const configured = freshStore().loadWorld("HEADLESS").toJSON();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), configured);
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).extra.value, 14);
+  await stopServer();
+  checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
+}
+
 async function runNativePortChecks() {
   for (const enetPort of [65534, 65535]) {
     await stopServer();
@@ -1839,6 +1958,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--weather-punches-only")) {
+    await runWeatherPunchChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--mechanical-interactions-only")) {
     await runMechanicalInteractionChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4403,6 +4527,7 @@ async function main() {
   await runChestChecks();
   await runPickupAccessChecks();
   await runMechanicalInteractionChecks();
+  await runWeatherPunchChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

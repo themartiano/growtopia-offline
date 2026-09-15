@@ -673,10 +673,14 @@ Interactive local items currently include:
   their catalogue restriction against pants and shoes. Will of the Wild and
   Golem's Gift emit the exact conditional two-word state tail with safe zero
   defaults; richer state semantics remain uninterpreted.
-- The 44 audited Weather Machine variants. Punching one activates its weather,
-  punching it again returns to clear, and switching machines updates both tile
-  state and persistent world weather. `/weather list` exposes the same audited
-  presets directly.
+- The 44 mapped Weather Machine variants now take ordinary punch damage and
+  return to inventory when broken, subject to capacity and covering-lock access.
+  A surviving hit that starts at full health toggles weather; repeated hits
+  cannot reactivate it until the catalogue Restore delay expires. An identical
+  machine also turns off already-matching weather. Removing an inactive machine
+  preserves another active source. `/weather list` exposes the same audited
+  presets directly. [Weather punching](docs/weather-punches.md) records the
+  verification and remaining configurable-controller and GUI/audio gaps.
 - Persistent sandbox controls for command-locked camera zoom, speed,
   acceleration, gravity, punch knockback, build/punch range, instant breaking,
   placement/break sounds, developer UI state, and world weather. Instant break

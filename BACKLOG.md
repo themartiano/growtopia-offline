@@ -309,8 +309,19 @@ possible, and track visual/audio gaps explicitly.
    no longer changes its access immediately. A removed foreground retains facing
    only for a flippable background, preventing restart-only state corrections.
    See [mechanical interactions](docs/mechanical-interactions.md). Adventure
-   temporary inventory and specialist encounters remain unfinished. Next audit
-   random blocks, weather machines, Guardian Pineapple and checkpoints, whose
+   temporary inventory and specialist encounters remain unfinished. All 44
+   mapped weather machines now use normal damage and auto-pickup recovery with
+   lock/Builder access and capacity checks. Only healthy surviving hits activate
+   weather; Restore re-enables activation. Identical and command-selected
+   weather toggle off by weather ID, and inactive removal preserves another
+   source. See [weather punching](docs/weather-punches.md). Configurable weather
+   dialogs, Infinity/Guild/Epoch controllers, default-weather lock effects and
+   original-client rendering/audio remain unfinished or unverified. Next resolve
+   the inherited default-weather ID 41 versus the reference's default ID 0,
+   checking the original client and preserving old saves/pending transactions.
+   The current weather tests verify local default behavior, not that ID's live
+   fidelity. Then audit
+   random blocks, Guardian Pineapple and checkpoints, whose
    early interaction handlers still bypass ordinary damage/access paths.
    Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public
    flag 0x0080. Preserve that distinction in further handlers.

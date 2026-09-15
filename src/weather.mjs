@@ -2,9 +2,10 @@ import { TILE_FLAG_IS_ON } from "./tile-extra.mjs";
 
 export const DEFAULT_WEATHER_ID = 41;
 
-// Weather IDs cross-checked against the pinned Gurotopia command table. Only
-// ordinary no-TileExtra machines are listed; Infinity Weather Machine and
-// special configurable tails remain fail-closed elsewhere.
+// Weather IDs cross-checked against the pinned Gurotopia command table.
+// Some mapped machines carry configurable TileExtra records; their values
+// are preserved, but their controller dialogs remain unimplemented. Infinity
+// and other controllers without a fixed mapping are excluded here.
 export const WEATHER_MACHINE_WEATHER_BY_ITEM_ID = new Map([
   [932, 0],
   [934, 2],
@@ -206,8 +207,10 @@ export function toggleWeatherMachine(world, x, y) {
     return { handled: false, changed: false, reason: "not-weather-machine" };
   }
   const index = x + y * world.width;
-  const wasActive = world.weatherSourceIndex === index &&
-    (tile.flags & TILE_FLAG_IS_ON) !== 0;
+  // Compare the world's current weather, including another machine of the
+  // same kind or a direct weather command. It is a weather toggle, not merely
+  // a source-selection switch.
+  const wasActive = world.weatherID === weatherID;
   const weather = setWorldWeather(
     world,
     wasActive ? DEFAULT_WEATHER_ID : weatherID,

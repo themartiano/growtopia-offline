@@ -206,6 +206,7 @@ import {
 } from "./mechanical-tiles.mjs";
 import { buildMechanicalDialog, isPunchToggleItem, mechanicalDialogName, mechanicalSnapshot,
   MECHANICAL_DIALOG_NAMES, planMechanicalPunch } from "./mechanical-interactions.mjs";
+import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
   buildWorldValidationMessage,
   buildWorldSelectMenu,
@@ -2348,6 +2349,7 @@ function handleTileChange(session, tank) {
   let growingTree = false;
   let chestBreaks = false;
   let mechanicalBreaks = false;
+  let weatherBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
@@ -2813,19 +2815,38 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isWeatherMachineItem(tileItem)) {
-    const result = toggleWeatherMachine(world, x, y);
-    if (result.changed) {
-      sandboxStore.saveWorld(world);
-      sendTileUpdates(session, result.changedTileIndices);
-      sendWorldWeather(session);
-      sendConsole(
-        session,
-        result.reason === "weather-enabled"
-          ? `\`2Weather changed to ${safeVariantText(weatherName(result.weatherID), 64)}.\`\``
-          : "`2Weather reset to clear.``",
-      );
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = planWeatherMachinePunch(world, tile, tileItem, session.breakProgress.get(key),
+      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+    if (!hit.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to use this weather machine.");
+      return;
     }
-    return;
+    weatherBreaks = hit.breaks;
+    if (!weatherBreaks) {
+      if (hit.activate) {
+        const afterWorld = cloneWorldAfterImage(world);
+        const result = toggleWeatherMachine(afterWorld, x, y);
+        session.world = sandboxStore.saveWorld(afterWorld);
+        // Publish changed source flags before applying this hit, so the tile
+        // replacement cannot erase the current hit's native damage feedback.
+        sendTileUpdates(session, result.changedTileIndices);
+        sendWorldWeather(session);
+        sendConsole(session, result.reason === "weather-enabled"
+          ? `\`2Weather changed to ${safeVariantText(weatherName(result.weatherID), 64)}.\`\``
+          : "`2Weather reset to clear.``");
+      }
+      if (hit.progress) session.breakProgress.set(key, hit.progress);
+      else session.breakProgress.delete(key);
+      if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
+        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+      }));
+      else if (!hit.activate) sendTileUpdate(session, x, y);
+      return;
+    }
+    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && storageTileHasProtectedContents(tile)) {
@@ -3125,6 +3146,7 @@ function handleTileChange(session, tank) {
     !providerBreaks &&
     !chestBreaks &&
     !mechanicalBreaks &&
+    !weatherBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
     (tile.fg !== 0 || tile.bg !== 0)
