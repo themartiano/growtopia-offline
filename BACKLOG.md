@@ -34,9 +34,11 @@ verification/checkpoint, then work from this order:
    changed tile updates, with separate inventory/gem transfers and duplicate-login
    rejection. Shared tile damage now combines players and tool strengths while
    preserving progress through denial, public use and travel; see
-   [shared damage](docs/shared-tile-damage.md). A launcher profile picker and
-   broader multiplayer effects remain shared-system priorities before more
-   individual jammer work.
+   [shared damage](docs/shared-tile-damage.md). The launcher now offers an existing/
+   new local-profile picker and explicit `--profile` selection, bound to its
+   one-use launch proof; [launcher profiles](docs/launcher-profiles.md).
+   Rendered picker/original-client verification and broader multiplayer effects
+   remain shared-system priorities before more individual jammer work.
    Owner-issued invitations now use the native player picker, explicit self-Wrench
    acceptance and owner revocation for every supported lock. They bind stable
    users to current sessions, expire after travel/disconnect/tile changes, and

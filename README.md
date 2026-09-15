@@ -7,8 +7,8 @@ disk and connects it only to a local server.
 Native login now supports separate local profiles sharing the same worlds, with
 isolated inventories and settings and distinct avatars. Owners can invite local
 players to locks, recipients accept through self-Wrench, and owners can revoke
-access. Punch damage is shared between players. The launcher profile picker
-remains pending. See
+access. Punch damage is shared between players. The launcher offers a native
+local-player picker or `--profile NAME`; see [launcher profiles](docs/launcher-profiles.md) and
 [local identity coverage](docs/local-identities.md).
 
 ## Run the lab
@@ -43,7 +43,9 @@ cd /Users/dudas/martiano/growtopia
 ```
 
 The runner starts the same server entry point as `npm start`, waits for the
-local ENet listener, and then invokes `tools/launch-original-client.sh`. Closing
+local ENet listener, and then invokes `tools/launch-original-client.sh`. Choose
+a local player in its picker, or use `./tools/run-offline-lab.sh --profile NAME`
+to select one directly. Closing
 the client or interrupting the runner stops only the exact server process it
 started. Server output is written to `runtime/offline-lab-server.log`.
 

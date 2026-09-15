@@ -484,15 +484,37 @@ static int signal_patch_ready(void) {
     return 0;
   }
 
-  char request[320];
+  const char *profile_name = getenv("GROWTOPIA_OFFLINE_PROFILE");
+  char profile_header[96] = "";
+  if (profile_name != NULL) {
+    const size_t length = strlen(profile_name);
+    if (length == 0 || length > 32) {
+      close(socket_fd);
+      fputs("[offline-override] invalid local profile name\n", stderr);
+      return 0;
+    }
+    for (size_t i = 0; i < length; ++i) {
+      const unsigned char c = (unsigned char)profile_name[i];
+      if (!((c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+            (c >= '0' && c <= '9') || c == '_' || c == '-')) {
+        close(socket_fd);
+        fputs("[offline-override] invalid local profile name\n", stderr);
+        return 0;
+      }
+    }
+    (void)snprintf(profile_header, sizeof(profile_header),
+                   "X-Growtopia-Local-Profile: %s\r\n", profile_name);
+  }
+  char request[416];
   const int request_length = snprintf(
       request, sizeof(request),
       "POST /offline/patch-ready HTTP/1.1\r\n"
       "Host: 127.0.0.1:17000\r\n"
       "X-Growtopia-Patch-Token: %s\r\n"
+      "%s"
       "Content-Length: 0\r\n"
       "Connection: close\r\n\r\n",
-      token);
+      token, profile_header);
   if (request_length <= 0 || (size_t)request_length >= sizeof(request) ||
       !send_all(socket_fd, request, (size_t)request_length)) {
     close(socket_fd);

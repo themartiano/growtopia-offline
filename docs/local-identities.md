@@ -4,7 +4,8 @@ The server supports separate local players in one state directory. A proven
 loopback connection selects its profile through the native `tankIDName` login
 field. Player files are loaded and repaired only after that selection. A second
 connection using an already connected profile is rejected before loading another
-copy of its state. Profile selection in the launcher UI remains unfinished.
+copy of its state. The [launcher profile picker](launcher-profiles.md) can select
+an existing handle or create a new one without rewriting the client save.
 [Lock invitations and owner revocation](lock-invitations.md) now work through
 the native lock editor and self-Wrench dialog.
 
@@ -100,5 +101,6 @@ suite contained 107 native groups at that checkpoint; no GUI or audible
 playback was involved.
 
 [Shared tile damage](shared-tile-damage.md) now combines local players' punches.
-Remaining runtime work includes the launcher profile picker, remote Spotlight
-selection, broader multiplayer effects and specialized item permissions. Rendering and audible playback remain unverified.
+Remaining runtime work includes remote Spotlight selection, broader multiplayer
+effects and specialized item permissions. The launcher picker is implemented
+but its rendered dialogs and original-client end-to-end flow need GUI verification. Rendering and audible playback remain unverified.

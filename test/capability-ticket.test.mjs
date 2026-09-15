@@ -225,3 +225,21 @@ test("invalid entropy, TTL, and clock dependencies fail closed", () => {
     reason: "ticket-missing",
   });
 });
+
+test("launch profile is bound to one valid proof and cannot be changed by replay or leak into the next ticket", () => {
+  let nowMs = 1000, entropy = 0;
+  const gate = createPatchedClientTicketGate({ now: () => nowMs, ticketTtlMs: 50,
+    randomBytes: size => Buffer.alloc(size, ++entropy) });
+  assert.equal(gate.issueTicket(gate.startupToken, { profileName: "bad|name" }).accepted, false);
+  assert.equal(gate.issueTicket("0".repeat(64), { profileName: "Other" }).accepted, false);
+  assert.equal(gate.issueTicket(gate.startupToken, { profileName: "BuilderTwo" }).accepted, true);
+  assert.equal(gate.issueTicket(gate.startupToken, { profileName: "Other" }).accepted, false);
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "BuilderTwo");
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, undefined);
+  gate.renewStartupToken(); gate.issueTicket(gate.startupToken);
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, undefined);
+  gate.renewStartupToken(); gate.issueTicket(gate.startupToken, { profileName: "Expired" });
+  nowMs += 50; assert.equal(gate.consumeNextEnetConnection().accepted, false);
+  gate.renewStartupToken(); gate.issueTicket(gate.startupToken, { profileName: "Next" });
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "Next");
+});

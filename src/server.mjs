@@ -446,7 +446,9 @@ const loginServer = createServer((request, response) => {
       }
       const header = request.headers["x-growtopia-patch-token"];
       const presentedToken = Array.isArray(header) ? header[0] : header;
-      const result = patchTicketGate.issueTicket(presentedToken);
+      const result = patchTicketGate.issueTicket(presentedToken, {
+        profileName: request.headers["x-growtopia-local-profile"] ?? null,
+      });
       if (!result.accepted) {
         console.warn(`[offline-lab] rejected patch-ready proof: ${result.reason}`);
         response.writeHead(403, {
@@ -677,7 +679,7 @@ function bindSessionIdentity(session, requestedName) {
 function sendInitialSession(peer, login) {
   const protocol = login.protocol || "225";
   const session = sessions.get(peer.data.netID);
-  if (!bindSessionIdentity(session, login.tankIDName)) return;
+  if (!bindSessionIdentity(session, session.launchIdentityName ?? login.tankIDName)) return;
   const displayName = session.profile.displayName;
   session.displayName = displayName;
   session.loggedIn = true;
@@ -5122,7 +5124,7 @@ server.on("connect", (netID) => {
     writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
     chmodSync(patchTokenURL, 0o600);
   }
-  sessions.set(netID, { netID, peer, loggedIn: false, inWorld: false });
+  sessions.set(netID, { netID, peer, loggedIn: false, inWorld: false, launchIdentityName: admission.localProfileName ?? null });
   console.log(`[offline-lab] peer ${netID} connected from ${peer.native.ip}:${peer.native.port}`);
   peer.send(TextPacket.from(1));
 });

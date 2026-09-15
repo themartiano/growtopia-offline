@@ -1,3 +1,4 @@
+import { normalizeLocalIdentityName } from "./local-identities.mjs";
 import { randomBytes as cryptoRandomBytes, timingSafeEqual } from "node:crypto";
 
 export const STARTUP_TOKEN_BYTES = 32;
@@ -53,6 +54,7 @@ export function createPatchedClientTicketGate({
   let proofUsed = false;
   let ticketState = "not-issued";
   let expiresAt = null;
+  let localProfileName = null;
 
   function currentTime() {
     const value = now();
@@ -62,7 +64,9 @@ export function createPatchedClientTicketGate({
     return value;
   }
 
-  function issueTicket(presentedStartupToken) {
+  function issueTicket(presentedStartupToken, { profileName = null } = {}) {
+    const profile = profileName === null ? null : normalizeLocalIdentityName(profileName);
+    if (profileName !== null && !profile) return { accepted: false, reason: "invalid-local-profile" };
     const proof = inspectPresentedToken(
       startupTokenBytes,
       presentedStartupToken,
@@ -83,6 +87,7 @@ export function createPatchedClientTicketGate({
       throw new RangeError("ticket expiry exceeds the safe integer range");
     }
 
+    localProfileName = profile?.name ?? null;
     proofUsed = true;
     ticketState = "pending";
     expiresAt = candidateExpiry;
@@ -131,6 +136,7 @@ export function createPatchedClientTicketGate({
       patchedClient: true,
       probeBypass: false,
       reason: "ticket-consumed",
+      ...(localProfileName ? { localProfileName } : {}),
     };
   }
 
@@ -142,6 +148,7 @@ export function createPatchedClientTicketGate({
     if (timingSafeEqual(replacement, startupTokenBytes)) throw new Error("Launch proof entropy repeated");
     startupTokenBytes = replacement;
     proofUsed = false;
+    localProfileName = null;
     ticketState = "not-issued";
     expiresAt = null;
     return { accepted: true, reason: "proof-renewed" };

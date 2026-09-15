@@ -6,6 +6,11 @@ readonly project_root="${0:A:h:h}"
 readonly runtime_dir="$project_root/runtime"
 readonly server_log="$runtime_dir/offline-lab-server.log"
 
+if (( $# )) && [[ $# != 2 || "$1" != "--profile" || -z "$2" ]]; then
+  print -u2 "Usage: $0 [--profile NAME]"
+  exit 2
+fi
+
 typeset server_pid=""
 typeset client_pid=""
 
@@ -105,7 +110,7 @@ fi
 
 print "[offline-lab] local server ready; log: $server_log"
 print "[offline-lab] launching the inspected original client in loopback-only mode"
-"$project_root/tools/launch-original-client.sh" &
+"$project_root/tools/launch-original-client.sh" "$@" &
 client_pid=$!
 
 # Keep ownership of both exact child processes. If either side exits, tear down

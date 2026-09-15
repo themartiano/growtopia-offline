@@ -84,7 +84,7 @@ function inventoryEntries(packet) {
   }));
 }
 
-async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false } = {}) {
+async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false, launchProfile = null } = {}) {
   let launchError;
   if (!serverPorts) {
     logs = "";
@@ -101,7 +101,7 @@ async function connect({ randomModule = null, enetPort = 0, serverPorts = null, 
   }, "isolated server startup");
   assert.ok(ports.enet > 0 && ports.login > 0);
   const proofURL = `http://127.0.0.1:${ports.login}/offline/patch-ready`;
-  const proof = (token) => fetch(proofURL, { method: "POST", headers: { "x-growtopia-patch-token": token }, signal: AbortSignal.timeout(3000) });
+  const proof = (token) => fetch(proofURL, { method: "POST", headers: { "x-growtopia-patch-token": token, ...(launchProfile === null ? {} : { "x-growtopia-local-profile": launchProfile }) }, signal: AbortSignal.timeout(3000) });
   assert.equal((await proof("0".repeat(64))).status, 403);
   const token = readFileSync(join(root, "offline-patch-token"), "utf8").trim();
   assert.equal((await proof(token)).status, 204);
@@ -2784,7 +2784,62 @@ async function runSharedDamageChecks() {
   checks.push("shared damage combines alternating players and tool strengths for foreground/background, chest, provider, Guardian, Dice and Cannon; denial, public use, Fire Hose, unrelated edits and travel preserve progress; replacement, timed healing and restart reset it; native observer packets carry the acting avatar and concurrent finishing removes one tile");
 }
 
+async function runLaunchProfileChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  assert.equal(registry.resolve("offline-headless").identity.userID, 1);
+  assert.equal(registry.resolve("BuilderTwo").identity.userID, 2);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  for (const id of [1, 2]) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, id * 10]]), {},
+    { feedbackSounds: false }, null, { displayName: id === 1 ? "First Player" : "Second Player" }, id * 111);
+  fresh(1).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
+  const beforeRegistry = registry.load(), beforeOne = fresh(1).loadPlayerState();
+  let selected = await connect({ localName: "OfflineScientist", launchProfile: "buildertwo" });
+  const selectedInventory = await selected.waitInventory(0);
+  assert.equal(inventoryEntries(selectedInventory).get(2), 20);
+  const getID = async c => variantValues(await c.waitVariant("OnSpawn", 0, v => v[1].includes("type|local")))[1];
+  assert.match(await getID(selected), /userID\|2\n/);
+  await selected.waitVariant("SetHasGrowID", 0, v => v[2] === "BuilderTwo");
+  assert.deepEqual(registry.load(), beforeRegistry, "stale client name is not allocated as another local user");
+  // An invalid profile header cannot spend the next launch proof.
+  const proof = readFileSync(join(root, "offline-patch-token"), "utf8").trim();
+  const response = await fetch(`http://127.0.0.1:${selected.ports.login}/offline/patch-ready`, {
+    method: "POST", headers: { "x-growtopia-patch-token": proof, "x-growtopia-local-profile": "bad|name" },
+    signal: AbortSignal.timeout(3000),
+  });
+  assert.equal(response.status, 403);
+  const first = await connect({ serverPorts: selected.ports, localName: "BuilderTwo", launchProfile: "offline-headless" });
+  assert.equal(inventoryEntries(await first.waitInventory(0)).get(2), 10);
+  assert.match(await getID(first), /userID\|1\n/);
+  let mark = selected.received.length; selected.chat("/item 2 19"); await selected.waitInventory(mark);
+  assert.equal(fresh(2).loadPlayerState().inventory.get(2), 19);
+  assert.deepEqual(fresh(1).loadPlayerState(), beforeOne);
+  const duplicate = await connect({ serverPorts: selected.ports, launchProfile: "BuilderTwo", autoLogin: false });
+  duplicate.send(TextPacket.from(2, "protocol|225\ntankIDName|SomeOtherName"));
+  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("already connected"));
+  assert.equal(registry.load().identities.some(i => i.key === "someothername"), false);
+  assert.equal(duplicate.received.some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false);
+  duplicate.disconnect(); duplicate.close();
+  const newcomer = await connect({ serverPorts: selected.ports, localName: "OfflineScientist", launchProfile: "LaunchNew" });
+  await newcomer.waitInventory(0);
+  const newIdentity = registry.load().identities.find(i => i.key === "launchnew");
+  assert.ok(newIdentity); assert.equal(fresh(newIdentity.userID).loadPlayerState().profile.displayName, "LaunchNew");
+  assert.equal(fresh(newIdentity.userID).loadPlayerState().gems, 0);
+  assert.equal(registry.load().identities.some(i => i.key === "offlinescientist"), false);
+  const saved = fresh(2).loadPlayerState();
+  await stopServer();
+  selected = await connect({ localName: "offline-headless", launchProfile: "BuilderTwo" });
+  await selected.waitInventory(0); assert.match(await getID(selected), /userID\|2\n/);
+  assert.deepEqual(fresh(2).loadPlayerState(), saved);
+  await stopServer();
+  checks.push("profile-bound launch proofs override stale client login names, select isolated existing or new players, preserve canonical handles and restart state, reject duplicate selected profiles and malformed headers, and cannot allocate the client's stale name");
+}
+
 async function main() {
+  if (process.argv.includes("--launch-profile-only")) {
+    await runLaunchProfileChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--shared-damage-only")) {
     await runSharedDamageChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -5403,6 +5458,7 @@ async function main() {
   await runLocalIdentityChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
+  await runLaunchProfileChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
