@@ -7,7 +7,7 @@ function fixture() {
  const players=[1,2,3].map(userID=>({userID,connectionID:`c${userID}`,identityName:`Friend${userID}`,loggedIn:true,connected:true,controls:{feedbackSounds:true}}));
  const events=[], sounds=[], options=new Map();
  const state=planFriendshipChange(emptyFriendships(),1,2,"add").state;
- const controller=createFriendNotifications({store:{load:()=>state,options:id=>({notifications:options.get(id)??true})},players:()=>players,connected:p=>p.connected,
+ const controller=createFriendNotifications({store:{recordLogout:()=>{},load:()=>state,options:id=>({notifications:options.get(id)??true})},players:()=>players,connected:p=>p.connected,
  send:(p,...args)=>events.push([p.userID,...args]),sound:(p,file)=>sounds.push([p.userID,file])});
  return {players,events,sounds,options,controller};
 }

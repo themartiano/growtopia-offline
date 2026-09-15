@@ -2536,10 +2536,18 @@ async function runFriendNotificationChecks() {
   for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:id===ids[0]},null,{displayName:`Alert${id}`},100);
   social.change(ids[0],ids[1],"add");social.change(ids[0],ids[1],"settings",{mute:true,blockTrade:false});
   social.changeOptions(ids[0],{showLocation:true,notifications:true});
+  const initial=social.load();for(const pair of initial.pairs)pair.lastSeen=[10,20];social.write(social.path,initial);
+  const seen=(observer,friend)=>{const pair=social.load().pairs.find(p=>p.users.includes(observer)&&p.users.includes(friend));return pair.lastSeen[pair.users.indexOf(observer)];};
   const fields=(c,text)=>c.send(TextPacket.from(2,text));
   const alerts=c=>c.received.filter(p=>{const v=variantValues(p);return v[0]==="OnConsoleMessage"&&v[1].includes("FRIEND ALERT:");});
   const sound=p=>p.readUInt32LE(0)===3&&/audio\/friend_log(?:on|off)\.wav/.test(p.subarray(4).toString());
   const fence=async c=>{const mark=c.received.length;c.chat("/who");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Who's in"));};
+  const offlineList=async client=>{
+    let mark=client.received.length;fields(client,"action|friends");
+    let text=variantValues(await client.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|")))[1];
+    mark=client.received.length;fields(client,`action|dialog_return\ndialog_name|friends\nfriend_token|${/friend_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|friend_all`);
+    return variantValues(await client.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|")))[1];
+  };
   let a=await connect();await a.waitInventory(0);
   let c=await connect({serverPorts:a.ports,localName:names[2]});await c.waitInventory(0);
   let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
@@ -2547,17 +2555,24 @@ async function runFriendNotificationChecks() {
   await a.waitPacket(sound,"friend login sound",0);assert.equal(alerts(a).length,1);assert.equal(alerts(c).length,0);
   fields(b,"action|enter_game");fields(b,"action|enter_game");let mark=b.received.length;fields(b,"action|join_request\nname|ALERTOTHER");await b.waitInventory(mark);
   await fence(a);assert.equal(alerts(a).length,1);
+  const beforeLogout=Math.floor(Date.now()/1000);
   b.disconnect();await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("FRIEND ALERT:")&&v[1].includes("logged off"));b.close();
   await a.waitPacket(p=>sound(p)&&p.subarray(4).toString().includes("logoff"),"friend logout sound",0);assert.equal(alerts(a).length,2);
+  assert.ok(seen(ids[0],ids[1])>=beforeLogout);assert.equal(seen(ids[1],ids[0]),20);
+  assert.match(await offlineList(a),/\(\d+s\) AlertFriend \(offline\)/);
   mark=a.received.length;fields(a,"action|friends");
   let text=variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|")))[1];
   mark=a.received.length;fields(a,`action|dialog_return\ndialog_name|friends\nfriend_token|${/friend_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|friends_options`);
   text=variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends_options|")))[1];assert.ok(text.includes("checkbox_notifications|Show friend notifications|1"));
   mark=a.received.length;fields(a,`action|dialog_return\ndialog_name|friends_options\nfriend_token|${/friend_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|save\ncheckbox_public|1\ncheckbox_notifications|0`);
   await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|"));assert.equal(social.options(ids[0]).notifications,false);
-  await stopServer();a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);await fence(a);
+  const savedSeen=seen(ids[0],ids[1]);
+  await stopServer();a=await connect();await a.waitInventory(0);assert.equal(seen(ids[0],ids[1]),savedSeen);
+  assert.match(await offlineList(a),/\(\d+s\) AlertFriend \(offline\)/);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);await fence(a);
   assert.equal(alerts(a).length,0);assert.equal(a.received.some(sound),false);
+  const quietLogout=Math.floor(Date.now()/1000);
   mark=a.received.length;b.disconnect();await a.waitVariant("OnRemove",mark);b.close();await fence(a);assert.equal(alerts(a).length,0);
+  assert.ok(seen(ids[0],ids[1])>=quietLogout);
   await stopServer();social.changeOptions(ids[0],{showLocation:true,notifications:true});
   const store=new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:ids[0]}),saved=store.loadPlayerState();store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},null,saved.profile,saved.gems);
   social.change(ids[2],ids[0],"add");social.change(ids[2],ids[1],"add");
@@ -2565,7 +2580,13 @@ async function runFriendNotificationChecks() {
   c=await connect({serverPorts:a.ports,localName:names[2]});await c.waitInventory(0);
   a.disconnect();b.disconnect();await until(()=>alerts(c).length===2,"two simultaneous friend logouts");await fence(c);assert.equal(child.exitCode,null);
   a.close();b.close();await stopServer();
-  checks.push("friend login/logout notifications: once per connection, travel suppression, nonfriend exclusion, mute independence, native sound packets, saved notification checkbox, restart, silent feedback, simultaneous disconnect");
+  const failureFixture=social.load();for(const pair of failureFixture.pairs)pair.lastSeen=[10,20];social.write(social.path,failureFixture);
+  a=await connect();await a.waitInventory(0);b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
+  const ledgerBefore=readFileSync(social.path,"utf8");mkdirSync(`${social.path}.tmp`);mark=a.received.length;b.disconnect();
+  await until(()=>child?.exitCode!==null,"failed last-seen write terminates server");assert.equal(child.exitCode,1);
+  assert.equal(readFileSync(social.path,"utf8"),ledgerBefore);assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("logged off")),false);
+  await stopServer();rmSync(`${social.path}.tmp`,{recursive:true});
+  checks.push("friend login/logout notifications: once per connection, travel suppression, nonfriend exclusion, mute independence, native sound packets, saved notification checkbox, restart, silent feedback, simultaneous disconnect, directional last-seen persistence, offline elapsed labels, failed-save suppression");
 }
 
 async function runFriendMenuChecks() {

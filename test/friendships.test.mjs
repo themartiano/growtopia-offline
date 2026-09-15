@@ -32,7 +32,7 @@ test("friend mute and trade blocking are directional and cannot alter unrelated 
 
 test("friendship ledger rejects malformed pairs, asymmetric data, duplicates and coercible settings", () => {
   const state=add(emptyFriendships(),1,2);
-  const broken=[null, {}, {...state,schema:2}, {...state,extra:1}, {...state,pairs:[state.pairs[0],state.pairs[0]]}];
+  const broken=[null, {}, {...state,schema:3}, {...state,extra:1}, {...state,pairs:[state.pairs[0],state.pairs[0]]}];
   for(const users of [Array(2),[1,1],[2,1],[0,2],[1,2147483648],[1,"2"]]) broken.push({...state,pairs:[{...state.pairs[0],users}]});
   for(const value of [Array(2),[],[{}],[{mute:0,blockTrade:false},{mute:false,blockTrade:false}]]) broken.push({...state,pairs:[{...state.pairs[0],settings:value}]});
   for(const value of broken) assert.throws(()=>validateFriendships(value));

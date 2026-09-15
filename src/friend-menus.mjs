@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { friendshipSettings } from "./friendships.mjs";
+import { friendshipSettings, friendLastSeenLabel } from "./friendships.mjs";
 const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message","friends_options"]);
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
-export function createFriendMenus({store,identities,players,send,sendMessage,warp,fatal,options=()=>({showLocation:true,notifications:true}),saveOptions}) {
+export function createFriendMenus({store,identities,players,send,sendMessage,warp,fatal,options=()=>({showLocation:true,notifications:true}),saveOptions,now=()=>Math.floor(Date.now()/1000)}) {
   const contexts=new Map();
   const cancel=player=>contexts.delete(player.connectionID);
   const online=id=>[...players()].some(p=>p.loggedIn&&p.userID===id);
@@ -17,11 +17,15 @@ export function createFriendMenus({store,identities,players,send,sendMessage,war
   function show(player,all=false) {
     const state=store.load(),online=new Set([...players()].filter(p=>p.loggedIn).map(p=>p.userID));
     const friends=state.pairs.filter(pair=>pair.users.includes(player.userID)).map(pair=>{
-      const id=pair.users.find(id=>id!==player.userID);return {id,name:name(id),online:online.has(id),settings:pair.settings[pair.users.indexOf(player.userID)]};
+      const id=pair.users.find(id=>id!==player.userID);return {id,name:name(id),online:online.has(id),settings:pair.settings[pair.users.indexOf(player.userID)],lastSeen:pair.lastSeen?.[pair.users.indexOf(player.userID)]??null};
     }).sort((a,b)=>Number(b.online)-Number(a.online)||a.name.localeCompare(b.name));
     const visible=friends.filter(p=>all||p.online&&!p.settings.mute);
     const lines=[`add_label_with_icon|big|${friends.filter(p=>p.online).length} of ${friends.length} Friends Online|left|1366|`];
-    for(const p of visible) lines.push(`add_friend_image_label_button|friend_${p.id}|${clean(p.name)}${p.online?"":" (offline)"}|game/tiles_page14.rttex|1.6|${p.online?28:31}|23|32|${p.settings.mute}|${p.settings.blockTrade}|`);
+    for(const p of visible) {
+      const elapsed=p.online?null:friendLastSeenLabel(p.lastSeen,now());
+      const label=`${elapsed===null?"":`(${elapsed}) `}${clean(p.name)}${p.online?"":" (offline)"}`;
+      lines.push(`add_friend_image_label_button|friend_${p.id}|${label}|game/tiles_page14.rttex|1.6|${p.online?28:31}|23|32|${p.settings.mute}|${p.settings.blockTrade}|`);
+    }
     if(!visible.length) lines.push(`add_textbox|${friends.length?"No friends match this view.":"Wrench another player and choose Add as friend to make a local friend."}|left|`);
     lines.push(`add_button|${all?"online_friends":"friend_all"}|${all?"Show online friends":"Show offline and muted too"}|noflags|0|0|`);
     lines.push("add_button|friends_options|Friend Options|noflags|0|0|");

@@ -10,10 +10,15 @@ export function createFriendNotifications({ store, players, connected, send, sou
   function announce(actor, online) {
     const state = store.load();
     const name = String(actor.identityName).replace(/[|\u0000-\u001f\u007f]/gu, " ");
-    for (const recipient of players()) {
+    const recipients = [...players()].filter(recipient => {
       if (recipient === actor || !recipient.loggedIn || !entered.has(recipient.connectionID) ||
-          !connected(recipient) || !friendshipSettings(state, recipient.userID, actor.userID) ||
-          !store.options(recipient.userID).notifications) continue;
+          !connected(recipient) || !friendshipSettings(state, recipient.userID, actor.userID)) return false;
+      return true;
+    });
+    // Persist observations before publishing any logout feedback.
+    if (!online) store.recordLogout(actor.userID, recipients.map(player => player.userID));
+    for (const recipient of recipients) {
+      if (!store.options(recipient.userID).notifications) continue;
       send(recipient, "OnConsoleMessage", `\`3FRIEND ALERT:\`\` ${name}\`\` has ${online ? "`2logged on" : "`4logged off"}\`\`.`);
       if (recipient.controls?.feedbackSounds !== false) sound(recipient, online ? FRIEND_LOGIN_SOUND : FRIEND_LOGOUT_SOUND);
     }

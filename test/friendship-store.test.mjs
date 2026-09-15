@@ -14,7 +14,7 @@ function fixture(t) {
 
 test("friendship saves preserve both sides and independent settings through reload and removal", t => {
   const {directory,store}=fixture(t);
-  assert.deepEqual(store.load(),{schema:1,pairs:[]}); assert.equal(existsSync(store.path),false);
+  assert.deepEqual(store.load(),{schema:2,pairs:[]}); assert.equal(existsSync(store.path),false);
   store.change(7,2,"add"); store.change(7,3,"add");
   store.change(7,2,"settings",{mute:true,blockTrade:false});
   const reloaded=new LocalFriendshipStore(directory);

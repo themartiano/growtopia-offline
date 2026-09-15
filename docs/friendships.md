@@ -69,8 +69,7 @@ the selected stable friend ID; submitted target IDs cannot redirect the message.
 Close/Back, replay, sender travel, changed friendship settings and a friend going
 offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
 
-Remaining: last-seen times,
-bulk actions, non-friend ignore behavior, and further
+Remaining: bulk actions, non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
 
@@ -99,7 +98,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 943 tests. Three request-controller tests verify consent, connection/
+suite passes 947 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -188,15 +187,40 @@ while their disconnect events are still queued.
 This follows the pinned [login handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/Source.cpp#L4136)
 and [logout handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L2724),
 using `audio/friend_logon.wav` and `audio/friend_logoff.wav`. The local alerts use
-canonical handles without world locations. Hidden moderator/radio presence and
-last-seen timestamps are not implemented. Unlike the reference login loop, the
+canonical handles without world locations. Hidden moderator/radio presence is not implemented. Unlike the reference login loop, the
 local recipient must have entered the game, matching the logout lifecycle.
 
 Three controller tests cover connection lifecycle, recipient scope and both
 preferences. `--friend-notifications-only` passes native packet checks for
 login/logout, repeated entry, travel, nonfriend exclusion, mute independence,
 notification checkbox persistence across restart, silent feedback and simultaneous
-disconnects with a surviving friend. The full unit suite passes 943 tests. The
+disconnects with a surviving friend. The full unit suite passes 947 tests. The
 asset audit finds all 31 referenced sounds; no GUI or audio playback was used.
 The complete 118-group native regression remains the earlier `fa4364f` run;
 subsequent friend features have focused native coverage.
+
+
+## Offline elapsed times
+
+Offline friend rows now include `(12s)`, `(3m)`, `(2h)` or `(4d)` elapsed labels,
+following [the reference list](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L7331).
+Both directions start at friendship acceptance time. A friend's logout updates
+only connected, entered observers, independently of notification and mute options.
+The timestamp is an observation by that friend, not global account activity.
+Travel and duplicate disconnects do not update it. Clock rollback clamps display
+to zero elapsed seconds rather than producing a negative duration.
+
+Friendship schema 2 stores two nullable Unix-second timestamps alongside the two
+directional settings in the same atomic ledger. Legacy schema 1 migrates to
+unknown timestamps; those rows retain the plain offline label until an observation
+exists. No login history is invented. Removing the friendship removes its times;
+accepting it again initializes fresh times. All observing friends are updated in
+one write before logout feedback. A write failure stops the server without
+publishing successful logout feedback or replacing the previous ledger.
+
+Four new unit tests verify migration, strict timestamp validation, display-unit
+boundaries, directional isolation, fresh acceptance, removal, reload and failed
+writes. The expanded headless notification test verifies elapsed menu packets,
+observation persistence across restart, notification-disabled observations and a
+forced logout-save failure preserving the previous ledger. No GUI or audio was
+used. Exact rendered layout and official live-server equivalence remain unverified.
