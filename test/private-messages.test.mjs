@@ -60,6 +60,7 @@ test("diagnostic redaction removes private command bodies without hiding ordinar
     }
   }
   assert.doesNotMatch(redactPrivateMessageLog("action|dialog_return\ndialog_name|private_message\nmessage|secret🌱\nbuttonClicked|Send"), /secret|🌱/);
+  assert.doesNotMatch(redactPrivateMessageLog("action|dialog_return\ndialog_name|friend_message\nmessage|friend_secret🌱\nbuttonClicked|send"), /friend_secret|🌱/);
   const ordinary = "action|input\n|text|hello Bob";
   assert.equal(redactPrivateMessageLog(ordinary), ordinary);
   assert.equal(redactPrivateMessageLog("text|/respawn"), "text|/respawn");

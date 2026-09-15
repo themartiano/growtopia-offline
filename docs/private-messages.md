@@ -15,6 +15,10 @@ Messages preserve UTF-8 and pipes, remove control characters, and are bounded to
 256 Unicode code points. They do not alter saved inventories or profiles.
 Command and composer bodies are redacted from ordinary diagnostic logging.
 
+The Friends menu also offers a bound **Send message** composer for connected
+friends across worlds, using the reference's 80-code-point limit. It shares these
+delivery, muting and sound rules; see [friendships](friendships.md).
+
 An active Signal Jammer (226) masks the sender's world as `JAMMED!`. Its Fist
 activation now uses the existing permission-checked mechanical damage/toggle
 path, and active flags survive save/load sanitization. This is partial Jammer

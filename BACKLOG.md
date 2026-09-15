@@ -61,7 +61,8 @@ verification/checkpoint, then work from this order:
    friends, chat moderation and original-client presentation remain
    unfinished. Reciprocal Wrench friend requests now save both users atomically,
    expire on travel/disconnect and survive restart. Friends lists online/offline
-   profiles and confirms removal, private-message/emote muting and incoming trade
+   profiles, offers a bound cross-world message composer, and confirms removal,
+   private-message/emote muting and incoming trade
    blocking. Location/notification options, bulk actions and ignore remain pending; [friendships](docs/friendships.md).
    See [inspection and Pull evidence](docs/player-inspection.md).
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a

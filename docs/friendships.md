@@ -61,8 +61,15 @@ with an explanation. Unmuting restores delivery. Disable trading rejects new
 incoming requests through both Wrench and `/trade`; it does not cancel a trade
 already in progress. Preferences are directional and survive restart.
 
+The friend detail page now offers Send message for connected, unmuted friends,
+including those in other worlds. Its composer follows the reference's 80-code-point
+input bound and uses the existing `/msg` delivery policy. A single-use token binds
+the selected stable friend ID; submitted target IDs cannot redirect the message.
+Close/Back, replay, sender travel, changed friendship settings and a friend going
+offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
+
 Remaining: location-sharing and notification options, last-seen times, friend
-message/warp shortcuts, bulk actions, non-friend ignore behavior, and further
+warp shortcuts, bulk actions, non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
 
@@ -91,7 +98,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 934 tests. Three request-controller tests verify consent, connection/
+suite passes 935 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -109,3 +116,11 @@ The pinned [mute confirmations](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c
 and [trade-request filter](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L9122)
 provide the implemented behavior. The local menu uses bound tokens instead of
 trusting submitted names or mutable per-player selection indexes.
+
+The pinned [friend-message composer](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L14249)
+provides the Send message action, text input and 80-character limit. The local
+composer uses its own bound dialog token and stable ID instead of trusting the
+submitted friend name. `--friend-menus-only` additionally verifies cross-world
+UTF-8 delivery, the 80-code-point bound, forged target rejection, cancellation,
+replay, sender travel, target disconnect and log redaction. A fourth menu unit
+test covers composer bounds and disabled offline/muted targets.

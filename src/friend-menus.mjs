@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { friendshipSettings } from "./friendships.mjs";
-const DIALOGS=new Set(["friends","friend_detail","friend_confirm"]);
+const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message"]);
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
-export function createFriendMenus({store,identities,players,send,fatal}) {
+export function createFriendMenus({store,identities,players,send,sendMessage,fatal}) {
   const contexts=new Map();
   const cancel=player=>contexts.delete(player.connectionID);
+  const online=id=>[...players()].some(p=>p.loggedIn&&p.userID===id);
   const name=id=>identities().find(p=>p.userID===id)?.name??`Local player ${id}`;
   function dialog(player,context,lines) {
     context.token=randomUUID();contexts.set(player.connectionID,context);
@@ -30,6 +31,8 @@ export function createFriendMenus({store,identities,players,send,fatal}) {
     if(!settings){show(player,true);return;}
     dialog(player,{dialog:"friend_detail",id,settings},[
       `add_label_with_icon|big|${clean(name(id))}|left|1366|`,
+      `add_smalltext|${online(id)?"Online now":"Offline"}|left|`,
+      `add_button|msg|${settings.mute?"Cannot message a muted friend":online(id)?"Send message":"Friend is offline"}|${settings.mute||!online(id)?"disabled":"noflags"}|0|0|`,
       "add_smalltext|Mute hides private messages and emotes from this friend.|left|",
       `add_button|mute|${settings.mute?"Unmute":"Mute"}|noflags|0|0|`,
       `add_button|block_trade|${settings.blockTrade?"Enable trading":"Disable trading"}|noflags|0|0|`,
@@ -50,10 +53,19 @@ export function createFriendMenus({store,identities,players,send,fatal}) {
         else {const id=Number(/^friend_(\d+)$/.exec(clicked)?.[1]);if(context.ids.includes(id))detail(player,id);}
         return true;
       }
-      if(clicked==="back"){if(context.dialog==="friend_confirm")detail(player,context.id);else show(player,true);return true;}
+      if(clicked==="back"){if(context.dialog==="friend_confirm"||context.dialog==="friend_message")detail(player,context.id);else show(player,true);return true;}
       const current=friendshipSettings(store.load(),player.userID,context.id);
       if(!current||JSON.stringify(current)!==JSON.stringify(context.settings)){show(player,true);return true;}
-      if(context.dialog==="friend_detail"&&["mute","block_trade","remove"].includes(clicked)) {
+      if(context.dialog==="friend_detail"&&clicked==="msg") {
+        if(current.mute||!online(context.id)){detail(player,context.id);return true;}
+        dialog(player,{dialog:"friend_message",id:context.id,settings:current},[
+          `add_label_with_icon|big|Message to ${clean(name(context.id))}|left|660|`,
+          "add_text_input|message|||80|left|", "add_button|send|Send|noflags|0|0|", "add_button|back|Back|noflags|0|0|",
+        ]);
+      } else if(context.dialog==="friend_message"&&clicked==="send") {
+        if(!online(context.id)){send(player,"OnConsoleMessage","That friend is not online right now.");return true;}
+        if(!current.mute&&typeof fields.message==="string"&&fields.message.trim()) sendMessage(player,context.id,[...fields.message].slice(0,80).join(""));
+      } else if(context.dialog==="friend_detail"&&["mute","block_trade","remove"].includes(clicked)) {
         const label=clicked==="remove"?"Remove friend":clicked==="mute"?(current.mute?"Unmute":"Mute"):(current.blockTrade?"Enable trading":"Disable trading");
         dialog(player,{dialog:"friend_confirm",id:context.id,settings:current,operation:clicked},[
           "add_label_with_icon|big|Confirm|left|1366|",`add_textbox|${label}: ${clean(name(context.id))}?|left|`,

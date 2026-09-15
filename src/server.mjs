@@ -529,6 +529,11 @@ const server = new Client({
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
 const friendMenus = createFriendMenus({ store: friendshipStore,
+  sendMessage: (session, userID, message) => {
+    const target = [...sessions.values()].find(player => player.loggedIn && player.userID === userID);
+    if (target) handlePrivateMessageCommand(session, "msg", `${target.identityName} ${message}`);
+    else sendConsole(session, "That friend is not online right now.");
+  },
   identities: () => localIdentities.load().identities, players: () => sessions.values(),
   send: (session, ...values) => session.peer.send(TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeChatVariant(values) })),
   fatal: error => { console.error("[offline-lab] friend menu persistence failed", error); process.exit(1); },

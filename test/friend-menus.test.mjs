@@ -6,7 +6,7 @@ function fixture(){
  let state=planFriendshipChange(emptyFriendships(),1,2,"add").state, fail=false;
  state=planFriendshipChange(state,1,3,"add").state;
  const a={userID:1,connectionID:"a",loggedIn:true},b={userID:2,connectionID:"b",loggedIn:true},events=[];
- const controller=createFriendMenus({store:{load:()=>state,change:(...args)=>{if(fail)throw Error("disk full");const r=planFriendshipChange(state,...args);state=r.state;events.push(["save"]);return r;}},identities:()=>[{userID:1,name:"Alice"},{userID:2,name:"Bob"},{userID:3,name:"Offline"}],players:()=>[a,b],send:(p,...v)=>events.push([p.userID,...v]),fatal:e=>events.push(["fatal",e.message])});
+ const controller=createFriendMenus({store:{load:()=>state,change:(...args)=>{if(fail)throw Error("disk full");const r=planFriendshipChange(state,...args);state=r.state;events.push(["save"]);return r;}},identities:()=>[{userID:1,name:"Alice"},{userID:2,name:"Bob"},{userID:3,name:"Offline"}],players:()=>[a,b],send:(p,...v)=>events.push([p.userID,...v]),sendMessage:(p,id,message)=>events.push([p.userID,"message",id,message]),fatal:e=>events.push(["fatal",e.message])});
  const dialog=()=>events.findLast(e=>e[0]===1&&e[1]==="OnDialogRequest")[2];
  const reply=(clicked,override={})=>{const text=dialog();controller.handle(a,{action:"dialog_return",dialog_name:/end_dialog\|([^|]+)/.exec(text)[1],friend_token:/embed_data\|friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked,...override});};
  const detail=()=>{controller.handle(a,{action:"friends"});reply("friend_2");};
@@ -34,4 +34,17 @@ test("friend menu save failure publishes neither a saved setting nor success dia
  const g=fixture();g.detail();g.reply("mute");const text=g.dialog();g.events.length=0;g.fail();
  g.controller.handle(g.a,{action:"dialog_return",dialog_name:"friend_confirm",friend_token:/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:"confirm"});
  assert.deepEqual(g.events,[["fatal","disk full"]]);assert.equal(friendshipSettings(g.state(),1,2).mute,false);
+});
+
+
+test("friend composer binds a friend, bounds Unicode, rejects Cancel/replay and disables offline or muted recipients",()=>{
+ const f=fixture();f.detail();f.reply("msg");assert.match(f.dialog(),/add_text_input\|message\|\|\|80/);
+ f.reply("Close",{message:"canceled"});assert.equal(f.events.some(e=>e[1]==="message"),false);
+ f.detail();f.reply("msg");const text=f.dialog();f.reply("send",{message:"🌱".repeat(81),friendID:"3"});
+ assert.deepEqual(f.events.filter(e=>e[1]==="message"),[[1,"message",2,"🌱".repeat(80)]]);
+ f.controller.handle(f.a,{action:"dialog_return",dialog_name:"friend_message",friend_token:/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:"send",message:"replay"});
+ assert.equal(f.events.filter(e=>e[1]==="message").length,1);
+ f.detail();f.reply("msg");f.b.loggedIn=false;f.reply("send",{message:"offline"});
+ assert.equal(f.events.filter(e=>e[1]==="message").length,1);
+ f.b.loggedIn=true;f.detail();f.reply("mute");f.reply("confirm");f.reply("msg");assert.match(f.dialog(),/Cannot message a muted friend\|disabled/);
 });

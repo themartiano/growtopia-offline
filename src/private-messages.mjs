@@ -51,6 +51,6 @@ export function planPrivateMessage(sender, candidates, command, argumentsText, {
 
 export function redactPrivateMessageLog(text) {
   const scrubbed = text.replace(/(^|\n)(\|?text\|)\s*\/(msg|r)(?=\s|$)[^\n]*/gi, "$1$2/$3 [private message redacted]");
-  return /(^|\n)dialog_name\|private_message(?:\n|$)/.test(scrubbed)
+  return /(^|\n)dialog_name\|(?:private_message|friend_message)(?:\n|$)/.test(scrubbed)
     ? scrubbed.replace(/(^|\n)(message\|)[^\n]*/g, "$1$2[private message redacted]") : scrubbed;
 }
