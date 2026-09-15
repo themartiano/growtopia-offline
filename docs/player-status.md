@@ -26,3 +26,22 @@ The extended `--world-chat-only` native group verifies private delivery among
 three clients, world population, current titles/rename/access names, capacity,
 history and lobby status alongside existing chat and inspection checks.
 No GUI or audio playback was used.
+
+## Server statistics
+
+`/stats` privately reports actual local server-process uptime, authenticated
+connected players (including the world selector), and distinct occupied worlds.
+It does not enumerate world names or players. Pending logins and worlds with no
+occupants are excluded. No save changes or sound packets are generated.
+
+The pinned GTPS3 World.h line 8924 has the same requester-only command but
+hard-codes its uptime, platform split, active-world count and server load. Those
+figures are unsuitable for a local server, so this implementation measures its
+own uptime and session counts. Its output is explicitly labeled local.
+
+The unit test covers duration breakdown, duplicate-world counting, lobby and
+pending-login handling, empty state and invalid time. The extended native world
+chat check verifies private delivery and counts with three clients spanning two
+worlds and the lobby. The full unit suite now passes 988 tests; that focused
+native group passes. The existing full regression runs in an isolated checkout
+and predates this command.

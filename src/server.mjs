@@ -1,3 +1,4 @@
+import { serverStatistics } from "./server-statistics.mjs";
 import { buildPlayerStatus } from "./player-status.mjs";
 import { LocalProfileSharingStore } from "./profile-sharing.mjs";
 import { createProfileSharingMenu } from "./profile-sharing-menu.mjs";
@@ -2114,6 +2115,12 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (command === "stats") {
+    const stats = serverStatistics(sessions.values(), {uptimeSeconds: process.uptime()});
+    session.peer.send(TankPacket.from({type: 1, netID: -1, state: 8, data: () => encodeChatVariant(["OnConsoleMessage", stats])}));
+    return;
+  }
+
   if (command === "status") {
     const status = buildPlayerStatus(session, sessions.values(), {formattedName: playerTitlePresentation(session).name, history: session.worldHistory.load()});
     if (status) session.peer.send(TankPacket.from({type: 1, netID: -1, state: 8, data: () => encodeChatVariant(["OnConsoleMessage", status])}));
@@ -2354,7 +2361,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /status, /me, /who, /msg, /r, /trade, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;

@@ -2441,6 +2441,13 @@ async function runWorldChatChecks() {
   const chatPackets = (c, mark) => c.received.slice(mark).map(variantValues).filter(v =>
     v[0] === "OnTalkBubble" || (v[0] === "OnConsoleMessage" && v[1].includes("_CT:[W]_")));
   const before = ids.map(id => fresh(id).loadPlayerState());
+  {
+    const marks=clients.map(c=>c.received.length);a.chat("/stats");
+    const stats=variantValues(await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].startsWith("Local server uptime:")))[1];
+    assert.match(stats,/Players online: 3\nWorlds active: 2$/);
+    for(const [index,c] of clients.entries()){await fence(c);if(index>0)assert.equal(c.received.slice(marks[index]).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].startsWith("Local server uptime:")),false);}
+  }
+
   for (const action of ["looks around suspiciously", "a".repeat(120)]) {
     const marks=clients.map(c=>c.received.length);a.chat(`/me ${action}`);
     for(const [index,c] of [a,b].entries()) {
@@ -2536,6 +2543,7 @@ async function runWorldChatChecks() {
   b.send(TextPacket.from(3, "action|quit_to_exit"));
   await a.waitVariant("OnRemove", mark);
   marks = clients.map(c => c.received.length);
+  b.chat("/stats");await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("Players online: 3\nWorlds active: 2"));
   b.chat("/status");await b.waitVariant("OnConsoleMessage",marks[1],v=>v[1].includes("Current world: World selector (0 people)"));
   b.chat("lobby must not speak"); b.chat("/me looks around"); await fence(b);
   a.chat("only Alice remains");

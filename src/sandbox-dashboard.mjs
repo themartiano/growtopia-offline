@@ -63,7 +63,7 @@ export function buildSandboxHelpDialog() {
     "add_smalltext|Use Creative Items for a searchable item catalogue. Wrench your own avatar for the sandbox dashboard. The pause menu's Items button also opens the catalogue.|left|",
     "add_label_with_icon|small|`wUseful chat commands``|left|18|",
     "add_smalltext|/items [search]   /item <name or ID> [amount]   /take <name or ID>|left|",
-    "add_smalltext|/world <name>   /worlds   /status   /who   /respawn   /repairdoor   /undo|left|",
+    "add_smalltext|/world <name>   /worlds   /stats   /status   /who   /respawn   /repairdoor   /undo|left|",
     "add_smalltext|/me <action> sends a role-play action to this world.|left|",
     "add_smalltext|/msg <local handle> [message]   /r <reply>   /trade <local handle> or Wrench another player to trade.|left|",
     "add_smalltext|/place <item> <x> <y>   /fill ...   /clear ...   /drop <item> [amount]|left|",
