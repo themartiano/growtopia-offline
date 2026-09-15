@@ -95,7 +95,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **981 tests**, including silent FMOD initialization,
+The unit suite now passes **982 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
@@ -119,7 +119,9 @@ from the shared selector; direct entry and saved toggle state have native covera
 Personal My Worlds and Recently Visited sections retain known jammed worlds, with
 per-profile history and restart checks; [personal navigation](docs/personal-worlds.md).
 Personal navigation was added after the 123-group baseline and has focused native
-coverage; a complete regression of that newer integration has not yet run.
+coverage. The newer full run at `3f81d4b` completed 117 groups before a navigation
+fixture failed on history retained from earlier cases. That fixture is corrected;
+a complete passing regression of the newer integration is still pending.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

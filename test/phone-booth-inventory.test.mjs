@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "../src/inventory-codec.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
@@ -5,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld, LocalSandboxStore } from "../src/local-sandbox.mjs";
-import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
+import { applyBasicTileAction, isClientInventorySafeItem } from "../src/sandbox-protocol.mjs";
 import { planPhoneBoothTransfer } from "../src/phone-booth-inventory.mjs";
 import { createClothingSlots, CLOTHING_SLOTS } from "../src/wearable-effects.mjs";
 import { stageInteractiveDialogReturn } from "../src/interactive-transactions.mjs";
@@ -121,4 +122,20 @@ test("empty booths retain ordinary break permissions outside a locked world", ()
   assert.equal(broken.accepted, true); assert.equal(broken.afterWorld.tileAt(2, 2).fg, 0);
   world.tileAt(2, 2).extra.clothing[0] = outfit[0];
   assert.equal(stageOrdinaryFistBreak(world, 2, 2, itemLookup.byID.get(18), itemLookup, { inventory: new Map(), sample: 0 }).reason, "phone-booth-owner-required");
+});
+
+test("filled Phone Booth returns use the shared 500-slot capacity for Take All and breaking", () => {
+  const hat=outfit[0],world=fixture();world.tileAt(2,2).extra.clothing[0]=hat;
+  const filler=[...itemLookup.byID.values()].filter(i=>isClientInventorySafeItem(i)&&i.id!==hat).slice(0,MAX_INVENTORY_ENTRIES).map(i=>[i.id,1]);
+  for(const count of [499,500]){
+    const inventory=new Map(filler.slice(0,count)),before=structuredClone(world.toJSON());
+    const taken=plan(world,inventory,{takeAll:true});
+    const broken=stageOrdinaryFistBreak(world,2,2,itemLookup.byID.get(18),itemLookup,{inventory,sample:0});
+    for(const result of [taken,broken]){
+      assert.equal(result.accepted,count===499);
+      if(count===499){assert.equal(result.inventory.size,500);assert.equal(result.inventory.get(hat),1);}
+      else assert.equal(result.reason,"phone-booth-backpack-full");
+    }
+    assert.deepEqual(world.toJSON(),before);assert.equal(inventory.size,count);assert.equal(inventory.has(hat),false);
+  }
 });

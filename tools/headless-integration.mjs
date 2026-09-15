@@ -2640,6 +2640,7 @@ async function runPlayerActivityChecks() {
 async function runHomeWorldChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","HomeOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const paths=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).playerPath("home-world.json"));
+  for(const path of paths){mkdirSync(join(path,".."),{recursive:true});writeFileSync(path,JSON.stringify({schema:1,world:null}));}
   let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1],worldName:"HOMEOTHER"});await b.waitInventory(0);
   let selectorMark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",selectorMark);
   selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld\nname|FORGED"));await a.waitVariant("OnDialogRequest",selectorMark,v=>v[1].includes("No Home World Set"));await a.waitVariant("OnFailedToEnterWorld",selectorMark);assert.equal(a.received.slice(selectorMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
@@ -2674,6 +2675,8 @@ async function runPersonalNavigationChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","NavigationOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const stores=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}));
   for(const store of stores)store.savePlayerState(new Map([[18,1],[32,1],[242,1]]),{},{instantBreak:true,feedbackSounds:false});
+  // This fixture owns visit history; previous full-suite cases may have saved visits.
+  for(const store of stores)writeFileSync(store.playerPath("world-history.json"),JSON.stringify({schema:1,recent:[]}));
   const history=id=>JSON.parse(readFileSync(stores[id].playerPath("world-history.json"),"utf8")).recent;
   for(const [index,name] of ["NAVOWN","NAVOTHER"].entries()) {
     const world=LocalWorld.create(name,40,24,{itemLookup});

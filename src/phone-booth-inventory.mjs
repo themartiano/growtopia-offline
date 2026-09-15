@@ -1,3 +1,4 @@
+import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { PHONE_BOOTH_ITEM_ID } from "./phone-booth-extra.mjs";
 import { CLOTHING_SLOTS, createClothingSlots } from "./wearable-effects.mjs";
 import { worldLockTile } from "./lock-behavior.mjs";
@@ -29,7 +30,7 @@ export function phoneBoothMessage(reason) {
 
 export function planPhoneBoothTransfer(world, tile, inventory, {
   takeAll = false, playerClothing = {}, playerUserID = 1,
-  itemLookup = world?.itemLookup, maximumInventoryEntries = 255,
+  itemLookup = world?.itemLookup, maximumInventoryEntries = MAX_INVENTORY_ENTRIES,
 } = {}) {
   const reject = reason => ({ accepted: false, changed: false, reason });
   if (tile?.fg !== PHONE_BOOTH_ITEM_ID) return reject("phone-booth-gone");
