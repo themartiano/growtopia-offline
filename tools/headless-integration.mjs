@@ -2550,6 +2550,24 @@ async function runFriendMenuChecks() {
   const sendMessage=(text,message,clicked="send",token=null)=>fields(a,{action:"dialog_return",dialog_name:"friend_message",friend_token:token??/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked,message,friendID:ids[2]});
   const travel=async(client,name)=>{const mark=client.received.length;fields(client,{action:"join_request",name});await client.waitInventory(mark);};
   await travel(b,"FRIENDOTHER");
+  const openOptions=async client=>{
+    let mark=client.received.length;fields(client,{action:"friends"});
+    let text=variantValues(await client.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends|")))[1];
+    mark=client.received.length;fields(client,{action:"dialog_return",dialog_name:"friends",friend_token:/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:"friends_options"});
+    return variantValues(await client.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|friends_options|")))[1];
+  };
+  const saveOptions=(client,text,value,clicked="save",token=null)=>fields(client,{action:"dialog_return",dialog_name:"friends_options",friend_token:token??/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked,checkbox_public:value});
+  assert.ok((await detail()).includes("Online now in FRIENDOTHER"));
+  let optionDialog=await openOptions(b);saveOptions(b,optionDialog,0,"Close");await fence(b);assert.equal(social.options(ids[1]).showLocation,true);
+  optionDialog=await openOptions(b);saveOptions(b,optionDialog,0,"save","forged");await fence(b);assert.equal(social.options(ids[1]).showLocation,true);
+  let optionsMark=b.received.length;saveOptions(b,optionDialog,0);await b.waitVariant("OnDialogRequest",optionsMark,v=>v[1].includes("end_dialog|friends|"));
+  assert.equal(social.options(ids[1]).showLocation,false);assert.equal(social.options(ids[0]).showLocation,true);
+  let hidden=await detail();assert.ok(hidden.includes("not shared"));assert.doesNotMatch(hidden,/FRIENDOTHER/);
+  optionDialog=await openOptions(b);saveOptions(b,optionDialog,2);await fence(b);assert.equal(social.options(ids[1]).showLocation,false);
+  optionDialog=await openOptions(b);optionsMark=b.received.length;saveOptions(b,optionDialog,1);await b.waitVariant("OnDialogRequest",optionsMark,v=>v[1].includes("end_dialog|friends|"));
+  assert.ok((await detail()).includes("Online now in FRIENDOTHER"));
+  optionDialog=await openOptions(b);optionsMark=b.received.length;saveOptions(b,optionDialog,0);await b.waitVariant("OnDialogRequest",optionsMark,v=>v[1].includes("end_dialog|friends|"));
+  saveOptions(b,optionDialog,1);await fence(b);assert.equal(social.options(ids[1]).showLocation,false);
   let messageDialog=await compose(),messageMark=b.received.length;
   sendMessage(messageDialog,"friend_cancel_secret","Close");await fence(a);await fence(b);assert.equal(b.received.slice(messageMark).some(pm),false);
   messageDialog=await compose();messageMark=b.received.length;
@@ -2581,6 +2599,7 @@ async function runFriendMenuChecks() {
   reply(text,"confirm");await fence(a);assert.equal(friendshipSettings(social.load(),ids[0],ids[1]).mute,true);
   await stopServer();a=await connect();b=await connect({serverPorts:a.ports,localName:names[1]});await a.waitInventory(0);await b.waitInventory(0);
   assert.deepEqual(friendshipSettings(social.load(),ids[0],ids[1]),{mute:true,blockTrade:true});
+  assert.equal(social.options(ids[1]).showLocation,false);assert.ok((await detail()).includes("not shared"));
   mark=b.received.length;b.chat("/trade offline-headless");await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("not accepting trade"));
   await change("mute");marks=[a.received.length,b.received.length];b.chat("/msg offline-headless restored 🌱");await a.waitVariant("OnConsoleMessage",marks[0],v=>v[1].includes("restored 🌱"));
   mark=a.received.length;b.chat("/wave");await a.waitVariant("OnAction",mark);
@@ -2602,7 +2621,13 @@ async function runFriendMenuChecks() {
   await change("remove");assert.equal(friendshipSettings(social.load(),ids[0],ids[1]),null);assert.equal(friendshipSettings(social.load(),ids[1],ids[0]),null);assert.ok(friendshipSettings(social.load(),ids[0],ids[2]));
   assert.deepEqual(ids.map(id=>fresh(id).loadPlayerState()),before);
   await stopServer();
-  checks.push("native Friends menu composes bounded UTF-8 messages across worlds, redacts bodies, rejects Cancel/forged/replayed/traveled/offline sends and lists offline identities, confirms directional mute/trade settings, rejects cancellation/forged/replayed edits, enforces incoming/outgoing mute and trade blocking across restart, restores delivery/trading when enabled, and removes both sides while a friend is offline without changing player assets");
+  const optionsPath=join(dataDirectory,"friend-options.json"),savedOptions=readFileSync(optionsPath,"utf8");
+  writeFileSync(optionsPath,'{"schema":1,"players":[{"userID":1,"showLocation":0}]}');
+  await assert.rejects(connect(),/Server exited/);assert.equal(child.exitCode,1);assert.doesNotMatch(logs,/ENet listening on/);
+  assert.equal(readFileSync(optionsPath,"utf8"),'{"schema":1,"players":[{"userID":1,"showLocation":0}]}');
+  await stopServer();writeFileSync(optionsPath,savedOptions);
+  a=await connect();await a.waitInventory(0);assert.equal(social.options(ids[1]).showLocation,false);await stopServer();
+  checks.push("native Friend Options save target-controlled location visibility across restart and reject canceled/forged/replayed/invalid edits; Friends menu composes bounded UTF-8 messages across worlds, redacts bodies, rejects Cancel/forged/replayed/traveled/offline sends and lists offline identities, confirms directional mute/trade settings, rejects cancellation/forged/replayed edits, enforces incoming/outgoing mute and trade blocking across restart, restores delivery/trading when enabled, and removes both sides while a friend is offline without changing player assets");
 }
 
 async function runFriendRequestChecks() {

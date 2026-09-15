@@ -529,6 +529,7 @@ const server = new Client({
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
 const friendMenus = createFriendMenus({ store: friendshipStore,
+  options: userID => friendshipStore.options(userID), saveOptions: (userID, value) => friendshipStore.changeOptions(userID, value),
   sendMessage: (session, userID, message) => {
     const target = [...sessions.values()].find(player => player.loggedIn && player.userID === userID);
     if (target) handlePrivateMessageCommand(session, "msg", `${target.identityName} ${message}`);
@@ -5264,7 +5265,7 @@ function announceReady() {
   const recovery = sandboxStore.recoverPendingTransaction();
   const checkpointRecovery = PROBE_ONLY ? { recoveredUserIDs: [] }
     : sandboxStore.recoverCheckpointSelections([1, ...localIdentities.load().identities.map(identity => identity.userID)]);
-  if (!PROBE_ONLY) friendshipStore.load();
+  if (!PROBE_ONLY) { friendshipStore.load(); friendshipStore.loadOptions(); }
   persistenceReady = true;
   startupAnnounced = true;
   // Publish only after ENet owns its loopback port. A second failed server

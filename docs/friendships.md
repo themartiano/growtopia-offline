@@ -43,8 +43,9 @@ The native pause-menu Friends action now opens the local list. Its default view
 shows online, unmuted friends; Show offline and muted too includes saved offline
 identities. Entries use the reference's `add_friend_image_label_button` primitive
 and online/offline icon coordinates. Handles come from the local identity
-registry and are independent of editable display names. World locations are not
-shown yet, pending location-sharing preferences.
+registry and are independent of editable display names. Friend detail pages show the target's current world only when that target has
+Show location to friends enabled. Otherwise they show online status without
+a world name; offline friends have no location. The world selector is `EXIT`.
 
 Selecting a friend opens Mute/Unmute, Disable/Enable trading and Remove friend.
 Each change requires a separate confirmation bound to the current connection,
@@ -68,7 +69,7 @@ the selected stable friend ID; submitted target IDs cannot redirect the message.
 Close/Back, replay, sender travel, changed friendship settings and a friend going
 offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
 
-Remaining: location-sharing and notification options, last-seen times, friend
+Remaining: notification options, last-seen times, friend
 warp shortcuts, bulk actions, non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
@@ -98,7 +99,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 935 tests. Three request-controller tests verify consent, connection/
+suite passes 938 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -124,3 +125,27 @@ submitted friend name. `--friend-menus-only` additionally verifies cross-world
 UTF-8 delivery, the 80-code-point bound, forged target rejection, cancellation,
 replay, sender travel, target disconnect and log redaction. A fourth menu unit
 test covers composer bounds and disabled offline/muted targets.
+
+## Location sharing
+
+Friends → Friend Options now exposes **Show location to friends**. The pinned
+[Player defaults](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/Player.h#L84)
+set it to true, and the [friend detail handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L7383)
+checks the target's setting before including their world. Each newly opened
+local detail page reads current presence and the target's saved option. Already
+rendered text is not remotely recalled. This setting governs Friends-menu
+location text; private-message world attribution still follows its separate
+Signal Jammer rule. Message and management controls remain available.
+
+Global per-user options live in the separately validated `data/friend-options.json`,
+using the same atomic writer as friendship relationships. Missing records use the
+reference default; reads do not create files. Changing one user's setting leaves
+other users and relationships unchanged. The checkbox accepts only native 0/1
+values, with token, cancellation and stale-setting checks. Startup validates this
+file before publishing readiness; corrupt options are never silently reset.
+
+Three model/store tests cover defaults, malformed state, directional isolation,
+reload, write failure and retry. The expanded native Friends-menu test covers
+visible/hidden/refreshed locations, cancellation, forged/replayed/invalid edits,
+restart and corrupt-option startup rejection followed by successful recovery.
+Notification options and automatic friend status alerts remain pending.

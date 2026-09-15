@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { friendshipSettings } from "./friendships.mjs";
-const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message"]);
+const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_message","friends_options"]);
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
-export function createFriendMenus({store,identities,players,send,sendMessage,fatal}) {
+export function createFriendMenus({store,identities,players,send,sendMessage,fatal,options=()=>({showLocation:true}),saveOptions}) {
   const contexts=new Map();
   const cancel=player=>contexts.delete(player.connectionID);
   const online=id=>[...players()].some(p=>p.loggedIn&&p.userID===id);
@@ -24,14 +24,25 @@ export function createFriendMenus({store,identities,players,send,sendMessage,fat
     for(const p of visible) lines.push(`add_friend_image_label_button|friend_${p.id}|${clean(p.name)}${p.online?"":" (offline)"}|game/tiles_page14.rttex|1.6|${p.online?28:31}|23|32|${p.settings.mute}|${p.settings.blockTrade}|`);
     if(!visible.length) lines.push(`add_textbox|${friends.length?"No friends match this view.":"Wrench another player and choose Add as friend to make a local friend."}|left|`);
     lines.push(`add_button|${all?"online_friends":"friend_all"}|${all?"Show online friends":"Show offline and muted too"}|noflags|0|0|`);
+    lines.push("add_button|friends_options|Friend Options|noflags|0|0|");
     dialog(player,{dialog:"friends",ids:visible.map(p=>p.id)},lines);
+  }
+  function showOptions(player) {
+    const current=options(player.userID);
+    dialog(player,{dialog:"friends_options",options:current},[
+      "add_label_with_icon|big|Friend Options|left|1366|",
+      `add_checkbox|checkbox_public|Show location to friends|${Number(current.showLocation)}|`,
+      "add_button|save|OK|noflags|0|0|","add_button|back|Back|noflags|0|0|",
+    ]);
   }
   function detail(player,id) {
     const settings=friendshipSettings(store.load(),player.userID,id);
     if(!settings){show(player,true);return;}
+    const target=[...players()].find(p=>p.loggedIn&&p.userID===id);
+    const location=target?(options(id).showLocation?`Online now in ${target.inWorld?clean(target.worldName):"EXIT"}`:"Online now; location is not shared with friends."):"Offline";
     dialog(player,{dialog:"friend_detail",id,settings},[
       `add_label_with_icon|big|${clean(name(id))}|left|1366|`,
-      `add_smalltext|${online(id)?"Online now":"Offline"}|left|`,
+      `add_smalltext|${location}|left|`,
       `add_button|msg|${settings.mute?"Cannot message a muted friend":online(id)?"Send message":"Friend is offline"}|${settings.mute||!online(id)?"disabled":"noflags"}|0|0|`,
       "add_smalltext|Mute hides private messages and emotes from this friend.|left|",
       `add_button|mute|${settings.mute?"Unmute":"Mute"}|noflags|0|0|`,
@@ -49,9 +60,18 @@ export function createFriendMenus({store,identities,players,send,sendMessage,fat
       cancel(player);
       if(!clicked||clicked==="Close")return true;
       if(context.dialog==="friends") {
-        if(clicked==="friend_all"||clicked==="online_friends")show(player,clicked==="friend_all");
+        if(clicked==="friends_options")showOptions(player);
+        else if(clicked==="friend_all"||clicked==="online_friends")show(player,clicked==="friend_all");
         else {const id=Number(/^friend_(\d+)$/.exec(clicked)?.[1]);if(context.ids.includes(id))detail(player,id);}
         return true;
+      }
+      if(context.dialog==="friends_options") {
+        if(clicked==="back"){show(player);return true;}
+        if(clicked!=="save"||!/^[01]\|*$/.test(fields.checkbox_public??""))return true;
+        if(JSON.stringify(options(player.userID))!==JSON.stringify(context.options)){showOptions(player);return true;}
+        const result=saveOptions(player.userID,{showLocation:Number.parseInt(fields.checkbox_public,10)===1});
+        if(!result.accepted)throw Error("Friend options save rejected");
+        show(player);return true;
       }
       if(clicked==="back"){if(context.dialog==="friend_confirm"||context.dialog==="friend_message")detail(player,context.id);else show(player,true);return true;}
       const current=friendshipSettings(store.load(),player.userID,context.id);

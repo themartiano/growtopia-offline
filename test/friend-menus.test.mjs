@@ -13,7 +13,7 @@ function fixture(){
  return {a,b,events,controller,reply,dialog,detail,state:()=>state,fail:()=>{fail=true;}};
 }
 
-test("friends menu shows online and offline views without locations and confirms directional settings",()=>{
+test("friends menu shows online and offline views and confirms directional settings",()=>{
  const f=fixture();f.controller.handle(f.a,{action:"friends"});assert.match(f.dialog(),/1 of 2 Friends Online/);assert.doesNotMatch(f.dialog(),/friend_3/);
  f.reply("friend_all");assert.match(f.dialog(),/friend_3\|Offline \(offline\)/);
  f.reply("friend_2");f.reply("mute");assert.equal(friendshipSettings(f.state(),1,2).mute,false);

@@ -1,5 +1,6 @@
 import { closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { validateFriendOptions, friendOptionsFor, planFriendOptions } from "./friend-options.mjs";
 import { emptyFriendships, planFriendshipChange, validateFriendships } from "./friendships.mjs";
 
 // The server is the single writer. A friendship and both players' settings live
@@ -9,12 +10,26 @@ export class LocalFriendshipStore {
   load() {
     return existsSync(this.path) ? validateFriendships(JSON.parse(readFileSync(this.path, "utf8"))) : emptyFriendships();
   }
+  loadOptions() {
+    const path=join(this.directory,"friend-options.json");
+    return existsSync(path)?validateFriendOptions(JSON.parse(readFileSync(path,"utf8"))):{schema:1,players:[]};
+  }
+  options(userID) { return friendOptionsFor(this.loadOptions(),userID); }
+  changeOptions(userID, options) {
+    const result=planFriendOptions(this.loadOptions(),userID,options);
+    if(result.changed)this.write(join(this.directory,"friend-options.json"),validateFriendOptions(result.state));
+    return result;
+  }
   change(userID, otherID, action, patch = null) {
     const result = planFriendshipChange(this.load(), userID, otherID, action, patch);
     if (!result.changed) return result;
-    const serialized = `${JSON.stringify(validateFriendships(result.state))}\n`;
+    this.write(this.path,validateFriendships(result.state));
+    return result;
+  }
+  write(path,value) {
+    const serialized = `${JSON.stringify(value)}\n`;
     mkdirSync(this.directory, { recursive: true });
-    const temporary = `${this.path}.tmp`;
+    const temporary = `${path}.tmp`;
     let descriptor;
     try {
       descriptor = openSync(temporary, "w", 0o600);
@@ -22,13 +37,12 @@ export class LocalFriendshipStore {
       writeFileSync(descriptor, serialized, "utf8");
       fsyncSync(descriptor);
     } finally { if (descriptor !== undefined) closeSync(descriptor); }
-    renameSync(temporary, this.path);
+    renameSync(temporary, path);
     let directoryDescriptor;
     try {
       directoryDescriptor = openSync(this.directory, "r"); fsyncSync(directoryDescriptor);
     } catch (error) {
       if (!["EINVAL", "ENOTSUP", "EBADF"].includes(error?.code)) throw error;
     } finally { if (directoryDescriptor !== undefined) closeSync(directoryDescriptor); }
-    return result;
   }
 }
