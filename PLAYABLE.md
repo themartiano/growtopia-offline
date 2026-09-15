@@ -89,6 +89,8 @@ coverage for world-wide power changes, access checks, removal, Undo and restart;
 see [Xenonite multiplayer](docs/xenonite-multiplayer.md).
 Shared creative reset also has focused native coverage for occupant reloads,
 preserved player assets and confirmation expiry; see [shared reset](docs/shared-world-reset.md).
+Focused checkpoint checks cover other-player removal and saved selections for
+traveling/offline profiles; [checkpoint coverage](docs/checkpoint-interactions.md).
 `npm run audit` passes placement/save checks;
 all 25 referenced sound files are present locally. Actual visuals and
 audio playback remain unverified for this checkpoint. An earlier silent GUI

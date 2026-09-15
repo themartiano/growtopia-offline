@@ -2510,6 +2510,62 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat and Wrench names follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles");
 }
 
+async function runSharedCheckpointChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const names = ["offline-headless", "CheckpointGuest", "CheckpointTraveler", "CheckpointOffline"];
+  const ids = names.map(name => registry.resolve(name).identity.userID);
+  const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
+  const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: ids[0] }) });
+  for (const x of [2, 3]) applyBasicTileAction(world.tileAt(x, 2), itemLookup.byID.get(410), { world });
+  fresh(ids[0]).saveWorld(world);
+  for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [410, 2]]), {},
+    { feedbackSounds: false, instantBreak: true }, index ? { worldName: "HEADLESS", x: 2, y: 2 } : null,
+    { displayName: `CheckpointPlayer${id}` }, 321 + id);
+  const owner = await connect();
+  const guest = await connect({ serverPorts: owner.ports, localName: names[1] });
+  const traveler = await connect({ serverPorts: owner.ports, localName: names[2], worldName: "CPELSEWHERE" });
+  const before = ids.map(id => fresh(id).loadPlayerState());
+  const fence = async c => { const mark = c.received.length; c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event")); };
+  let mark = guest.received.length;
+  owner.tile(18, 3, 2); await guest.waitTile(mark, 3, 2); await fence(guest);
+  assert.equal(guest.received.slice(mark).some(p => variantValues(p)[0] === "SetRespawnPos"), false);
+  assert.deepEqual(fresh(ids[1]).loadPlayerState().respawn, before[1].respawn);
+  mark = guest.received.length; const travelerMark = traveler.received.length;
+  owner.tile(18, 2, 2);
+  await guest.waitVariant("SetRespawnPos", mark, v => v[1] === -1);
+  await fence(traveler);
+  assert.equal(traveler.received.slice(travelerMark).some(p => variantValues(p)[0] === "SetRespawnPos"), false);
+  for (const index of [1, 2, 3]) {
+    const state = fresh(ids[index]).loadPlayerState();
+    assert.deepEqual(state, { ...before[index], respawn: null });
+  }
+  mark = guest.received.length; owner.tile(410, 2, 2); await guest.waitTile(mark, 2, 2);
+  const checkFallback = async () => {
+    const mark = guest.received.length; guest.chat("/respawn");
+    const pos = variantValues(await guest.waitVariant("OnSetPos", mark))[1];
+    const door = findDoorArrival(fresh(ids[0]).loadWorld("HEADLESS"));
+    assert.deepEqual(pos, [door.x * 32, door.y * 32]);
+  };
+  await checkFallback();
+  mark = guest.received.length;
+  guest.send(TankPacket.from({ type: 0, xPos: 64, yPos: 64 }));
+  guest.send(TankPacket.from({ type: 7, xPunch: 2, yPunch: 2 }));
+  await guest.waitVariant("SetRespawnPos", mark, v => v[1] === 82);
+  mark = guest.received.length; owner.chat("/clear 2 2 2 2");
+  await guest.waitVariant("SetRespawnPos", mark, v => v[1] === -1);
+  mark = guest.received.length; owner.chat("/undo"); await guest.waitTile(mark, 2, 2);
+  await checkFallback();
+  assert.equal(fresh(ids[1]).loadPlayerState().respawn, null);
+  await stopServer();
+  const rejoined = await connect({ localName: names[3] });
+  await rejoined.waitInventory(0);
+  assert.equal(fresh(ids[3]).loadPlayerState().respawn, null);
+  await stopServer();
+  checks.push("checkpoint removal clears connected, traveling and offline players' saved selections, preserves assets, sends the native reset only in the affected world and prevents replacement/Undo/restart from restoring old selections");
+}
+
 async function runSharedResetChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const ids = ["offline-headless", "ResetGuest"].map(name => registry.resolve(name).identity.userID);
@@ -3184,6 +3240,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-reset-only")) {
     await runSharedResetChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--shared-checkpoints-only")) {
+    await runSharedCheckpointChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -5803,6 +5864,7 @@ async function main() {
   await runWorldChatChecks();
   await runWorldPowerChecks();
   await runSharedResetChecks();
+  await runSharedCheckpointChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

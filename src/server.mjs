@@ -2367,8 +2367,11 @@ function sendTileUpdate(session, x, y) {
   const previous = states?.get(x + y * world.width);
   const current = JSON.stringify(world.tileAt(x, y));
   const changed = previous !== current;
+  const previousTile = previous ? JSON.parse(previous) : null;
   const xenoniteChanged = changed && (isXenoniteTile(world.tileAt(x, y)) ||
-    (previous && isXenoniteTile(JSON.parse(previous))));
+    isXenoniteTile(previousTile));
+  const checkpointRemoved = changed && previousTile?.fg !== world.tileAt(x, y)?.fg &&
+    isCheckpointItem(itemLookup.byID.get(previousTile?.fg));
   rememberPublishedTile(world, x, y);
   const packet = TankPacket.from({ type: 5, state: 0x8, xPunch: x, yPunch: y, data: () => data });
   for (const observer of sessions.values()) {
@@ -2376,6 +2379,31 @@ function sendTileUpdate(session, x, y) {
     clearSessionSpotlightAt(observer, x, y);
     observer.peer.send(packet);
     if (changed) refreshPlayerTitles(observer);
+  }
+  if (checkpointRemoved) {
+    const connectedUserIDs = new Set();
+    for (const player of sessions.values()) {
+      if (player.loggedIn) connectedUserIDs.add(player.userID);
+      if (!player.loggedIn || player.respawn?.worldName !== world.name ||
+          player.respawn.x !== x || player.respawn.y !== y) continue;
+      // Publish the world first, then discard other connected players' stale
+      // selections. Re-entry already reconciles a removed checkpoint after a crash.
+      player.store.savePlayerState(player.inventory, player.clothing, player.controls,
+        null, player.profile, player.gems);
+      player.respawn = null;
+      if (player.inWorld && player.worldName === world.name) {
+        player.peer.send(Variant.from({ netID: player.avatarNetID }, "SetRespawnPos", -1));
+      }
+    }
+    // Disconnected profiles also must not regain an old selection if another
+    // checkpoint is later placed at the same coordinates.
+    for (const userID of new Set([1, ...localIdentities.load().identities.map(identity => identity.userID)])) {
+      if (connectedUserIDs.has(userID)) continue;
+      const store = sandboxStore.forPlayer(userID);
+      const saved = store.loadPlayerState();
+      if (saved.respawn?.worldName !== world.name || saved.respawn.x !== x || saved.respawn.y !== y) continue;
+      store.savePlayerState(saved.inventory, saved.clothing, saved.controls, null, saved.profile, saved.gems);
+    }
   }
   // Recompute every affected avatar after publishing the durable tile change.
   // This shared path also covers placement, destruction, creative edits and undo.

@@ -65,6 +65,10 @@ verification/checkpoint, then work from this order:
    read-only visitor settings; see [Xenonite multiplayer](docs/xenonite-multiplayer.md).
    Creative world reset now preserves shared world identity, reloads every
    occupant and rejects stale confirmations; [shared reset](docs/shared-world-reset.md).
+   Checkpoint removal now clears matching respawns across connected, traveling
+   and offline profiles, including creative removal and replacement. Shared
+   presentation and atomic multi-profile crash recovery still need work;
+   [checkpoint coverage](docs/checkpoint-interactions.md).
 2. **Everyday building and inventory:** placing/breaking blocks, planting,
    splicing and harvesting; dropping, collecting, trashing and recycling;
    stack limits, gems, WL/DL/BGL conversion and inventory double-click actions.

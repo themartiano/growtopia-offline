@@ -58,9 +58,23 @@ an empty field; Fairy Bread (13040) instead names `game/bg_cir_layer5.rttex`.
 Those exceptions and exact catalogue-version matching still require client
 comparison; no universal server sound is substituted.
 
-The single local identity still stores one checkpoint and world ON flags.
-Multiple-player checkpoint presentation, original-client touch timing and exact
-animation/audio remain unverified. Special checkpoint variants may have further
+Each local profile stores its own checkpoint. Removing or replacing a checkpoint
+now clears matching selections for connected, traveling and disconnected
+profiles. Players currently in that world receive `SetRespawnPos(-1)`; a player
+visiting another world gets no unrelated checkpoint packet. Unrelated selections
+and player assets remain unchanged. Creative clearing uses the same removal
+path, and Undo or replacement does not silently select the restored checkpoint.
+
+The breaker retains the existing atomic world/player removal transaction.
+Other profiles are updated after the durable world change, using sequential
+player saves. Those additional writes are not a single atomic multi-profile
+transaction. Re-entry reconciles a missing checkpoint after interruption;
+crash recovery spanning removal, replacement and an unfinished offline-profile
+update still needs stronger journaling coverage.
+
+World ON flags remain shared. Multiple-player checkpoint presentation,
+original-client touch timing and exact animation/audio remain unverified.
+Special checkpoint variants may have further
 effects beyond the shared respawn behavior. No GUI or audio engine was launched
 for these tests.
 
@@ -76,3 +90,9 @@ actual type-7 selection and normal/Pickaxe destruction. It checks lock, area and
 Builder roles, public contact, manual and hazard respawn, inactive removal,
 restart, Restore, Fire Hose, instant break, distant activation and exhausted
 object-ID rejection. The full headless suite includes these checks.
+
+`--shared-checkpoints-only` covers removal by another player, a connected player
+visiting another world, an offline profile, unrelated-checkpoint removal,
+replacement, creative clear/Undo and restart. It checks preserved player assets,
+cleared selections and fallback to the Main Door without manually re-equipping
+or reconnecting the affected in-world player.
