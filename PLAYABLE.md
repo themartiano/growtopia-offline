@@ -152,6 +152,12 @@ The full run at `206dfbc` failed after 103 groups when the local-identity fixtur
 reset a profile while retaining its old XP. The fixture now explicitly clears
 XP with that reset, and its focused check passes with inherited lower-level XP.
 A complete passing regression of these newer changes remains required.
+The next full run at `1edb911` failed after 105 groups: world chat earned XP at
+a custom level, then the world-power fixture replaced its profile without
+resetting XP. An audit corrected all 15 remaining fixture profile replacements
+with explicit XP resets. The four-group `--xp-fixture-transitions-only` sequence
+now passes chat → world powers → trade recovery → trading. Production saves
+still reject mismatched profile/XP levels; partial-write preservation is unchanged.
 The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

@@ -334,3 +334,20 @@ same-world clients receive the correct position/recipient/item/quantity fields;
 another world receives no flight. The interrupted-save assertion also excludes
 premature item-effect packets. Actual rendered motion and audible fidelity still
 require GUI verification, which remains paused at the user's request.
+
+## Full-suite fixture reset audit
+
+The full run at `1edb911` stopped after 105 groups. World chat had earned XP at
+level 17; world-power setup then replaced that profile with a default level-125
+profile while retaining the level-17 balance. The consistency guard correctly
+rejected the mismatched fixture. This run is terminal, not a passing baseline.
+
+All 15 remaining fixture saves that explicitly replace a profile now explicitly
+reset its XP history too. Omitted profiles and saved-profile round trips still
+exercise normal XP preservation. No production validation was relaxed.
+
+The new `--xp-fixture-transitions-only` native sequence passes world chat,
+world powers, trade recovery and player trading consecutively, including the
+observed custom-level transition. Both headless argument/filter unit checks
+pass. A fresh complete regression is still needed for the current runtime and
+all corrected fixture sequences.

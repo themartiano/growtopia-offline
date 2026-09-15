@@ -2429,7 +2429,7 @@ async function runWorldChatChecks() {
   const previousPresentation = ids.map(id => ({ titles: fresh(id).loadTitlePreferences(), effects: fresh(id).loadTemporaryEffects() }));
   for (const [index, id] of ids.entries()) {
     fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [676, 1]]), {},
-      { feedbackSounds: false }, null, { displayName: ["Alice", "Bob", "Carol"][index] });
+      { feedbackSounds: false }, null, { displayName: ["Alice", "Bob", "Carol"][index] }, undefined, undefined, null);
     fresh(id).saveTitlePreferences(createTitlePreferences());
     fresh(id).saveTemporaryEffects(new Map());
   }
@@ -3140,7 +3140,7 @@ async function runWorldDiscoveryChecks() {
 
 async function runFriendBatchChecks() {
   const names=["offline-headless","BatchOnline","BatchOffline","BatchUntouched"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID),social=new LocalFriendshipStore(dataDirectory);
-  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{displayName:`Batch${id}`},100);
+  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{displayName:`Batch${id}`},100,undefined,null);
   for(const id of ids.slice(1))social.change(ids[0],id,"add");
   social.change(ids[0],ids[1],"settings",{mute:true,blockTrade:false});
   const settings=id=>friendshipSettings(social.load(),ids[0],id);
@@ -3174,7 +3174,7 @@ async function runFriendBatchChecks() {
 async function runFriendNotificationChecks() {
   const names=["offline-headless","AlertFriend","AlertObserver"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID);
   const social=new LocalFriendshipStore(dataDirectory);
-  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:id===ids[0]},null,{displayName:`Alert${id}`},100);
+  for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:id===ids[0]},null,{displayName:`Alert${id}`},100,undefined,null);
   social.change(ids[0],ids[1],"add");social.change(ids[0],ids[1],"settings",{mute:true,blockTrade:false});
   social.changeOptions(ids[0],{showLocation:true,notifications:true});
   const initial=social.load();for(const pair of initial.pairs)pair.lastSeen=[10,20];social.write(social.path,initial);
@@ -3233,7 +3233,7 @@ async function runFriendNotificationChecks() {
 async function runFriendMenuChecks() {
   const names=["offline-headless","MenuFriend","OfflineFriend"], registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(name=>registry.resolve(name).identity.userID);
   const fresh=id=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}),social=new LocalFriendshipStore(dataDirectory);
-  for(const id of ids)fresh(id).savePlayerState(new Map([[18,1],[32,1],[2,10]]),{},{feedbackSounds:false},null,{displayName:`Menu${id}`},100);
+  for(const id of ids)fresh(id).savePlayerState(new Map([[18,1],[32,1],[2,10]]),{},{feedbackSounds:false},null,{displayName:`Menu${id}`},100,undefined,null);
   social.change(ids[0],ids[1],"add");social.change(ids[0],ids[2],"add");
   for(const [a,b] of [[ids[0],ids[1]],[ids[1],ids[0]]])social.change(a,b,"settings",{mute:false,blockTrade:false});
   const before=ids.map(id=>fresh(id).loadPlayerState());
@@ -3351,7 +3351,7 @@ async function runFriendRequestChecks() {
   const social=new LocalFriendshipStore(dataDirectory);
   fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
   for(const [i,id] of ids.entries()) fresh(id).savePlayerState(new Map([[18,1],[32,1],[2,10]]),{},
-    {feedbackSounds:i!==1},null,{displayName:`Friend${i}`},100+i);
+    {feedbackSounds:i!==1},null,{displayName:`Friend${i}`},100+i,undefined,null);
   const before=ids.map(id=>fresh(id).loadPlayerState());
   let a=await connect(), b=await connect({serverPorts:a.ports,localName:names[1]}), c=await connect({serverPorts:a.ports,localName:names[2],worldName:"OTHER"});
   for(const client of [a,b,c]) await client.waitInventory(0);
@@ -3423,7 +3423,7 @@ async function runPrivateMessageChecks() {
   assert.equal(applyBasicTileAction(world.tileAt(2, 2), itemLookup.byID.get(226), { world }).changed, true); world.tileAt(2, 2).flags |= TILE_FLAG_IS_ON;
   fresh(ids[0]).saveWorld(world);
   for (const [i, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 10]]), {},
-    { feedbackSounds: i === 1, instantBreak: false }, null, { displayName: `PrivatePlayer${i}` }, 100 + i);
+    { feedbackSounds: i === 1, instantBreak: false }, null, { displayName: `PrivatePlayer${i}` }, 100 + i, undefined, null);
   const before = ids.map(id => fresh(id).loadPlayerState());
   let a = await connect();
   const b = await connect({ serverPorts: a.ports, localName: names[1], worldName: "MSGWORLD" });
@@ -3506,7 +3506,7 @@ async function runPlayerTradingChecks() {
   fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
   for (const id of ids) {
     fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 100], [242, 10], [156, 1]]),
-      { back: 156 }, { feedbackSounds: id === ids[0] }, null, { displayName: `Trader${id}` }, 3000 + id);
+      { back: 156 }, { feedbackSounds: id === ids[0] }, null, { displayName: `Trader${id}` }, 3000 + id, undefined, null);
     fresh(id).saveTemporaryEffects(new Map());
   }
   let a = await connect(), b = await connect({ serverPorts: a.ports, localName: names[1] });
@@ -3678,7 +3678,7 @@ async function runTradeRecoveryChecks() {
   const store = fresh(ids[0]), world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   store.saveWorld(world);
   for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20 + index], [242, 10 + index]]),
-    {}, { feedbackSounds: false }, null, { displayName: `TradeRecovery${id}`, level: 30 + index }, 4000 + id, 40 + id);
+    {}, { feedbackSounds: false }, null, { displayName: `TradeRecovery${id}`, level: 30 + index }, 4000 + id, 40 + id, null);
   const before = ids.map(id => fresh(id).loadPlayerState());
   const plan = planTradeExchange({ ...before[0], userID: ids[0], offer: new Map([[2, 10]]) },
     { ...before[1], userID: ids[1], offer: new Map([[242, 3]]) }, { itemLookup });
@@ -3712,7 +3712,7 @@ async function runCheckpointRecoveryChecks() {
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   fresh(ids[0]).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
   for (const id of ids) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [410, 1]]), {}, { feedbackSounds: false },
-    { worldName: "HEADLESS", x: 2, y: 2 }, { displayName: `RecoveryPlayer${id}` }, 100 + id);
+    { worldName: "HEADLESS", x: 2, y: 2 }, { displayName: `RecoveryPlayer${id}` }, 100 + id, undefined, null);
   const before = ids.map(id => fresh(id).loadPlayerState());
   const blocked = `${fresh(ids[1]).playerPath("player.json")}.tmp`; mkdirSync(blocked);
   await assert.rejects(connect(), /Server exited|Timed out waiting for isolated server startup/);
@@ -3745,7 +3745,7 @@ async function runSharedCheckpointChecks() {
   fresh(ids[0]).saveWorld(world);
   for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [410, 2]]), {},
     { feedbackSounds: false, instantBreak: true }, index ? { worldName: "HEADLESS", x: 2, y: 2 } : null,
-    { displayName: `CheckpointPlayer${id}` }, 321 + id);
+    { displayName: `CheckpointPlayer${id}` }, 321 + id, undefined, null);
   const owner = await connect();
   const guest = await connect({ serverPorts: owner.ports, localName: names[1] });
   const traveler = await connect({ serverPorts: owner.ports, localName: names[2], worldName: "CPELSEWHERE" });
@@ -3795,7 +3795,7 @@ async function runSharedResetChecks() {
   const ids = ["offline-headless", "ResetGuest", "ResetOffline", "ResetElsewhere"].map(name => registry.resolve(name).identity.userID);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   for (const [index, id] of ids.entries()) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, 20]]), {},
-    { feedbackSounds: false }, { worldName: index === 3 ? "KEEPWORLD" : "HEADLESS", x: 3, y: 2 }, { displayName: `ResetPlayer${id}` }, 1234 + id);
+    { feedbackSounds: false }, { worldName: index === 3 ? "KEEPWORLD" : "HEADLESS", x: 3, y: 2 }, { displayName: `ResetPlayer${id}` }, 1234 + id, undefined, null);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   applyBasicTileAction(world.tileAt(3, 2), itemLookup.byID.get(410), { world });
   world.tileAt(5, 2).fg = 2;
@@ -3850,6 +3850,8 @@ async function runSharedResetChecks() {
   checks.push("world reset requires a live world-bound confirmation, reloads occupants, preserves assets, clears online/offline checkpoint selections without changing other worlds' selections, retains a backup and prevents stale peers, replay or replacement from restoring old state");
 }
 
+// Fixture profile replacements explicitly clear XP; partial writes retain it.
+// See --xp-fixture-transitions-only for the full-suite sequencing regression.
 async function runWorldPowerChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const names = ["offline-headless", "PowerGuest", "PowerElsewhere"];
@@ -3858,7 +3860,7 @@ async function runWorldPowerChecks() {
   const previousEffects = ids.map(id => fresh(id).loadTemporaryEffects());
   for (const id of ids) {
     fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [98, 1], [156, 1], [2072, 1]]), {},
-      { feedbackSounds: false, instantBreak: true }, null, { displayName: `PowerPlayer${id}` });
+      { feedbackSounds: false, instantBreak: true }, null, { displayName: `PowerPlayer${id}` }, undefined, undefined, null);
     fresh(id).saveTemporaryEffects(new Map());
   }
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
@@ -4162,7 +4164,7 @@ async function runLockInvitationChecks() {
   assert.equal(registry.resolve("BuilderTwo").identity.userID, 2);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   for (const id of [1, 2]) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [242, 3], [2, 20]]), {},
-    { instantBreak: true, feedbackSounds: true }, null, { displayName: id === 2 ? "Owner" : "Guest" }, 123 * id);
+    { instantBreak: true, feedbackSounds: true }, null, { displayName: id === 2 ? "Owner" : "Guest" }, 123 * id, undefined, null);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 2 }) });
   fresh(2).saveWorld(world);
@@ -4263,7 +4265,7 @@ async function runSharedDamageChecks() {
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   for (const id of [1, 2, visitorID]) fresh(id).savePlayerState(
     new Map([[18, 1], [32, 1], [2, 20], [98, 1], [3066, 1], [3616, 1], [1008, id === 2 ? 200 : 1]]), {},
-    { instantBreak: false, feedbackSounds: false }, null, { displayName: `Damage${id}` }, id * 100);
+    { instantBreak: false, feedbackSounds: false }, null, { displayName: `Damage${id}` }, id * 100, undefined, null);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1, accessIDs: [2] }) });
   for (const x of [2, 3, 4, 5, 6, 13, 14, 15, 16, 17, 18]) world.tileAt(x, 2).fg = 2;
@@ -4394,7 +4396,7 @@ async function runLaunchProfileChecks() {
   assert.equal(registry.resolve("BuilderTwo").identity.userID, 2);
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   for (const id of [1, 2]) fresh(id).savePlayerState(new Map([[18, 1], [32, 1], [2, id * 10]]), {},
-    { feedbackSounds: false }, null, { displayName: id === 1 ? "First Player" : "Second Player" }, id * 111);
+    { feedbackSounds: false }, null, { displayName: id === 1 ? "First Player" : "Second Player" }, id * 111, undefined, null);
   fresh(1).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
   const beforeRegistry = registry.load(), beforeOne = fresh(1).loadPlayerState();
   let selected = await connect({ localName: "OfflineScientist", launchProfile: "buildertwo" });
@@ -4499,6 +4501,13 @@ async function main() {
   }
   if (process.argv.includes("--experience-potion-only")) {
     await runExperiencePotionChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--xp-fixture-transitions-only")) {
+    await runWorldChatChecks();
+    await runWorldPowerChecks();
+    await runTradeRecoveryChecks();
+    await runPlayerTradingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--ordinary-food-only")) {
