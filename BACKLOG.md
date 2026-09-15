@@ -670,3 +670,7 @@ and per-profile capacity remain pending; [capacity evidence](docs/backpack-capac
 `/status` now privately reports current world/position/population, actual backpack
 capacity, visit history and tracked effects; [status coverage](docs/player-status.md).
 Complete original playmod names and unmapped effects remain pending.
+
+Earned player XP remains missing. The investigated references disagree on
+cumulative versus per-level XP and threshold indexing; runtime awards have not
+been enabled. See [XP evidence and transaction requirements](docs/player-xp-evidence.md).
