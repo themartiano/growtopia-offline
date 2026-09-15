@@ -196,8 +196,9 @@ login/logout, repeated entry, travel, nonfriend exclusion, mute independence,
 notification checkbox persistence across restart, silent feedback and simultaneous
 disconnects with a surviving friend. The full unit suite passes 950 tests. The
 asset audit finds all 31 referenced sounds; no GUI or audio playback was used.
-The complete 118-group native regression remains the earlier `fa4364f` run;
-subsequent friend features have focused native coverage.
+The complete native regression at `2a392a7` passes 123 groups, including all
+friendship integration groups described here. Personal world navigation was added
+after that full-run baseline and is tracked separately.
 
 
 ## Offline elapsed times

@@ -92,7 +92,7 @@ item or a serializable tile does not establish its complete gameplay behavior.
 
 The unit suite now passes **959 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
-The complete native ENet regression at checkpoint `fa4364f` passes **118 groups**,
+The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
 restart/recovery. This includes Xenonite multiplayer
 coverage for world-wide power changes, access checks, removal, Undo and restart;
@@ -103,7 +103,7 @@ Checkpoint checks cover other-player removal and saved selections for
 traveling/offline profiles; [checkpoint coverage](docs/checkpoint-interactions.md).
 Startup recovery also checks interrupted checkpoint cleanup before player
 admission, including failed writes and retry.
-The subsequent native trading flow and two-player journal have focused headless
+The native trading flow and two-player journal have focused headless
 coverage for negotiation, confirmation, cancellation, interrupted exchange recovery
 and both inventories after restart. Native transfer effects and sound cues have
 packet, recipient-scope and suppression checks; see [trade progress](docs/trading-evidence.md).
@@ -113,7 +113,9 @@ composer expiry, Jammer location masking and sound suppression; see
 from the shared selector; direct entry and saved toggle state have native coverage.
 Personal My Worlds and Recently Visited sections retain known jammed worlds, with
 per-profile history and restart checks; [personal navigation](docs/personal-worlds.md).
-The subsequent friendship integration has focused native coverage for
+Personal navigation was added after the 123-group baseline and has focused native
+coverage; a complete regression of that newer integration has not yet run.
+The complete regression includes friendship coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).
 `npm run audit` passes placement/save checks;

@@ -70,3 +70,13 @@ removal, re-acquisition and transfer; legacy acquisition times remain unknown.
 The current menu deliberately documents its alphabetical order as a remaining
 fidelity gap. Current ownership membership is verified through native lock removal
 and replacement, independently of this ordering gap.
+
+
+## Integrated checkpoint
+
+The complete native regression of `2a392a7` finished successfully with 123 groups,
+including the social and shared-discovery changes. The personal-navigation branch
+was then fast-forwarded into main through `a993100`. Its focused native checks and
+959-test unit suite passed in isolation. The focused native navigation check also
+passed from main after integration. Personal navigation is newer than that
+complete-run baseline. The full run used no GUI or audio playback.
