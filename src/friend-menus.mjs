@@ -4,7 +4,7 @@ const DIALOGS=new Set(["friends","friend_detail","friend_confirm","friend_messag
 const clean=value=>String(value??"").replace(/[|`\u0000-\u001f\u007f]/gu," ");
 const button=value=>String(value??"").replace(/\|+$/,"");
 
-export function createFriendMenus({store,identities,players,send,sendMessage,fatal,options=()=>({showLocation:true}),saveOptions}) {
+export function createFriendMenus({store,identities,players,send,sendMessage,warp,fatal,options=()=>({showLocation:true}),saveOptions}) {
   const contexts=new Map();
   const cancel=player=>contexts.delete(player.connectionID);
   const online=id=>[...players()].some(p=>p.loggedIn&&p.userID===id);
@@ -43,6 +43,7 @@ export function createFriendMenus({store,identities,players,send,sendMessage,fat
     dialog(player,{dialog:"friend_detail",id,settings},[
       `add_label_with_icon|big|${clean(name(id))}|left|1366|`,
       `add_smalltext|${location}|left|`,
+      ...(target?.inWorld&&options(id).showLocation?[`add_button|goto|Warp to ${clean(target.worldName)}|noflags|0|0|`]:[]),
       `add_button|msg|${settings.mute?"Cannot message a muted friend":online(id)?"Send message":"Friend is offline"}|${settings.mute||!online(id)?"disabled":"noflags"}|0|0|`,
       "add_smalltext|Mute hides private messages and emotes from this friend.|left|",
       `add_button|mute|${settings.mute?"Unmute":"Mute"}|noflags|0|0|`,
@@ -76,7 +77,12 @@ export function createFriendMenus({store,identities,players,send,sendMessage,fat
       if(clicked==="back"){if(context.dialog==="friend_confirm"||context.dialog==="friend_message")detail(player,context.id);else show(player,true);return true;}
       const current=friendshipSettings(store.load(),player.userID,context.id);
       if(!current||JSON.stringify(current)!==JSON.stringify(context.settings)){show(player,true);return true;}
-      if(context.dialog==="friend_detail"&&clicked==="msg") {
+      if(context.dialog==="friend_detail"&&clicked==="goto") {
+        const target=[...players()].find(p=>p.loggedIn&&p.userID===context.id);
+        if(!target?.inWorld||!options(context.id).showLocation){send(player,"OnConsoleMessage","That friend is not sharing a world to visit right now.");return true;}
+        if(player.inWorld&&player.worldName===target.worldName){send(player,"OnConsoleMessage","You are already in that friend's world.");return true;}
+        warp(player,target.worldName);
+      } else if(context.dialog==="friend_detail"&&clicked==="msg") {
         if(current.mute||!online(context.id)){detail(player,context.id);return true;}
         dialog(player,{dialog:"friend_message",id:context.id,settings:current},[
           `add_label_with_icon|big|Message to ${clean(name(context.id))}|left|660|`,

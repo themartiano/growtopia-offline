@@ -47,6 +47,7 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    through the same action. Friends in the pause menu lists online/offline
    friends and lets you send messages, mute, block trade requests or remove a friend.
    Friend Options controls whether friends can see your world in that menu.
+   Select a friend sharing their location to warp to their current world.
 9. Use `/msg <local handle> <message>` or Wrench → **Send Message** to message
    a connected player; `/r <message>` replies to the last incoming sender.
 10. Quit and launch the same profile to continue. Saves are automatic.
@@ -89,7 +90,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **938 tests**, including silent FMOD initialization,
+The unit suite now passes **939 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `fa4364f` passes **118 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

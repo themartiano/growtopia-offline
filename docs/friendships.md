@@ -69,8 +69,8 @@ the selected stable friend ID; submitted target IDs cannot redirect the message.
 Close/Back, replay, sender travel, changed friendship settings and a friend going
 offline prevent stale delivery. Message bodies are redacted from diagnostic logs.
 
-Remaining: notification options, last-seen times, friend
-warp shortcuts, bulk actions, non-friend ignore behavior, and further
+Remaining: notification options, last-seen times,
+bulk actions, non-friend ignore behavior, and further
 world-chat filtering evidence. Mute currently does not filter ordinary world chat.
 Exact official layout, rendering and audible fidelity remain unverified.
 
@@ -99,7 +99,7 @@ rendering and audible playback have not been tested.
 Six focused tests in `friendships.test.mjs` and `friendship-store.test.mjs` cover
 bilateral add/remove, independent settings, alias isolation, invalid schema and
 IDs, reload, failed writes, retry and unchanged corrupt files. The full unit
-suite passes 938 tests. Three request-controller tests verify consent, connection/
+suite passes 939 tests. Three request-controller tests verify consent, connection/
 world expiry, initial reach, directional sound suppression and save-before-feedback.
 `--friend-requests-only` verifies the actual native Wrench flow, travel invalidation,
 restart, unchanged player assets, sound recipient scope, failed saves and corrupt
@@ -149,3 +149,20 @@ reload, write failure and retry. The expanded native Friends-menu test covers
 visible/hidden/refreshed locations, cancellation, forged/replayed/invalid edits,
 restart and corrupt-option startup rejection followed by successful recovery.
 Notification options and automatic friend status alerts remain pending.
+
+## Warp shortcut
+
+A connected friend who is in a world and sharing their location now has a
+**Warp to <world>** button. On click, the server rechecks the relationship,
+current session, location-sharing preference and current world. A friend moving
+after the menu opens changes the destination to their current shared world.
+Hidden, offline, lobby and same-world targets produce no transfer; missing
+friendships and forged/replayed tokens cannot travel. Arrival uses the existing
+world-entry and checkpoint rules. The client cannot supply a destination name.
+
+This follows the pinned [friend `goto` handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L14215),
+which rechecks friendship, sharing, world presence and same-world state before
+calling ordinary world entry. A fifth menu unit test covers current-world
+selection and removed/hidden/lobby/same-world targets. Native tests check the
+world-entry packets, moving targets, forged/replayed clicks and hiding location
+after a visible menu was opened. No GUI or audio playback was used.

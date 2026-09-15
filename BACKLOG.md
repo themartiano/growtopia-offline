@@ -64,7 +64,8 @@ verification/checkpoint, then work from this order:
    profiles, offers a bound cross-world message composer, and confirms removal,
    private-message/emote muting and incoming trade
    blocking. Friend Options persists location sharing and controls current-world
-   text in friend details. Notifications, bulk actions and ignore remain pending; [friendships](docs/friendships.md).
+   text in friend details. Warp rechecks the friend's current shared world before
+   ordinary world entry. Notifications, bulk actions and ignore remain pending; [friendships](docs/friendships.md).
    See [inspection and Pull evidence](docs/player-inspection.md).
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a
    guarded Send Message composer. Signal Jammer toggles and masks message

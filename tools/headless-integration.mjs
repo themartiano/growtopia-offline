@@ -2558,11 +2558,25 @@ async function runFriendMenuChecks() {
   };
   const saveOptions=(client,text,value,clicked="save",token=null)=>fields(client,{action:"dialog_return",dialog_name:"friends_options",friend_token:token??/friend_token\|([^\n]+)/.exec(text)[1],buttonClicked:clicked,checkbox_public:value});
   assert.ok((await detail()).includes("Online now in FRIENDOTHER"));
+  let warpPage=await detail(),warpMark=a.received.length;
+  reply(warpPage,"goto","forged");await fence(a);assert.equal(a.received.slice(warpMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  await travel(b,"FRIENDLATEST");warpMark=a.received.length;reply(warpPage,"goto");await a.waitInventory(warpMark);
+  await a.waitVariant("OnConsoleMessage",warpMark,v=>v[1].includes("Welcome to FRIENDLATEST"));
+  warpPage=await detail();warpMark=a.received.length;reply(warpPage,"goto");await a.waitVariant("OnConsoleMessage",warpMark,v=>v[1].includes("already in"));
+  assert.equal(a.received.slice(warpMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  warpPage=await detail();warpMark=a.received.length;fields(b,{action:"quit_to_exit"});await a.waitVariant("OnRemove",warpMark);
+  warpMark=a.received.length;reply(warpPage,"goto");await a.waitVariant("OnConsoleMessage",warpMark,v=>v[1].includes("not sharing a world"));
+  assert.equal(a.received.slice(warpMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  await travel(b,"FRIENDOTHER");await travel(a,"HEADLESS");warpMark=a.received.length;reply(warpPage,"goto");await fence(a);
+  assert.equal(a.received.slice(warpMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
   let optionDialog=await openOptions(b);saveOptions(b,optionDialog,0,"Close");await fence(b);assert.equal(social.options(ids[1]).showLocation,true);
   optionDialog=await openOptions(b);saveOptions(b,optionDialog,0,"save","forged");await fence(b);assert.equal(social.options(ids[1]).showLocation,true);
+  const visibleWarpPage=await detail();
   let optionsMark=b.received.length;saveOptions(b,optionDialog,0);await b.waitVariant("OnDialogRequest",optionsMark,v=>v[1].includes("end_dialog|friends|"));
   assert.equal(social.options(ids[1]).showLocation,false);assert.equal(social.options(ids[0]).showLocation,true);
-  let hidden=await detail();assert.ok(hidden.includes("not shared"));assert.doesNotMatch(hidden,/FRIENDOTHER/);
+  warpMark=a.received.length;reply(visibleWarpPage,"goto");await a.waitVariant("OnConsoleMessage",warpMark,v=>v[1].includes("not sharing a world"));
+  assert.equal(a.received.slice(warpMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  let hidden=await detail();assert.ok(hidden.includes("not shared"));assert.doesNotMatch(hidden,/FRIENDOTHER|add_button\|goto/);
   optionDialog=await openOptions(b);saveOptions(b,optionDialog,2);await fence(b);assert.equal(social.options(ids[1]).showLocation,false);
   optionDialog=await openOptions(b);optionsMark=b.received.length;saveOptions(b,optionDialog,1);await b.waitVariant("OnDialogRequest",optionsMark,v=>v[1].includes("end_dialog|friends|"));
   assert.ok((await detail()).includes("Online now in FRIENDOTHER"));
@@ -2627,7 +2641,7 @@ async function runFriendMenuChecks() {
   assert.equal(readFileSync(optionsPath,"utf8"),'{"schema":1,"players":[{"userID":1,"showLocation":0}]}');
   await stopServer();writeFileSync(optionsPath,savedOptions);
   a=await connect();await a.waitInventory(0);assert.equal(social.options(ids[1]).showLocation,false);await stopServer();
-  checks.push("native Friend Options save target-controlled location visibility across restart and reject canceled/forged/replayed/invalid edits; Friends menu composes bounded UTF-8 messages across worlds, redacts bodies, rejects Cancel/forged/replayed/traveled/offline sends and lists offline identities, confirms directional mute/trade settings, rejects cancellation/forged/replayed edits, enforces incoming/outgoing mute and trade blocking across restart, restores delivery/trading when enabled, and removes both sides while a friend is offline without changing player assets");
+  checks.push("native friend warp follows the current shared world and rejects forged/replayed/same-world/lobby/hidden targets; Friend Options save target-controlled location visibility across restart and reject canceled/forged/replayed/invalid edits; Friends menu composes bounded UTF-8 messages across worlds, redacts bodies, rejects Cancel/forged/replayed/traveled/offline sends and lists offline identities, confirms directional mute/trade settings, rejects cancellation/forged/replayed edits, enforces incoming/outgoing mute and trade blocking across restart, restores delivery/trading when enabled, and removes both sides while a friend is offline without changing player assets");
 }
 
 async function runFriendRequestChecks() {

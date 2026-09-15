@@ -529,6 +529,7 @@ const server = new Client({
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
 const friendMenus = createFriendMenus({ store: friendshipStore,
+  warp: (session, worldName) => enterWorld(session.peer, worldName),
   options: userID => friendshipStore.options(userID), saveOptions: (userID, value) => friendshipStore.changeOptions(userID, value),
   sendMessage: (session, userID, message) => {
     const target = [...sessions.values()].find(player => player.loggedIn && player.userID === userID);
