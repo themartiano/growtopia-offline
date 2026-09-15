@@ -4,7 +4,11 @@ import { guardianBlocksConsumable } from "./player-consumables.mjs";
 // GTPS3 ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e World.h's zero-duration
 // "consume" mappings. Only these audited ordinary foods are enabled here;
 // other food items can have timed powers, crafting roles or special outcomes.
-export const ORDINARY_FOOD_IDS = Object.freeze([868, 950, 958, 966, 968, 1580]);
+export const ORDINARY_FOOD_IDS = Object.freeze([
+  868, 950, 958, 966, 968, 1580,
+  // Harmony, Peace, Longevity and Prosperity Mooncakes; Tangyuan.
+  1058, 1094, 1096, 1098, 1374,
+]);
 export function isOrdinaryFood(item) {
   return item?.type === 8 && item.maxAmount === 200 && ORDINARY_FOOD_IDS.includes(item.id);
 }

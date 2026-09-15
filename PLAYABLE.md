@@ -146,7 +146,7 @@ restart and interrupted-save recovery. Experience Potion inventory activation
 also has focused native coverage for its 10,000 XP, multiple level-ups, recipient
 scope, rejection and interrupted-save recovery. Official capped consumption and
 milestone rewards remain unverified or incomplete.
-Six ordinary foods now have native coverage for activation, feeding another
+Eleven ordinary foods now have native coverage for activation, feeding another
 player, debit/XP, recipient feedback and recovery; see [ordinary food](docs/ordinary-food.md).
 The full run at `206dfbc` failed after 103 groups when the local-identity fixture
 reset a profile while retaining its old XP. The fixture now explicitly clears

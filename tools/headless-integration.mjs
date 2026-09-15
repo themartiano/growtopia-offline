@@ -2765,9 +2765,9 @@ async function runOrdinaryFoodChecks() {
     const targetMark=recipient.received.length;mark=c.received.length;c.tile(id,20,2);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);uses++;
     await recipient.waitVariant('OnTalkBubble',targetMark,v=>v[1]===avatar&&v[2]===':D`#YUM!``');
-    const flying=await recipient.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p.readInt32LE(48)===id,'ordinary food animation',targetMark);
+    const flying=await recipient.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p.readInt32LE(48)===id&&p.readInt32LE(12)===avatar,'ordinary food animation',targetMark);
     assert.equal(flying[7],5);assert.equal(flying.readInt32LE(12),avatar);assert.equal(flying.readInt32LE(52),1);
-    const sound=await recipient.waitVariant('OnPlayPositioned',targetMark,v=>v[1]==='audio/eat.wav');assert.equal(sound.readInt32LE(8),avatar);
+    const sound=await recipient.waitPacket(p=>variantValues(p)[0]==='OnPlayPositioned'&&variantValues(p)[1]==='audio/eat.wav'&&p.readInt32LE(8)===avatar,'recipient eating cue',targetMark);assert.equal(sound.readInt32LE(8),avatar);
     assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnPlayPositioned'),false);
     assert.equal(recipient.received.slice(targetMark).some(p=>variantValues(p)[0]==='OnAction'),false);
     assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:uses-1});
@@ -2780,10 +2780,10 @@ async function runOrdinaryFoodChecks() {
   c.send(TankPacket.from({type:10,info:868}));await until(()=>child?.exitCode!==null,'ordinary food save failure');assert.equal(child.exitCode,1);
   assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[9,19].includes(p[4])||variantValues(p).includes(':D`#YUM!``')),false);
   await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);
-  assert.equal(fresh().loadPlayerState().inventory.has(868),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:12});await stopServer();
-  c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:12});await stopServer();
+  assert.equal(fresh().loadPlayerState().inventory.has(868),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:uses});await stopServer();
+  c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:uses});await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
-  checks.push('six ordinary foods: owned activation and other-player feeding, Guardian/air/exhaustion rejection, giver XP/debit, recipient bubble/flight/eating cue, mute, no spurious love action, restart and exactly-once save recovery');
+  checks.push('eleven ordinary foods: owned activation and other-player feeding, Guardian/air/exhaustion rejection, giver XP/debit, recipient bubble/flight/eating cue, mute, no spurious love action, restart and exactly-once save recovery');
 }
 
 async function runConsumableXPChecks() {

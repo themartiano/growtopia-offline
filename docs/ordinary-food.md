@@ -1,7 +1,9 @@
 # Ordinary food consumption
 
 Milk (868), Bread (950), Blueberry Muffin (958), Apple Pie (966), Cheeseburger
-(968) and Burrito (1580) now use the shared consumption path.
+(968), Burrito (1580), Harmony Mooncake (1058), Peace Mooncake (1094), Longevity
+Mooncake (1096), Prosperity Mooncake (1098) and Tangyuan (1374) now use the shared
+consumption path.
 
 These IDs have zero-duration `consume` entries in the pinned
 [GTPS3 mapping](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L90).
@@ -35,3 +37,16 @@ including temporary effects and Cuddly Bunny multiplayer, sound and recovery.
 The full regression frozen at `1edb911` predates these additions.
 
 No game window or audio playback was used.
+
+The five seasonal-food additions also have zero-duration `consume` mappings in
+the pinned source (World.h lines 92–109). Their catalogue records confirm type 8
+and stacks of 200. The mooncake descriptions additionally identify Laboratory
+and E-Z Cook Oven recipes; those recipe interactions remain unimplemented.
+Consumption support does not establish full Harvest Festival or winter parity.
+
+The expanded native group passes all eleven foods and their cumulative 22 XP
+awards, followed by the interrupted-save recovery case. Its animation and sound
+waits now match the recipient avatar: a delayed self-use cue previously matched
+the following feeding check and caused a fixture failure. All 1,006 unit tests
+pass. The active full regression at `4c56ff7` predates both these additions and
+the recipient-bound wait correction.
