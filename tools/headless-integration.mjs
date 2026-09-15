@@ -1949,6 +1949,112 @@ async function runWeatherPunchChecks() {
   checks.push("all 44 fixed weather machines activate on healthy surviving hits, retain weather through partial damage, break/recover atomically and reset only their active source; native checks cover Restore, duplicate and command-selected weather, permissions/area/Builder rules, Pickaxe, Fire Hose, instant break, full inventory, configured extra preservation and restart");
 }
 
+async function runRandomBlockChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const entropy = join(root, 'random-block-entropy.mjs'); let c;
+  const setup = async ({ id = 456, role = 'owner', publicTile = false, hand = 0, instantBreak = false, fullObjects = false } = {}) => {
+    await stopServer(); writeFileSync(entropy, `Math.random = () => ${fullObjects ? 0 : 0.99};\n`);
+    const store = freshStore(), player = store.loadPlayerState(), world = LocalWorld.create('HEADLESS', 40, 24, { itemLookup });
+    // Keep login event announcements present in focused runs too, as in the full suite.
+    const events = store.loadLocalEvents(), now = Date.now();
+    for (const id of ['winterfest', 'lunarnewyear']) events.events[id] = { mode: 'scheduled', startMs: now - 1000, endMs: now + 3_600_000 };
+    store.saveLocalEvents(events);
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    const lock = world.tileAt(30, 0); Object.assign(lock.extra, { ownerUserID: role === 'owner' || role.startsWith('area-') || role.startsWith('builder-') ? 1 : 2, accessIDs: role === 'listed' ? [1] : [] });
+    lock.flags = role === 'public' ? 0x80 : 0;
+    const tile = world.tileAt(2, 2); applyBasicTileAction(tile, itemLookup.byID.get(id), { world }); tile.bg = 14; tile.flags |= publicTile ? 0x80 : 0;
+    if (role.startsWith('area-') || role.startsWith('builder-')) {
+      Object.assign(world.tileAt(3, 2), { fg: role.startsWith('builder-') ? 4994 : 202, bg: 0, flags: 0, parent: 0,
+        extra: createWorldLockExtra({ ownerUserID: 2, accessIDs: role === 'area-private' ? [] : [1], settings: role === 'builder-build' ? 0xc0 : role === 'builder-break' ? 0x80 : 0 }) });
+      tile.parent = 83;
+    }
+    if (fullObjects) world.lastDroppedObjectUID = MAX_DROPPED_OBJECT_UID;
+    const inventory = new Map([[18, 1], [32, 1], [id, 1]]); if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect({ randomModule: entropy }); await c.waitInventory(0);
+    // Inventory/appearance precede active-season notices. Fence the completed
+    // join on the ordered request channel before attributing packets to a roll.
+    const joined = c.received.length; c.tile(32, 39, 1); await c.waitTile(joined, 39, 1);
+    for (const name of ['WinterFest', 'Lunar New Year']) assert.ok(c.received.map(variantValues).some(v => v[0] === 'OnConsoleMessage' && v[1].includes(`Offline ${name} is active`)));
+  };
+  const punch = async ({ damage = 6, symbol = 5, update = false } = {}) => {
+    const mark = c.received.length; c.tile(18, 2, 2);
+    if (update) await c.waitTile(mark, 2, 2);
+    else await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2, 'random block native roll', mark);
+    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    const packets = c.received.slice(mark), rolls = packets.filter(p => p.readUInt32LE(0) === 4 && p[4] === 8);
+    assert.equal(rolls.length, update ? 0 : 1, 'one roll per surviving hit, none on rejection/destruction');
+    if (!update) {
+      assert.equal(rolls[0][7], symbol); assert.equal(rolls[0].readInt32LE(24), damage); assert.equal(rolls[0].readInt32LE(8), 1);
+      assert.equal(packets.some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2), false, 'roll must not replace/reset the tile');
+      assert.deepEqual(packets.map(variantValues).filter(v => v[0] === 'OnConsoleMessage'), [], 'native roll needs no invented console text');
+    }
+    assert.equal(packets.map(variantValues).some(v => v[1] === 'audio/switch.wav'), false);
+  };
+  for (const id of [456, 1300]) {
+    const symbol = id === 456 ? 5 : 3;
+    for (const hand of [0, 98]) {
+      await setup({ id, hand }); const player = freshStore().loadPlayerState(), hits = hand ? 8 : 10;
+      for (let n = 1; n <= hits; n++) {
+        await punch({ damage: hand ? 8 : 6, symbol, update: n === hits });
+        const tile = freshStore().loadWorld('HEADLESS').tileAt(2, 2);
+        assert.equal(tile.fg, n === hits ? 0 : id); assert.equal(tile.bg, 14);
+        if (n < hits) assert.equal(tile.extra.symbol, symbol);
+      }
+      assert.deepEqual(freshStore().loadPlayerState().inventory, player.inventory); assert.equal(freshStore().loadPlayerState().gems, 321);
+    }
+    for (const role of ['private', 'listed', 'public', 'area-private', 'area-listed', 'builder-build', 'builder-break']) {
+      await setup({ id, role }); const denied = ['private', 'area-private'].includes(role), useOnly = role === 'builder-build';
+      const before = freshStore().loadWorld('HEADLESS').toJSON();
+      for (let n = 1; n <= 10; n++) await punch({ symbol, damage: useOnly ? 0 : 6, update: denied || !useOnly && n === 10 });
+      if (denied) assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
+      assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, denied || useOnly ? id : 0);
+    }
+    for (const options of [{ role: 'private', publicTile: true }, { role: 'area-private', publicTile: true }, { hand: 3066 }]) {
+      await setup({ id, ...options, instantBreak: true });
+      for (let n = 0; n < 12; n++) await punch({ symbol, damage: 0 });
+      assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, id);
+    }
+    await setup({ id }); await punch({ symbol }); await punch({ symbol }); await delay(2050);
+    for (let n = 1; n <= 10; n++) await punch({ symbol, update: n === 10 });
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 0);
+    await setup({ id, instantBreak: true }); await punch({ update: true });
+    assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 0);
+    await setup({ id, fullObjects: true });
+    for (let n = 1; n < 10; n++) await punch({ symbol: id === 456 ? 0 : 1 });
+    const full = freshStore().loadWorld('HEADLESS').toJSON(), player = freshStore().loadPlayerState();
+    await punch({ update: true }); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full);
+    assert.deepEqual(freshStore().loadPlayerState(), player);
+    await stopServer(); c = await connect(); await c.waitInventory(0);
+    assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); assert.deepEqual(freshStore().loadPlayerState(), player);
+    await setup({ id }); await punch({ symbol });
+    const wrench = async () => { const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
+    const submit = (values = {}) => c.send(TextPacket.from(2, Object.entries({ action: 'dialog_return', dialog_name: 'switcheroo_edit', tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', ...values }).map(([k, v]) => `${k}|${v}`).join('\n')));
+    let dialog = await wrench(); assert.ok(dialog.includes('checkbox_public|Usable by public|0')); assert.equal(dialog.includes('checkbox_silence'), false);
+    const before = freshStore().loadWorld('HEADLESS').toJSON();
+    let mark = c.received.length; submit({ buttonClicked: 'Cancel' }); c.chat('/events'); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('Use /event'));
+    assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
+    await wrench(); mark = c.received.length; submit({ checkbox_public: '2' }); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('invalid-mechanical-setting'));
+    assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
+    await wrench(); mark = c.received.length; submit(); const update = await c.waitTile(mark, 2, 2);
+    assert.equal(update.readUInt16LE(66) & 0x80, 0x80); assert.equal(update[68], 8); assert.equal(update[69], symbol);
+    const saved = freshStore().loadWorld('HEADLESS').toJSON();
+    mark = c.received.length; submit({ checkbox_public: '0' }); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('expired'));
+    assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), saved);
+    await stopServer(); c = await connect(); await c.waitInventory(0); dialog = await wrench();
+    assert.ok(dialog.includes('checkbox_public|Usable by public|1')); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), saved);
+    // Public rollers cannot obtain an editable dialog or submit forged settings.
+    await stopServer(); const store = freshStore(), world = store.loadWorld('HEADLESS'); world.tileAt(30, 0).extra.ownerUserID = 2; store.saveWorld(world);
+    c = await connect(); await c.waitInventory(0); dialog = await wrench(); assert.ok(dialog.includes('need lock access')); assert.equal(dialog.includes('add_checkbox'), false);
+    const privateBefore = freshStore().loadWorld('HEADLESS').toJSON(); mark = c.received.length; submit({ checkbox_public: '0' });
+    await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('expired')); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), privateBefore);
+  }
+  await stopServer();
+  checks.push('Dice and Roshambo emit one native roll per surviving hit with independent symbol/damage fields, use normal/Pickaxe durability, Restore and Fire Hose rules, enforce world/area/Builder permissions, allow zero-damage public use, atomically reject exhausted loot IDs, and persist context-bound public settings and roll symbols through restart');
+}
+
 async function runCheckpointChecks() {
   const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
   const entropy = join(root, 'checkpoint-entropy.mjs'); let c;
@@ -2146,6 +2252,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--random-blocks-only")) {
+    await runRandomBlockChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--checkpoints-only")) {
     await runCheckpointChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4728,6 +4839,7 @@ async function main() {
   await runWeatherPunchChecks();
   await runWeatherDefaultChecks();
   await runCheckpointChecks();
+  await runRandomBlockChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

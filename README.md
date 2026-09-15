@@ -718,8 +718,10 @@ Interactive local items currently include:
   [title protocol audit](docs/player-titles.md) for evidence and limits.
 - Audited mechanical tiles: Gateways expose public access through a Wrench
   editor; opening the editor no longer changes access. SwitcherROOs toggle
-  on punch, Dice and Roshambo persist a bounded
-  random result with a three-second roll cooldown. All 27 Checkpoints activate
+  on punch. Dice and Roshambo roll through native damage packets and use
+  normal/Pickaxe durability, Restore, public-use permissions and atomic loot
+  removal. See [random block interactions](docs/random-block-interactions.md).
+  All 27 Checkpoints activate
   through contact requests and take ordinary punch damage with covering-lock
   access. Activation and active-checkpoint destruction save respawn atomically;
   removing the active one restores the Main Door/default fallback. See
@@ -727,8 +729,8 @@ Interactive local items currently include:
   and remaining client presentation gaps.
   All 131 audited switch and audiovisual blocks now accumulate normal punch
   damage and break through the shared reward transaction. Public-use flags
-  permit toggling without granting destruction or settings access. The 140
-  editable gateways/switches/audio blocks use context-bound Wrench dialogs;
+  permit toggling without granting destruction or settings access. The 142
+  editable gateways/switches/audio/random blocks use context-bound Wrench dialogs;
   audio editors also persist Silenced. Pickaxe, Fire Hose, instant break,
   capacity rejection and restart state are tested. See
   [mechanical interactions](docs/mechanical-interactions.md) for evidence,

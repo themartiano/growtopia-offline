@@ -201,11 +201,11 @@ import {
   isCheckpointItem,
   isRandomBlockItem,
   resolveCheckpointRespawn,
-  rollRandomBlock,
 } from "./mechanical-tiles.mjs";
 import { buildMechanicalDialog, isPunchToggleItem, mechanicalDialogName, mechanicalSnapshot,
   MECHANICAL_DIALOG_NAMES, planMechanicalPunch } from "./mechanical-interactions.mjs";
 import { planCheckpointActivation, removesSavedCheckpoint } from "./checkpoint-interactions.mjs";
+import { planRandomBlockPunch } from "./random-block-interactions.mjs";
 import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
   buildWorldValidationMessage,
@@ -605,7 +605,6 @@ function leaveWorld(session) {
   session.worldName = null;
   session.worldUndo = null;
   session.breakProgress.clear();
-  session.mechanicalCooldowns.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.inventoryActionContext = null;
@@ -2134,7 +2133,6 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   session.inWorld = true;
   session.worldUndo = null;
   session.breakProgress.clear();
-  session.mechanicalCooldowns.clear();
   session.contactHealth = null;
   session.interactiveDialogContext = null;
   session.inventoryActionContext = null;
@@ -2352,6 +2350,7 @@ function handleTileChange(session, tank) {
   let growingTree = false;
   let chestBreaks = false;
   let mechanicalBreaks = false;
+  let randomBreaks = false;
   let weatherBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
@@ -2760,23 +2759,30 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isRandomBlockItem(tileItem)) {
-    const key = `${world.name}:${x},${y}`;
-    const now = Date.now();
-    const previousRoll = session.mechanicalCooldowns.get(key) ?? 0;
-    if (now - previousRoll < 3_000) {
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = planRandomBlockPunch(world, tile, tileItem, session.breakProgress.get(key),
+      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+    if (!hit.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
       sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to roll this block.");
       return;
     }
-    session.mechanicalCooldowns.set(key, now);
-    const result = rollRandomBlock(tile, tileItem);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    playFeedbackSound(session, "switch.wav");
-    sendConsole(
-      session,
-      `\`2${result.reason === "dice-rolled" ? "Dice" : "Roshambo"} rolled ${result.symbol}.\`\``,
-    );
-    return;
+    randomBreaks = hit.breaks;
+    if (!randomBreaks) {
+      const afterWorld = cloneWorldAfterImage(world);
+      afterWorld.tileAt(x, y).extra = hit.extra;
+      session.world = sandboxStore.saveWorld(afterWorld);
+      if (hit.progress) session.breakProgress.set(key, hit.progress);
+      else session.breakProgress.delete(key);
+      // Byte 7 carries the symbol; offset 24 independently carries damage.
+      // Tile replacements would reset cracks and bypass the native roll.
+      sendPacketToWorld(world.name, TankPacket.from({
+        type: 8, netID: 1, info: hit.damage, punchRange: hit.symbol, xPunch: x, yPunch: y,
+      }));
+      return;
+    }
+    session.breakProgress.delete(key);
   }
 
   if (item?.id === 18 && isPunchToggleItem(tileItem)) {
@@ -3144,6 +3150,7 @@ function handleTileChange(session, tank) {
     !providerBreaks &&
     !chestBreaks &&
     !mechanicalBreaks &&
+    !randomBreaks &&
     !weatherBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
@@ -4890,7 +4897,6 @@ server.on("connect", (netID) => {
     respawn: loadedPlayer.respawn,
     itemBrowser: { query: "", page: 0 },
     breakProgress: new Map(),
-    mechanicalCooldowns: new Map(),
     temporaryEffects: sandboxStore.loadTemporaryEffects(),
     temporaryEffectTimer: null,
     deathCooldownUntil: 0,

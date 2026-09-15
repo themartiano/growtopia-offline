@@ -64,8 +64,8 @@ test('toggle damage heals after Restore and Fire Hose overrides instant breaking
   assert.equal(hose.damage, 0); assert.equal(hose.breaks, false); assert.deepEqual(hose.progress, old);
 });
 
-test('all 140 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
-  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 140);
+test('all 142 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
+  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 142);
   for (const item of family) {
     const f = fixture(item.id); f.tile.flags |= 0x40;
     const before = f.world.toJSON();
@@ -78,14 +78,15 @@ test('all 140 editable mechanical items round-trip owned public/audio settings w
     assert.equal(updated.flags & 0x40, f.tile.flags & 0x40);
     assert.equal(updated.bg, 14); assert.deepEqual(result.inventory, new Map([[18, 1], [32, 1]]));
     const flags = updated.flags; sanitizeBasicWorld(result.world, itemLookup);
-    // Gateways do not have an ON flag; it is deliberately discarded on load.
-    assert.equal(result.world.tileAt(2, 2).flags, item.type === 9 ? flags & ~0x40 : flags);
+    // Gateways have no ON state; random blocks use it only for client animation.
+    // Neither persists that flag as a setting.
+    assert.equal(result.world.tileAt(2, 2).flags, item.type === 9 || item.type === 36 ? flags & ~0x40 : flags);
     assert.match(buildMechanicalDialog(result.world, result.world.tileAt(2, 2), item, 2, 2), /checkbox_public\|(?:Usable by public|Is open to public)\|1/);
   }
 });
 
 test('Wrench settings reject private visitors, public-switch privilege escalation and malformed fields', () => {
-  for (const id of [60, 1446, 62, 6772]) {
+  for (const id of [60, 1446, 62, 6772, 456, 1300]) {
     const f = fixture(id, { owner: 2, publicTile: true });
     assert.match(buildMechanicalDialog(f.world, f.tile, f.item, 2, 2), /need lock access/);
     assert.equal(stageInteractiveDialogReturn(f.world, fields(f.item), { itemLookup }).accepted, false);

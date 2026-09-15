@@ -29,8 +29,10 @@ background is flippable, so the immediate tile frame agrees with restart state.
 
 ## Wrench behavior
 
-The 140 editable members are 16 Gateways, 16 SwitcherROOs, 61 type-12 props and
-47 type-122 furnishings. Catalogue item flag 0x2 means editable; it is not
+The 142 editable members are 16 Gateways, 16 SwitcherROOs, 61 type-12 props and
+47 type-122 furnishings, plus Dice and Roshambo. See
+[random block interactions](random-block-interactions.md) for their separate
+punch path and the editor mapping evidence. Catalogue item flag 0x2 means editable; it is not
 the item-public flag 0x1000 or the tile-public flag 0x80.
 
 Opening the editor changes no state. Gateways and switches use `switcheroo_edit`
@@ -79,7 +81,7 @@ and destruction; it does not establish full behavior for those items.
 ## Verification
 
 `npm test` exercises every supported family's normal/Pickaxe damage and all
-140 editable members' setting round-trips, plus permissions, Restore, Fire Hose,
+142 editable members' setting round-trips, plus permissions, Restore, Fire Hose,
 malformed submissions and foreground/background facing.
 
 `npm run test:integration -- --mechanical-interactions-only` punches every one

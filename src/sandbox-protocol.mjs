@@ -1356,7 +1356,7 @@ export function sanitizeBasicWorld(
       isCheckpoint
     ) {
       allowedFlagMask |= TILE_FLAG_IS_ON;
-    } else if (isDoor || isLock || isGateway) {
+    } else if (isDoor || isLock || isGateway || isRandomBlock) {
       allowedFlagMask |= TILE_FLAG_OPEN_TO_PUBLIC;
     }
     if (hadSeedExtra && tile.extra?.kind === "seed") {

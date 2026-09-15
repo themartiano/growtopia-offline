@@ -323,9 +323,14 @@ possible, and track visual/audio gaps explicitly.
    type-7 contact from normal punch damage, with lock/Builder break access.
    Activation and active removal journal the respawn with the world; inactive
    removal and rejected loot admission preserve it. See
-   [checkpoint interactions](docs/checkpoint-interactions.md). Next audit
-   random blocks and Guardian Pineapple, whose early interaction handlers
-   still bypass ordinary damage/access paths.
+   [checkpoint interactions](docs/checkpoint-interactions.md). Dice and Roshambo
+   now combine native roll packets with normal damage,
+   covering-lock permissions, public-use settings and atomic loot removal; see
+   [random block interactions](docs/random-block-interactions.md). Their exact
+   GUI behavior still needs comparison. Next audit Guardian Pineapple, whose
+   early interaction handler still bypasses ordinary damage/access paths. The
+   installed client limits Guardian toggling to healthy hits; retain that
+   exception while restoring damage and recovery.
    Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public
    flag 0x0080. Preserve that distinction in further handlers.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
