@@ -20,7 +20,7 @@ ran against unchanged runtime sources.
 
 ## Remaining integration
 
-- Persist history separately for each stable local identity with atomic writes.
+- Connect the prepared history store to each authenticated local identity.
 - Record successful arrivals, without recording rejected or failed travel.
 - Append personal sections to the selector for the authenticated local player.
 - Verify history isolation, owner changes, direct travel, jammer independence,
@@ -33,3 +33,16 @@ ran against unchanged runtime sources.
 Shared world discovery remains implemented separately. This document does not
 claim that personal sections are playable yet or that the running full regression
 has passed.
+
+
+## Prepared persistence
+
+`LocalWorldHistoryStore` accepts the authenticated sandbox's player directory and
+stores `world-history.json` there, keeping the existing user-1 root and other
+users' separate directories. It uses private file permissions, file/directory
+flushing and atomic rename. Repeating the newest visit requires no write. Invalid
+travel creates no file; malformed existing history throws and stays unchanged.
+Failed temporary writes preserve the previous complete history and allow retry.
+Three store tests verify isolation, reload, permissions, failure/retry, invalid
+travel and corrupt-state preservation. Runtime arrival and login hooks remain
+pending; this store is not loaded by the running regression server.
