@@ -27,6 +27,7 @@ import { planNativeEmote } from "./emotes.mjs";
 import { planBasePlayerXPAward } from "./player-xp.mjs";
 import { overlappingAvatarTiles } from "./hazards.mjs";
 import { EXPERIENCE_POTION_ID, stageExperiencePotion } from "./experience-potion.mjs";
+import { isOrdinaryFood, stageOrdinaryFood } from "./ordinary-food.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
@@ -2698,14 +2699,16 @@ function publishPlayerXPAward(session, xp) {
   }
 }
 
-function consumeCuddlyBunny(session, x, y) {
+function consumeSimpleFood(session, item, x, y) {
   const world = session.world;
   const candidates = [session, ...sessions.values()].filter(candidate =>
     candidate.inWorld && candidate.worldName === session.worldName &&
     candidate.peer.native?.connected === true);
   const target = candidates.find(candidate => overlappingAvatarTiles(world, candidate.x, candidate.y)
     .some(tile => tile.x === x && tile.y === y));
-  const result = stageCuddlyBunny(world, session.inventory, x, y, target?.x, target?.y, { itemLookup });
+  const result = item.id === CUDDLY_BUNNY_ITEM_ID
+    ? stageCuddlyBunny(world, session.inventory, x, y, target?.x, target?.y, { itemLookup })
+    : stageOrdinaryFood(world, session.inventory, item, x, y, target?.x, target?.y);
   if (result.accepted) {
     const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression, 1);
     session.store.saveWorldAndPlayerState(world, {
@@ -2716,8 +2719,8 @@ function consumeCuddlyBunny(session, x, y) {
     sendInventory(session.peer, session);
     publishPlayerXPAward(session, xp);
     sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnTalkBubble", target.avatarNetID, result.message, 0, 1));
-    sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnAction", result.action));
-    sendPacketToWorld(world.name, encodeItemRecoveryEffect(CUDDLY_BUNNY_ITEM_ID,
+    if (result.action) sendPacketToWorld(world.name, Variant.from({ netID: target.avatarNetID }, "OnAction", result.action));
+    sendPacketToWorld(world.name, encodeItemRecoveryEffect(item.id,
       session.x + 10, session.y + 16, target.avatarNetID));
     for (const recipient of sessions.values()) {
       if (recipient.inWorld && recipient.worldName === world.name && recipient.controls.feedbackSounds !== false) {
@@ -2727,7 +2730,7 @@ function consumeCuddlyBunny(session, x, y) {
   } else {
     sendConsole(session, result.reason === "person-required" ? "Must be used on a person."
       : result.reason === "consumables-blocked" ? "Can't use consumables here!"
-        : "You need a Cuddly Bunny in your backpack.");
+        : `You need ${item.id === CUDDLY_BUNNY_ITEM_ID ? "a Cuddly Bunny" : item.name} in your backpack.`);
   }
   sendTileUpdate(session, x, y);
 }
@@ -2955,8 +2958,8 @@ function handleTileChange(session, tank) {
     }
   }
 
-  if (item?.id === CUDDLY_BUNNY_ITEM_ID) {
-    consumeCuddlyBunny(session, x, y);
+  if (item?.id === CUDDLY_BUNNY_ITEM_ID || isOrdinaryFood(item)) {
+    consumeSimpleFood(session, item, x, y);
     return;
   }
 
@@ -5191,8 +5194,8 @@ function handleItemActivation(session, tank) {
     return;
   }
 
-  if (item.id === CUDDLY_BUNNY_ITEM_ID) {
-    consumeCuddlyBunny(session, Math.floor(session.x / 32), Math.floor(session.y / 32));
+  if (item.id === CUDDLY_BUNNY_ITEM_ID || isOrdinaryFood(item)) {
+    consumeSimpleFood(session, item, Math.floor(session.x / 32), Math.floor(session.y / 32));
     return;
   }
 

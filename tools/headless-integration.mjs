@@ -1,3 +1,4 @@
+import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
 import { HEADLESS_FILTERS, validateHeadlessArguments } from "./headless-filters.mjs";
 import { LocalFriendshipStore } from "../src/friendship-store.mjs";
 import { friendshipSettings } from "../src/friendships.mjs";
@@ -2732,6 +2733,59 @@ async function runExperiencePotionChecks() {
   checks.push('Experience Potion: 10000 XP/debit, six staggered level-up notices and particles in the same world, exhaustion and Guardian rejection, restart, interrupted-save recovery exactly once, capped consumption, direct self-targeting and air/other-avatar rejection');
 }
 
+async function runOrdinaryFoodChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  Object.assign(world.tileAt(6,0),{fg:3616,flags:0x40});fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],...ORDINARY_FOOD_IDS.map(id=>[id,2])]),{},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
+  let c=await connect();await c.waitInventory(0);
+  for(const id of ORDINARY_FOOD_IDS){
+    const mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
+    await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes("Can't use consumables"));
+    assert.equal(fresh().loadPlayerState().inventory.get(id),2);
+  }
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});await stopServer();
+  world.tileAt(6,0).flags=0;fresh().saveWorld(world);
+  c=await connect();await c.waitInventory(0);
+  const recipient=await connect({serverPorts:c.ports,localName:'FoodRecipient'});await recipient.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:320,yPos:64}));recipient.send(TankPacket.from({type:0,xPos:640,yPos:64}));
+  const fence=async client=>{const mark=client.received.length;client.chat('/events');await client.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));};
+  await fence(c);await fence(recipient);
+  const targetID=new LocalIdentityRegistry(dataDirectory).resolve('FoodRecipient').identity.userID;
+  const recipientStore=new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:targetID}),recipientBefore=recipientStore.loadPlayerState();
+  const spawn=variantValues(recipient.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1];
+  const avatar=Number(/netID\|(\d+)/.exec(spawn)[1]);
+  let uses=0;
+  for(const id of ORDINARY_FOOD_IDS){
+    let mark=c.received.length;c.tile(id,11,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Must be used on a person'));
+    assert.equal(fresh().loadPlayerState().inventory.get(id),2);
+    mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),1);
+    await c.waitVariant('OnTalkBubble',mark,v=>v[2]===':D`#YUM!``');uses++;
+    const targetMark=recipient.received.length;mark=c.received.length;c.tile(id,20,2);
+    assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);uses++;
+    await recipient.waitVariant('OnTalkBubble',targetMark,v=>v[1]===avatar&&v[2]===':D`#YUM!``');
+    const flying=await recipient.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p.readInt32LE(48)===id,'ordinary food animation',targetMark);
+    assert.equal(flying[7],5);assert.equal(flying.readInt32LE(12),avatar);assert.equal(flying.readInt32LE(52),1);
+    const sound=await recipient.waitVariant('OnPlayPositioned',targetMark,v=>v[1]==='audio/eat.wav');assert.equal(sound.readInt32LE(8),avatar);
+    assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnPlayPositioned'),false);
+    assert.equal(recipient.received.slice(targetMark).some(p=>variantValues(p)[0]==='OnAction'),false);
+    assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:uses-1});
+    c.send(TankPacket.from({type:10,info:id}));await fence(c);
+    assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:uses-1});
+  }
+  assert.deepEqual(recipientStore.loadPlayerState(),recipientBefore);
+  let mark=c.received.length;c.chat('/item 868 1');await c.waitInventory(mark);await fence(c);
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;
+  c.send(TankPacket.from({type:10,info:868}));await until(()=>child?.exitCode!==null,'ordinary food save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[9,19].includes(p[4])||variantValues(p).includes(':D`#YUM!``')),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);
+  assert.equal(fresh().loadPlayerState().inventory.has(868),false);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:12});await stopServer();
+  c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:12});await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('six ordinary foods: owned activation and other-player feeding, Guardian/air/exhaustion rejection, giver XP/debit, recipient bubble/flight/eating cue, mute, no spurious love action, restart and exactly-once save recovery');
+}
+
 async function runConsumableXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState(),originalEffects=fresh().loadTemporaryEffects({nowMs:0});
   fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
@@ -4445,6 +4499,10 @@ async function main() {
   }
   if (process.argv.includes("--experience-potion-only")) {
     await runExperiencePotionChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--ordinary-food-only")) {
+    await runOrdinaryFoodChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--consumable-xp-only")) {
@@ -7169,6 +7227,7 @@ async function main() {
   await runProviderXPChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
+  await runOrdinaryFoodChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

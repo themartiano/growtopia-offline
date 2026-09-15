@@ -683,6 +683,9 @@ Direct use also targets another same-world avatar: the giver pays/earns XP,
 the recipient reacts, and each observer's eating sound cue respects mute.
 The flying-item packet and reference bubble text also have headless coverage;
 rendered animation and audible fidelity remain unverified.
+Six ordinary foods (Milk, Bread, Blueberry Muffin, Apple Pie, Cheeseburger and
+Burrito) now share owned activation/feeding, giver XP and recipient feedback;
+all six have native rejection and recovery coverage. See [ordinary food](docs/ordinary-food.md).
 Experience Potion inventory activation awards 10,000 XP
 with its debit, and each crossed level receives staggered same-world feedback.
 Its at-cap consumption follows the reference provisionally; official cap
