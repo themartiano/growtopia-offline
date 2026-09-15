@@ -27,3 +27,22 @@ The next evidence needed is a versioned complete reward table or observed
 reward distributions and exceptions. Do not infer that a generic rarity
 division, zero-filled missing table, or a recycled label proves parity.
 No game GUI or online account was used during this investigation.
+
+## Fork-tree follow-up (2026-09-15)
+
+The public GitHub fork listing returned 24 forks. Recursive default-branch tree
+queries succeeded for 21 and returned 404 for three; none of the successful
+responses was truncated. No successful tree contained a path matching
+`informacija` or `recycl`. Their branch heads collapsed to four revisions:
+
+- `ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e` (the existing pinned source).
+- [`3355dce478dbf5c51dfc0b3d44cc19089ccd2a36`](https://github.com/iScriptx1/GTPS3/tree/3355dce478dbf5c51dfc0b3d44cc19089ccd2a36).
+- [`71a7d1ffc5b4de9131853d07edf9373fd3f451bb`](https://github.com/blancos13/GTPS3-2/tree/71a7d1ffc5b4de9131853d07edf9373fd3f451bb).
+- [`e634110d5404ac1a9444452f0e982013e7631ea2`](https://github.com/sundeiii/GTPS3/tree/e634110d5404ac1a9444452f0e982013e7631ea2).
+
+The 404s were `wa8w1r3/GTPS3`, `5l1v3r1/GTPS3` and `Max-1230/GTPS3`.
+This closes the obvious fork-path search, not all possible sources: tables could
+be renamed, generated, embedded or distributed separately. No payout values were
+established by this search, and no recycling rewards were added. Further research
+should seek an independent primary table or direct versioned observations, rather
+than repeat the same fork search or assume the historical fixed overrides apply.
