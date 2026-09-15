@@ -1,6 +1,18 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { xpForNextLevel, validatePlayerXP, planPlayerXP } from "../src/player-xp.mjs";
+import { xpForNextLevel, validatePlayerXP, planPlayerXP, planBasePlayerXPAward } from "../src/player-xp.mjs";
+
+test("base awards begin unknown credit at the existing level and preserve capped profiles", () => {
+  const profile={level:2,displayName:"Alice",skinColor:123};
+  assert.deepEqual(planBasePlayerXPAward(profile,null,1).progression,{level:2,xp:1});
+  const earned=planBasePlayerXPAward(profile,{level:2,xp:299},1);
+  assert.deepEqual(earned.profile,{...profile,level:3});
+  assert.deepEqual(earned.progression,{level:3,xp:0});
+  assert.equal(planBasePlayerXPAward({...profile,level:125},null,1).progression,null);
+  assert.equal(planBasePlayerXPAward(profile,null,0).progression,null);
+  assert.throws(()=>planBasePlayerXPAward(profile,{level:3,xp:0},1),/does not match/);
+  assert.equal(profile.level,2);
+});
 
 test("XP handles level zero, exact boundaries, residual credit and consecutive level-ups", () => {
   const start = Object.freeze({ level: 0, xp: 0 });

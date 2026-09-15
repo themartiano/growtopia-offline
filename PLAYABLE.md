@@ -95,11 +95,11 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **997 verified passing tests**, including silent FMOD initialization,
+The unit suite now has **998 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
-The latest run passed 995 directly; two compiler checks encountered the selected
-Xcode installation's license prompt and passed when rerun with
-`DEVELOPER_DIR=/Library/Developer/CommandLineTools`. No system setting changed.
+The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
+because the selected Xcode installation requires license acceptance. No system
+setting changed.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
 restart/recovery. This includes Xenonite multiplayer

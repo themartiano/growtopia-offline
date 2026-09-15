@@ -2622,6 +2622,38 @@ async function runEmoteAliasChecks() {
   checks.push('emote aliases: eight aliases emit canonical actions, cry emits native tear bubble, same-world recipients and actor attribution, friend mute and lobby suppression for every alias, unchanged player saves');
 }
 
+async function runFireXPChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
+  const originalPlayer=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(const x of [3,4,5])Object.assign(world.tileAt(x,2),{fg:2,bg:0,flags:0x1000});
+  fresh().saveWorld(world);fresh().savePlayerState(new Map([[18,1],[32,1],[3066,1]]),{hand:3066},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
+  let c=await connect();await c.waitInventory(0);
+  const b=await connect({serverPorts:c.ports,localName:'XPObserver'});await b.waitInventory(0);
+  const other=await connect({serverPorts:c.ports,localName:'XPElsewhere',worldName:'XPELSE'});await other.waitInventory(0);
+  const clients=[c,b,other],marks=clients.map(client=>client.received.length);
+  c.tile(18,3,2);await c.waitTile(marks[0],3,2);
+  for(const [i,client] of [c,b].entries()){
+    await client.waitVariant('OnTalkBubble',marks[i],v=>v[2].includes('is now level 3!'));
+    await client.waitVariant('OnConsoleMessage',marks[i],v=>v[1].includes('is now level 3!'));
+    await client.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===17&&p.readFloatLE(40)===46,'level-up particle',marks[i]);
+  }
+  let mark=other.received.length;other.chat('/events');await other.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));
+  assert.equal(other.received.slice(marks[2]).some(p=>variantValues(p)[0]==='OnTalkBubble'||p.readUInt32LE(0)===4&&p[4]===17&&p.readFloatLE(40)===46),false);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
+  mark=c.received.length;c.tile(18,3,2);c.chat('/status');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('XP: 0 / 550'));assert.equal(fresh().loadPlayerState().firesExtinguished,1);
+  mark=c.received.length;c.tile(18,4,2);await c.waitTile(mark,4,2);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;c.tile(18,5,2);await until(()=>child?.exitCode!==null,'failed fire XP save stops server');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnConsoleMessage'&&variantValues(p)[1].includes('Fire extinguished.')),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadPlayerState().firesExtinguished,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).flags&0x1000,0);await stopServer();
+  checks.push('fire XP: one base XP per extinguished fire, level boundary, same-world level-up bubble/console/particle, replay rejection, restart and interrupted world/player recovery');
+  // Later scenarios can seed creative profiles independently of this tracked
+  // level fixture. Restore the complete original after-image explicitly.
+  fresh().savePlayerState(originalPlayer.inventory,originalPlayer.clothing,originalPlayer.controls,originalPlayer.respawn,originalPlayer.profile,originalPlayer.gems,originalPlayer.firesExtinguished,originalPlayer.progression);
+  assert.deepEqual(fresh().loadPlayerState(),originalPlayer);
+}
+
 async function runWideInventoryChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup});
   const safe=items.filter(item=>isClientInventorySafeItem(item)&&![18,32,2,98].includes(item.id));
@@ -4158,6 +4190,10 @@ async function main() {
     await runActivityCheckpointChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
+  }
+  if (process.argv.includes("--fire-xp-only")) {
+    await runFireXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--navigation-inventory-only")) {
     await runPersonalNavigationChecks();
@@ -6873,6 +6909,7 @@ async function main() {
   await runEmoteAliasChecks();
   await runWideInventoryChecks();
   await runProfileSharingChecks();
+  await runFireXPChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

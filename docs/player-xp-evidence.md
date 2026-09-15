@@ -1,9 +1,9 @@
 # Earned player XP: evidence and integration requirements
 
 The runtime has configurable profile levels from 1 through 125, defaulting to
-125 for the creative sandbox. It can now persist tracked XP, but does not yet
-award XP or advance levels from ordinary gameplay. This remains a common
-gameplay gap, not a completed feature. No XP reward formula has been enabled.
+125 for the creative sandbox. It persists tracked XP and now awards one base XP
+per extinguished fire. Broader XP progression remains a common gameplay gap;
+ordinary break/harvest awards, boosts and milestone items remain unimplemented.
 
 ## Conflicting progression representations
 
@@ -142,4 +142,27 @@ pages before and after name/skin edits, creative level changes and restart.
 All 997 unit checks are verified: 995 passed in the main invocation; the two
 native compiler checks passed separately using the installed Command Line
 Tools after the selected Xcode toolchain reported an unaccepted license.
-No GUI or audio playback was performed. Ordinary gameplay still awards no XP.
+No GUI or audio playback was performed at that checkpoint.
+
+## First gameplay award: firefighting
+
+Successful Fire Hose or Water Bucket extinguishing now awards one base XP,
+corroborated by the community leveling guide and the linked 2016 player
+calculation. Rejected or already-extinguished targets grant nothing. An unknown
+balance begins counting from zero at the existing profile level when its first
+award occurs; historical earnings are not reconstructed. Capped creative
+profiles earn no further XP and retain unknown history.
+
+The fire removal, water/tool inventory result, fire count, progression and
+updated profile level are committed in the same player/world journal. Only
+after durable success does the server publish the new appearance and, upon
+crossing a level, the reference's same-world bubble, console line and effect 46.
+The established native particle codec supplies its spatial framing. This award
+is only one XP, so a single action cannot cross more than one level.
+
+All 998 unit tests pass. Native `--fire-xp-only` verifies the 2-to-3 transition,
+one additional XP, duplicate-punch rejection, same-world feedback and exclusion
+of another world, restart, and recovery after an actual player-save failure.
+The packet tests do not prove rendered effects or audible feedback. Bonuses,
+level-50 item entitlements and other XP-earning actions remain unfinished;
+this is base firefighting XP, not complete XP parity.

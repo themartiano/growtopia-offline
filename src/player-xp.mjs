@@ -29,6 +29,16 @@ export function playerXPText(progression = null) {
     : `XP: ${xp} / ${required} (${required - xp} to level ${level + 1})`;
 }
 
+// Begin counting from the existing creative level when historical credit is
+// unknown. A capped profile keeps unknown credit; it earns no further XP.
+export function planBasePlayerXPAward(profile, progression, amount) {
+  const state = progression ?? {level:profile.level,xp:0};
+  if (state.level !== profile.level) throw new Error("Player XP level does not match profile");
+  const plan = planPlayerXP(state, amount);
+  return {...plan, profile:{...profile,level:plan.state.level},
+    progression:plan.changed ? plan.state : progression};
+}
+
 // Pure transition. Integration must commit this after-image alongside the
 // action that earned XP before publishing levels, particles or rewards.
 export function planPlayerXP(state, amount) {

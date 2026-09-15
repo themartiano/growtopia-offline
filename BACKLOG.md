@@ -671,6 +671,9 @@ and per-profile capacity remain pending; [capacity evidence](docs/backpack-capac
 capacity, visit history and tracked effects; [status coverage](docs/player-status.md).
 Complete original playmod names and unmapped effects remain pending.
 
-Earned player XP remains missing. The investigated references disagree on
-cumulative versus per-level XP and threshold indexing; runtime awards have not
-been enabled. See [XP evidence and transaction requirements](docs/player-xp-evidence.md).
+Player XP now has a corroborated per-level progression model, schema-7 save and
+journal preservation, and Player Info/status display. Fire extinguishing awards
+one base XP with native level-up feedback after the transaction commits.
+Ordinary breaking/harvesting formulas still conflict across references; boosts,
+milestone rewards and other earning actions remain unfinished. See
+[XP evidence and transaction requirements](docs/player-xp-evidence.md).

@@ -24,6 +24,7 @@ import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
 import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_DIALOG } from "./grow-sprays.mjs";
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
+import { planBasePlayerXPAward } from "./player-xp.mjs";
 import { CUDDLY_BUNNY_ITEM_ID, guardianBlocksConsumable, isGuardianPineapple, stageCuddlyBunny } from "./player-consumables.mjs";
 import { stageMagicEggPlacement, stageMagicEggSplice } from "./magic-egg.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID } from "./magic-egg-extra.mjs";
@@ -2681,7 +2682,8 @@ function activateLocalCheckpoint(session, x, y) {
 }
 
 function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
-  const firesExtinguished = session.store.loadPlayerState().firesExtinguished;
+  const savedPlayer = session.store.loadPlayerState();
+  const firesExtinguished = savedPlayer.firesExtinguished;
   const options = { itemLookup, firesExtinguished, positionSamples: [Math.random(), Math.random()] };
   const result = waterBucket
     ? stageOwnedWaterBucket(session.world, session.inventory, itemLookup.byID.get(822), x, y, { ...options, playerUserID: session.userID })
@@ -2693,16 +2695,27 @@ function extinguishFireForSession(session, x, y, { waterBucket = false } = {}) {
       : "This fire could not be extinguished safely.");
     return;
   }
+  const xp = planBasePlayerXPAward(session.profile, savedPlayer.progression, 1);
   const committed = session.store.saveWorldAndPlayerState(result.world, {
     inventory: result.inventory,
     clothing: session.clothing,
     controls: session.controls,
     respawn: session.respawn,
-    profile: session.profile,
+    profile: xp.profile,
+    progression: xp.progression,
     firesExtinguished: result.firesExtinguished,
   });
   session.world = committed.world;
   session.inventory = result.inventory;
+  session.profile = xp.profile;
+  if (xp.levels.length) {
+    sendPlayerAppearance(session);
+    const message = `${playerTitlePresentation(session).name} is now level ${session.profile.level}!`;
+    for (const values of [["OnTalkBubble",session.avatarNetID,message],["OnConsoleMessage",message]]) {
+      sendPacketToWorld(session.worldName,TankPacket.from({type:1,netID:-1,state:8,data:()=>encodeChatVariant(values)}));
+    }
+    sendPacketToWorld(session.worldName,encodeParticleEffectPacket(46,session.x+16,session.y+16));
+  }
   if (waterBucket || result.reward?.accepted) sendInventory(session.peer, session);
   if (result.rewardDrop) sendPacketToWorld(session.world.name, buildDroppedObjectSpawnPacket(result.rewardDrop));
   sendTileUpdate(session, x, y);
