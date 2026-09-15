@@ -77,6 +77,16 @@ requires its own cases instead of blindly using a tile parent. Implementation
 and native action tests remain pending; this evidence does not turn the current
 inspection menu into functioning Pull/Kick controls.
 
+The pure `playerControlLock` helper now resolves the target's current top-left
+tile, follows live area-lock parents, and falls back to world-lock coverage.
+White Door variants and Bedrock bypass area parents and require a world lock.
+Negative, non-finite and out-of-world positions return no controlling lock.
+Tests cover adjacent area boundaries, changing parents, world-lock removal and
+the special tiles. This helper is not yet connected to native player actions;
+actor authorization, target protections, movement and trade cancellation remain
+required before Pull/Kick can be considered implemented. Exact avatar-overlap
+selection at boundaries remains unverified against the original client.
+
 ## Verification
 
 - `npm test`: 882 passing tests. Inspection cases cover nine slots, empty clothing,
