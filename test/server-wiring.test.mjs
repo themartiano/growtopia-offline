@@ -724,10 +724,6 @@ test("saved-world floater clicks enter the selected local world", () => {
     textSource,
     /fields\.action === "world_button"[\s\S]*?enterWorld\(session\.peer, fields\.name \|\| ""\);/u,
   );
-  assert.match(
-    textSource,
-    /fields\.action === "gohomeworld"[\s\S]*?enterWorld\(session\.peer, DEFAULT_LOCAL_WORLD_NAME\);/u,
-  );
 });
 
 test("local profile routing persists before acknowledging native skin or dialog edits", () => {

@@ -37,7 +37,8 @@ on the same ports. Detailed prerequisites and troubleshooting are in
    inventory activation; supported consumables and conversions use that same
    native action, including 100 World Locks to one Diamond Lock.
 5. Use `/sethome` to set or clear a personal home world, and `/home` to return
-   there (15-second cooldown).
+   there (15-second command cooldown). The world selector’s Home action also uses
+   your saved home.
 6. Open `/profile` and `/controls` for appearance and sandbox settings. Use
    self-Wrench for Player Info, titles, wardrobe and lock invitations.
 7. Place a World Lock to claim the world. Separate local profiles keep their
@@ -92,7 +93,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **962 tests**, including silent FMOD initialization,
+The unit suite now passes **964 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `2a392a7` passes **123 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and

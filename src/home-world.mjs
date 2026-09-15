@@ -42,3 +42,24 @@ export function createHomeCommands({send,warp,setFeedback=send,now=Date.now}) {
     return true;
   };
 }
+
+// The selector's Home action is lobby-only. GTPS3 Source.cpp:4577 does
+// not apply the in-world /home cooldown to this ordinary selector entry.
+export function createHomeSelection({send,warp}) {
+  return player=>{
+    if(!player?.loggedIn||player.inWorld)return false;
+    const home=player.homeWorld.load().world;
+    if(!home) {
+      send(player,"OnDialogRequest",[
+        "set_default_color|`o", "add_label_with_icon|big|`9No Home World Set ``|left|1432|",
+        "add_spacer|small|", "add_textbox|Use /sethome to assign the current world as your home world.|left|",
+        "add_spacer|small|", "end_dialog||OK||",
+      ].join("\n"));
+      send(player,"OnFailedToEnterWorld");
+      return true;
+    }
+    send(player,"OnConsoleMessage",`Magically warping to home world ${home}...`);
+    warp(player,home);
+    return true;
+  };
+}

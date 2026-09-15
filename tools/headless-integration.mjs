@@ -2534,20 +2534,26 @@ async function runHomeWorldChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=["offline-headless","HomeOther"],ids=names.map(name=>registry.resolve(name).identity.userID);
   const paths=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).playerPath("home-world.json"));
   let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1],worldName:"HOMEOTHER"});await b.waitInventory(0);
+  let selectorMark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",selectorMark);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld\nname|FORGED"));await a.waitVariant("OnDialogRequest",selectorMark,v=>v[1].includes("No Home World Set"));await a.waitVariant("OnFailedToEnterWorld",selectorMark);assert.equal(a.received.slice(selectorMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|join_request\nname|HEADLESS"));await a.waitInventory(selectorMark);
   let mark=a.received.length;a.chat("/home");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("haven't set"));
   const set=async c=>{const mark=c.received.length;c.chat("/sethome");return variantValues(await c.waitVariant("OnTalkBubble",mark))[2];};
   assert.match(await set(a),/HEADLESS has been set/);assert.match(await set(b),/HOMEOTHER has been set/);
   const travel=async(c,name)=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
   await travel(a,"HOMEAWAY");mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HEADLESS"));
   mark=a.received.length;a.chat("/home");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Cooldown active"));assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld"));a.chat("/who");await a.waitVariant("OnConsoleMessage",selectorMark,v=>v[1].includes("Who's in"));assert.equal(a.received.slice(selectorMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",selectorMark);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld\nname|FORGED"));await a.waitInventory(selectorMark);await a.waitVariant("OnConsoleMessage",selectorMark,v=>v[1].includes("Welcome to HEADLESS"));
   mark=b.received.length;b.chat("/home");await b.waitInventory(mark);await b.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HOMEOTHER"));
   await stopServer();a=await connect({worldName:"HOMEAWAY"});await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).world,"HEADLESS");assert.equal(JSON.parse(readFileSync(paths[1])).world,"HOMEOTHER");
-  mark=a.received.length;a.chat("/home");await a.waitInventory(mark);assert.match(await set(a),/HEADLESS has been removed/);assert.equal(JSON.parse(readFileSync(paths[0])).world,null);
+  selectorMark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",selectorMark);mark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld"));await a.waitInventory(mark);assert.match(await set(a),/HEADLESS has been removed/);assert.equal(JSON.parse(readFileSync(paths[0])).world,null);
   await travel(a,"HOMEAWAY");assert.match(await set(a),/HOMEAWAY has been set/);
   const before=readFileSync(paths[0],"utf8");mkdirSync(`${paths[0]}.tmp`);mark=a.received.length;a.chat("/sethome");await until(()=>child?.exitCode!==null,"failed home save terminates server");assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],"utf8"),before);assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnTalkBubble"),false);
   await stopServer();rmSync(`${paths[0]}.tmp`,{recursive:true});a=await connect();await a.waitInventory(0);mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HOMEAWAY"));
   mark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",mark);mark=a.received.length;a.chat("/sethome");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Enter a world"));assert.equal(JSON.parse(readFileSync(paths[0])).world,"HOMEAWAY");await stopServer();
-  checks.push("personal home commands: per-profile set/clear, native bubbles, direct home travel, cooldown, restart, isolated saves and failure without success feedback");
+  checks.push("personal home commands: per-profile set/clear, lobby Home action with missing-home failure and authoritative target, command/selector cooldown distinction, active-world rejection, native bubbles, direct home travel, cooldown, restart, isolated saves and failure without success feedback");
 }
 
 async function runPersonalNavigationChecks() {

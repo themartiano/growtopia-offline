@@ -1,4 +1,4 @@
-import { LocalHomeWorldStore, createHomeCommands } from "./home-world.mjs";
+import { LocalHomeWorldStore, createHomeCommands, createHomeSelection } from "./home-world.mjs";
 import { LocalWorldHistoryStore } from "./world-history-store.mjs";
 import { buildPersonalWorldMenu } from "./personal-worlds.mjs";
 import { hiddenDiscoveryWorlds } from "./world-discovery.mjs";
@@ -227,7 +227,6 @@ import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
   buildWorldValidationMessage,
   buildWorldSelectMenu,
-  DEFAULT_LOCAL_WORLD_NAME,
   parseWorldTravelArgument,
 } from "./world-navigation.mjs";
 import {
@@ -533,6 +532,7 @@ const server = new Client({
 
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const homeSelection = createHomeSelection({send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name)});
 const homeCommands = createHomeCommands({send: sendConsole, setFeedback: (player, text) => player.peer.send(Variant.from("OnTalkBubble", player.avatarNetID, text, 0, 0)), warp: (player, name) => enterWorld(player.peer, name)});
 const friendNotifications = createFriendNotifications({ store: friendshipStore,
   players: () => sessions.values(), connected: player => player.peer.native?.connected === true,
@@ -5523,7 +5523,7 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "gohomeworld") {
-      enterWorld(session.peer, DEFAULT_LOCAL_WORLD_NAME);
+      homeSelection(session);
     }
     return;
   }

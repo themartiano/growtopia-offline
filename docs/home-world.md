@@ -26,9 +26,28 @@ writes, identity-scoped cooldowns, reconnect semantics and exact cooldown expiry
 `--home-world-only` checks real native setting bubbles, home entry, separate player
 homes, independent cooldowns, lobby rejection, restart, clear/replacement, failed
 writes and recovery.
-The complete unit suite passes 962 tests. These changes are newer than the full
+The complete unit suite passes 964 tests. These changes are newer than the full
 123-group regression of `2a392a7` and have focused native coverage.
 
 Profile personalization that publishes home location to other players, a home
 button in self-Wrench, `/gethome`, and original-client visual/audio fidelity remain
 unfinished. All tests were silent and headless.
+
+
+## World-selector Home action
+
+The native `gohomeworld` action now uses the authenticated player's saved home,
+replacing the earlier unconditional LAB destination. It is accepted only in the
+lobby. No home produces the reference's No Home World Set dialog and
+`OnFailedToEnterWorld` packet, without a world-entry packet. A saved home uses
+ordinary entry and ignores any client-supplied destination field.
+
+The pinned [selector handler](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/Source.cpp#L4577)
+has no `/home` cooldown check; the selector therefore permits entry even while
+that command's cooldown is active. This is an explicit reference distinction.
+Two added unit tests cover lobby/authentication guards, failure packets, current
+saved destination and repeated selection. The expanded native home test covers
+no-home failure, in-world rejection, forged destination fields, command cooldown
+followed by selector entry and selector use after restart. An obsolete source
+assertion requiring unconditional LAB entry was removed; native behavioral checks
+now verify this path. GUI rendering remains unverified.
