@@ -2555,10 +2555,13 @@ async function runPlayerActivityChecks() {
   const info=async c=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|dashboard_info"));return variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|sandbox_player_info|")))[1];};
   let a=await connect();await a.waitInventory(0);let b=await connect({serverPorts:a.ports,localName:names[1]});await b.waitInventory(0);
   assert.match(await info(a),/Tracked playtime: 1\.00 hours/);assert.match(await info(b),/Tracked playtime: 2\.00 hours/);assert.match(await info(a),/Tracking since: 2026-01-01/);
+  const creationDates=names.map(name=>registry.resolve(name).identity.createdAt);
+  const checkAge=async(c,index)=>{const createdAt=creationDates[index];const label=createdAt===null?"Unknown (legacy profile)":`${Math.floor(Date.now()/86400000)-Math.floor(createdAt/86400000)} days`;assert.ok((await info(c)).includes(`Local account age: ${label}`));};
+  await checkAge(a,0);await checkAge(b,1);
   let mark=b.received.length;a.disconnect();await b.waitVariant("OnRemove",mark);a.close();const saved=JSON.parse(readFileSync(paths[0]));assert.ok(saved.totalMs>3600000);assert.ok(saved.totalMs<3610000);assert.equal(JSON.parse(readFileSync(paths[1])).totalMs,7200000);
   a=await connect({serverPorts:b.ports});await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).totalMs,saved.totalMs);assert.match(await info(a),/Tracked playtime: 1\.00 hours/);
   const before=readFileSync(paths[0],"utf8");mkdirSync(`${paths[0]}.tmp`);a.disconnect();await until(()=>child?.exitCode!==null,"failed activity close stops server");assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],"utf8"),before);await stopServer();rmSync(`${paths[0]}.tmp`,{recursive:true});
-  a=await connect();await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).totalMs,saved.totalMs);await stopServer();
+  a=await connect();await a.waitInventory(0);assert.equal(JSON.parse(readFileSync(paths[0])).totalMs,saved.totalMs);await checkAge(a,0);assert.deepEqual(names.map(name=>registry.resolve(name).identity.createdAt),creationDates);await stopServer();
   writeFileSync(paths[0],"{}");a=await connect({autoLogin:false});a.send(TextPacket.from(2,`protocol|225\ngame_version|5.55\ntankIDName|${names[0]}`));await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));assert.equal(readFileSync(paths[0],"utf8"),"{}");await stopServer();writeFileSync(paths[0],before);
   checks.push("tracked playtime: independent persisted totals in Player Info, tracking date, disconnect save, reconnect without offline accrual, failed save preserves previous total, corrupt-profile login rejected");
 }

@@ -715,6 +715,7 @@ function bindSessionIdentity(session, requestedName) {
     homeWorld,
     activity,
     userID: identity.userID,
+    accountCreatedAt: identity.createdAt,
     identityName: identity.name,
     connectionID: randomUUID(),
     avatarNetID,
@@ -4751,6 +4752,7 @@ function showPlayerTitles(session) {
 function showPlayerInfo(session) {
   session.peer.send(Variant.from("OnDialogRequest", buildPlayerInfoDialog({
     activity: session.activity.snapshot(),
+    accountCreatedAt: session.accountCreatedAt,
     profile: session.profile,
     inventory: session.inventory,
     clothing: session.clothing,

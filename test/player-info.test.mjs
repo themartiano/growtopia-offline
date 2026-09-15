@@ -55,3 +55,10 @@ test("item names cannot inject controls and unavailable statistics are not prese
   assert.doesNotMatch(dialog, /add_text_input|add_checkbox/);
   assert.match(buildPlayerInfoDialog({ firesExtinguished: 100 }), /100 until the next/);
 });
+test('local account age counts UTC date boundaries and preserves unknown legacy dates', () => {
+  assert.match(buildPlayerInfoDialog({accountCreatedAt: 86399999}, {nowMs: 86400000}), /Local account age: 1 days/);
+  assert.match(buildPlayerInfoDialog({accountCreatedAt: 0}, {nowMs: 1}), /Local account age: 0 days/);
+  for (const accountCreatedAt of [null, undefined, -1, 200]) {
+    assert.match(buildPlayerInfoDialog({accountCreatedAt}, {nowMs: 100}), /Local account age: Unknown/);
+  }
+});

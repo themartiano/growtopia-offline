@@ -32,8 +32,17 @@ login rejection. `--activity-checkpoint-only` additionally waits for the real
 sixty-second server timer with both an in-world and lobby player. It verifies
 that both profiles are saved, subsequent disconnect does not double-count the
 checkpoint, and restart retains the total and tracking date. That check is also
-included in the complete regression runner. The complete unit suite passes 970
+included in the complete regression runner. The complete unit suite passes 972
 tests. No original-client GUI or audio playback was used.
 
-Account creation age, historical playtime migration from external accounts,
+Local identity registry schema 2 now records creation time for newly allocated
+profiles. Player Info shows local account age as UTC calendar-day boundaries
+since that timestamp. Schema 1 records migrate with an unknown creation time;
+the first identity binding an existing legacy player save also remains unknown.
+The creation timestamp persists across reconnects and restarts. It does not
+represent an official online account's age. Unit tests cover migration, invalid
+timestamps, legacy binding, persistence and UTC boundaries; the headless activity
+check verifies the age displayed for both profiles and after restart.
+
+Public age sharing, historical playtime migration from external accounts,
 achievements and other progression statistics remain unfinished.

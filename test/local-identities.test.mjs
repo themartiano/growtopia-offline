@@ -37,3 +37,23 @@ test('a failed registry write cannot consume an ID or replace the committed mapp
     writeFileSync(registry.path, '{"invalid":true}'); assert.throws(() => registry.resolve('Carol')); assert.equal(readFileSync(registry.path, 'utf8'), '{"invalid":true}');
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+test('creation dates persist for new identities and remain unknown for legacy profiles', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'growtopia-identity-age-'));
+  try {
+    const registry = new LocalIdentityRegistry(dir, { now: () => 123456 });
+    assert.equal(registry.resolve('Alice').identity.createdAt, 123456);
+    assert.equal(new LocalIdentityRegistry(dir, { now: () => 999999 }).resolve('Alice').identity.createdAt, 123456);
+    writeFileSync(registry.path, JSON.stringify({schema: 1, nextUserID: 2, identities: [{userID: 1, name: 'Alice', key: 'alice'}]}));
+    assert.equal(registry.resolve('Alice').identity.createdAt, null);
+    assert.equal(registry.resolve('Bob').identity.createdAt, 123456);
+    assert.equal(registry.load().identities[0].createdAt, null);
+    rmSync(registry.path);
+    writeFileSync(join(dir, 'player.json'), '{}');
+    assert.equal(registry.resolve('Legacy').identity.createdAt, null);
+    assert.equal(registry.resolve('New').identity.createdAt, 123456);
+    const state = registry.load();
+    for (const createdAt of [-1, 1.2, '123', undefined, 8640000000000001]) {
+      assert.throws(() => localIdentityStateFromJSON({...state, identities: [{...state.identities[0], createdAt}]}));
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
