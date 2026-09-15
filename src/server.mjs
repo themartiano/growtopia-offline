@@ -1,3 +1,4 @@
+import { createMyWorldsMenu } from "./my-worlds-menu.mjs";
 import { LocalHomeWorldStore, createHomeCommands, createHomeSelection } from "./home-world.mjs";
 import { LocalWorldHistoryStore } from "./world-history-store.mjs";
 import { buildPersonalWorldMenu } from "./personal-worlds.mjs";
@@ -532,6 +533,10 @@ const server = new Client({
 
 const sessions = new Map();
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
+const myWorldsMenu = createMyWorldsMenu({worlds: () => sandboxStore.listWorldNames().map(name => sandboxStore.loadWorld(name)),
+  send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name),
+  home: player => homeCommands(player, "home"), back: player => showSandboxPlayerDashboard(player, String(player.avatarNetID)),
+});
 const homeSelection = createHomeSelection({send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name)});
 const homeCommands = createHomeCommands({send: sendConsole, setFeedback: (player, text) => player.peer.send(Variant.from("OnTalkBubble", player.avatarNetID, text, 0, 0)), warp: (player, name) => enterWorld(player.peer, name)});
 const friendNotifications = createFriendNotifications({ store: friendshipStore,
@@ -784,6 +789,7 @@ function showWorldMenu(peer) {
 }
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  myWorldsMenu.cancel(session);
   friendMenus.cancel(session);
   friendRequests.cancel(session);
   playerTrading.cancel(session, "A player left. Trade canceled.", { disconnected });
@@ -1765,6 +1771,8 @@ function handleSandboxPlayerDashboard(session, fields) {
     );
   } else if (button === "dashboard_titles") {
     showPlayerTitles(session);
+  } else if (button === "my_worlds") {
+    myWorldsMenu.show(session);
   } else if (button === "dashboard_info") {
     showPlayerInfo(session);
   } else if (button === "dashboard_favorites") {
@@ -5384,6 +5392,7 @@ server.on("raw", (netID, channelID, data) => {
       }
       return;
     }
+    if (myWorldsMenu.handle(session, fields)) return;
     if (friendMenus.handle(session, fields)) return;
     if (playerTrading.handle(session, fields)) return;
     if (type === 2 && fields.action === "setSkin") {
@@ -5449,6 +5458,7 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "wrench") {
+      myWorldsMenu.cancel(session);
       friendMenus.cancel(session);
       showSandboxPlayerDashboard(session, fields.netid ?? fields.netID);
       return;

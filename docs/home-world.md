@@ -26,11 +26,10 @@ writes, identity-scoped cooldowns, reconnect semantics and exact cooldown expiry
 `--home-world-only` checks real native setting bubbles, home entry, separate player
 homes, independent cooldowns, lobby rejection, restart, clear/replacement, failed
 writes and recovery.
-The complete unit suite passes 964 tests. These changes are newer than the full
+The complete unit suite passes 967 tests. These changes are newer than the full
 123-group regression of `2a392a7` and have focused native coverage.
 
-Profile personalization that publishes home location to other players, a home
-button in self-Wrench, `/gethome`, and original-client visual/audio fidelity remain
+Profile personalization that publishes home location to other players, `/gethome`, and original-client visual/audio fidelity remain
 unfinished. All tests were silent and headless.
 
 
@@ -51,3 +50,28 @@ no-home failure, in-world rejection, forged destination fields, command cooldown
 followed by selector entry and selector use after restart. An obsolete source
 assertion requiring unconditional LAB entry was removed; native behavioral checks
 now verify this path. GUI rendering remains unverified.
+
+
+## Self-Wrench My Worlds
+
+Self-Wrench now opens **My Worlds**, listing the saved home and every currently
+owned world. The full dialog is separate from the selector's ten-owned-world
+limit. It follows [the reference popup](https://github.com/LyNnz01/GTPS3/blob/ae49cffa6c4c8bdc8fa1bfd0e6b6e3c3b01e654e/SERVER/World.h#L15332).
+Choosing the current home uses `/home`'s cooldown, as in the reference
+`worlds_list` handler at World.h:15307; other owned-world choices use normal entry.
+The reference advertises supporter access, but its inspected handler does not
+check that entitlement. This local creative sandbox exposes the controls without
+an account-purchase requirement; official entitlement enforcement is unverified.
+
+A connection-bound, single-use token binds the issued world choices. Current home
+and ownership are checked again before travel. Removed homes, lost ownership,
+forged destinations, replay, Close and travel/disconnect expiry cannot use stale
+choices. Back returns to self-Wrench. Native world names remain canonical and
+Signal Jammers do not filter these personal choices. Acquisition order remains
+the previously documented alphabetical fallback.
+
+Three menu tests cover the full owned list, home routing, Back, token validation,
+expiry and changed ownership/home state. The native home check verifies self-Wrench
+home entry and shared cooldown; the native navigation check verifies owned-world
+entry and separation from another player's worlds. No GUI or audio playback was
+used, so the original client's rendering remains unverified.

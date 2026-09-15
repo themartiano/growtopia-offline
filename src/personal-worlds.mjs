@@ -25,8 +25,7 @@ export function planWorldVisit(state, worldName) {
     recent: [...checked.recent.filter(value => value !== name), name].slice(-MAX_RECENT_WORLDS) } };
 }
 
-export function personalWorldSections(worlds, userID, history) {
-  const checked = validateWorldHistory(history);
+export function ownedWorldNames(worlds, userID) {
   if (!Number.isInteger(userID) || userID < 1 || userID > MAX_LOCAL_USER_ID) throw Error("Invalid personal world user");
   const owned = new Set();
   for (const world of worlds) {
@@ -35,7 +34,12 @@ export function personalWorldSections(worlds, userID, history) {
   }
   // Ownership is derived from current world locks, never from stale profile lists.
   // Acquisition ordering is not known for legacy saves; use stable name ordering.
-  return { owned: [...owned].sort().slice(0, MAX_OWNED_WORLD_MENU_ENTRIES), recent: [...checked.recent].reverse() };
+  return [...owned].sort();
+}
+
+export function personalWorldSections(worlds, userID, history) {
+  const checked = validateWorldHistory(history);
+  return { owned: ownedWorldNames(worlds, userID).slice(0, MAX_OWNED_WORLD_MENU_ENTRIES), recent: [...checked.recent].reverse() };
 }
 
 // GTPS3 World.h:1813-1815: personal sections are independent of shared discovery.

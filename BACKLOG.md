@@ -166,7 +166,8 @@ verification/checkpoint, then work from this order:
    entry and enforce an identity-scoped 15-second cooldown. Native checks cover
    restart and failed saves. The lobby Home action now uses the saved home and
    reports missing-home failure instead of always entering LAB; [home world](docs/home-world.md). Public home-profile
-   personalization and related UI controls remain incomplete.
+   personalization remains incomplete. Self-Wrench My Worlds now lists the home
+   and full owned-world set, with current-ownership checks and shared home cooldown.
 4. **Common progression and tools:** broadly used consumables, modifiers,
    storage, trading/economy and other frequently encountered gameplay systems.
 5. **Seasonal systems:** complete Carnival, WinterFest and other timed events,

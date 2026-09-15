@@ -2541,8 +2541,15 @@ async function runHomeWorldChecks() {
   const set=async c=>{const mark=c.received.length;c.chat("/sethome");return variantValues(await c.waitVariant("OnTalkBubble",mark))[2];};
   assert.match(await set(a),/HEADLESS has been set/);assert.match(await set(b),/HOMEOTHER has been set/);
   const travel=async(c,name)=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
-  await travel(a,"HOMEAWAY");mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HEADLESS"));
-  mark=a.received.length;a.chat("/home");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Cooldown active"));assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
+  await travel(a,"HOMEAWAY");
+  const openMyWorlds=async()=>{
+    const avatar=Number(/netID\|(\d+)/.exec(variantValues(a.received.find(p=>{const v=variantValues(p);return v[0]==="OnSpawn"&&v[1].includes("type|local");}))[1])[1]);
+    let mark=a.received.length;a.send(TextPacket.from(2,`action|wrench\nnetid|${avatar}`));await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("add_button|my_worlds|"));
+    mark=a.received.length;a.send(TextPacket.from(2,"action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|my_worlds"));return variantValues(await a.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|worlds_list|")))[1];
+  };
+  const selectHome=text=>a.send(TextPacket.from(2,`action|dialog_return\ndialog_name|worlds_list\nworlds_token|${/worlds_token\|([^\n]+)/.exec(text)[1]}\nbuttonClicked|world_HEADLESS`));
+  let worldsPage=await openMyWorlds();assert.ok(worldsPage.includes("Your home world"));mark=a.received.length;selectHome(worldsPage);await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HEADLESS"));
+  worldsPage=await openMyWorlds();mark=a.received.length;selectHome(worldsPage);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Cooldown active"));assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
   selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld"));a.chat("/who");await a.waitVariant("OnConsoleMessage",selectorMark,v=>v[1].includes("Who's in"));assert.equal(a.received.slice(selectorMark).some(p=>variantValues(p)[0]==="OnSpawn"),false);
   selectorMark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",selectorMark);
   selectorMark=a.received.length;a.send(TextPacket.from(2,"action|gohomeworld\nname|FORGED"));await a.waitInventory(selectorMark);await a.waitVariant("OnConsoleMessage",selectorMark,v=>v[1].includes("Welcome to HEADLESS"));
@@ -2553,7 +2560,7 @@ async function runHomeWorldChecks() {
   const before=readFileSync(paths[0],"utf8");mkdirSync(`${paths[0]}.tmp`);mark=a.received.length;a.chat("/sethome");await until(()=>child?.exitCode!==null,"failed home save terminates server");assert.equal(child.exitCode,1);assert.equal(readFileSync(paths[0],"utf8"),before);assert.equal(a.received.slice(mark).some(p=>variantValues(p)[0]==="OnTalkBubble"),false);
   await stopServer();rmSync(`${paths[0]}.tmp`,{recursive:true});a=await connect();await a.waitInventory(0);mark=a.received.length;a.chat("/home");await a.waitInventory(mark);await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Welcome to HOMEAWAY"));
   mark=a.received.length;a.send(TextPacket.from(2,"action|quit_to_exit"));await a.waitVariant("OnRequestWorldSelectMenu",mark);mark=a.received.length;a.chat("/sethome");await a.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Enter a world"));assert.equal(JSON.parse(readFileSync(paths[0])).world,"HOMEAWAY");await stopServer();
-  checks.push("personal home commands: per-profile set/clear, lobby Home action with missing-home failure and authoritative target, command/selector cooldown distinction, active-world rejection, native bubbles, direct home travel, cooldown, restart, isolated saves and failure without success feedback");
+  checks.push("personal home commands: self-Wrench My Worlds home entry with shared command cooldown, per-profile set/clear, lobby Home action with missing-home failure and authoritative target, command/selector cooldown distinction, active-world rejection, native bubbles, direct home travel, cooldown, restart, isolated saves and failure without success feedback");
 }
 
 async function runPersonalNavigationChecks() {
@@ -2574,7 +2581,11 @@ async function runPersonalNavigationChecks() {
   let text=await menu(a);assert.match(section(text,"My Worlds"),/floater\|NAVOWN\|/);assert.doesNotMatch(section(text,"My Worlds"),/NAVOTHER/);
   assert.doesNotMatch(text.split("add_heading|My Worlds")[0],/NAVOWN|NAVOTHER/);
   text=await menu(b);assert.match(section(text,"My Worlds"),/NAVOTHER/);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);assert.deepEqual(history(1),["NAVOTHER"]);
-  await travel(a,"NAVOWN");await travel(a,"NAVVISIT");await travel(a,"NAVOWN");assert.deepEqual(history(0),["HEADLESS","NAVVISIT","NAVOWN"]);
+  let ownedMark=a.received.length;a.send(TextPacket.from(2,"action|wrench\nnetid|1"));await a.waitVariant("OnDialogRequest",ownedMark,v=>v[1].includes("add_button|my_worlds|"));
+  ownedMark=a.received.length;a.send(TextPacket.from(2,"action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|my_worlds"));
+  const ownedDialog=variantValues(await a.waitVariant("OnDialogRequest",ownedMark,v=>v[1].includes("end_dialog|worlds_list|")))[1];assert.ok(ownedDialog.includes("world_NAVOWN"));assert.equal(ownedDialog.includes("world_NAVOTHER"),false);
+  ownedMark=a.received.length;a.send(TextPacket.from(2,`action|dialog_return\ndialog_name|worlds_list\nworlds_token|${/worlds_token\|([^\n]+)/.exec(ownedDialog)[1]}\nbuttonClicked|world_NAVOWN`));await a.waitInventory(ownedMark);await a.waitVariant("OnConsoleMessage",ownedMark,v=>v[1].includes("Welcome to NAVOWN"));
+  await travel(a,"NAVVISIT");await travel(a,"NAVOWN");assert.deepEqual(history(0),["HEADLESS","NAVVISIT","NAVOWN"]);
   text=await menu(a);const recent=section(text,"Recently Visited Worlds");assert.ok(recent.indexOf("NAVOWN")<recent.indexOf("NAVVISIT"));assert.match(recent,/NAVOWN/);
   let ownershipMark=a.received.length;a.tile(18,30,0);await a.waitTile(ownershipMark,30,0);
   text=await menu(a);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);
@@ -2587,7 +2598,7 @@ async function runPersonalNavigationChecks() {
   await stopServer();rmSync(`${path}.tmp`,{recursive:true});a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);assert.deepEqual(history(0),before);await stopServer();
   writeFileSync(path,'{"schema":1,"recent":["BAD/NAME"]}');a=await connect({autoLogin:false});fields(a,{protocol:225,game_version:"5.55",tankIDName:names[0]});await a.waitVariant("OnConsoleMessage",0,v=>v[1].includes("could not be loaded"));assert.equal(a.received.some(p=>variantValues(p)[0]==="OnSuperMainStartAcceptLogonHrdxs47254722215a"),false);assert.equal(readFileSync(path,"utf8"),'{"schema":1,"recent":["BAD/NAME"]}');await stopServer();writeFileSync(path,bytes);
   a=await connect({worldName:"NAVOWN"});await a.waitInventory(0);await stopServer();
-  checks.push("personal world navigation: owned worlds isolated by current owner and refreshed after live lock removal/replacement, jammed personal worlds remain accessible, unique recent arrivals and order survive restart, invalid travel omitted, failed saves publish no arrival, corrupt login history preserved");
+  checks.push("personal world navigation: self-Wrench owned-world button entry, owned worlds isolated by current owner and refreshed after live lock removal/replacement, jammed personal worlds remain accessible, unique recent arrivals and order survive restart, invalid travel omitted, failed saves publish no arrival, corrupt login history preserved");
 }
 
 async function runWorldDiscoveryChecks() {
