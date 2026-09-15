@@ -1,6 +1,6 @@
 # Trading implementation evidence
 
-Player-to-player trading is not implemented. It remains a common gameplay
+Playable player-to-player trading is not implemented. It remains a common gameplay
 priority. The native window, exchange state machine and durable two-player
 transfer must be completed together before exposing Trade in the Wrench menu.
 
@@ -71,6 +71,19 @@ World/Guild Keys also transfer ownership and cannot be handled as ordinary
 stack transfers.
 
 ## Required implementation and checks
+
+`src/trade-exchange.mjs` now stages conserved ordinary-item swaps and gifts,
+including whole PETFISH weight transfers, from both current inventories. It
+subtracts both offers before capacity checks, returns no partial result on
+failure, and updates equipment from the final inventories. Protected,
+untradeable, unknown and ownership-transfer items are rejected; World/Guild
+Keys still require their separate ownership transaction. This planner is not
+yet connected to server messages or persistence and does not establish native
+trade playability or official timing.
+
+Eight unit tests cover these cases, malformed inputs, full backpacks, stack
+overflow and 500 generated conservation checks. The complete unit suite passes
+897 tests. No native trade flow has been exercised yet.
 
 1. Bind invitations, offers and confirmations to both current connections and
    the same world. Cancel on travel, disconnect or superseding trade. Reject

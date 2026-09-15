@@ -61,6 +61,9 @@ verification/checkpoint, then work from this order:
    Trading's native callbacks, four-slot offer format and outbound action names
    are now pinned by read-only client inspection. Bilateral confirmation and
    two-player journal recovery remain unimplemented; [trade evidence](docs/trading-evidence.md).
+   The immutable exchange planner now conserves both inventories across swaps,
+   gifts and whole-fish transfers, with final capacity and equipment checks;
+   server integration and native trade verification remain outstanding.
    Chat and both inspection pages now use current avatar name formatting,
    including lock access, titles, rename and temporary title suppression.
    Xenonite edits, placement, removal and Undo now refresh every same-world
