@@ -19,6 +19,7 @@ export {
 
 export const TILE_FLAG_IS_ON = 0x0040;
 export const TILE_FLAG_OPEN_TO_PUBLIC = 0x0080;
+export const TILE_FLAG_SILENCED = 0x0200;
 
 export const GATEWAY_ITEM_TYPE = 9;
 export const CHECKPOINT_ITEM_TYPE = 27;

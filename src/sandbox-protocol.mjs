@@ -57,6 +57,7 @@ import {
   isSwitcherooItem,
   isToggleableAnimatedItem,
   isWindItem,
+  TILE_FLAG_SILENCED,
 } from "./mechanical-tiles.mjs";
 import {
   applyPlacementFacingFlag,
@@ -843,7 +844,12 @@ export function applyBasicTileAction(
       tile.fg = 0;
       delete tile.extra;
       if (wasLock) tile.parent = 0;
-      tile.flags = (tile.flags & TILE_FLAG_FLIPPED_X) | tileEnvironmentFlags(tile.flags);
+      // Facing belongs to the surviving layer. Do not save a foreground's
+      // facing bit on a nonflippable background only to strip it at restart.
+      const backgroundFacing = tile.bg !== 0 &&
+        (!world?.itemLookup || isFlippableItem(world.itemLookup.byID.get(tile.bg)))
+        ? tile.flags & TILE_FLAG_FLIPPED_X : 0;
+      tile.flags = backgroundFacing | tileEnvironmentFlags(tile.flags);
     } else if (tile.bg !== 0) {
       tile.bg = 0;
       tile.flags = tileEnvironmentFlags(tile.flags);
@@ -1341,9 +1347,10 @@ export function sanitizeBasicWorld(
     if (tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
     if (isSwitcheroo) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
+    } else if (isToggleableAnimated || isAudiovisualAction) {
+      allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;
     } else if (
-      isToggleableAnimated || isGuardianPineapple(item) ||
-      isAudiovisualAction ||
+      isGuardianPineapple(item) ||
       isClassicChest ||
       isWeatherMachine ||
       isCheckpoint

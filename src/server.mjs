@@ -199,19 +199,13 @@ import {
 } from "./world-edit.mjs";
 import {
   activateCheckpointTile,
-  isAudiovisualActionItem,
   isCheckpointItem,
-  isGatewayItem,
   isRandomBlockItem,
   resolveCheckpointRespawn,
-  isSwitcherooItem,
-  isToggleableAnimatedItem,
   rollRandomBlock,
-  toggleAudiovisualActionTile,
-  toggleAnimatedTile,
-  toggleGatewayPublic,
-  toggleSwitcheroo,
 } from "./mechanical-tiles.mjs";
+import { buildMechanicalDialog, isPunchToggleItem, mechanicalDialogName, mechanicalSnapshot,
+  MECHANICAL_DIALOG_NAMES, planMechanicalPunch } from "./mechanical-interactions.mjs";
 import {
   buildWorldValidationMessage,
   buildWorldSelectMenu,
@@ -372,6 +366,7 @@ const LOGIN_PATHS = new Set([
   "/player/login/dashboard",
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
+  ...MECHANICAL_DIALOG_NAMES,
   "door_edit",
   "password_reply",
   "lock_edit",
@@ -629,6 +624,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(MECHANICAL_DIALOG_NAMES.has(match[1]) ? { mechanicalSnapshot: mechanicalSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["phone_booth_edit", "phone_booth_swap"].includes(match[1]) ? { boothSnapshot: phoneBoothSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === "display_shelf_edit" ? { shelfSnapshot: displayShelfSnapshot(session.world?.tileAt(x, y)) } : {}),
@@ -2351,6 +2347,7 @@ function handleTileChange(session, tank) {
   let providerBreaks = false;
   let growingTree = false;
   let chestBreaks = false;
+  let mechanicalBreaks = false;
 
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
@@ -2782,38 +2779,36 @@ function handleTileChange(session, tank) {
     return;
   }
 
-  if (item?.id === 18 && isSwitcherooItem(tileItem)) {
-    const result = toggleSwitcheroo(tile, tileItem);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    playFeedbackSound(session, "switch.wav");
-    return;
+  if (item?.id === 18 && isPunchToggleItem(tileItem)) {
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const hit = planMechanicalPunch(world, tile, tileItem, session.breakProgress.get(key),
+      session.characterProfile, { instantBreak: session.controls.instantBreak, itemLookup });
+    if (!hit.accepted) {
+      clearLocalBreakProgressAt(session.breakProgress, world.name, x, y);
+      sendTileUpdate(session, x, y);
+      sendConsole(session, "You do not have permission to use this switch.");
+      return;
+    }
+    mechanicalBreaks = hit.breaks;
+    if (!mechanicalBreaks) {
+      const afterWorld = cloneWorldAfterImage(world);
+      afterWorld.tileAt(x, y).flags = hit.flags;
+      session.world = sandboxStore.saveWorld(afterWorld);
+      if (hit.progress) session.breakProgress.set(key, hit.progress);
+      else session.breakProgress.delete(key);
+      // Type 8 lets the original client toggle its own audio/animation and
+      // accumulate cracks. Replacing the tile on each damaging hit resets them.
+      if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
+        type: 8, netID: 1, info: hit.damage, xPunch: x, yPunch: y,
+      }));
+      else sendTileUpdate(session, x, y);
+      return;
+    }
+    session.breakProgress.delete(key);
   }
 
-  if (
-    item?.id === 18 &&
-    (isToggleableAnimatedItem(tileItem) || isAudiovisualActionItem(tileItem))
-  ) {
-    const result = isAudiovisualActionItem(tileItem)
-      ? toggleAudiovisualActionTile(tile, tileItem)
-      : toggleAnimatedTile(tile, tileItem);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    playFeedbackSound(session, "switch.wav");
-    return;
-  }
-
-  if (item?.id === 32 && isGatewayItem(tileItem)) {
-    const result = toggleGatewayPublic(tile, tileItem);
-    if (result.changed) sandboxStore.saveWorld(world);
-    sendTileUpdate(session, x, y);
-    playFeedbackSound(session, "switch.wav");
-    sendConsole(
-      session,
-      result.reason === "gateway-public"
-        ? "`2Gateway opened to public use.``"
-        : "`6Gateway closed to public use.``",
-    );
+  if (item?.id === 32 && mechanicalDialogName(tileItem)) {
+    sendLocalInteractiveDialog(session, buildMechanicalDialog(world, tile, tileItem, x, y), x, y);
     return;
   }
 
@@ -3129,6 +3124,7 @@ function handleTileChange(session, tank) {
     item?.id === 18 &&
     !providerBreaks &&
     !chestBreaks &&
+    !mechanicalBreaks &&
     !session.controls.instantBreak &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
     (tile.fg !== 0 || tile.bg !== 0)
@@ -3799,6 +3795,13 @@ function handleInteractiveDialog(session, fields) {
     if (["teleport", "exit"].includes(result.kind)) session.peer.send(Variant.from({ netID: 1 }, "OnTalkBubble", 1, "The door opens!", 0, 0));
     applyDoorActivationResult(session, result);
     return;
+  }
+  if (MECHANICAL_DIALOG_NAMES.has(fields.dialog_name)) {
+    if (!["", "OK"].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (context.mechanicalSnapshot !== mechanicalSnapshot(session.world.tileAt(context.x, context.y))) {
+      sendConsole(session, "That object changed. Open its editor again.");
+      return;
+    }
   }
   if (["door_edit", "sign_edit", "path_marker_edit"].includes(fields.dialog_name)) {
     if (["Cancel", "Close"].includes(cleanDialogButton(fields.buttonClicked))) return;

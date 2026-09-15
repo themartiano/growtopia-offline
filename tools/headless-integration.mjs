@@ -1,3 +1,4 @@
+import { isPunchToggleItem, mechanicalDialogName } from "../src/mechanical-interactions.mjs";
 import { blockGemAmount } from "../src/gem-loot.mjs";
 import { createTitlePreferences } from "../src/player-titles.mjs";
 import { BUNNY_EGG_FIXED_REWARDS } from "../src/bunny-egg-rewards.mjs";
@@ -1695,6 +1696,135 @@ async function runPickupAccessChecks() {
   checks.push("pickup rejects solid destinations and sealed routes for items/gems, traverses platform routes and accessible gateways, protects Display Box/Transmatter contents against public and private visitors, ignores forged starting positions, responds to opened routes, rejects replay and persists exact balances across restart");
 }
 
+async function runMechanicalInteractionChecks() {
+  const freshStore = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  let c;
+  const entropy = join(root, "mechanical-entropy.mjs");
+  writeFileSync(entropy, "Math.random = () => 0.99;\n");
+  const setup = async ({ ids = [62], role = "owner", publicTile = false, hand = 0, instantBreak = false, full = false } = {}) => {
+    await stopServer();
+    const store = freshStore(), player = store.loadPlayerState();
+    const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
+    applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
+    Object.assign(world.tileAt(30, 0).extra, { ownerUserID: role === "owner" ? 1 : 2, accessIDs: role === "listed" ? [1] : [] });
+    world.tileAt(30, 0).flags = role === "public" ? 0x80 : 0;
+    const inventory = new Map([[18, 1], [32, 1]]);
+    ids.forEach((id, i) => {
+      const tile = world.tileAt(2 + i % 20, 2 + Math.floor(i / 20));
+      Object.assign(tile, { fg: id, bg: 14, flags: (itemLookup.byID.get(id).flags & 1 ? 0x20 : 0) | (publicTile ? 0x80 : 0) });
+      inventory.set(id, full ? 200 : 1);
+    });
+    if (hand) inventory.set(hand, 1);
+    store.saveWorldAndPlayerState(world, { inventory, gems: 321,
+      clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
+      controls: { ...player.controls, instantBreak, feedbackSounds: true } });
+    c = await connect({ randomModule: entropy }); await c.waitInventory(0);
+  };
+  const punch = async ({ x = 2, y = 2, update = false, damage = 6 } = {}) => {
+    const mark = c.received.length; c.tile(18, x, y);
+    if (update) await c.waitTile(mark, x, y);
+    else {
+      const packet = await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === x && p.readInt32LE(52) === y, "mechanical damage and toggle", mark);
+      assert.equal(packet.readInt32LE(8), 1); assert.equal(packet.readInt32LE(24), damage);
+      assert.equal(c.received.slice(mark).some(p => p.readUInt32LE(0) === 4 && p[4] === 5), false);
+      assert.equal(c.received.slice(mark).some(p => variantValues(p)[1] === "audio/switch.wav"), false, "native feedback must not be doubled with a generic switch sound");
+    }
+    return mark;
+  };
+  const family = items.filter(isPunchToggleItem);
+  assert.equal(family.length, 131);
+  await setup({ ids: family.map(item => item.id) });
+  for (let i = 0; i < family.length; i++) {
+    const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
+    for (let n = 1; n <= item.breakHits; n++) {
+      await punch({ x, y, update: n === item.breakHits });
+      const tile = freshStore().loadWorld("HEADLESS").tileAt(x, y);
+      assert.equal(tile.fg, n === item.breakHits ? 0 : item.id, `${item.name} punch ${n}`);
+      assert.equal(tile.bg, 14);
+      if (n < item.breakHits) assert.equal(tile.flags & 0x40, n % 2 ? 0x40 : 0);
+    }
+    assert.equal(freshStore().loadPlayerState().inventory.get(item.id), item.flags & 0x200 ? 2 : 1, item.name);
+  }
+  const broken = freshStore().loadWorld("HEADLESS").toJSON(), balances = freshStore().loadPlayerState();
+  await stopServer(); c = await connect(); await c.waitInventory(0);
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), broken); assert.deepEqual(freshStore().loadPlayerState(), balances);
+  for (const id of [1446, 62, 6772]) {
+    for (const role of ["listed", "public", "private"]) {
+      await setup({ ids: [id], role }); const before = freshStore().loadWorld("HEADLESS").toJSON();
+      await punch({ update: role === "private" });
+      if (role === "private") assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+      else assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).flags & 0x40, 0x40);
+    }
+    await setup({ ids: [id], role: "private", publicTile: true, instantBreak: true });
+    for (let n = 0; n < itemLookup.byID.get(id).breakHits + 2; n++) await punch({ update: true });
+    assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, id);
+    assert.equal(freshStore().loadPlayerState().inventory.get(id), 1);
+  }
+  await setup({ ids: [62], hand: 98 });
+  for (let n = 1; n <= 8; n++) await punch({ update: n === 8, damage: 8 });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ ids: [6772], hand: 3066, instantBreak: true });
+  for (let n = 0; n < 12; n++) await punch({ update: true });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 6772);
+  await setup({ ids: [1446], instantBreak: true }); await punch({ update: true });
+  assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2, 2).fg, 0);
+  await setup({ ids: [6772], full: true });
+  for (let n = 1; n < 8; n++) await punch();
+  const fullWorld = freshStore().loadWorld("HEADLESS").toJSON();
+  await punch({ update: true });
+  assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), fullWorld);
+  assert.equal(freshStore().loadPlayerState().inventory.get(6772), 200);
+  const submit = (id, values = {}) => {
+    const item = itemLookup.byID.get(id);
+    c.send(TextPacket.from(2, Object.entries({ action: "dialog_return", dialog_name: mechanicalDialogName(item), tilex: "2", tiley: "2", buttonClicked: "OK", checkbox_public: "1", ...(item.type === 12 || item.type === 122 ? { checkbox_silence: "1" } : {}), ...values }).map(([key, value]) => `${key}|${value}`).join("\n")));
+  };
+  const wrench = async id => {
+    const mark = c.received.length; c.tile(32, 2, 2);
+    const dialog = variantValues(await c.waitVariant("OnDialogRequest", mark))[1];
+    assert.ok(dialog.includes(`end_dialog|${mechanicalDialogName(itemLookup.byID.get(id))}|`));
+    return dialog;
+  };
+  for (const id of [60, 1446, 62, 6772]) {
+    await setup({ ids: [id] });
+    const before = freshStore().loadWorld("HEADLESS").toJSON(), player = freshStore().loadPlayerState();
+    let dialog = await wrench(id);
+    assert.ok(dialog.includes(`checkbox_public|${id === 60 ? "Is open to public" : "Usable by public"}|0`));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before, "opening Wrench must not toggle access");
+    let mark = c.received.length; submit(id, { buttonClicked: "Cancel" }); c.chat("/events");
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+    await wrench(id); mark = c.received.length; submit(id, { checkbox_public: "9" });
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("invalid-mechanical-setting"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), before);
+    await wrench(id); mark = c.received.length; submit(id, { buttonClicked: "" }); const update = await c.waitTile(mark, 2, 2);
+    assert.equal(update.readUInt16LE(66) & 0x80, 0x80);
+    const audio = [62, 6772].includes(id);
+    assert.equal(update.readUInt16LE(66) & 0x200, audio ? 0x200 : 0);
+    assert.deepEqual(freshStore().loadPlayerState(), player);
+    const saved = freshStore().loadWorld("HEADLESS").toJSON();
+    mark = c.received.length; submit(id, { checkbox_public: "0" });
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("expired"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+    await stopServer(); c = await connect(); await c.waitInventory(0);
+    dialog = await wrench(id); assert.ok(dialog.includes(`checkbox_public|${id === 60 ? "Is open to public" : "Usable by public"}|1`));
+    if (audio) assert.ok(dialog.includes("checkbox_silence|Silenced|1"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
+    // Switch/gateway public use cannot turn a visitor into a settings editor.
+    await stopServer(); const store = freshStore(), world = store.loadWorld("HEADLESS");
+    world.tileAt(30, 0).extra.ownerUserID = 2; store.saveWorld(world);
+    c = await connect(); await c.waitInventory(0);
+    mark = c.received.length; c.tile(32, 2, 2);
+    const view = variantValues(await c.waitVariant("OnDialogRequest", mark))[1];
+    assert.ok(view.includes("need lock access")); assert.equal(view.includes("add_checkbox"), false);
+    const privateBefore = freshStore().loadWorld("HEADLESS").toJSON();
+    mark = c.received.length; submit(id, { checkbox_public: "0" });
+    await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("expired"));
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
+  }
+  await stopServer();
+  checks.push("all 131 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+}
+
 async function runNativePortChecks() {
   for (const enetPort of [65534, 65535]) {
     await stopServer();
@@ -1709,6 +1839,11 @@ async function runNativePortChecks() {
 }
 
 async function main() {
+  if (process.argv.includes("--mechanical-interactions-only")) {
+    await runMechanicalInteractionChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--native-ports-only")) {
     await runNativePortChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -4267,6 +4402,7 @@ async function main() {
   await runImmatureTreeChecks();
   await runChestChecks();
   await runPickupAccessChecks();
+  await runMechanicalInteractionChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));
 }

@@ -301,11 +301,19 @@ possible, and track visual/audio gaps explicitly.
    See [pickup access](docs/pickup-access.md). Special entrance memberships,
    per-player adventure reversals, Storm Cloud collision, and exact live-client
    movement/range behavior remain unverified or unfinished.
-   Next audit ordinary switch/animated punches: several early toggle handlers
-   still bypass shared damage/removal. Verify their public-interaction exceptions
-   before applying access rules, and preserve each native feedback path. The
-   pinned ItemUtils.h defines item flag 0x0002 as EDITABLE, not PUBLIC
-   (0x1000); neither should be confused with tile public flag 0x0080.
+   All 131 audited switch/animated/audio blocks now accumulate normal damage
+   and use shared destruction/recovery transactions. Public use only toggles;
+   it does not grant break or settings access. All 140 editable members,
+   including gateways, now expose persistent public-use settings through bound
+   Wrench dialogs; audio members also expose Silenced. Opening a Gateway editor
+   no longer changes its access immediately. A removed foreground retains facing
+   only for a flippable background, preventing restart-only state corrections.
+   See [mechanical interactions](docs/mechanical-interactions.md). Adventure
+   temporary inventory and specialist encounters remain unfinished. Next audit
+   random blocks, weather machines, Guardian Pineapple and checkpoints, whose
+   early interaction handlers still bypass ordinary damage/access paths.
+   Item flag 0x0002 is EDITABLE, distinct from PUBLIC (0x1000) and tile public
+   flag 0x0080. Preserve that distinction in further handlers.
    Equipping the exact back-slot Tea Basket redirects the complete mature-tree
    fruit/seed reward batch into a staged inventory clone and journals it with
    tree removal and ground gem rewards;

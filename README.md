@@ -709,10 +709,19 @@ Interactive local items currently include:
   mentorship or event rankings remains unfinished. Newer title families also
   remain unfinished. Apple/Golden Apple suppression now expires locally. See the
   [title protocol audit](docs/player-titles.md) for evidence and limits.
-- Audited mechanical tiles: Gateways render with wrench-toggleable public
-  collision, SwitcherROOs toggle on punch, Dice and Roshambo persist a bounded
+- Audited mechanical tiles: Gateways expose public access through a Wrench
+  editor; opening the editor no longer changes access. SwitcherROOs toggle
+  on punch, Dice and Roshambo persist a bounded
   random result with a three-second roll cooldown, and Checkpoints persist the
   selected local respawn tile across restarts.
+  All 131 audited switch and audiovisual blocks now accumulate normal punch
+  damage and break through the shared reward transaction. Public-use flags
+  permit toggling without granting destruction or settings access. The 140
+  editable gateways/switches/audio blocks use context-bound Wrench dialogs;
+  audio editors also persist Silenced. Pickaxe, Fire Hose, instant break,
+  capacity rejection and restart state are tested. See
+  [mechanical interactions](docs/mechanical-interactions.md) for evidence,
+  adventure/special-item gaps and remaining GUI/audio verification.
 - All 128 pinned ordinary type-15 strong tiles use their exact bare eight-byte
   map record. This adds 127 creative blocks beyond the existing Bedrock,
   including the Starship/Federation hull sets, Space, Monochromatic Bedrock,

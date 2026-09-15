@@ -1,4 +1,5 @@
 import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
+import { applyMechanicalDialogReturn, MECHANICAL_DIALOG_NAMES } from "./mechanical-interactions.mjs";
 import { DISPLAY_SHELF_PICKER_ORDER, planDisplayShelfTransfer } from "./display-shelf-inventory.mjs";
 import { applyVendingUpgrade } from "./vending-upgrade.mjs";
 import { buildVendingBuyerDialog, confirmVendingPurchase } from "./vending-purchases.mjs";
@@ -1336,6 +1337,7 @@ export function applyXenoniteDialogReturn(world, fields) {
 }
 
 export function applyInteractiveDialogReturn(world, fields, options = {}) {
+  if (MECHANICAL_DIALOG_NAMES.has(fields?.dialog_name)) return applyMechanicalDialogReturn(world, fields, options);
   if (fields?.dialog_name === "door_edit") {
     return applyDoorDialogReturn(world, fields, options);
   }
