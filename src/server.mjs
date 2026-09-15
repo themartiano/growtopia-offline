@@ -1,3 +1,4 @@
+import { hiddenDiscoveryWorlds } from "./world-discovery.mjs";
 import { lockAccessSnapshot, planLockInvitation, stageLockInvitationAcceptance, stageOwnerLockAccessRemoval } from "./lock-invitations.mjs";
 import { phoneBoothHasContents, phoneBoothPermission, phoneBoothMessage, phoneBoothSnapshot } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents, displayShelfMessage, displayShelfSnapshot } from "./display-shelf-inventory.mjs";
@@ -761,7 +762,7 @@ function showWorldMenu(peer) {
   peer.send(
     Variant.from(
       "OnRequestWorldSelectMenu",
-      buildWorldSelectMenu(sandboxStore.listWorldNames()),
+      buildWorldSelectMenu(sandboxStore.listWorldNames(), { hiddenNames: hiddenDiscoveryWorlds(sandboxStore) }),
     ),
     Variant.from(
       "OnConsoleMessage",

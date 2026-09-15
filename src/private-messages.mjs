@@ -1,5 +1,5 @@
 import { MAX_WORLD_CHAT_CHARACTERS } from "./world-chat.mjs";
-import { TILE_FLAG_IS_ON } from "./mechanical-tiles.mjs";
+import { isSignalJammed } from "./world-discovery.mjs";
 
 export const PRIVATE_MESSAGE_SOUND = "audio/pay_time.wav";
 const clean = value => String(value ?? "").replace(/[\u0000-\u001f\u007f|]/gu, " ");
@@ -40,7 +40,7 @@ export function planPrivateMessage(sender, candidates, command, argumentsText, {
   message = [...String(message).replace(/[\u0000-\u001f\u007f]/gu, " ").trim()].slice(0, MAX_WORLD_CHAT_CHARACTERS).join("");
   if (!message) return { handled: true, accepted: true, presenceOnly: true, recipient,
     response: `${recipient.identityName} is online now.` };
-  const jammed = sender.inWorld && sender.world?.tiles?.some(tile => tile.fg === 226 && (tile.flags & TILE_FLAG_IS_ON));
+  const jammed = sender.inWorld && isSignalJammed(sender.world);
   const world = jammed ? "JAMMED!" : sender.inWorld ? clean(sender.worldName) : "";
   return { handled: true, accepted: true, recipient, message,
     sent: ["OnConsoleMessage", `CP:0_PL:0_OID:_CT:[MSG]_\`6>> (Sent to \`$${clean(recipient.identityName)}\`\`) ${message}\`\``],

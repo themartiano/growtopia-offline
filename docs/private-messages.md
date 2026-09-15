@@ -22,8 +22,8 @@ delivery, muting and sound rules; see [friendships](friendships.md).
 An active Signal Jammer (226) masks the sender's world as `JAMMED!`. Its Fist
 activation now uses the existing permission-checked mechanical damage/toggle
 path, and active flags survive save/load sanitization. This is partial Jammer
-support: the creative saved-world browser still lists saved worlds, and exact
-Jammer Wrench settings and remaining discovery behavior need further evidence.
+support: the shared saved-world browser now excludes actively jammed worlds; exact
+Jammer Wrench settings and richer discovery categories need further evidence.
 
 Recipients receive the native console message and `audio/pay_time.wav` cue;
 local Feedback sounds disabled suppresses the sound packet. Spectators receive
@@ -70,3 +70,29 @@ The advertised Wrench button alone is insufficient evidence for those behaviors.
   coverage for the newly supported Signal Jammer toggle.
 
 All verification is headless. GUI rendering and audio playback remain unverified.
+
+
+## Shared world discovery
+
+The shared Offline Worlds selector now excludes saved worlds containing an active
+Signal Jammer, including the default LAB entry. Filtering happens before the
+100-entry bound. Each fresh menu uses current tile state, including saved worlds
+that have no connected occupants. Turning off the last active jammer makes the
+world discoverable again. Direct travel by an entered world name remains allowed.
+Private-message masking and discovery use the same active-jammer predicate.
+
+This implements the behavior described in the pinned
+[Signal Jammer store description](https://github.com/zKaan/GTOSLatest/blob/d2108f6e6c60f69f6e02cf1ae4cff98b375352bf/Main.cpp#L6690):
+activation hides the world and its population from discovery while entry by known
+name remains possible. Applying that rule to the shared local saved-world list is
+an interoperability interpretation; it does not establish official ranking rules.
+The inspected GTPS3 active-world accumulator itself does not filter jammers, so it
+is not evidence for this behavior. Personal owned/recent-world sections remain
+separate unfinished navigation work; they should not inherit this shared-list
+filter without evidence. Existing friend location sharing is unchanged.
+
+Two new unit tests cover active versus inactive jammers, other jammer types,
+multiple signal jammers, clearing the final jammer, default-world exclusion and
+filter-before-limit behavior. `--world-discovery-only` verifies real native menu
+packets, direct entry into a hidden world, live punch toggles and restart. The full
+unit suite passes 952 tests. No original-client GUI or audio playback was used.

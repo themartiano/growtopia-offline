@@ -90,7 +90,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now passes **950 tests**, including silent FMOD initialization,
+The unit suite now passes **952 tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The complete native ENet regression at checkpoint `fa4364f` passes **118 groups**,
 including login, gameplay, multiple local players, chat, Wrench inspection and
@@ -109,7 +109,8 @@ and both inventories after restart. Native transfer effects and sound cues have
 packet, recipient-scope and suppression checks; see [trade progress](docs/trading-evidence.md).
 Private messaging has focused native coverage for cross-world delivery, replies,
 composer expiry, Jammer location masking and sound suppression; see
-[private messages](docs/private-messages.md).
+[private messages](docs/private-messages.md). Active Signal Jammers also hide worlds
+from the shared selector; direct entry and saved toggle state have native coverage.
 The subsequent friendship integration has focused native coverage for
 reciprocal consent, menu settings, mute/trade enforcement, removal, friend warp,
 login/logout notifications, offline elapsed times, selected-friend batch editing, restart and failed saves; [friendships](docs/friendships.md).

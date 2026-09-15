@@ -2530,6 +2530,24 @@ async function runWorldChatChecks() {
   checks.push("world chat broadcasts one native speech bubble and console line to same-world players, preserves UTF-8 and avatar attribution, bounds code points, keeps commands private and excludes other worlds/lobby; chat, Wrench and private /who listings follow owner/admin access, titles, rename and Doctor Repulsion without changing selected titles; /who labels only current-world peers to its requester and handles solo worlds and lobby rejection");
 }
 
+async function runWorldDiscoveryChecks() {
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const name of ["LAB","HIDDENWORLD","PUBLICWORLD"]){const world=store.loadWorld(name);const tile=world.tileAt(2,2);Object.assign(tile,{fg:0,bg:0,flags:0,parent:0});delete tile.extra;
+    assert.equal(applyBasicTileAction(tile,itemLookup.byID.get(226),{world}).changed,true);if(name!=="PUBLICWORLD")tile.flags|=TILE_FLAG_IS_ON;store.saveWorld(world);}
+  const id=new LocalIdentityRegistry(dataDirectory).resolve("offline-headless").identity.userID;
+  new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{instantBreak:false,feedbackSounds:false});
+  let c=await connect();await c.waitInventory(0);
+  const menu=async()=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|enter_game"));return variantValues(await c.waitVariant("OnRequestWorldSelectMenu",mark))[1];};
+  const travel=async name=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
+  let text=await menu();assert.doesNotMatch(text,/floater\|(?:LAB|HIDDENWORLD)\|/);assert.match(text,/floater\|PUBLICWORLD\|/);
+  await travel("HIDDENWORLD");let mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);
+  text=await menu();assert.match(text,/floater\|HIDDENWORLD\|/);assert.doesNotMatch(text,/floater\|LAB\|/);
+  mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);text=await menu();assert.doesNotMatch(text,/floater\|HIDDENWORLD\|/);
+  await stopServer();c=await connect();await c.waitInventory(0);text=await menu();assert.doesNotMatch(text,/floater\|(?:LAB|HIDDENWORLD)\|/);assert.match(text,/floater\|PUBLICWORLD\|/);
+  await travel("LAB");mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);text=await menu();assert.match(text,/floater\|LAB\|/);
+  await stopServer();checks.push("Signal Jammer world discovery: active saved worlds and LAB hidden, inactive worlds visible, direct entry allowed, live punch toggles refresh listings and restart preserves hiding");
+}
+
 async function runFriendBatchChecks() {
   const names=["offline-headless","BatchOnline","BatchOffline","BatchUntouched"],registry=new LocalIdentityRegistry(dataDirectory),ids=names.map(n=>registry.resolve(n).identity.userID),social=new LocalFriendshipStore(dataDirectory);
   for(const id of ids)new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:id}).savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{displayName:`Batch${id}`},100);
@@ -3867,6 +3885,11 @@ async function main() {
   }
   if (process.argv.includes("--shared-checkpoints-only")) {
     await runSharedCheckpointChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--world-discovery-only")) {
+    await runWorldDiscoveryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -6535,6 +6558,7 @@ async function main() {
   await runFriendMenuChecks();
   await runFriendNotificationChecks();
   await runFriendBatchChecks();
+  await runWorldDiscoveryChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();

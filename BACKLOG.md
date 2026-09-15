@@ -72,7 +72,9 @@ verification/checkpoint, then work from this order:
    See [inspection and Pull evidence](docs/player-inspection.md).
    Private `/msg` and `/r` now route across local worlds, and Wrench offers a
    guarded Send Message composer. Signal Jammer toggles and masks message
-   locations; its saved-world discovery behavior remains incomplete.
+   locations; the shared saved-world selector now hides actively jammed worlds,
+   including LAB, while direct entry remains available. Personal owned/recent
+   world categories and Jammer Wrench settings remain incomplete.
    See [private messages](docs/private-messages.md).
    Ordinary trading now joins both players through Wrench or `/trade <handle>`, uses native inventory
    activation/quantity offers and bilateral final confirmation, and journals both
