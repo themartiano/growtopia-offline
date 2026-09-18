@@ -1,4 +1,5 @@
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
+import { OFFLINE_REFRESH_TOKEN } from "../src/offline-identity.mjs";
 import { HEADLESS_FILTERS, validateHeadlessArguments } from "./headless-filters.mjs";
 import { LocalFriendshipStore } from "../src/friendship-store.mjs";
 import { friendshipSettings } from "../src/friendships.mjs";
@@ -97,7 +98,7 @@ function inventoryEntries(packet) {
   }));
 }
 
-async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false, launchProfile = null } = {}) {
+async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false, launchProfile = null, tokenLogin = false } = {}) {
   let launchError;
   if (!serverPorts) {
     logs = "";
@@ -139,8 +140,24 @@ async function connect({ randomModule = null, enetPort = 0, serverPorts = null, 
   const send = (packet) => client.send(peerID, 0, packet);
   const login = async (name = localName) => {
     const mark = received.length;
-    send(TextPacket.from(2, `protocol|225\ngame_version|5.55\ntankIDName|${name}`));
+    if (tokenLogin) {
+      const response = await fetch(`http://127.0.0.1:${ports.login}/player/growid/checktoken`, {
+        method: "POST", body: "offline-test", signal: AbortSignal.timeout(3000),
+      });
+      assert.equal(response.status, 200);
+      const { token } = await response.json();
+      // Match the real 5.55 client's captured login: no tankIDName or version.
+      send(TextPacket.from(2, `protocol|225\nltoken|${token}\nplatformID|2\nadc|1`));
+    } else {
+      send(TextPacket.from(2, `protocol|225\ngame_version|5.55\ntankIDName|${name}`));
+    }
     await waitVariant("OnSuperMainStartAcceptLogonHrdxs47254722215a", mark);
+    if (tokenLogin) {
+      send(TextPacket.from(2, "action|refresh_item_data"));
+      await waitPacket(packet => packet.readUInt32LE(0) === 4 && packet[4] === 16, "item database", mark);
+      send(TextPacket.from(2, "action|enter_game"));
+      await waitVariant("OnRequestWorldSelectMenu", mark);
+    }
     send(TextPacket.from(3, `action|join_request\nname|${worldName}`));
     await waitPacket(packet => packet.readUInt32LE(0) === 4 && packet[4] === 4, "world map", mark);
     await waitVariant("OnSetClothing", mark);
@@ -4464,7 +4481,7 @@ async function runLaunchProfileChecks() {
     { feedbackSounds: false }, null, { displayName: id === 1 ? "First Player" : "Second Player" }, id * 111, undefined, null);
   fresh(1).saveWorld(LocalWorld.create("HEADLESS", 40, 24, { itemLookup }));
   const beforeRegistry = registry.load(), beforeOne = fresh(1).loadPlayerState();
-  let selected = await connect({ localName: "OfflineScientist", launchProfile: "buildertwo" });
+  let selected = await connect({ localName: "OfflineScientist", launchProfile: "buildertwo", tokenLogin: true });
   const selectedInventory = await selected.waitInventory(0);
   assert.equal(inventoryEntries(selectedInventory).get(2), 20);
   const getID = async c => variantValues(await c.waitVariant("OnSpawn", 0, v => v[1].includes("type|local")))[1];
@@ -4485,12 +4502,12 @@ async function runLaunchProfileChecks() {
   assert.equal(fresh(2).loadPlayerState().inventory.get(2), 19);
   assert.deepEqual(fresh(1).loadPlayerState(), beforeOne);
   const duplicate = await connect({ serverPorts: selected.ports, launchProfile: "BuilderTwo", autoLogin: false });
-  duplicate.send(TextPacket.from(2, "protocol|225\ntankIDName|SomeOtherName"));
+  duplicate.send(TextPacket.from(2, `protocol|225\nltoken|${OFFLINE_REFRESH_TOKEN}\nplatformID|2\nadc|1`));
   await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("already connected"));
   assert.equal(registry.load().identities.some(i => i.key === "someothername"), false);
   assert.equal(duplicate.received.some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false);
   duplicate.disconnect(); duplicate.close();
-  const newcomer = await connect({ serverPorts: selected.ports, localName: "OfflineScientist", launchProfile: "LaunchNew" });
+  const newcomer = await connect({ serverPorts: selected.ports, localName: "OfflineScientist", launchProfile: "LaunchNew", tokenLogin: true });
   await newcomer.waitInventory(0);
   const newIdentity = registry.load().identities.find(i => i.key === "launchnew");
   assert.ok(newIdentity); assert.equal(fresh(newIdentity.userID).loadPlayerState().profile.displayName, "LaunchNew");
@@ -4498,11 +4515,11 @@ async function runLaunchProfileChecks() {
   assert.equal(registry.load().identities.some(i => i.key === "offlinescientist"), false);
   const saved = fresh(2).loadPlayerState();
   await stopServer();
-  selected = await connect({ localName: "offline-headless", launchProfile: "BuilderTwo" });
+  selected = await connect({ localName: "offline-headless", launchProfile: "BuilderTwo", tokenLogin: true });
   await selected.waitInventory(0); assert.match(await getID(selected), /userID\|2\n/);
   assert.deepEqual(fresh(2).loadPlayerState(), saved);
   await stopServer();
-  checks.push("profile-bound launch proofs override stale client login names, select isolated existing or new players, preserve canonical handles and restart state, reject duplicate selected profiles and malformed headers, and cannot allocate the client's stale name");
+  checks.push("modern token-only HTTP/ENet login completes item-data download, world selection and entry for existing/new/restarted profiles; profile-bound proofs preserve canonical handles and isolated saves, reject duplicate token logins and malformed headers, and override stale legacy client names");
 }
 
 async function main() {

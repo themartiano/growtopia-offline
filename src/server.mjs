@@ -64,7 +64,7 @@ import {
   stageDroppedObjectPickup,
 } from "./dropped-objects.mjs";
 import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-identities.mjs";
-import { OFFLINE_REFRESH_TOKEN } from "./offline-identity.mjs";
+import { OFFLINE_REFRESH_TOKEN, isLocalLoginRequest } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { encodeGemBalanceVariant } from "./gems.mjs";
@@ -5575,7 +5575,7 @@ server.on("raw", (netID, channelID, data) => {
 
     const fields = textFields(text);
     if (!session.loggedIn) {
-      if (type === 2 && fields.tankIDName !== undefined) {
+      if (type === 2 && isLocalLoginRequest(fields, session.launchIdentityName)) {
         try { sendInitialSession(session.peer, fields); }
         catch (error) {
           console.error("[offline-lab] local profile load failed", error);

@@ -25,6 +25,14 @@ its normal audio; the automated checks do neither. Don't start another server
 on the same ports. Detailed prerequisites and troubleshooting are in
 [README](README.md#run-the-lab).
 
+The September 18 login fix accepts the installed client's token-only login and
+uses the local profile chosen in the launcher. Earlier builds could remain at
+“Located server, connecting” because they only handled name-based login packets.
+Close that game session (or press Ctrl-C in its launcher terminal), then run the
+launcher again to load the fix. Headless regression reproduces the old stall and
+verifies item-data download, world selection, entry and profile persistence after
+restart; GUI verification remains paused.
+
 ## First session
 
 1. Enter `LAB`, or enter a new world name to create your own saved world.
