@@ -1,6 +1,37 @@
 # Recycling implementation evidence
 
-Recycling remains an open gameplay requirement. The native client label flag,
+## Approximate offline policy (September 18)
+
+The user authorized estimated payouts based on rarity. Recycling is now available
+for locally configured Supporter and Super Supporter accounts. Regular accounts
+retain Trash with no gem payout. `/account regular`, `/account supporter` and
+`/account super-supporter` select the current player's saved account tier;
+`/account` shows it. The same setting is in `/controls` as 0, 1 or 2. Old saves
+default to Regular. These tiers currently govern recycling, not all of the
+original game's supporter perks or purchases.
+
+The versioned policy in `src/recycling.mjs` pays `floor(rarity / 10)` gems per
+ordinary foreground/background block (catalog types 17 and 18), only for rarity
+1–99. Seeds use their base block's rate. Other types, untradeables, missing base
+items and high/unpriced rarities pay zero; Super Supporter has no multiplier.
+Fish and currency items therefore pay zero. Market prices are not in the
+catalogue, so this is not a perfect classification of expensive items. The dialog
+shows the rate and full-stack total before removal and labels it an offline
+estimate. The final quantity uses that same deterministic rate.
+
+Inventory, equipment and gems are saved in one atomic player update. Cancel,
+replayed dialogs, changes of tier during a dialog, insufficient quantities and
+gem overflow cannot grant rewards. Failed saves publish no inventory or gem
+update. The real native ENet regression (`--recycling-only`) covers regular and
+both supporter tiers, command/control edits, block/seed rewards, zero-value World
+Locks, cancellation/replay, tier changes, failed writes and restart. The client
+OnSetBux third signed-int field switches the native label: the inspected 5.55
+handler loads it at 0x1007f50c8 and selects TRASH/RECYCLE at 0x1007f51a0. Private
+binary assertions and packet tests cover that contract; GUI testing stays paused.
+
+## Earlier research and remaining fidelity gap
+
+Exact original-game recycling payouts remain unverified. The native client label flag,
 trash action, quantity dialog, untradeable confirmation and durable player gem
 balance are already available. The missing part is a supported payout policy
 covering ordinary items, seeds, fish and store exceptions.

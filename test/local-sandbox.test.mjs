@@ -688,7 +688,7 @@ test("schema-4 persists area ownership, active weather, and creative controls", 
     assert.equal(restored.weatherID, 2);
     assert.equal(restored.weatherSourceIndex, weatherIndex);
     assert.equal(restored.tiles[weatherIndex].flags & TILE_FLAG_IS_ON, TILE_FLAG_IS_ON);
-    assert.deepEqual(restoredPlayer.controls, controls);
+    assert.deepEqual(restoredPlayer.controls, { accountTier: 0, ...controls });
     assert.deepEqual(restoredPlayer.respawn, {
       worldName: "STATEFUL",
       x: 7,
@@ -709,7 +709,7 @@ test("schema-4 persists area ownership, active weather, and creative controls", 
     assert.equal(worldJSON.weatherID, 2);
     assert.equal(worldJSON.weatherSourceIndex, weatherIndex);
     assert.equal(playerJSON.schema, 7);
-    assert.deepEqual(playerJSON.controls, controls);
+    assert.deepEqual(playerJSON.controls, { accountTier: 0, ...controls });
     assert.deepEqual(playerJSON.profile, restoredPlayer.profile);
     assert.deepEqual(playerJSON.respawn, {
       worldName: "STATEFUL",

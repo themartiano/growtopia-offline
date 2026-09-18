@@ -171,6 +171,7 @@ test("creative controls clamp persisted values and feed character physics", () =
     developerState: false,
   });
   assert.deepEqual(controls, {
+    accountTier: 0,
     cameraZoom: 100,
     lockCameraZoom: false,
     speed: 3_000,

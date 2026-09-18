@@ -1,3 +1,4 @@
+import { canRecycle, estimatedRecycleGems } from "./recycling.mjs";
 import { serverStatistics } from "./server-statistics.mjs";
 import { buildPlayerStatus } from "./player-status.mjs";
 import { LocalProfileSharingStore } from "./profile-sharing.mjs";
@@ -67,7 +68,7 @@ import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-ident
 import { OFFLINE_REFRESH_TOKEN, isLocalLoginRequest } from "./offline-identity.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
-import { encodeGemBalanceVariant } from "./gems.mjs";
+import { creditGems, encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, planRoleplayChat, encodeChatVariant } from "./world-chat.mjs";
 import { LocalFriendshipStore } from "./friendship-store.mjs";
@@ -794,7 +795,7 @@ function sendInitialSession(peer, login) {
     Variant.from("SetHasGrowID", 1, session.identityName, ""),
     Variant.from("OnConsoleMessage", "`2Growtopia Offline Lab connected locally.``"),
     ...animationPreferenceStatePackets(session.animationPreferences),
-    gemBalancePacket(session.gems),
+    gemBalancePacket(session.gems, session.controls),
   );
 }
 
@@ -923,8 +924,8 @@ function sendInventory(peer, session) {
   );
 }
 
-function gemBalancePacket(gems) {
-  return TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeGemBalanceVariant(gems) });
+function gemBalancePacket(gems, controls) {
+  return TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeGemBalanceVariant(gems, { recycle: canRecycle(controls) }) });
 }
 
 function sendTransmutationLinks(session) {
@@ -1625,7 +1626,7 @@ function handleDroppedObjectPickup(session, request) {
   if (staged.remainderObject) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.remainderObject));
   // The native collector handler locally credits the old object's contents
   // (v5.55 0x1007f9854 / 0x1007fa4b8). Reconcile afterward, never beforehand.
-  if (staged.gems !== undefined) session.peer.send(gemBalancePacket(session.gems));
+  if (staged.gems !== undefined) session.peer.send(gemBalancePacket(session.gems, session.controls));
   else sendInventory(session.peer, session);
   if (staged.gems === undefined) {
     const item = itemLookup.byID.get(staged.object.itemID);
@@ -1945,12 +1946,13 @@ function handleInventoryItemAction(session, action, rawItemID) {
   const dialog = action === "drop"
     ? buildLocalInventoryDropDialog(item, count, { equipped })
     : action === "trash"
-      ? buildLocalInventoryTrashDialog(item, count, { equipped })
+      ? buildLocalInventoryTrashDialog(item, count, { equipped, recycle: canRecycle(session.controls), gemsPerItem: estimatedRecycleGems(item, itemLookup) })
       : null;
   if (!dialog) return;
   session.inventoryActionContext = {
     action,
     itemID,
+    accountTier: session.controls.accountTier,
     worldName: session.worldName,
   };
   session.peer.send(Variant.from("OnDialogRequest", dialog));
@@ -1984,6 +1986,7 @@ function handleLocalInventoryDialog(session, fields) {
     !context ||
     expectedAction === null ||
     context.action !== expectedAction ||
+    (expectedAction === "trash" && context.accountTier !== session.controls.accountTier) ||
     finalConfirmation !== (context.phase === "confirm-untradeable") ||
     context.worldName !== session.worldName
   ) {
@@ -2074,13 +2077,29 @@ function handleLocalInventoryDialog(session, fields) {
     session.peer.send(Variant.from("OnDialogRequest", buildLocalInventoryTrashConfirmationDialog(item, amount)));
     return;
   }
-  session.store.savePlayerState(
-    staged.inventory,
-    staged.clothing,
-    session.controls,
-    session.respawn,
-    session.profile,
-  );
+  const reward = canRecycle(session.controls) ? estimatedRecycleGems(item, itemLookup) * amount : 0;
+  const credit = reward ? creditGems(session.gems, reward) : { accepted: true, balance: session.gems };
+  if (!credit.accepted) {
+    sendConsole(session, "`6Your gem balance is full. No items were removed.``");
+    return;
+  }
+  // Inventory debit, equipment removal and payout share one atomic player save.
+  try {
+    session.store.savePlayerState(
+      staged.inventory,
+      staged.clothing,
+      session.controls,
+      session.respawn,
+      session.profile,
+      credit.balance,
+    );
+  } catch (error) {
+    console.error("[offline-lab] inventory removal save failed", error);
+    sendConsole(session, "`6Could not save this removal. Your items and gems are unchanged.``");
+    return;
+  }
+  session.gems = credit.balance;
+  session.peer.send(gemBalancePacket(session.gems, session.controls));
   session.inventory = staged.inventory;
   session.clothing = staged.clothing;
   sendInventory(session.peer, session);
@@ -2088,7 +2107,7 @@ function handleLocalInventoryDialog(session, fields) {
   playFeedbackSound(session, "trash.wav");
   sendConsole(
     session,
-    `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.\`\``,
+    `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.${canRecycle(session.controls) ? ` Recycled for ${reward} gems (offline estimate).` : ""}\`\``,
   );
 }
 
@@ -2324,6 +2343,30 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (command === "account") {
+    const names = ["regular", "supporter", "super-supporter"];
+    const argument = argumentsText.trim().toLowerCase();
+    if (!argument) {
+      sendConsole(session, `Account: ${names[session.controls.accountTier]}. /account <regular|supporter|super-supporter>. Supporters recycle; payouts are offline estimates.`);
+      return;
+    }
+    const tier = names.indexOf(argument);
+    if (tier < 0) { sendConsole(session, "Usage: /account <regular|supporter|super-supporter>"); return; }
+    const controls = { ...session.controls, accountTier: tier };
+    try {
+      session.store.savePlayerState(session.inventory, session.clothing, controls, session.respawn, session.profile, session.gems);
+    } catch (error) {
+      console.error("[offline-lab] account setting save failed", error);
+      sendConsole(session, "Could not save the account setting. No changes applied.");
+      return;
+    }
+    session.controls = controls;
+    session.inventoryActionContext = null;
+    session.peer.send(gemBalancePacket(session.gems, session.controls));
+    sendConsole(session, `Account saved: ${names[tier]}. Inventory uses ${tier ? "Recycle (offline estimated rewards)" : "Trash (no gems)"}.`);
+    return;
+  }
+
   if (command === "controls") {
     if (!session.world) {
       sendConsole(session, "`6Join a local world before opening controls.``");
@@ -2404,7 +2447,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;
@@ -4633,7 +4676,7 @@ function handleInteractiveDialog(session, fields) {
   }
   if (result.gemsChanged) {
     session.gems = gems;
-    session.peer.send(gemBalancePacket(gems));
+    session.peer.send(gemBalancePacket(gems, session.controls));
   }
   sendTileUpdate(session, result.x, result.y);
   sendTileUpdates(session, result.affectedTileIndices);
@@ -4851,6 +4894,7 @@ function handleSandboxControlsDialog(session, fields) {
   session.controls = result.controls;
   const weather = setWorldWeather(session.world, result.weatherID);
   saveSessionAndWorld(session);
+  session.peer.send(gemBalancePacket(session.gems, session.controls));
   sendTileUpdates(session, weather.changedTileIndices);
   sendWorldWeather(session);
   sendPlayerAppearance(session);

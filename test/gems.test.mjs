@@ -136,6 +136,9 @@ test("private client pins OnSetBux balance storage and signed-int default initia
   assert.equal(arm.subarray(0x7f5078, 0x7f509c).toString("hex"), "280040b988000035e00314aa01008052a8c30d94e00314aa088c44b809805cb869a202b9");
   assert.equal(arm.subarray(0xb65f28, 0xb65f34).toString("hex"), "29018052090000b9011000b9");
   assert.equal(arm.subarray(0xb65de4, 0xb65dec).toString("hex"), "89008052090000b9");
+  // Third int is loaded into w23, then selects TRASH versus RECYCLE.
+  assert.equal(arm.subarray(0x7f50c0, 0x7f50cc).toString("hex"), "f50314aaa88e4db8b7825cb8");
+  assert.equal(arm.subarray(0x7f51a0, 0x7f51b4).toString("hex"), "68824b391f050071a1000054215b00b021200e91");
 });
 
 test("an in-flight schema-4 journal upgrades the profile and world with a zero initial balance", () => {

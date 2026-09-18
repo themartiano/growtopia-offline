@@ -51,6 +51,11 @@ restart; GUI verification remains paused.
    self-Wrench for My Worlds, Player Info, titles, wardrobe and lock invitations.
    Player Info shows tracked connected playtime, its tracking start date, and local account age for newly created profiles. Legacy account age remains unknown.
    Native checks verify its real periodic saves, disconnect and restart.
+   Use `/account regular`, `/account supporter`, or `/account super-supporter`
+   to set this player's account tier (also available in `/controls`). Regular
+   accounts Trash; supporters Recycle with explicitly estimated offline gem
+   payouts. Special/unpriced items give zero; these settings do not implement
+   every original supporter perk.
 7. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
 8. For two connected local players, Wrench each other and choose **Trade**,
@@ -75,7 +80,7 @@ may be inert even when an item is available in the browser.
 | Area | Current state | Remaining work |
 | --- | --- | --- |
 | Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
-| Backpack and currency | 500-slot backpacks with version-1 packets, native drops, collection, gems, trashing, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Recycling, ownership-key trades, special inventory handlers and exact economic parity |
+| Backpack and currency | 500-slot backpacks with version-1 packets, native drops, collection, gems, trashing, account-gated approximate recycling, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Exact recycling payouts, ownership-key trades, special inventory handlers and exact economic parity |
 | Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/me`, `/status`, `/stats`, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
 | Profile and settings | Name, level, skin, seven title selections, Player Info, age/home sharing with preview, wardrobe, other-player worn-clothes inspection, persistent sandbox controls and saved XP with limited gameplay awards | Ordinary farming XP, XP bonuses and milestone rewards, achievements, quests, historical activity and remaining native settings |
 | Items and effects | Thousands of placeable items; doors, storage, displays, weather, mechanical families, mapped wearable powers and consumables | Many special powers, machines, encounters and item-specific behavior |
@@ -103,7 +108,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **1,011 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,015 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system

@@ -324,15 +324,15 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
    client's local pickup credit. Actual write-failure recovery, packet ordering,
    quantity feedback, replay after freeing space, and restart collection are
    tested. See `docs/object-pickup.md`; rendered pickup feedback remains unverified.
-   Recycling and its UI/reward
-   flow remain missing and are part of the required interaction scope.
-   The exact client's OnSetBux recycle-label flag is identified, but remains
-   disabled until eligible items and gem payouts are supported. Public server
+   Recycling now has user-authorized approximate rarity payouts, atomic removal
+   and gem credit, native label switching and per-player Regular/Supporter/Super
+   Supporter configuration through `/account` and `/controls`. Exact online
+   payouts and other supporter benefits remain unverified/incomplete. Public server
    references have incomplete/conflicting payout implementations. A further
    pinned GTPS3 implementation depends on an absent external gem-range table;
    its store overrides also include historical/custom values. See
-   `docs/recycling-evidence.md`. Enabling the label alone would advertise
-   rewards the server does not provide.
+   `docs/recycling-evidence.md`. The implemented estimate explicitly excludes
+   special, untradeable and high/unpriced-rarity items and previews its rate.
    Native Drop and Trash protect Fist and Wrench. Equipped clothing can be
    removed: partial stacks keep their equipment, while the last copy clears
    the corresponding slot and republishes appearance and powers. Drop journals

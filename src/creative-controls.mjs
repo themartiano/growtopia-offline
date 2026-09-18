@@ -2,6 +2,7 @@ import { DEFAULT_CHARACTER_PROFILE } from "./wearable-effects.mjs";
 import { DEFAULT_WEATHER_ID, WEATHER_NAMES } from "./weather.mjs";
 
 export const DEFAULT_CREATIVE_CONTROLS = Object.freeze({
+  accountTier: 0,
   cameraZoom: 10_000,
   lockCameraZoom: true,
   speed: DEFAULT_CHARACTER_PROFILE.speed,
@@ -38,6 +39,7 @@ function bool(value, fallback) {
 export function createCreativeControls(source = {}) {
   const value = source && typeof source === "object" ? source : {};
   return {
+    accountTier: [0, 1, 2].includes(value.accountTier) ? value.accountTier : 0,
     cameraZoom: finiteWithin(
       value.cameraZoom,
       DEFAULT_CREATIVE_CONTROLS.cameraZoom,
@@ -124,6 +126,8 @@ export function buildCreativeControlsDialog(
     "set_default_color|`o",
     "add_label_with_icon|big|`wOffline Sandbox Controls``|left|32|",
     "add_smalltext|These values are local, persistent, and clamped to ranges accepted by this desktop client.|",
+    input("control_account_tier", "Account: 0 Regular, 1 Supporter, 2 Super Supporter", controls.accountTier, 1),
+    "add_smalltext|Supporters can recycle. Offline payouts are approximate. /account also changes this setting.|",
     input("control_zoom", "Camera zoom / limit", controls.cameraZoom),
     `add_checkbox|control_lock_zoom|Keep command zoom locked against trackpad changes|${controls.lockCameraZoom ? 1 : 0}|`,
     "add_smalltext|You can also use /zoom <100-10000> or /zoom reset.|",
@@ -186,12 +190,14 @@ export function applyCreativeControlsDialog(source, fields = {}) {
     buildRange: numericDialogField(fields.control_build_range),
     punchRange: numericDialogField(fields.control_punch_range),
   };
+  const accountTier = fields.control_account_tier === undefined ? createCreativeControls(source).accountTier : numericDialogField(fields.control_account_tier);
   const instantBreak = checkboxField(fields.control_instant_break);
   const lockCameraZoom = checkboxField(fields.control_lock_zoom);
   const feedbackSounds = checkboxField(fields.control_feedback_sounds);
   const developerState = checkboxField(fields.control_developer_state);
   const weather = numericDialogField(fields.control_weather);
   if (
+    ![0, 1, 2].includes(accountTier) ||
     Object.values(numeric).some((value) => value === null) ||
     lockCameraZoom === null ||
     instantBreak === null ||
@@ -207,6 +213,7 @@ export function applyCreativeControlsDialog(source, fields = {}) {
   const previous = createCreativeControls(source);
   const controls = createCreativeControls({
     ...numeric,
+    accountTier,
     lockCameraZoom,
     instantBreak,
     feedbackSounds,

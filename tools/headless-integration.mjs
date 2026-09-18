@@ -4522,7 +4522,82 @@ async function runLaunchProfileChecks() {
   checks.push("modern token-only HTTP/ENet login completes item-data download, world selection and entry for existing/new/restarted profiles; profile-bound proofs preserve canonical handles and isolated saves, reject duplicate token logins and malformed headers, and override stale legacy client names");
 }
 
+async function runRecyclingChecks() {
+  const store = new LocalSandboxStore(dataDirectory, { itemLookup });
+  const original = store.loadPlayerState();
+  const block = items.find(item => item.type === 17 && item.rarity >= 20 && item.rarity < 100 &&
+    !(item.flags & 0x8000) && item.maxAmount === 200 && itemLookup.byID.get(item.id + 1)?.type === 19);
+  assert.ok(block);
+  const unit = Math.floor(block.rarity / 10);
+  store.savePlayerState(new Map([[18,1],[32,1],[block.id,20],[block.id+1,10],[242,2]]), {}, {accountTier:0,feedbackSounds:false}, null, {}, 100, undefined, null);
+  store.saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
+  let c = await connect(); await c.waitInventory(0);
+  const state = () => new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
+  const submit = (count, button="inventory_trash_confirm") => c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|${button}\ninventory_amount|${count}`));
+  const dialog = async id => {
+    const mark=c.received.length; c.send(TextPacket.from(2,`action|trash\nitemID|${id}`));
+    return variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|local_inventory_trash|")))[1];
+  };
+  const account = async tier => {
+    const mark=c.received.length; c.chat(`/account ${tier}`);
+    await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account saved:"));
+    const bux=variantValues(await c.waitVariant("OnSetBux",mark));
+    assert.equal(bux[3],tier==="regular"?0:1);
+  };
+  assert.equal(variantValues(await c.waitVariant("OnSetBux"))[3],0);
+  assert.match(await dialog(block.id),/Trash items/);
+  let mark=c.received.length; submit(2); await c.waitInventory(mark);
+  assert.equal(state().gems,100); assert.equal(state().inventory.get(block.id),18);
+  await account("supporter"); assert.equal(state().controls.accountTier,1);
+  assert.match(await dialog(block.id),new RegExp(`${unit} gems per item`));
+  const beforeCancel=state(); mark=c.received.length; submit(3,"Cancel"); c.chat("/account");
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account:")); assert.deepEqual(state(),beforeCancel);
+  await dialog(block.id); mark=c.received.length; submit(3); await c.waitInventory(mark);
+  assert.equal(state().gems,100+unit*3); assert.equal(state().inventory.get(block.id),15);
+  const afterRecycle=state(); mark=c.received.length; submit(3);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired")); assert.deepEqual(state(),afterRecycle);
+  assert.match(await dialog(242),/0 gems per item/); mark=c.received.length; submit(1); await c.waitInventory(mark);
+  assert.equal(state().gems,afterRecycle.gems);
+  await dialog(block.id); await account("regular"); mark=c.received.length; submit(2);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired")); assert.equal(state().inventory.get(block.id),15);
+  // Account setting is also editable in the existing controls dialog.
+  mark=c.received.length; c.chat("/controls");
+  const controlsDialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("sandbox_controls")))[1];
+  const controlFields={action:"dialog_return",dialog_name:"sandbox_controls",buttonClicked:"Apply"};
+  for (const line of controlsDialog.split("\n")) {
+    const parts=line.split("|");
+    if(parts[0]==="add_text_input")controlFields[parts[1]]=parts[3];
+    if(parts[0]==="add_checkbox")controlFields[parts[1]]=parts[3];
+  }
+  controlFields.control_account_tier="2"; mark=c.received.length;
+  c.send(TextPacket.from(2,Object.entries(controlFields).map(([k,v])=>`${k}|${v}`).join("\n")));
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Sandbox controls saved"));
+  assert.equal(state().controls.accountTier,2); assert.equal(variantValues(await c.waitVariant("OnSetBux",mark))[3],1);
+  await dialog(block.id+1); mark=c.received.length; submit(2); await c.waitInventory(mark);
+  assert.equal(state().gems,100+unit*5);
+  // A real atomic-save failure must publish neither debit nor payout.
+  const beforeFailure=state(); const blocked=store.playerPath("player.json")+".tmp";
+  mkdirSync(blocked); await dialog(block.id); mark=c.received.length; submit(1);
+  c.chat("/account"); await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account:"));
+  assert.deepEqual(state(),beforeFailure);
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnSetBux"),false);
+  rmSync(blocked,{recursive:true});
+  await dialog(block.id); mark=c.received.length; submit(1); await c.waitInventory(mark);
+  const saved=state(); await stopServer(); c=await connect(); await c.waitInventory(0);
+  assert.deepEqual(state(),saved); assert.equal(variantValues(await c.waitVariant("OnSetBux"))[3],1);
+  await stopServer(); store.savePlayerState(saved.inventory,saved.clothing,saved.controls,saved.respawn,saved.profile,0x7fffffff);
+  c=await connect(); await c.waitInventory(0); const full=state(); await dialog(block.id); mark=c.received.length; submit(1);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("gem balance is full")); assert.deepEqual(state(),full);
+  await stopServer(); store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push("regular Trash and supporter/super-supporter Recycle: account command and controls, rarity estimates and zero-value locks, seeds, cancel/replay/tier-change rejection, atomic failure, gem overflow and restart preserve inventory and account state");
+}
+
 async function main() {
+  if (requestedFilter === "--recycling-only") {
+    await runRecyclingChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--launch-profile-only")) {
     await runLaunchProfileChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -7329,6 +7404,7 @@ async function main() {
   await runLockInvitationChecks();
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
+  await runRecyclingChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));

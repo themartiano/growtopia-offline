@@ -18,10 +18,10 @@ export function creditGems(balance, amount) {
 
 // Exact client ARM64 OnSetBux handler 0x1007f5058 reads three signed ints
 // (default initializer 0x100b65f28 writes Variant type 9), then a vec3.
-// First int is the balance. Leave its optional UI/Recycle modifiers zero.
+// First int is the balance; third int selects the native Recycle label.
 // These bytes are deliberately independent of growtopia.js, which encodes
 // nonnegative JS numbers as unsigned Variant type 5.
-export function encodeGemBalanceVariant(balance) {
+export function encodeGemBalanceVariant(balance, { recycle = false } = {}) {
   if (!isGemBalance(balance)) throw new Error("Invalid local gem balance");
   const event = Buffer.from("OnSetBux", "ascii");
   const payload = Buffer.alloc(1 + 6 + event.length + 3 * 6 + 14);
@@ -31,7 +31,7 @@ export function encodeGemBalanceVariant(balance) {
   payload.writeUInt32LE(event.length, 3);
   event.copy(payload, 7);
   let offset = 7 + event.length;
-  for (const [index, value] of [[1, balance], [2, 0], [3, 0]]) {
+  for (const [index, value] of [[1, balance], [2, 0], [3, recycle ? 1 : 0]]) {
     payload[offset++] = index;
     payload[offset++] = 9;
     payload.writeInt32LE(value, offset);
