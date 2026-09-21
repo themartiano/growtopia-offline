@@ -13,6 +13,7 @@
     "patch-profile": "node tools/patch-local-profile.mjs",
     "test": "node --test",
     "audit": "node tools/audit-offline.mjs",
+    "audit:recycling": "node tools/audit-recycling.mjs",
     "test:integration": "node tools/headless-integration.mjs",
     "build:native": "node tools/build-native-transport.mjs",
     "postinstall": "npm run build:native"

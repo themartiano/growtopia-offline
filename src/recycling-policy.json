@@ -58,14 +58,17 @@
       "itemID": 8534,
       "name": "Vaccine Drop",
       "gems": 0,
-      "source": "https://growtopiawiki.com/index.php?title=Vaccine_Drop&oldid=174790"
+      "source": "https://growtopiawiki.com/index.php?title=Vaccine_Drop&oldid=174790",
+      "status": "disputed",
+      "note": "The user reports a positive payout; the pinned wiki revision says zero since February 24, 2022. Observation date and amount remain unknown."
     },
     {
       "itemID": 242,
       "name": "World Lock",
       "gems": 0,
       "source": "https://growtopiawiki.com/index.php?title=Growtopia_Store&oldid=249369",
-      "note": "Store trivia contradicts the old 200-gem store description."
+      "note": "Store trivia contradicts the old 200-gem store description.",
+      "status": "disputed"
     },
     {
       "itemID": 1796,

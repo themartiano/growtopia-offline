@@ -1,5 +1,64 @@
 # Recycling implementation evidence
 
+## Repeatable coverage audit
+
+Run `npm run audit:recycling -- --refresh-wiki` to refresh the public wiki index
+and compare it with the local catalog. Later, `npm run audit:recycling` reuses
+the cached index without network access. Reports are written to
+`runtime/recycling-audit/coverage.md`, `coverage.csv` and `coverage.json`.
+These ignored files contain per-item results; no player saves are read or
+changed, and no game GUI or audio is used.
+
+The September 21 index contains **985** main-namespace pages in
+[Gem Store Items](https://growtopiawiki.com/w/Category:Gem_Store_Items).
+Exact normalized name matching finds 894 local non-seed items, with 91
+unmatched page names listed for review. The 894 comprise two explicit positive
+refunds, 35 old-store inferences, 419 rarity estimates, one disputed zero
+(World Lock), and **437 unverified candidates**. Category membership includes
+items granted by packs and newer items; it does not imply a direct purchase
+or eligibility for the historical 10% rule. Names and catalog versions may
+differ; unmatched names must not be counted as proven missing items.
+
+Across all **7,898 non-seed catalog records**, the implementation has:
+
+| Status | Count |
+| --- | ---: |
+| Explicit positive wiki refund | 8 |
+| Old-store rule inference | 35 |
+| Ordinary rarity estimate | 1,919 |
+| Documented zero | 8 |
+| Disputed (Vaccine Drop and World Lock) | 2 |
+| Protected or catalog-gemless fallback | 31 |
+| Unverified | 5,895 |
+
+The other 7,898 records are seeds and are reported separately, including unused
+special-item seeds. Non-seed records also include unobtainable items and NPCs.
+These counts are **implementation coverage, not a percentage of real-game
+recycling parity**. The real-game set of eligible items is still unknown.
+
+### Is there a complete wiki payout table?
+
+No complete public recycling-value table was found in this investigation:
+
+- [Template:RecipeStore](https://growtopiawiki.com/w/Template:RecipeStore)
+  supplies structured purchase prices, quantities and category membership,
+  not recycling values.
+- [Module:Item, revision 248453](https://growtopiawiki.com/index.php?title=Module:Item&oldid=248453)
+  calculates the visible **Gems Drop** row from rarity and the Gemless flag,
+  displaying N/A for rarity 999. It is not an independent recycling table.
+  Its ordinary drop-bound formula agrees with our current estimated bounds;
+  this does not verify recycling RNG weights or special refunds.
+- API metadata advertises `gtwitems` and `gtwitemdetail`, but a read request to
+  `gtwitemdetail` returned `permissiondenied` (GTW dashboard management access).
+  No further access was attempted; its underlying item fields remain unknown.
+- A fully paginated main-namespace `recycl*` search returns 32 pages, principally
+  prose, history and exceptions already described below. The audit matches
+  titles only, not all item references inside articles. Feature-page name
+  collisions (e.g. Profile) are flagged for review, not treated as item evidence.
+
+The audit never promotes category membership or search hits into reward data.
+It is a repeatable research queue for filling coverage with supported rules.
+
 ## Refund policy (September 21 wiki follow-up)
 
 The client catalog does **not** encode a complete recycling economy. A special
