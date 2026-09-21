@@ -5,7 +5,9 @@ user-provided macOS Growtopia 5.55 app. It keeps the original app unchanged on
 disk and connects it only to a local server.
 
 For the playable checkpoint, start with [Play now and coverage](PLAYABLE.md).
-Double-click `Play Growtopia.command` or run `npm run play` in this workspace.
+Open **Growtopia Offline.app**, choose a local player, and click **Play**.
+The native Mac launcher runs the server in the background without Terminal;
+see [Mac launcher](docs/mac-launcher.md). `npm run play` remains available.
 
 Native login now supports separate local profiles sharing the same worlds, with
 isolated inventories and settings and distinct avatars. Owners can invite local
@@ -38,7 +40,14 @@ outputs and dependency caches stay in ignored `runtime/native-build/`. See
 [native transport](docs/native-transport.md) for provenance and the port-65535
 regression checks. This build has been verified on macOS arm64.
 
-Start everything with one command:
+The native launcher is built with `npm run build:app`, which creates
+`Growtopia Offline.app` in this workspace. It can also be copied to Applications
+or kept in the Dock. The app references this workspace and the installed game;
+it does not bundle game assets or saves. Its player dropdown also accepts new
+handles, and it remembers the last player. Play starts the existing runner in
+the background, Stop closes its session, and Show Logs reveals diagnostics.
+
+Alternatively, start everything with one command:
 
 ```sh
 cd /Users/dudas/martiano/growtopia

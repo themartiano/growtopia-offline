@@ -1,0 +1,307 @@
+import Cocoa
+import ImageIO
+import UniformTypeIdentifiers
+
+struct LauncherConfiguration {
+    let root: URL
+    let node: URL
+    var runner: URL { root.appendingPathComponent("tools/run-offline-lab.sh") }
+    var log: URL { root.appendingPathComponent("runtime/offline-launcher.log") }
+    var environment: [String: String] {
+        var env = ProcessInfo.processInfo.environment
+        env["PATH"] = node.deletingLastPathComponent().path + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        env["DEVELOPER_DIR"] = "/Library/Developer/CommandLineTools"
+        return env
+    }
+    static func load() throws -> LauncherConfiguration {
+        guard let root = Bundle.main.object(forInfoDictionaryKey: "OfflineProjectRoot") as? String,
+              let node = Bundle.main.object(forInfoDictionaryKey: "OfflineNodePath") as? String else {
+            throw failure("The launcher needs to be rebuilt for this Mac.")
+        }
+        let config = LauncherConfiguration(root: URL(fileURLWithPath: root), node: URL(fileURLWithPath: node))
+        for path in [config.runner.path, config.node.path] {
+            guard FileManager.default.isExecutableFile(atPath: path) else {
+                throw failure("A required file is missing: \(path). Restore the project or rebuild the launcher.")
+            }
+        }
+        return config
+    }
+    func profiles() throws -> [String] {
+        let process = Process(), output = Pipe(), errors = Pipe()
+        process.executableURL = node
+        process.arguments = [root.appendingPathComponent("tools/select-local-profile.mjs").path, "--list"]
+        process.currentDirectoryURL = root
+        process.environment = environment
+        process.standardOutput = output
+        process.standardError = errors
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            throw failure("Could not read local players. \(detail)")
+        }
+        return try JSONDecoder().decode([String].self, from: data)
+    }
+}
+
+func failure(_ message: String) -> NSError {
+    NSError(domain: "GrowtopiaOffline", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
+}
+
+func validProfile(_ name: String) -> Bool {
+    name.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) != nil
+}
+
+// Own only the runner we spawned. Its existing traps stop its precise server
+// and client children; never kill processes by name or attach to another server.
+final class GameSession {
+    private(set) var process: Process?
+    private var output: FileHandle?
+    func start(configuration: LauncherConfiguration, profile: String, muted: Bool,
+               finished: @escaping (Int32) -> Void) throws {
+        guard process == nil, validProfile(profile) else { throw failure("Choose a valid local player before playing.") }
+        try FileManager.default.createDirectory(at: configuration.log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        // Owner-only logs can contain local game/session diagnostics.
+        if !FileManager.default.fileExists(atPath: configuration.log.path) {
+            guard FileManager.default.createFile(atPath: configuration.log.path, contents: nil,
+                attributes: [.posixPermissions: 0o600]) else { throw failure("Could not create the launch log.") }
+        }
+        let handle = try FileHandle(forWritingTo: configuration.log)
+        try handle.truncate(atOffset: 0)
+        let child = Process()
+        child.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        child.arguments = [configuration.runner.path, "--profile", profile]
+        child.currentDirectoryURL = configuration.root
+        var environment = configuration.environment
+        environment["GROWTOPIA_OFFLINE_SILENT"] = muted ? "1" : "0"
+        child.environment = environment
+        child.standardInput = FileHandle.nullDevice
+        child.standardOutput = handle
+        child.standardError = handle
+        child.terminationHandler = { [weak self] ended in
+            DispatchQueue.main.async {
+                try? self?.output?.close()
+                self?.output = nil
+                self?.process = nil
+                finished(ended.terminationStatus)
+            }
+        }
+        output = handle
+        process = child
+        do { try child.run() }
+        catch {
+            process = nil; output = nil; try? handle.close()
+            throw error
+        }
+    }
+    func stop() { if let process, process.isRunning { process.terminate() } }
+}
+
+final class LauncherDelegate: NSObject, NSApplicationDelegate {
+    private var window: NSWindow!
+    private let profiles = NSComboBox()
+    private let play = NSButton(title: "Play", target: nil, action: nil)
+    private let stop = NSButton(title: "Stop", target: nil, action: nil)
+    private let mute = NSButton(checkboxWithTitle: "Mute game audio", target: nil, action: nil)
+    private let status = NSTextField(wrappingLabelWithString: "Loading local players…")
+    private let session = GameSession()
+    private var configuration: LauncherConfiguration?
+    private var timer: Timer?
+    private var stopping = false
+    private var quitting = false
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let menu = NSMenu(), appMenu = NSMenu()
+        let entry = NSMenuItem(); entry.submenu = appMenu; menu.addItem(entry)
+        appMenu.addItem(withTitle: "Quit Growtopia Offline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        NSApp.mainMenu = menu
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 332),
+                          styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
+        window.title = "Growtopia Offline"
+        window.isReleasedWhenClosed = false
+        window.center()
+        let title = NSTextField(labelWithString: "Your worlds. Offline.")
+        title.font = .systemFont(ofSize: 25, weight: .bold)
+        let subtitle = NSTextField(wrappingLabelWithString: "Choose a local player, or type a name to start fresh.")
+        subtitle.textColor = .secondaryLabelColor
+        profiles.isEditable = true
+        profiles.completes = true
+        profiles.placeholderString = "Local player name"
+        profiles.setAccessibilityLabel("Local player")
+        profiles.font = .systemFont(ofSize: 15)
+        mute.state = UserDefaults.standard.bool(forKey: "MuteGameAudio") ? .on : .off
+        play.target = self; play.action = #selector(playGame)
+        play.bezelStyle = .rounded; play.keyEquivalent = "\r"; play.isEnabled = false
+        stop.target = self; stop.action = #selector(stopGame)
+        stop.bezelStyle = .rounded; stop.isEnabled = false
+        let logs = NSButton(title: "Show Logs", target: self, action: #selector(showLogs))
+        logs.bezelStyle = .rounded
+        let buttons = NSStackView(views: [logs, stop, play]); buttons.spacing = 10
+        status.textColor = .secondaryLabelColor
+        status.font = .systemFont(ofSize: 12)
+        status.setAccessibilityRole(.staticText)
+        let content = NSStackView(views: [title, subtitle, profiles, mute, buttons, status])
+        content.orientation = .vertical; content.alignment = .leading; content.spacing = 18
+        content.translatesAutoresizingMaskIntoConstraints = false
+        window.contentView!.addSubview(content)
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: window.contentView!.leadingAnchor, constant: 28),
+            content.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor, constant: -28),
+            content.topAnchor.constraint(equalTo: window.contentView!.topAnchor, constant: 28),
+            profiles.widthAnchor.constraint(equalTo: content.widthAnchor),
+            status.widthAnchor.constraint(equalTo: content.widthAnchor),
+            buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor)
+        ])
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        do { configuration = try LauncherConfiguration.load(); loadProfiles() }
+        catch { status.stringValue = error.localizedDescription }
+    }
+    private func loadProfiles() {
+        guard let configuration else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try configuration.profiles() }
+            DispatchQueue.main.async {
+                switch result {
+                case .success(let names):
+                    self.profiles.removeAllItems(); self.profiles.addItems(withObjectValues: names)
+                    self.profiles.stringValue = UserDefaults.standard.string(forKey: "LastPlayer") ?? names.first ?? ""
+                    self.status.stringValue = "Ready. Your worlds and progress save automatically."
+                    self.play.isEnabled = true
+                case .failure(let error): self.status.stringValue = error.localizedDescription
+                }
+            }
+        }
+    }
+    @objc private func playGame() {
+        guard let configuration, session.process == nil else { return }
+        let name = profiles.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard validProfile(name) else {
+            status.stringValue = "Use 1–32 letters, numbers, underscores or hyphens for your player name."
+            window.makeFirstResponder(profiles); return
+        }
+        stopping = false
+        status.stringValue = "Starting your local game…"
+        do {
+            try session.start(configuration: configuration, profile: name, muted: mute.state == .on) { [weak self] code in
+                self?.finished(code)
+            }
+            profiles.isEnabled = false; mute.isEnabled = false; play.isEnabled = false; stop.isEnabled = true
+            UserDefaults.standard.set(name, forKey: "LastPlayer")
+            UserDefaults.standard.set(mute.state == .on, forKey: "MuteGameAudio")
+            timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+                guard let self, !self.stopping,
+                      let text = try? String(contentsOf: configuration.log, encoding: .utf8) else { return }
+                if text.contains("launching the inspected original client") {
+                    self.status.stringValue = "Game session active. Close the game to finish, or use Stop."
+                }
+            }
+        } catch { status.stringValue = error.localizedDescription }
+    }
+    @objc private func stopGame() {
+        stopping = true; stop.isEnabled = false
+        status.stringValue = "Closing the game and local server…"
+        session.stop()
+    }
+    private func finished(_ code: Int32) {
+        timer?.invalidate(); timer = nil
+        if quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
+        profiles.isEnabled = true; mute.isEnabled = true; play.isEnabled = true; stop.isEnabled = false
+        if stopping || code == 0 { status.stringValue = "Session finished. You can play again whenever you like." }
+        else if code == 48 { status.stringValue = "Another local game session is already running. Close that session and try again." }
+        else {
+            status.stringValue = "The game couldn't start or stopped unexpectedly. Choose Show Logs for details, then try again."
+        }
+        // Do not steal focus when the game exits or a background launch fails.
+    }
+    @objc private func showLogs() {
+        guard let configuration else { return }
+        let files = [configuration.log, configuration.root.appendingPathComponent("runtime/offline-lab-server.log")]
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+        if files.isEmpty { NSWorkspace.shared.open(configuration.root.appendingPathComponent("runtime")) }
+        else { NSWorkspace.shared.activateFileViewerSelecting(files) }
+    }
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard session.process != nil else { return .terminateNow }
+        quitting = true; stopGame(); return .terminateLater
+    }
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        window.makeKeyAndOrderFront(nil); return true
+    }
+}
+
+// Headless entry points run before NSApplication exists. They neither launch
+// Growtopia nor play audio or show windows, including when checking the bundle.
+func selfTest() throws {
+    guard validProfile("Player_2-test"), !validProfile("bad;name"), !validProfile(""),
+          !validProfile(String(repeating: "a", count: 33)) else { throw failure("Profile validation failed") }
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent("offline launcher test \(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: root) }
+    try FileManager.default.createDirectory(at: root.appendingPathComponent("tools"), withIntermediateDirectories: true)
+    let runner = root.appendingPathComponent("tools/run-offline-lab.sh")
+    try """
+    trap 'printf stopped > stopped.txt; exit 143' TERM
+    printf '%s\\n' "$1" "$2" "$GROWTOPIA_OFFLINE_SILENT" > arguments.txt
+    while true; do /bin/sleep 0.05; done
+    """.write(to: runner, atomically: true, encoding: .utf8)
+    let session = GameSession(), config = LauncherConfiguration(root: root, node: URL(fileURLWithPath: "/usr/bin/true"))
+    var completed: Int32?
+    try session.start(configuration: config, profile: "Test_Player", muted: true) { completed = $0 }
+    defer { session.stop() }
+    var duplicateRejected = false
+    do {
+        try session.start(configuration: config, profile: "Duplicate", muted: false) { _ in }
+    } catch { duplicateRejected = true }
+    guard duplicateRejected else { throw failure("Duplicate launch was allowed") }
+    let deadline = Date().addingTimeInterval(5)
+    let arguments = root.appendingPathComponent("arguments.txt")
+    while !FileManager.default.fileExists(atPath: arguments.path) && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
+    guard try String(contentsOf: arguments, encoding: .utf8) == "--profile\nTest_Player\n1\n" else { throw failure("Arguments or mute setting lost") }
+    session.stop()
+    while completed == nil && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    guard completed == 143, session.process == nil, FileManager.default.fileExists(atPath: root.appendingPathComponent("stopped.txt").path)
+        else { throw failure("Session shutdown failed") }
+    // The session can restart after cleanup and preserves failure exit codes.
+    try "printf 'fixture busy\\n'; exit 48\n".write(to: runner, atomically: true, encoding: .utf8)
+    completed = nil
+    try session.start(configuration: config, profile: "Second", muted: false) { completed = $0 }
+    let restartDeadline = Date().addingTimeInterval(5)
+    while completed == nil && Date() < restartDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    guard completed == 48, session.process == nil,
+          try String(contentsOf: config.log, encoding: .utf8) == "fixture busy\n"
+        else { throw failure("Restart, log redirection or failure status handling failed") }
+    print("PASS: profile validation, spaced paths, duplicate launch rejection, mute environment, graceful shutdown, restart and failure exit codes. No GUI or audio.")
+}
+
+func makeIcon(_ path: String) throws {
+    let size = 1024
+    guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { throw failure("Icon context failed") }
+    context.setFillColor(CGColor(red: 0.08, green: 0.23, blue: 0.20, alpha: 1))
+    context.addPath(CGPath(roundedRect: CGRect(x: 40, y: 40, width: 944, height: 944), cornerWidth: 210, cornerHeight: 210, transform: nil)); context.fillPath()
+    // Original geometric artwork: a grassy tile with an offline gem.
+    context.setFillColor(CGColor(red: 0.57, green: 0.35, blue: 0.21, alpha: 1)); context.fill(CGRect(x: 230, y: 225, width: 564, height: 410))
+    context.setFillColor(CGColor(red: 0.40, green: 0.82, blue: 0.38, alpha: 1)); context.fill(CGRect(x: 230, y: 580, width: 564, height: 115))
+    context.setFillColor(CGColor(red: 1, green: 0.80, blue: 0.32, alpha: 1))
+    context.move(to: CGPoint(x: 512, y: 390)); context.addLine(to: CGPoint(x: 660, y: 545)); context.addLine(to: CGPoint(x: 600, y: 615)); context.addLine(to: CGPoint(x: 424, y: 615)); context.addLine(to: CGPoint(x: 364, y: 545)); context.closePath(); context.fillPath()
+    guard let image = context.makeImage(), let dest = CGImageDestinationCreateWithURL(URL(fileURLWithPath: path) as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw failure("Icon output failed") }
+    CGImageDestinationAddImage(dest, image, nil)
+    guard CGImageDestinationFinalize(dest) else { throw failure("Icon write failed") }
+}
+
+do {
+    let args = Array(CommandLine.arguments.dropFirst())
+    if args == ["--self-test"] { try selfTest() }
+    else if args == ["--check-installation"] {
+        let config = try LauncherConfiguration.load()
+        let names = try config.profiles()
+        print("PASS: project and Node found; \(names.count) local player(s) available. No game launched.")
+    } else if args.count == 2 && args[0] == "--make-icon" { try makeIcon(args[1]) }
+    else if args.isEmpty {
+        let app = NSApplication.shared
+        let delegate = LauncherDelegate()
+        app.setActivationPolicy(.regular); app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    } else { throw failure("Unknown launcher option") }
+} catch { fputs("\(error.localizedDescription)\n", stderr); exit(1) }

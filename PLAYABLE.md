@@ -6,7 +6,20 @@ edit your profile, and save your progress. Full game parity is still unfinished.
 
 ## Start playing
 
-Double-click **Play Growtopia.command** in this folder, or run:
+Open **Growtopia Offline** from your Applications folder (or double-click
+**Growtopia Offline.app** in this workspace). Choose a local player from the
+dropdown, or type a new name, then click **Play**. No Terminal window is needed.
+The app remembers your last player and has an optional **Mute game audio** setting.
+
+Close the game to end the session, or use the launcher's **Stop** button. Quitting
+the launcher also stops its game and server; closing only the launcher window
+leaves the session running. Click its Dock icon to show the window again.
+
+This is a local launcher: it uses the existing workspace, Node installation,
+original client and saves. Keep those in place. Developers can rebuild the app
+with `npm run build:app`; see [Mac launcher](docs/mac-launcher.md).
+
+The older command-line launch remains available:
 
 ```sh
 cd /Users/dudas/martiano/growtopia
@@ -19,8 +32,9 @@ Choose an existing local player or create a new handle. To skip the picker:
 npm run play -- --profile OfflineScientist
 ```
 
-The launcher starts the local server and original client. Close the game or
-press Ctrl-C in its terminal to stop both. Launching opens the game and may play
+Both launchers start the local server and original client. For command-line
+launches, closing the game or pressing Ctrl-C in its terminal stops both.
+Clicking Play opens the game and may play
 its normal audio; the automated checks do neither. Don't start another server
 on the same ports. Detailed prerequisites and troubleshooting are in
 [README](README.md#run-the-lab).

@@ -6,6 +6,7 @@
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
+    "build:app": "./tools/build-offline-app.sh",
     "play": "./tools/run-offline-lab.sh",
     "start": "node src/server.mjs",
     "probe": "node src/server.mjs --probe",
