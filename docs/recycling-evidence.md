@@ -1,6 +1,80 @@
 # Recycling implementation evidence
 
-## Chance-based offline policy (September 21 correction)
+## Refund policy (September 21 wiki follow-up)
+
+The client catalog does **not** encode a complete recycling economy. A special
+rarity of 999 and a `Gems Drop: N/A` entry are not proof of zero recycling value.
+The previous blanket special-item exclusion was too restrictive.
+
+`src/recycling-policy.json` now holds source-linked reward data, checked against
+the private catalog by tests. Shared `recycleRewardPolicy` resolution is:
+
+1. Protect basic tools/tiles.
+2. Apply an explicit fixed refund, including documented zero-value removals.
+3. Apply the historical 10% rule to the curated old-store item list.
+4. Estimate random rewards for ordinary rarities.
+5. Mark remaining special/unpriced items **unverified**, with zero as the current
+   offline fallback, not a claim that the real game gives zero.
+
+Refunds belong to the actual item ID, not its unused seed. They take precedence
+over breaking-gem flags. Both the quantity dialog and transaction use the same
+policy. Fixed payouts are multiplied by quantity without RNG; normal rarity
+rewards still roll separately after final confirmation. Regular accounts still
+trash without gems. Atomic saves, untradeable confirmation and overflow checks
+apply equally to both reward types.
+
+### Explicit positive refunds
+
+| Item | Gems per item | Wiki revision |
+| --- | ---: | --- |
+| Tiny Horsie | 2,500 | [Store 249369](https://growtopiawiki.com/index.php?title=Growtopia_Store&oldid=249369) |
+| Beach Blast | 50 | [230669](https://growtopiawiki.com/index.php?title=Beach_Blast&oldid=230669), changed July 19, 2024 |
+| Egg | 1 | [32760](https://growtopiawiki.com/index.php?title=Egg&oldid=32760) |
+| Familiar Leash | 2,500 | [248779](https://growtopiawiki.com/index.php?title=Familiar_Leash&oldid=248779) |
+| Mini Growtopian | 4,000 | [44277](https://growtopiawiki.com/index.php?title=Mini_Growtopian&oldid=44277) |
+| The One Ring | 2,000 | [63136](https://growtopiawiki.com/index.php?title=The_One_Ring&oldid=63136) |
+| Mini-You | 4,000 | [68446](https://growtopiawiki.com/index.php?title=Mini-You&oldid=68446) |
+| Handlebar Mustache | 250 | [195016](https://growtopiawiki.com/index.php?title=Handlebar_Mustache&oldid=195016) |
+
+The old-store list contains Small/Big/Huge Locks, Signal Jammer, Turtle Hat, Door
+Mover, Growley Motorcycle, Change of Address, Monkey On Your Back, Carrot Sword,
+Red Bicycle, Vending Machine, Fire Truck and Pet Slime. Their individual page
+revisions document direct gem prices, and the Store page supplies the 10% rule.
+Applying that rule to this curated legacy list is an **inference**, not a direct
+online measurement of each refund. No cutoff is inferred from numeric item IDs,
+no market price is used, and a new store item or bundle does not automatically
+qualify. The wiki does not define a complete legacy eligibility boundary.
+
+### Retired refunds and conflicting observations
+
+- [Vaccine Drop, revision 174790](https://growtopiawiki.com/index.php?title=Vaccine_Drop&oldid=174790)
+  records 250 gems, then 25, then removal on February 24, 2022. The user reports
+  seeing Vaccine Drops award gems; the date, quantity and payout are not yet
+  known. The current snapshot retains the dated wiki zero pending that detail.
+  This is an unresolved source conflict, not verified current-game parity.
+- The six Vile Vial pages record removal of their 250-gem refund on August 4,
+  2022; each has an explicit zero entry with its source.
+- Diamond and Blue Gem Locks were changed to zero during
+  [Anniversary Week 2026, revision 240661](https://growtopiawiki.com/index.php?title=Update:Anniversary_Week/2026&oldid=240661).
+- World Lock remains zero following Store trivia; the old store description
+  still says 200. This inconsistency remains documented.
+- Med-A-Check's old 50-gem refund predates its change to a splicable rarity-63
+  item in 2022, so it uses the ordinary rarity estimate.
+
+The public wiki search API returned 32 pages for `recycled`; `recycling` was
+also checked, then item source revisions fetched directly. This is not a
+complete reward table. For example, the November 14, 2014 update says Fistful
+Of Rings began awarding gems but does not specify the amount; no value is
+invented for that item or extrapolated from The One Ring to all rings. Exact
+fish rewards and random weights remain unknown.
+
+Tests validate every policy ID/name against the private catalog, no seed
+inheritance, fixed-vs-random previews, current vs retired values, and RNG-free
+fixed stack rewards. Native ENet tests cover special/store refunds, ordinary
+zero/max rolls, regular trash, untradeable cancel/confirm/replay, save failures,
+gem overflow and restart. All verification is headless and silent.
+
+## Chance-based ordinary-item policy
 
 Supporter and Super Supporter accounts recycle; Regular accounts trash without
 rewards. `/account regular`, `/account supporter`, `/account super-supporter` and
@@ -22,9 +96,9 @@ does not roll rewards.
 
 The policy applies across normal item types, including clothing, platforms,
 consumables, backgrounds and ordinary foreground blocks. Seeds use the base
-item's rarity. Rarities 100–998 are no longer arbitrarily excluded. Missing or
-nonpositive rarities, the special/no-rarity sentinel 999 and above, explicit
-gemless flags and protected basic tools/tiles pay zero. An untradeable or seedless
+item's rarity. Rarities 100–998 are no longer arbitrarily excluded. After refund resolution, missing or nonpositive rarities and the special/no-rarity
+sentinel 999 and above use the unverified zero fallback. Explicit gemless flags
+suppress the ordinary rarity estimate, and protected basic tools/tiles pay zero. An untradeable or seedless
 flag alone does not make an otherwise ordinary item gemless; untradeables retain
 the separate confirmation step. No market-price estimate is used.
 
@@ -50,14 +124,13 @@ the separate confirmation step. No market-price estimate is used.
 - The Recycle Tool page's old World Lock 200-gem example conflicts with the
   [Growtopia Store](https://growtopiawiki.com/w/Growtopia_Store) trivia, which says
   its historical one-tenth refund no longer applies to World Locks or new items.
-  World Locks remain zero here. Verified old-store fixed-refund exceptions still
-  need a separate versioned policy; the implementation does not infer them from
-  price or rarity 999.
+  World Locks remain zero here. The separate versioned refund policy above now
+  covers documented fixed refunds and a curated old-store list.
 
 The generic bound is an inference from these examples and the low-rarity scaling
 in the existing community gem model. Uniform sampling is explicitly an offline
 approximation, **not verified original-server probability weights**. Exact fish,
-store exceptions and unusual gem-drop overrides remain fidelity gaps.
+remaining store exceptions and unusual gem-drop overrides remain fidelity gaps.
 
 Inventory, equipment and gems are saved in one atomic player update. Cancel,
 replayed dialogs, changes of tier during a dialog, insufficient quantities and
@@ -72,12 +145,12 @@ OnSetBux third signed-int field switches the native label: the inspected 5.55
 handler loads it at 0x1007f50c8 and selects TRASH/RECYCLE at 0x1007f51a0. Private
 binary assertions and packet tests cover that contract; GUI testing stays paused.
 
-## Earlier research and remaining fidelity gap
+## Earlier research (before the source-backed refund policy)
 
 Exact original-game recycling payouts remain unverified. The native client label flag,
 trash action, quantity dialog, untradeable confirmation and durable player gem
-balance are already available. The missing part is a supported payout policy
-covering ordinary items, seeds, fish and store exceptions.
+balance are already available. The remaining gap is a complete verified payout policy
+covering ordinary items, seeds, fish and all special/store exceptions.
 
 The following primary implementations were inspected:
 

@@ -1,0 +1,213 @@
+{
+  "version": "wiki-2026-09-21",
+  "notes": "Fixed item refunds take precedence over rarity and block gem-drop flags. Legacy store membership is curated, not inferred from rarity 999 or market price. Unknown special items remain unverified. Vaccine Drop is disputed by a user observation; this snapshot follows the dated wiki removal until the observed amount is known.",
+  "legacyStoreRule": {
+    "divisor": 10,
+    "source": "https://growtopiawiki.com/index.php?title=Growtopia_Store&oldid=249369"
+  },
+  "fixedRewards": [
+    {
+      "itemID": 592,
+      "name": "Tiny Horsie",
+      "gems": 2500,
+      "source": "https://growtopiawiki.com/index.php?title=Growtopia_Store&oldid=249369"
+    },
+    {
+      "itemID": 830,
+      "name": "Beach Blast",
+      "gems": 50,
+      "source": "https://growtopiawiki.com/index.php?title=Beach_Blast&oldid=230669"
+    },
+    {
+      "itemID": 874,
+      "name": "Egg",
+      "gems": 1,
+      "source": "https://growtopiawiki.com/index.php?title=Egg&oldid=32760"
+    },
+    {
+      "itemID": 1214,
+      "name": "Familiar Leash",
+      "gems": 2500,
+      "source": "https://growtopiawiki.com/index.php?title=Familiar_Leash&oldid=248779"
+    },
+    {
+      "itemID": 1400,
+      "name": "Mini Growtopian",
+      "gems": 4000,
+      "source": "https://growtopiawiki.com/index.php?title=Mini_Growtopian&oldid=44277"
+    },
+    {
+      "itemID": 1904,
+      "name": "The One Ring",
+      "gems": 2000,
+      "source": "https://growtopiawiki.com/index.php?title=The_One_Ring&oldid=63136"
+    },
+    {
+      "itemID": 2278,
+      "name": "Mini-You",
+      "gems": 4000,
+      "source": "https://growtopiawiki.com/index.php?title=Mini-You&oldid=68446"
+    },
+    {
+      "itemID": 10090,
+      "name": "Handlebar Mustache",
+      "gems": 250,
+      "source": "https://growtopiawiki.com/index.php?title=Handlebar_Mustache&oldid=195016"
+    },
+    {
+      "itemID": 8534,
+      "name": "Vaccine Drop",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/index.php?title=Vaccine_Drop&oldid=174790"
+    },
+    {
+      "itemID": 242,
+      "name": "World Lock",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/index.php?title=Growtopia_Store&oldid=249369",
+      "note": "Store trivia contradicts the old 200-gem store description."
+    },
+    {
+      "itemID": 1796,
+      "name": "Diamond Lock",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/index.php?title=Update:Anniversary_Week/2026&oldid=240661",
+      "effectiveSince": "2026-01"
+    },
+    {
+      "itemID": 7188,
+      "name": "Blue Gem Lock",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/index.php?title=Update:Anniversary_Week/2026&oldid=240661",
+      "effectiveSince": "2026-01"
+    },
+    {
+      "itemID": 8538,
+      "name": "Vile Vial - Chaos Infection",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Chaos_Infection",
+      "effectiveSince": "2022-08-04"
+    },
+    {
+      "itemID": 8540,
+      "name": "Vile Vial - Moldy Guts",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Moldy_Guts",
+      "effectiveSince": "2022-08-04"
+    },
+    {
+      "itemID": 8542,
+      "name": "Vile Vial - Brainworms",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Brainworms",
+      "effectiveSince": "2022-08-04"
+    },
+    {
+      "itemID": 8544,
+      "name": "Vile Vial - Lupus",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Lupus",
+      "effectiveSince": "2022-08-04"
+    },
+    {
+      "itemID": 8546,
+      "name": "Vile Vial - Ecto-Bones",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Ecto-Bones",
+      "effectiveSince": "2022-08-04"
+    },
+    {
+      "itemID": 8548,
+      "name": "Vile Vial - Fatty Liver",
+      "gems": 0,
+      "source": "https://growtopiawiki.com/w/Vile_Vial_-_Fatty_Liver",
+      "effectiveSince": "2022-08-04"
+    }
+  ],
+  "legacyStoreItems": [
+    {
+      "itemID": 202,
+      "name": "Small Lock",
+      "priceGems": 50,
+      "source": "https://growtopiawiki.com/index.php?title=Small_Lock&oldid=242453"
+    },
+    {
+      "itemID": 204,
+      "name": "Big Lock",
+      "priceGems": 200,
+      "source": "https://growtopiawiki.com/index.php?title=Big_Lock&oldid=242452"
+    },
+    {
+      "itemID": 206,
+      "name": "Huge Lock",
+      "priceGems": 500,
+      "source": "https://growtopiawiki.com/index.php?title=Huge_Lock&oldid=242451"
+    },
+    {
+      "itemID": 226,
+      "name": "Signal Jammer",
+      "priceGems": 2000,
+      "source": "https://growtopiawiki.com/index.php?title=Signal_Jammer&oldid=240576"
+    },
+    {
+      "itemID": 574,
+      "name": "Turtle Hat",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Turtle_Hat&oldid=240768"
+    },
+    {
+      "itemID": 1404,
+      "name": "Door Mover",
+      "priceGems": 5000,
+      "source": "https://growtopiawiki.com/index.php?title=Door_Mover&oldid=44513"
+    },
+    {
+      "itemID": 1950,
+      "name": "Growley Motorcycle",
+      "priceGems": 50000,
+      "source": "https://growtopiawiki.com/index.php?title=Growley_Motorcycle&oldid=65288"
+    },
+    {
+      "itemID": 2580,
+      "name": "Change of Address",
+      "priceGems": 20000,
+      "source": "https://growtopiawiki.com/index.php?title=Change_of_Address&oldid=73516"
+    },
+    {
+      "itemID": 2900,
+      "name": "Monkey On Your Back",
+      "priceGems": 50000,
+      "source": "https://growtopiawiki.com/index.php?title=Monkey_On_Your_Back&oldid=78176"
+    },
+    {
+      "itemID": 2908,
+      "name": "Carrot Sword",
+      "priceGems": 15000,
+      "source": "https://growtopiawiki.com/index.php?title=Carrot_Sword&oldid=78926"
+    },
+    {
+      "itemID": 2974,
+      "name": "Red Bicycle",
+      "priceGems": 30000,
+      "source": "https://growtopiawiki.com/index.php?title=Red_Bicycle&oldid=79401"
+    },
+    {
+      "itemID": 2978,
+      "name": "Vending Machine",
+      "priceGems": 8000,
+      "source": "https://growtopiawiki.com/index.php?title=Vending_Machine&oldid=247730"
+    },
+    {
+      "itemID": 3068,
+      "name": "Fire Truck",
+      "priceGems": 50000,
+      "source": "https://growtopiawiki.com/index.php?title=Fire_Truck&oldid=82762"
+    },
+    {
+      "itemID": 3166,
+      "name": "Pet Slime",
+      "priceGems": 100000,
+      "source": "https://growtopiawiki.com/index.php?title=Pet_Slime&oldid=84130"
+    }
+  ]
+}

@@ -331,9 +331,11 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
    references have incomplete/conflicting payout implementations. A further
    pinned GTPS3 implementation depends on an absent external gem-range table;
    its store overrides also include historical/custom values. See
-   `docs/recycling-evidence.md`. The implemented estimate explicitly excludes
-   special/unpriced and gemless items, rolls separately per item and previews a
-   possible range. Exact random weights and store/fish exceptions remain open.
+   `docs/recycling-evidence.md`. Source-linked data now handles eight explicit positive
+   refunds, a curated 14-item legacy store list at 10%, and dated zero-value
+   exceptions before applying the ordinary per-item rarity estimate. Unknown
+   specials are labeled unverified. Vaccine Drop has a wiki/user conflict; exact
+   random weights, remaining special/store values and fish rewards remain open.
    Native Drop and Trash protect Fist and Wrench. Equipped clothing can be
    removed: partial stacks keep their equipment, while the last copy clears
    the corresponding slot and republishes appearance and powers. Drop journals

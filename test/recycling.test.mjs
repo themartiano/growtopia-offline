@@ -1,13 +1,48 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Variant, TankPacket } from "growtopia.js";
-import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems } from "../src/recycling.mjs";
+import { readFileSync } from "node:fs";
+import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems, recycleRewardPolicy, recyclingPolicy } from "../src/recycling.mjs";
+import { decodeItemCatalog, buildItemLookup } from "../src/item-catalog.mjs";
 import { createCreativeControls, buildCreativeControlsDialog } from "../src/creative-controls.mjs";
 import { encodeGemBalanceVariant } from "../src/gems.mjs";
 import { buildLocalInventoryTrashDialog } from "../src/inventory-actions.mjs";
 
 const block = { id: 100, name: "Ordinary item", type: 17, rarity: 35, flags: 0 };
 const lookup = { byID: new Map([[100, block]]) };
+const catalog = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
+
+test("documented refunds match catalog items and give fixed amounts without random draws", () => {
+  for (const entry of [...recyclingPolicy.fixedRewards, ...recyclingPolicy.legacyStoreItems]) {
+    const item = catalog.byID.get(entry.itemID);
+    assert.equal(item.name, entry.name);
+    const expected = entry.gems ?? entry.priceGems / 10;
+    assert.equal(recycleRewardPolicy(item, catalog).kind, "fixed");
+    assert.equal(estimatedRecycleGemMaximum(item, catalog), expected);
+    assert.equal(rollRecycleGems(item, 3, catalog, () => assert.fail("fixed refunds must not roll")), expected * 3);
+    // A block's breaking gemlessness is not evidence about its recycle refund.
+    assert.equal(rollRecycleGems({ ...item, flags2: 0x20000 }, 1, catalog), expected);
+    assert.equal(rollRecycleGems(catalog.byID.get(item.id + 1), 3, catalog), 0,
+      `${item.name}'s unused seed must not inherit a fixed refund`);
+    assert.match(entry.source, /^https:\/\/growtopiawiki\.com\//);
+  }
+});
+
+test("refund fixtures distinguish current values, retired payouts and unverified specials", () => {
+  for (const [id, expected] of [[592,2500],[830,50],[874,1],[1214,2500],[1400,4000],
+    [1904,2000],[2278,4000],[10090,250],[202,5],[204,20],[206,50],[2978,800],
+    [8534,0],[8538,0],[8548,0],[1796,0],[7188,0],[242,0]]) {
+    assert.equal(rollRecycleGems(catalog.byID.get(id), 1, catalog), expected);
+  }
+  assert.equal(recycleRewardPolicy({ ...block, rarity:999 }, lookup).kind, "unknown");
+  // A new store item cannot acquire a refund merely by adding a price field.
+  assert.equal(rollRecycleGems({ ...block, rarity:999, priceGems:25000 }, 1, lookup), 0);
+  const policy = recycleRewardPolicy(catalog.byID.get(592), catalog);
+  const dialog = buildLocalInventoryTrashDialog(catalog.byID.get(592), 3, {recycle:true, recycleReward:policy});
+  assert.match(dialog, /2500 gems per item; 7500 for this full stack/);
+  assert.doesNotMatch(dialog, /Offline estimate|0-2500|not guaranteed/);
+  assert.match(buildLocalInventoryTrashDialog(block, 3, {recycle:true, recycleReward:{kind:"unknown",maximum:0}}), /not yet verified/);
+});
 
 test("recycling bounds follow rarity across ordinary item types, including seeds and rarity 100+", () => {
   // Wiki examples across rarity bands: Dirt/Daisy, Wooden Table, Referee Shirt,

@@ -195,14 +195,20 @@ export function buildLocalInventoryDropDialog(item, inventoryCount, { equipped =
   ].join("\n");
 }
 
-export function buildLocalInventoryTrashDialog(item, inventoryCount, { equipped = false, recycle = false, maxGemsPerItem = 0 } = {}) {
+export function buildLocalInventoryTrashDialog(item, inventoryCount, { equipped = false, recycle = false, maxGemsPerItem = 0, recycleReward } = {}) {
   const held = heldCount(inventoryCount);
   if (!validItem(item) || held === null) return null;
+  const maximum = recycleReward?.maximum ?? maxGemsPerItem;
+  const rewardText = recycleReward?.kind === "fixed"
+    ? `Recycle refund: ${maximum} gems per item; ${maximum * held} for this full stack.`
+    : recycleReward?.kind === "unknown"
+      ? "Recycle value not yet verified; this offline version gives 0 gems."
+      : `Offline estimate: 0-${maximum} gems per item; up to ${maximum * held} for this full stack. Each item rolls separately; gems are not guaranteed.`;
   return [
     "set_default_color|`o",
     `add_label_with_icon|big|\`wRemove ${dialogText(item.name, 80)}\`\`|left|${item.id}|`,
     `add_textbox|${recycle ? "Recycle" : "Trash"} items from your backpack. You currently have ${held}. Removed items cannot be recovered.|left|`,
-    ...(recycle ? [`add_smalltext|Offline estimate: 0-${maxGemsPerItem} gems per item; up to ${maxGemsPerItem * held} for this full stack. Each item rolls separately; gems are not guaranteed.|left|`] : []),
+    ...(recycle ? [`add_smalltext|${rewardText}|left|`] : []),
     ...(equipped ? ["add_smalltext|Trashing your last copy will also unequip this item.|left|"] : []),
     ...(item.type === 64 ? ["add_smalltext|A fish must be trashed at its full weight.|left|"] : []),
     `add_text_input|inventory_amount|Amount|${held}|${String(held).length}|`,

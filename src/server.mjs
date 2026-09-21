@@ -1,4 +1,4 @@
-import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems } from "./recycling.mjs";
+import { canRecycle, recycleRewardPolicy, rollRecycleGems } from "./recycling.mjs";
 import { canReachTile } from "./interaction-reach.mjs";
 import { serverStatistics } from "./server-statistics.mjs";
 import { buildPlayerStatus } from "./player-status.mjs";
@@ -1951,7 +1951,7 @@ function handleInventoryItemAction(session, action, rawItemID) {
   const dialog = action === "drop"
     ? buildLocalInventoryDropDialog(item, count, { equipped })
     : action === "trash"
-      ? buildLocalInventoryTrashDialog(item, count, { equipped, recycle: canRecycle(session.controls), maxGemsPerItem: estimatedRecycleGemMaximum(item, itemLookup) })
+      ? buildLocalInventoryTrashDialog(item, count, { equipped, recycle: canRecycle(session.controls), recycleReward: recycleRewardPolicy(item, itemLookup) })
       : null;
   if (!dialog) return;
   session.inventoryActionContext = {
@@ -2120,7 +2120,7 @@ function handleLocalInventoryDialog(session, fields) {
   if (reward > 0) playFeedbackSound(session, "gem_pickup.wav");
   sendConsole(
     session,
-    `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.${canRecycle(session.controls) ? ` Recycled for ${reward} gems (offline estimate).` : ""}\`\``,
+    `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.${canRecycle(session.controls) ? ` Recycled for ${reward} gems${recycleRewardPolicy(item, itemLookup).kind === "fixed" ? "" : " (offline estimate)"}.` : ""}\`\``,
   );
 }
 
@@ -2360,7 +2360,7 @@ function handleChatInput(session, text) {
     const names = ["regular", "supporter", "super-supporter"];
     const argument = argumentsText.trim().toLowerCase();
     if (!argument) {
-      sendConsole(session, `Account: ${names[session.controls.accountTier]}. /account <regular|supporter|super-supporter>. Supporters recycle; payouts are offline estimates.`);
+      sendConsole(session, `Account: ${names[session.controls.accountTier]}. /account <regular|supporter|super-supporter>. Supporters recycle; the removal dialog shows each item's refund or estimated reward.`);
       return;
     }
     const tier = names.indexOf(argument);
@@ -2376,7 +2376,7 @@ function handleChatInput(session, text) {
     session.controls = controls;
     session.inventoryActionContext = null;
     session.peer.send(gemBalancePacket(session.gems, session.controls));
-    sendConsole(session, `Account saved: ${names[tier]}. Inventory uses ${tier ? "Recycle (offline estimated rewards)" : "Trash (no gems)"}.`);
+    sendConsole(session, `Account saved: ${names[tier]}. Inventory uses ${tier ? "Recycle (fixed refunds or estimated rarity rewards)" : "Trash (no gems)"}.`);
     return;
   }
 

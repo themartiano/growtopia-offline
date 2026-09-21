@@ -53,9 +53,11 @@ restart; GUI verification remains paused.
    Native checks verify its real periodic saves, disconnect and restart.
    Use `/account regular`, `/account supporter`, or `/account super-supporter`
    to set this player's account tier (also available in `/controls`). Regular
-   accounts Trash; supporters Recycle with explicitly estimated offline gem
-   payouts. Special/unpriced items give zero; these settings do not implement
-   every original supporter perk.
+   accounts Trash; supporters Recycle with source-backed fixed refunds and
+   estimated rarity payouts. Special items may have refunds; unverified values
+   are labeled in the dialog. See [recycling evidence](docs/recycling-evidence.md)
+   for coverage and source conflicts. These settings do not implement every
+   original supporter perk.
 7. Place a World Lock to claim the world. Separate local profiles keep their
    inventories and settings while sharing saved worlds.
 8. For two connected local players, Wrench each other and choose **Trade**,
@@ -108,7 +110,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **1,022 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,024 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system
