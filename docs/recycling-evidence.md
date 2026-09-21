@@ -23,6 +23,15 @@ rewards still roll separately after final confirmation. Regular accounts still
 trash without gems. Atomic saves, untradeable confirmation and overflow checks
 apply equally to both reward types.
 
+### Coverage, not a game-wide total
+
+The original **22** was our implemented positive-refund count: eight explicit
+wiki values plus 14 applications of the old-store rule. It was never a claim
+that only 22 special items pay gems in the real game. The follow-up expands
+the curated old-store list to **35**, for **43 positive refunds implemented**.
+This is still partial coverage; the real-game total is unknown. Unverified
+specials still pay zero in this offline version and are labeled accordingly.
+
 ### Explicit positive refunds
 
 | Item | Gems per item | Wiki revision |
@@ -38,7 +47,12 @@ apply equally to both reward types.
 
 The old-store list contains Small/Big/Huge Locks, Signal Jammer, Turtle Hat, Door
 Mover, Growley Motorcycle, Change of Address, Monkey On Your Back, Carrot Sword,
-Red Bicycle, Vending Machine, Fire Truck and Pet Slime. Their individual page
+Red Bicycle, Vending Machine, Fire Truck and Pet Slime. The follow-up also
+includes Pleiadian Star Ship, Dragon Hand, Little Red Corvette, Stick Horse,
+Ambulance, Riding Raptor, Mid-Pacific Owl, Unicorn Garland, StarBoard,
+Thermonuclear/Mars/Undersea Blasts, Deluxe Grow Spray, Geiger Counter, Silkworm,
+and the Sunny, Night, Arid, Rainy City, Warp Speed and Snowy weather machines.
+Their individual page
 revisions document direct gem prices, and the Store page supplies the 10% rule.
 Applying that rule to this curated legacy list is an **inference**, not a direct
 online measurement of each refund. No cutoff is inferred from numeric item IDs,

@@ -156,16 +156,136 @@
       "source": "https://growtopiawiki.com/index.php?title=Turtle_Hat&oldid=240768"
     },
     {
+      "itemID": 760,
+      "name": "Pleiadian Star Ship",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Pleiadian_Star_Ship&oldid=240732"
+    },
+    {
+      "itemID": 766,
+      "name": "Little Red Corvette",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Little_Red_Corvette&oldid=34294"
+    },
+    {
+      "itemID": 900,
+      "name": "Dragon Hand",
+      "priceGems": 50000,
+      "source": "https://growtopiawiki.com/index.php?title=Dragon_Hand&oldid=32107"
+    },
+    {
+      "itemID": 932,
+      "name": "Weather Machine - Sunny",
+      "priceGems": 1000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Sunny&oldid=33048"
+    },
+    {
+      "itemID": 934,
+      "name": "Weather Machine - Night",
+      "priceGems": 10000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Night&oldid=32979"
+    },
+    {
+      "itemID": 946,
+      "name": "Weather Machine - Arid",
+      "priceGems": 10000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Arid&oldid=33011"
+    },
+    {
+      "itemID": 984,
+      "name": "Weather Machine - Rainy City",
+      "priceGems": 10000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Rainy_City&oldid=37465"
+    },
+    {
+      "itemID": 1012,
+      "name": "Stick Horse",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Stick_Horse&oldid=42644"
+    },
+    {
+      "itemID": 1136,
+      "name": "Mars Blast",
+      "priceGems": 15000,
+      "source": "https://growtopiawiki.com/index.php?title=Mars_Blast&oldid=230582"
+    },
+    {
+      "itemID": 1272,
+      "name": "Ambulance",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Ambulance&oldid=41819"
+    },
+    {
+      "itemID": 1320,
+      "name": "Riding Raptor",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Riding_Raptor&oldid=49634"
+    },
+    {
+      "itemID": 1364,
+      "name": "Weather Machine - Snowy",
+      "priceGems": 10000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Snowy&oldid=43140"
+    },
+    {
+      "itemID": 1402,
+      "name": "Thermonuclear Blast",
+      "priceGems": 15000,
+      "source": "https://growtopiawiki.com/index.php?title=Thermonuclear_Blast&oldid=231073"
+    },
+    {
       "itemID": 1404,
       "name": "Door Mover",
       "priceGems": 5000,
       "source": "https://growtopiawiki.com/index.php?title=Door_Mover&oldid=44513"
     },
     {
+      "itemID": 1532,
+      "name": "Undersea Blast",
+      "priceGems": 15000,
+      "source": "https://growtopiawiki.com/index.php?title=Undersea_Blast&oldid=230981"
+    },
+    {
+      "itemID": 1540,
+      "name": "Mid-Pacific Owl",
+      "priceGems": 30000,
+      "source": "https://growtopiawiki.com/index.php?title=Mid-Pacific_Owl&oldid=49718"
+    },
+    {
+      "itemID": 1648,
+      "name": "Unicorn Garland",
+      "priceGems": 50000,
+      "source": "https://growtopiawiki.com/index.php?title=Unicorn_Garland&oldid=52392"
+    },
+    {
+      "itemID": 1740,
+      "name": "StarBoard",
+      "priceGems": 30000,
+      "source": "https://growtopiawiki.com/index.php?title=StarBoard&oldid=56918"
+    },
+    {
+      "itemID": 1750,
+      "name": "Weather Machine - Warp Speed",
+      "priceGems": 10000,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Warp_Speed&oldid=56594"
+    },
+    {
+      "itemID": 1778,
+      "name": "Deluxe Grow Spray",
+      "priceGems": 900,
+      "source": "https://growtopiawiki.com/index.php?title=Deluxe_Grow_Spray&oldid=57695"
+    },
+    {
       "itemID": 1950,
       "name": "Growley Motorcycle",
       "priceGems": 50000,
       "source": "https://growtopiawiki.com/index.php?title=Growley_Motorcycle&oldid=65288"
+    },
+    {
+      "itemID": 2204,
+      "name": "Geiger Counter",
+      "priceGems": 25000,
+      "source": "https://growtopiawiki.com/index.php?title=Geiger_Counter&oldid=66927"
     },
     {
       "itemID": 2580,
@@ -208,6 +328,12 @@
       "name": "Pet Slime",
       "priceGems": 100000,
       "source": "https://growtopiawiki.com/index.php?title=Pet_Slime&oldid=84130"
+    },
+    {
+      "itemID": 3316,
+      "name": "Silkworm",
+      "priceGems": 7000,
+      "source": "https://growtopiawiki.com/index.php?title=Silkworm&oldid=88468"
     }
   ]
 }
