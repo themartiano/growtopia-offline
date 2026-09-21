@@ -1,0 +1,107 @@
+{
+  "version": "wiki-2026-09-21",
+  "assumptions": {
+    "refundDivisor": 10,
+    "latestReleaseYear": 2016,
+    "note": "The 2016 boundary is a conservative offline approximation, not a verified game rule. Use documented fixed refunds first; only otherwise-unknown non-seed items with a same-item deterministic gem purchase qualify. Divide by purchased quantity, round down per item. No mixed bundle allocation or newer premium-item extrapolation."
+  },
+  "items": [
+    {
+      "itemID": 228,
+      "name": "Grow Spray Fertilizer",
+      "priceGems": 200,
+      "quantity": 5,
+      "releaseYear": 2013,
+      "source": "https://growtopiawiki.com/index.php?title=Grow_Spray_Fertilizer&oldid=4621"
+    },
+    {
+      "itemID": 722,
+      "name": "Pinata Whistle",
+      "priceGems": 15000,
+      "quantity": 1,
+      "releaseYear": 2013,
+      "source": "https://growtopiawiki.com/index.php?title=Pinata_Whistle&oldid=247751"
+    },
+    {
+      "itemID": 1060,
+      "name": "Harvest Moon Blast",
+      "priceGems": 10000,
+      "quantity": 1,
+      "releaseYear": 2013,
+      "directPurchaseYear": 2020,
+      "source": "https://growtopiawiki.com/index.php?title=Harvest_Moon_Blast&oldid=230594"
+    },
+    {
+      "itemID": 1180,
+      "name": "Spiritual Resonator",
+      "priceGems": 40000,
+      "quantity": 1,
+      "releaseYear": 2013,
+      "source": "https://growtopiawiki.com/index.php?title=Spiritual_Resonator&oldid=39922"
+    },
+    {
+      "itemID": 1276,
+      "name": "Punch Jammer",
+      "priceGems": 15000,
+      "quantity": 1,
+      "releaseYear": 2013,
+      "source": "https://growtopiawiki.com/index.php?title=Punch_Jammer&oldid=41916"
+    },
+    {
+      "itemID": 1278,
+      "name": "Zombie Jammer",
+      "priceGems": 15000,
+      "quantity": 1,
+      "releaseYear": 2013,
+      "source": "https://growtopiawiki.com/index.php?title=Zombie_Jammer&oldid=40452"
+    },
+    {
+      "itemID": 2306,
+      "name": "Party-In-A-Box",
+      "priceGems": 10000,
+      "quantity": 1,
+      "releaseYear": 2015,
+      "source": "https://growtopiawiki.com/index.php?title=Party-In-A-Box&oldid=68657"
+    },
+    {
+      "itemID": 3144,
+      "name": "Cosmic Cape",
+      "priceGems": 200000,
+      "quantity": 1,
+      "releaseYear": 2015,
+      "source": "https://growtopiawiki.com/index.php?title=Cosmic_Cape&oldid=85456"
+    },
+    {
+      "itemID": 3442,
+      "name": "Riding Bumblebee",
+      "priceGems": 150000,
+      "quantity": 1,
+      "releaseYear": 2016,
+      "source": "https://growtopiawiki.com/index.php?title=Riding_Bumblebee&oldid=91243"
+    },
+    {
+      "itemID": 3562,
+      "name": "Cave Blast",
+      "priceGems": 30000,
+      "quantity": 1,
+      "releaseYear": 2016,
+      "source": "https://growtopiawiki.com/index.php?title=Cave_Blast&oldid=230761"
+    },
+    {
+      "itemID": 3832,
+      "name": "Weather Machine - Stuff",
+      "priceGems": 50000,
+      "quantity": 1,
+      "releaseYear": 2016,
+      "source": "https://growtopiawiki.com/index.php?title=Weather_Machine_-_Stuff&oldid=96258"
+    },
+    {
+      "itemID": 4184,
+      "name": "Riding Raven",
+      "priceGems": 150000,
+      "quantity": 1,
+      "releaseYear": 2016,
+      "source": "https://growtopiawiki.com/index.php?title=Riding_Raven&oldid=101018"
+    }
+  ]
+}

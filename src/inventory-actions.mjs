@@ -201,6 +201,8 @@ export function buildLocalInventoryTrashDialog(item, inventoryCount, { equipped 
   const maximum = recycleReward?.maximum ?? maxGemsPerItem;
   const rewardText = recycleReward?.kind === "fixed"
     ? `Recycle refund: ${maximum} gems per item; ${maximum * held} for this full stack.`
+    : recycleReward?.kind === "store-estimate"
+      ? `Offline store estimate: ${maximum} gems per item; ${maximum * held} for this full stack. Estimated from purchase price; the live-game refund may differ.`
     : recycleReward?.kind === "unknown"
       ? "Recycle value not yet verified; this offline version gives 0 gems."
       : `Offline estimate: 0-${maximum} gems per item; up to ${maximum * held} for this full stack. Each item rolls separately; gems are not guaranteed.`;

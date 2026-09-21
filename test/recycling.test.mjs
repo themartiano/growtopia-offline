@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Variant, TankPacket } from "growtopia.js";
 import { readFileSync } from "node:fs";
-import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems, recycleRewardPolicy, recyclingPolicy } from "../src/recycling.mjs";
+import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems, recycleRewardPolicy, recyclingPolicy, storeEstimates, estimateStoreRefund } from "../src/recycling.mjs";
 import { decodeItemCatalog, buildItemLookup } from "../src/item-catalog.mjs";
 import { createCreativeControls, buildCreativeControlsDialog } from "../src/creative-controls.mjs";
 import { encodeGemBalanceVariant } from "../src/gems.mjs";
@@ -11,6 +11,38 @@ import { buildLocalInventoryTrashDialog } from "../src/inventory-actions.mjs";
 const block = { id: 100, name: "Ordinary item", type: 17, rarity: 35, flags: 0 };
 const lookup = { byID: new Map([[100, block]]) };
 const catalog = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
+
+test("store-price approximation normalizes quantities and preserves conservative era limits", () => {
+  // Synthetic offers prove the rule does not depend on item names or IDs.
+  assert.equal(estimateStoreRefund({priceGems:200,quantity:5,releaseYear:2013}),4);
+  assert.equal(estimateStoreRefund({priceGems:100,quantity:3,releaseYear:2014}),3);
+  assert.equal(estimateStoreRefund({priceGems:200000,quantity:1,releaseYear:2023}),null);
+  assert.equal(estimateStoreRefund({priceGems:10000,quantity:1,releaseYear:2013,directPurchaseYear:2020}),null);
+  for (const quantity of [0,-1,1.5,NaN,undefined])
+    assert.equal(estimateStoreRefund({priceGems:200,quantity,releaseYear:2013}),null);
+  for (const priceGems of [0,-1,1.5,Infinity,Number.MAX_SAFE_INTEGER])
+    assert.equal(estimateStoreRefund({priceGems,quantity:1,releaseYear:2013}),null);
+  assert.equal(estimateStoreRefund({priceGems:200,quantity:5,releaseYear:2013},{refundDivisor:0,latestReleaseYear:2016}),null);
+});
+
+test("store estimates are catalog-backed, labeled, seed-safe and subordinate to explicit refunds", () => {
+  const ids=new Set();
+  for(const offer of storeEstimates.items) {
+    assert.equal(ids.has(offer.itemID),false);ids.add(offer.itemID);
+    const item=catalog.byID.get(offer.itemID);
+    assert.equal(item.name,offer.name);
+    const expected=estimateStoreRefund(offer);
+    assert.equal(recycleRewardPolicy(item,catalog).kind,expected===null?"unknown":"store-estimate");
+    assert.equal(rollRecycleGems(item,3,catalog,()=>assert.fail("store estimates do not roll")),(expected??0)*3);
+    assert.equal(rollRecycleGems(catalog.byID.get(item.id+1),1,catalog),0);
+    assert.match(offer.source,/^https:\/\/growtopiawiki\.com\//);
+  }
+  const fertilizer=catalog.byID.get(228);
+  assert.match(buildLocalInventoryTrashDialog(fertilizer,5,{recycle:true,recycleReward:recycleRewardPolicy(fertilizer,catalog)}),
+    /Offline store estimate: 4 gems per item; 20 for this full stack/);
+  assert.equal(recycleRewardPolicy(catalog.byID.get(830),catalog).maximum,50);
+  assert.equal(recycleRewardPolicy(catalog.byID.get(8534),catalog).maximum,0);
+});
 
 test("documented refunds match catalog items and give fixed amounts without random draws", () => {
   for (const entry of [...recyclingPolicy.fixedRewards, ...recyclingPolicy.legacyStoreItems]) {

@@ -14,7 +14,9 @@ The September 21 index contains **985** main-namespace pages in
 Exact normalized name matching finds 894 local non-seed items, with 91
 unmatched page names listed for review. The 894 comprise two explicit positive
 refunds, 35 old-store inferences, 419 rarity estimates, one disputed zero
-(World Lock), and **437 unverified candidates**. Category membership includes
+(World Lock), 11 store-price estimates, and **426 unverified candidates**. The
+initial audit had 437 unverified candidates, before the approximation below.
+Category membership includes
 items granted by packs and newer items; it does not imply a direct purchase
 or eligibility for the historical 10% rule. Names and catalog versions may
 differ; unmatched names must not be counted as proven missing items.
@@ -25,11 +27,12 @@ Across all **7,898 non-seed catalog records**, the implementation has:
 | --- | ---: |
 | Explicit positive wiki refund | 8 |
 | Old-store rule inference | 35 |
+| Conservative store-price estimate | 11 |
 | Ordinary rarity estimate | 1,919 |
 | Documented zero | 8 |
 | Disputed (Vaccine Drop and World Lock) | 2 |
 | Protected or catalog-gemless fallback | 31 |
-| Unverified | 5,895 |
+| Unverified | 5,884 |
 
 The other 7,898 records are seeds and are reported separately, including unused
 special-item seeds. Non-seed records also include unobtainable items and NPCs.
@@ -59,6 +62,54 @@ No complete public recycling-value table was found in this investigation:
 The audit never promotes category membership or search hits into reward data.
 It is a repeatable research queue for filling coverage with supported rules.
 
+## Approximation patterns and limits
+
+The unknown candidates were compared against all 437 of their wiki page
+revisions. Conservative extraction found 206 pages with a deterministic gem
+purchase whose product name matched the item, excluding ambiguous nested
+templates, random rewards and differently named packs. This is a candidate
+count, not a complete store inventory or evidence of refund eligibility.
+
+The useful general pattern is **acquisition cost per copy**, not item appearance,
+untradeability, catalog type, or rarity 999. The small set of explicitly
+documented special refunds ranges from 1 to 4,000 gems and includes different
+types; documented zeroes share types with positive-refund items. That sample
+cannot support a reliable generic clothing/consumable payout or a probability
+that all special items give gems. Rarity 999 is a sentinel, not usable input
+to the ordinary rarity formula.
+
+For otherwise-unverified legacy direct purchases, the new offline approximation
+is `floor(gem purchase price / copies received / 10)`, per recycled copy. The
+source facts are in `src/recycling-store-estimates.json`; shared
+`estimateStoreRefund` performs the calculation without item-name branches.
+For example, Grow Spray Fertilizer is sold as five for 200 gems, so the estimate
+is 4 gems each, not 20 each. Mixed packs, random rewards, Growtoken/USD costs,
+resale prices and unused seeds are not assigned purchase values.
+
+The configurable `latestReleaseYear: 2016` is a **conservative offline modeling
+choice**, not a wiki-defined eligibility boundary. It keeps this first
+approximation within the era of the existing legacy store examples and does not
+extend the 10% assumption to newer premium items. If a known direct-sale date
+is later than the item's release, that date controls eligibility. Harvest Moon
+Blast therefore remains unverified: its 2013 introduction predates its move
+from a mixed pack to a standalone store purchase in 2020. Missing release
+evidence is not converted into an invented date.
+
+Eleven additional items now use this labeled estimate: Grow Spray Fertilizer,
+Pinata Whistle, Spiritual Resonator, Punch Jammer, Zombie Jammer, Party-In-A-Box,
+Cosmic Cape, Riding Bumblebee, Cave Blast, Weather Machine - Stuff and Riding
+Raven. Individual item-page prices can differ from aggregate Store-page prices
+(e.g. Pinata Whistle), and price changes need not change recycling refunds.
+These are explicitly estimates, not verified live values. All source revisions
+are linked in the data. Known exact/zero refunds always take precedence.
+
+The dialog labels the estimate and the final payout message retains
+`(offline estimate)`. Normal rarity items continue using the existing random
+range; store estimates pay the calculated amount per copy without RNG, matching
+the fixed-refund model. Unit and headless native checks cover per-copy pack
+normalization, preview/credit consistency, unused seeds, confirmation handling,
+atomic save failure, overflow and persistence.
+
 ## Refund policy (September 21 wiki follow-up)
 
 The client catalog does **not** encode a complete recycling economy. A special
@@ -72,7 +123,8 @@ the private catalog by tests. Shared `recycleRewardPolicy` resolution is:
 2. Apply an explicit fixed refund, including documented zero-value removals.
 3. Apply the historical 10% rule to the curated old-store item list.
 4. Estimate random rewards for ordinary rarities.
-5. Mark remaining special/unpriced items **unverified**, with zero as the current
+5. Apply the labeled legacy store-price approximation described above.
+6. Mark remaining special/unpriced items **unverified**, with zero as the current
    offline fallback, not a claim that the real game gives zero.
 
 Refunds belong to the actual item ID, not its unused seed. They take precedence
@@ -90,6 +142,8 @@ that only 22 special items pay gems in the real game. The follow-up expands
 the curated old-store list to **35**, for **43 positive refunds implemented**.
 This is still partial coverage; the real-game total is unknown. Unverified
 specials still pay zero in this offline version and are labeled accordingly.
+The approximation follow-up adds 11 separately labeled store-price estimates
+to those 43, without increasing the count of explicitly documented refunds.
 
 ### Explicit positive refunds
 

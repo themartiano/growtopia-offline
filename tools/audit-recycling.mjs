@@ -63,6 +63,7 @@ const rows = items.map(item => {
   const policy = recycleRewardPolicy(item, lookup);
   const status = disputed.has(item.id) ? "disputed" : policy.kind === "fixed"
     ? policy.maximum === 0 ? "documented-zero" : policy.evidence === "legacy-store-rule" ? "store-rule-inference" : "explicit-positive"
+    : policy.kind === "store-estimate" ? "store-price-estimate"
     : policy.kind === "rarity" ? "rarity-estimate" : policy.kind === "none" ? "protected-or-gemless" : "unverified";
   return { itemID: item.id, name: item.name, seed: item.type === 19, rarity: item.rarity,
     status, maximum: policy.maximum, wikiStore: storeNames.has(normalize(item.name)),
@@ -91,7 +92,7 @@ const markdown = ["# Recycling coverage", "", report.scope, "",
   `Local catalog: ${rows.length} records (${nonSeeds.length} non-seed records). Wiki snapshot: ${wiki?.checkedAt ?? "not loaded; run with --refresh-wiki"}.`, "",
   "| Policy status | Non-seed records | Seed records |", "| --- | ---: | ---: |",
   ...Object.keys(totals.all).map(status => `| ${status} | ${totals.nonSeed[status]} | ${totals.seed[status]} |`), "",
-  "**Unverified currently means a zero offline fallback, not a confirmed zero in the real game.** Rarity estimates and store-rule inferences are not individually verified payouts. Vaccine Drop and World Lock are classified separately as disputed; both currently pay zero. See docs/recycling-evidence.md.", "",
+  "**Unverified currently means a zero offline fallback, not a confirmed zero in the real game.** Rarity estimates, store-rule inferences and store-price estimates are not individually verified payouts. Vaccine Drop and World Lock are classified separately as disputed; both currently pay zero. See docs/recycling-evidence.md.", "",
   `## Wiki store candidates (${candidates.length})`, "",
   `[Gem Store Items](${wiki?.storeCategory ?? "https://growtopiawiki.com/w/Category:Gem_Store_Items"}) contains ${wiki?.store.length ?? "unknown"} pages; ${unmatched.length} did not match a local item name. Entries can be pack contents or newer items: membership does not establish the 10% refund rule.`, "",
   table(candidates), "", `## Search-result title matches needing review (${mentionGaps.length})`, "",

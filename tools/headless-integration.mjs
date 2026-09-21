@@ -4606,7 +4606,7 @@ async function runRecyclingChecks() {
   // Special refunds use policy data, independent of rarity and RNG. Exercise
   // both direct values and the shared old-store 10% rule over real ENet packets.
   await stopServer();
-  store.savePlayerState(new Map([[18,1],[32,1],[592,3],[2978,2],[1904,2],[830,2],[874,2],[8534,2]]),{},
+  store.savePlayerState(new Map([[18,1],[32,1],[592,3],[2978,2],[1904,2],[830,2],[874,2],[8534,2],[228,5],[229,1]]),{},
     {accountTier:1,feedbackSounds:true},null,{},0,undefined,null);
   c=await connect({randomModule:zeroEntropy}); await c.waitInventory(0);
   let expectedGems=0;
@@ -4620,6 +4620,14 @@ async function runRecyclingChecks() {
     const sounds=c.received.slice(mark).filter(p=>variantValues(p)[1]==="audio/gem_pickup.wav");
     assert.equal(sounds.length,perItem>0?1:0);
   }
+  // Same-item multi-packs use per-copy cost, not the whole purchase price.
+  assert.match(await dialog(228),/Offline store estimate: 4 gems per item; 20 for this full stack/);
+  mark=c.received.length;submit(4);await c.waitInventory(mark);
+  await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Recycled for 16 gems (offline estimate)"));
+  expectedGems+=16;assert.equal(state().gems,expectedGems);assert.equal(state().inventory.get(228),1);
+  assert.match(await dialog(229),/not yet verified/);
+  mark=c.received.length;submit(1);await c.waitInventory(mark);
+  assert.equal(state().gems,expectedGems);assert.equal(state().inventory.has(229),false);
   const specialBefore=state();
   await dialog(1904);mark=c.received.length;submit(1);
   await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|local_inventory_trash_confirm"));
@@ -4635,7 +4643,7 @@ async function runRecyclingChecks() {
   mark=c.received.length;finalRefund();await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired"));
   assert.equal(state().gems,expectedGems);
   // Fixed rewards share the same durable transaction and overflow protections.
-  const beforeFixedFailure=state();mkdirSync(blocked);await dialog(592);mark=c.received.length;submit(1);
+  const beforeFixedFailure=state();mkdirSync(blocked);await dialog(228);mark=c.received.length;submit(1);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Could not save"));
   assert.deepEqual(state(),beforeFixedFailure);rmSync(blocked,{recursive:true});
   await stopServer();c=await connect({randomModule:zeroEntropy});await c.waitInventory(0);
@@ -4645,11 +4653,11 @@ async function runRecyclingChecks() {
   const fixedFull=state();await stopServer();
   store.savePlayerState(fixedFull.inventory,fixedFull.clothing,{...fixedFull.controls,accountTier:1},fixedFull.respawn,fixedFull.profile,0x7fffffff);
   c=await connect({randomModule:zeroEntropy});await c.waitInventory(0);
-  const beforeFixedOverflow=state();await dialog(592);mark=c.received.length;submit(1);
+  const beforeFixedOverflow=state();await dialog(228);mark=c.received.length;submit(1);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("gem balance is full"));
   assert.deepEqual(state(),beforeFixedOverflow);
   await stopServer(); store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
-  checks.push("regular Trash and supporter/super-supporter Recycle: random rarity rewards, fixed special and old-store refunds, current zero-value exceptions, seeds, untradeable confirmation/cancel/replay, atomic failure, gem overflow and restart preserve inventory and account state");
+  checks.push("regular Trash and supporter/super-supporter Recycle: random rarity rewards, fixed special and old-store refunds, quantity-normalized store estimates, current zero-value exceptions, seeds, untradeable confirmation/cancel/replay, atomic failure, gem overflow and restart preserve inventory and account state");
 }
 
 async function runGemFeedbackChecks() {

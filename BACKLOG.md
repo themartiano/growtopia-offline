@@ -333,7 +333,10 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
    its store overrides also include historical/custom values. See
    `docs/recycling-evidence.md`. Source-linked data now handles eight explicit positive
    refunds, a curated 35-item legacy store list at 10%, and dated zero-value
-   exceptions before applying the ordinary per-item rarity estimate. Unknown
+   exceptions before applying the ordinary per-item rarity estimate. A separate
+   source-price approximation adds 11 older direct purchases, divides by copies
+   purchased, and labels its results as estimates; its 2016 cutoff is an offline
+   assumption, not a verified eligibility boundary. Unknown
    specials are labeled unverified. Vaccine Drop has a wiki/user conflict; exact
    random weights, remaining special/store values and fish rewards remain open.
    Native Drop and Trash protect Fist and Wrench. Equipped clothing can be
