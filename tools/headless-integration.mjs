@@ -4347,7 +4347,7 @@ async function runSharedDamageChecks() {
   const fresh = id => new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: id });
   for (const id of [1, 2, visitorID]) fresh(id).savePlayerState(
     new Map([[18, 1], [32, 1], [2, 20], [98, 1], [3066, 1], [3616, 1], [1008, id === 2 ? 200 : 1]]), {},
-    { instantBreak: false, feedbackSounds: false }, null, { displayName: `Damage${id}` }, id * 100, undefined, null);
+    { instantBreak: false, feedbackSounds: false, buildRange: 255, punchRange: 255 }, null, { displayName: `Damage${id}` }, id * 100, undefined, null);
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 1, accessIDs: [2] }) });
   for (const x of [2, 3, 4, 5, 6, 13, 14, 15, 16, 17, 18]) world.tileAt(x, 2).fg = 2;
@@ -4592,7 +4592,78 @@ async function runRecyclingChecks() {
   checks.push("regular Trash and supporter/super-supporter Recycle: account command and controls, rarity estimates and zero-value locks, seeds, cancel/replay/tier-change rejection, atomic failure, gem overflow and restart preserve inventory and account state");
 }
 
+async function runGameplayFeedbackChecks() {
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup}); const original=store.loadPlayerState();
+  store.savePlayerState(new Map([[18,1],[32,1],[2,50],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1]]),{},
+    {accountTier:2,feedbackSounds:true,developerState:true,instantBreak:false},null,{},0,undefined,null);
+  const world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  world.tileAt(5,2).fg=2; world.tileAt(5,1).fg=10; world.tileAt(4,1).bg=14;
+  store.saveWorld(world);
+  let c=await connect(); await c.waitInventory(0);
+  const observer=await connect({serverPorts:c.ports,localName:"FeedbackObserver"});await observer.waitInventory(0);
+  const spawn=variantValues(await c.waitVariant("OnSpawn",0,v=>v[1].includes("type|local")))[1];
+  assert.match(spawn,/mstate\|0\nsmstate\|0/);
+  const state=()=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
+  const tile=(x,y=2)=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(x,y);
+  const fence=async()=>{const m=c.received.length;c.chat("/account");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Account:"));};
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64})); await fence();
+  // Native damage deltas reach both actor and observer; hard blocks survive
+  // several crack stages without full-tile resyncs erasing accumulated damage.
+  for(const [x,y,hits] of [[5,2,3],[5,1,10],[4,1,3]]) {
+    for(let hit=1;hit<=hits;hit++) {
+      const marks=[c.received.length,observer.received.length];c.tile(18,x,y);
+      if(hit===hits) {await c.waitTile(marks[0],x,y);await observer.waitTile(marks[1],x,y);}
+      else for(const [index,client] of [c,observer].entries()) {
+        const packet=await waitPunchDamage(client,marks[index],x,y);
+        assert.equal(packet.readInt32LE(24),6);assert.equal(packet.readInt32LE(8),1);
+        assert.equal(client.received.slice(marks[index]).some(p=>p.readUInt32LE(0)===4&&p[4]===5&&p.readInt32LE(48)===x&&p.readInt32LE(52)===y),false);
+      }
+    }
+    assert.equal(tile(x,y).fg,0);assert.equal(tile(x,y).bg,0);
+  }
+  const equip=async(id,sound=true)=>{const m=c.received.length;c.send(TankPacket.from({type:10,info:id}));await c.waitVariant("OnSetClothing",m);await fence();
+    if(sound)await c.waitVariant("OnPlayPositioned",m,v=>v[1]==="audio/change_clothes.wav");
+    else assert.equal(c.received.slice(m).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
+  };
+  await equip(98);await equip(98);
+  const denied=async(id,x,y=2)=>{const before=state();const m=c.received.length;
+    c.send(TankPacket.from({type:3,info:id,xPunch:x,yPunch:y,xPos:x*32,yPos:y*32}));
+    await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("out of reach"));assert.deepEqual(state(),before);
+  };
+  const place=async(id,x,y=2)=>{const m=c.received.length;c.tile(id,x,y);await c.waitInventory(m);assert.equal(tile(x,y).fg,id);};
+  await place(2,6);await denied(2,7);await denied(18,7);await denied(32,7);
+  // Merely carrying the ring did not extend reach. Equipping does.
+  await equip(11094);await place(2,7);await denied(2,8);
+  await place(242,6,3);await place(2,9);await denied(2,10);
+  await place(2072,4,3);
+  const xenonite=async(fields)=>{let m=c.received.length;c.tile(32,4,3);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("xenonite_edit"));
+    m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|xenonite_edit\ntilex|4\ntiley|3\nbuttonClicked|Update\n${fields}`));
+    await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===20,"updated world ranges",m);await fence();};
+  await xenonite("checkbox_block_lng|1\ncheckbox_block_lngb|1");await denied(18,7);await denied(2,8);
+  await equip(11094);await xenonite("checkbox_force_lng|1\ncheckbox_force_lngb|1");
+  let mark=c.received.length;c.tile(18,7);await waitPunchDamage(c,mark,7,2);
+  await place(2,7,1);await denied(2,8);await denied(18,9);
+  // Last-copy Drop unequips and provides the same clothing sound.
+  await equip(98);mark=c.received.length;c.send(TextPacket.from(2,"action|drop\nitemID|98"));
+  await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_drop"));
+  mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1"));
+  await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/change_clothes.wav");assert.equal(state().clothing.hand,0);
+  // The user's Dirt Seed and Daisy stacks must no longer preview/pay zero.
+  for(const itemID of [3,22]) {
+    mark=c.received.length;c.send(TextPacket.from(2,`action|trash\n|itemID|${itemID}`));
+    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_trash")))[1];assert.match(dialog,/1 gems per item; 200 for this full stack/);
+    const gemsBefore=state().gems;mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|inventory_trash_confirm\ninventory_amount|200"));
+    await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");assert.equal(state().gems,gemsBefore+200);
+  }
+  const saved=state();await stopServer();
+  store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},saved.respawn,saved.profile,saved.gems);
+  c=await connect();await c.waitInventory(0);assert.equal(state().gems,saved.gems);await equip(11094,false);
+  await stopServer();store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push("actor/observer damage through dirt, rock and background destruction; normal/ring/owned-ring/Xenonite reach with forged hit-position rejection; equip/unequip/drop/trash sounds and mute; low-rarity recycling and restart; legacy developer flags cannot grant unlimited reach");
+}
+
 async function main() {
+  if(requestedFilter === "--gameplay-feedback-only") { await runGameplayFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if (requestedFilter === "--recycling-only") {
     await runRecyclingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -7405,6 +7476,7 @@ async function main() {
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
   await runRecyclingChecks();
+  await runGameplayFeedbackChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
   console.log(JSON.stringify({ passed: true, checks, guiVerified: false, audioPlaybackVerified: false }, null, 2));

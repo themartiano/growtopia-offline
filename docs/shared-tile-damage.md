@@ -14,8 +14,9 @@ harvesting a provider preserve damage. Public use without breaking permission
 and Fire Hose interactions add no damage and do not extend the timer.
 
 Ordinary foreground/background and provider punches send native type-8 damage
-packets to other avatars, carrying the server-assigned actor ID and raw damage.
-The acting client retains its existing local prediction. Chests, Guardian,
+packets to every avatar, including the actor, carrying the server-assigned actor
+ID and raw damage. The September 21 playtest exposed that relying on local
+prediction left the punching player without visible damage feedback. Chests, Guardian,
 random blocks, switches and weather machines retain their established native
 interactive packet paths, now driven by shared health. Final removal uses the
 existing staged world/player transaction and publishes the resulting tile and
@@ -49,6 +50,12 @@ Rendered crack stages, late-join crack presentation, and audible material cues
 remain unverified. Metadata tile refreshes can still reset native crack
 presentation even though server damage remains correct; that client rendering
 contract needs explicit GUI verification.
+
+`--gameplay-feedback-only` now verifies actor and observer packets on every
+surviving hit, with no full-tile refresh resetting damage: Dirt and Cave
+Background break after three ordinary hits, while Rock requires ten. The shared
+damage fixture explicitly sets extended creative range to exercise its distant
+tiles; normal and modified reach are covered separately by the feedback suite.
 
 Checkpoint validation: 865 unit tests pass, plus the focused native shared-damage,
 provider-punch, Guardian, mechanical-interaction, weather-punch, chest and

@@ -1,4 +1,5 @@
 import { canRecycle, estimatedRecycleGems } from "./recycling.mjs";
+import { canReachTile } from "./interaction-reach.mjs";
 import { serverStatistics } from "./server-statistics.mjs";
 import { buildPlayerStatus } from "./player-status.mjs";
 import { LocalProfileSharingStore } from "./profile-sharing.mjs";
@@ -2049,7 +2050,10 @@ function handleLocalInventoryDialog(session, fields) {
     session.inventory = staged.inventory;
     session.clothing = staged.clothing;
     sendInventory(session.peer, session);
-    if (staged.clothingChanged) sendPlayerAppearance(session);
+    if (staged.clothingChanged) {
+      sendPlayerAppearance(session);
+      playFeedbackSound(session, "change_clothes.wav");
+    }
     for (const object of staged.removedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectDeletePacket(object.uid));
     for (const object of staged.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
     if (staged.object) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.object));
@@ -2503,7 +2507,7 @@ function handleChatInput(session, text) {
 function avatarSpawnPacket(session) {
   const presentation = playerTitlePresentation(session);
   return Variant.from({ delay: -1 }, "OnSpawn",
-    `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${session.x}|${session.y}\nname|${presentation.name}\ncountry|${presentation.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|`);
+    `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${session.x}|${session.y}\nname|${presentation.name}\ncountry|${presentation.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|0\nsmstate|0\nonlineID|`);
 }
 
 function avatarAppearancePackets(session) {
@@ -2574,7 +2578,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
     Variant.from(
       { delay: -1 },
       "OnSpawn",
-      `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titleState.name}\ncountry|${titleState.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|${session.controls.developerState ? 1 : 0}\nsmstate|${session.controls.developerState ? 1 : 0}\nonlineID|\ntype|local`,
+      `spawn|avatar\nnetID|${session.avatarNetID}\nuserID|${session.userID}\ncolrect|0|0|20|30\nposXY|${spawnX}|${spawnY}\nname|${titleState.name}\ncountry|${titleState.country}\nlevel|${session.profile.level}\ninvis|0\nmstate|0\nsmstate|0\nonlineID|\ntype|local`,
     ),
     TankPacket.from({
       type: 9,
@@ -2940,6 +2944,11 @@ function handleTileChange(session, tank) {
   let tile = world.tileAt(x, y);
   const item = itemLookup.byID.get(tank.info);
   if (!tile) return;
+  if (!canReachTile(session, x, y, { punch: item?.id === 18 })) {
+    sendTileUpdate(session, x, y);
+    sendConsole(session, "That tile is out of reach.");
+    return;
+  }
   if (item?.id === EXPERIENCE_POTION_ID) {
     if (overlappingAvatarTiles(world, session.x, session.y).some(target => target.x === x && target.y === y)) {
       consumeExperiencePotion(session);
@@ -3651,12 +3660,12 @@ function handleTileChange(session, tank) {
         for (const object of provider.modifiedObjects) sendPacketToWorld(session.worldName, buildDroppedObjectModifyPacket(object));
         for (const object of provider.objects) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(object));
       }
-      // Keep the client's predicted cracks on a charging provider. A real
+      // Keep accumulated cracks on a charging provider. A real
       // harvest resets the visible timer through a full tile update.
       if (provider.reason !== "provider-charging") sendTileUpdate(session, x, y);
       if (providerDamage > 0) sendPacketToWorld(world.name, TankPacket.from({ type: 8,
         netID: session.avatarNetID, info: providerDamage, xPunch: x, yPunch: y,
-      }), session);
+      }));
       const providerModifier = provider.modifierItemID
         ? ` with ${safeVariantText(itemLookup.byID.get(provider.modifierItemID)?.name ?? "equipped item", 96)}`
         : "";
@@ -3680,7 +3689,7 @@ function handleTileChange(session, tank) {
       if (!providerTile || timed.changed) sendTileUpdate(session, x, y);
       if (providerDamage > 0) sendPacketToWorld(world.name, TankPacket.from({ type: 8,
         netID: session.avatarNetID, info: providerDamage, xPunch: x, yPunch: y,
-      }), session);
+      }));
       const message = timed.reason === "seed-growing"
         ? `\`6This tree needs ${timed.remainingSeconds}s more local growth time.\`\``
         : timed.reason === "provider-charging"
@@ -3781,11 +3790,11 @@ function handleTileChange(session, tank) {
     );
     if (!hit.breaks) {
       worldBreakProgress.set(key, hit.progress);
-      // Preserve the actor's prediction and give other avatars the native
-      // damage/crack/material-sound event with the authoritative actor ID.
+      // The actor also needs the authoritative damage/crack/material-sound
+      // event; omitting it leaves local punches without visible damage.
       sendPacketToWorld(world.name, TankPacket.from({ type: 8, netID: session.avatarNetID,
         info: localPunchBlockDamage(session.characterProfile, breakItem), xPunch: x, yPunch: y,
-      }), session);
+      }));
       return;
     }
   }
@@ -4889,8 +4898,6 @@ function handleSandboxControlsDialog(session, fields) {
     return;
   }
 
-  const developerStateChanged =
-    session.controls.developerState !== result.controls.developerState;
   session.controls = result.controls;
   const weather = setWorldWeather(session.world, result.weatherID);
   saveSessionAndWorld(session);
@@ -4901,9 +4908,7 @@ function handleSandboxControlsDialog(session, fields) {
   sendCameraZoom(session);
   sendConsole(
     session,
-    developerStateChanged
-      ? "`2Sandbox controls saved. Developer state will fully apply on your next world entry.``"
-      : "`2Sandbox controls saved and applied.``",
+    "`2Sandbox controls saved and applied.``",
   );
 }
 
@@ -5413,6 +5418,7 @@ function handleItemActivation(session, tank) {
   session.clothing = result.clothing;
   sendInventory(session.peer, session);
   sendPlayerAppearance(session);
+  playFeedbackSound(session, "change_clothes.wav");
   session.peer.send(
     Variant.from(
       "OnConsoleMessage",

@@ -10,9 +10,11 @@ test("estimated recycling rewards exclude special, unpriced, high-rarity and unt
   const block = { id: 100, name: "Block", type: 17, rarity: 34, flags: 0 };
   const lookup = { byID: new Map([[100, block]]) };
   assert.equal(estimatedRecycleGems(block, lookup), 3);
+  for (const rarity of [1, 3, 9]) assert.equal(estimatedRecycleGems({ ...block, rarity }, lookup), 1);
+  assert.equal(estimatedRecycleGems({ ...block, id: 8, rarity: 1 }, lookup), 0);
   assert.equal(estimatedRecycleGems({ ...block, id: 101, type: 19 }, lookup), 3);
   for (const type of [3, 8, 20, 64, 100]) assert.equal(estimatedRecycleGems({ ...block, type }, lookup), 0);
-  for (const rarity of [-1, 0, 9, 100, 999, NaN, undefined]) assert.equal(estimatedRecycleGems({ ...block, rarity }, lookup), 0);
+  for (const rarity of [-1, 0, 100, 999, NaN, undefined]) assert.equal(estimatedRecycleGems({ ...block, rarity }, lookup), 0);
   assert.equal(estimatedRecycleGems({ ...block, flags: 0x8000 }, lookup), 0);
   assert.equal(estimatedRecycleGems({ ...block, id: 103, type: 19 }, lookup), 0);
   assert.match(buildLocalInventoryTrashDialog(block, 10, { recycle: true, gemsPerItem: 3 }), /3 gems per item; 30 for this full stack/);

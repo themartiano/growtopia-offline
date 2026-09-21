@@ -9,7 +9,8 @@ export function canRecycle(controls) {
 export function estimatedRecycleGems(item, itemLookup) {
   if (!item || (item.flags & 0x8000)) return 0;
   const base = item.type === 19 ? itemLookup?.byID.get(item.id - 1) : item;
-  if (!base || ![17, 18].includes(base.type) || (base.flags & 0x8000) ||
+  if (!base || [0, 6, 8, 18, 32, 112].includes(base.id) ||
+      ![17, 18].includes(base.type) || (base.flags & 0x8000) ||
       !Number.isInteger(base.rarity) || base.rarity < 1 || base.rarity >= 100) return 0;
-  return Math.floor(base.rarity / 10);
+  return Math.max(1, Math.floor(base.rarity / 10));
 }

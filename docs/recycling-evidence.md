@@ -10,14 +10,21 @@ retain Trash with no gem payout. `/account regular`, `/account supporter` and
 default to Regular. These tiers currently govern recycling, not all of the
 original game's supporter perks or purchases.
 
-The versioned policy in `src/recycling.mjs` pays `floor(rarity / 10)` gems per
+The versioned policy in `src/recycling.mjs` pays `max(1, floor(rarity / 10))` gems per
 ordinary foreground/background block (catalog types 17 and 18), only for rarity
 1–99. Seeds use their base block's rate. Other types, untradeables, missing base
-items and high/unpriced rarities pay zero; Super Supporter has no multiplier.
+items, permanent basic tiles (including Bedrock) and high/unpriced rarities pay
+zero; Super Supporter has no multiplier.
 Fish and currency items therefore pay zero. Market prices are not in the
 catalogue, so this is not a perfect classification of expensive items. The dialog
 shows the rate and full-stack total before removal and labels it an offline
 estimate. The final quantity uses that same deterministic rate.
+
+The September 21 playtest identified Dirt Seed and Daisy as always paying zero.
+The former formula rounded their low rarity down to zero. Eligible low-rarity
+items now receive the minimum one gem per item, and the native gameplay-feedback
+regression verifies both 200-item stacks preview and award 200 gems. This is an
+explicit correction to the approximate economy, not a verified official rate.
 
 Inventory, equipment and gems are saved in one atomic player update. Cancel,
 replayed dialogs, changes of tier during a dialog, insufficient quantities and

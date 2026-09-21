@@ -13,7 +13,7 @@ export const DEFAULT_CREATIVE_CONTROLS = Object.freeze({
   punchRange: DEFAULT_CHARACTER_PROFILE.punchRange,
   instantBreak: false,
   feedbackSounds: true,
-  developerState: true,
+  developerState: false,
 });
 
 const CONTROL_LIMITS = Object.freeze({
@@ -143,7 +143,7 @@ export function buildCreativeControlsDialog(
     "add_button|open_sandbox_help|`wSandbox Help``|noflags|0|0|",
     "add_button|repair_main_door|`wRepair this world's Main Door``|noflags|0|0|",
     `add_checkbox|control_feedback_sounds|Place/break feedback sounds|${controls.feedbackSounds ? 1 : 0}|`,
-    `add_checkbox|control_developer_state|Local developer UI state|${controls.developerState ? 1 : 0}|`,
+    "add_smalltext|Normal gameplay reach is always enforced; range items and world modifiers apply.|",
     `add_text_input|control_weather|World weather ID|${Math.trunc(weatherID)}|3|`,
     "add_smalltext|Use /weather list for named weather presets.|",
     "add_button|controls_reset|`wReset player controls``|noflags|0|0|",

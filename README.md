@@ -714,12 +714,16 @@ Interactive local items currently include:
   see [weather IDs](docs/weather-ids.md).
 - Persistent sandbox controls for command-locked camera zoom, speed,
   acceleration, gravity, punch knockback, build/punch range, instant breaking,
-  placement/break sounds, developer UI state, and world weather. Instant break
-  is an explicit opt-in; sound feedback, developer state, and zoom locking are
-  enabled by default.
+  feedback sounds, account tier, and world weather. Instant break is an explicit
+  opt-in; sound feedback and zoom locking are enabled by default. Players now
+  spawn without developer flags, including profiles whose old saves enabled
+  developer state. Native tile interactions enforce the resolved build/punch
+  radius from the player's position: normally two tiles on each axis, modified
+  by equipped range items, world ownership and Xenonite rules. Creative commands
+  such as `/place` remain explicit editing tools.
   With instant breaking disabled (the default), Fist hits accumulate against
-  the pinned catalogue durability, the stock client keeps its progressive
-  crack effect between hits, and partial damage heals after each block's
+  the pinned catalogue durability, and actor plus observer receive native damage
+  events without an intervening crack-resetting tile replacement. Partial damage heals after each block's
   catalogue inactivity window, matching its Restore value. The Digger's Spade
   exception for Dirt and Cave Background and Poseidon's Digger's Trident
   exception for Ocean Rock and Deep Sand apply inside that same durability
