@@ -218,13 +218,14 @@ test("covers the audited wing list and punch/build-range wearables", () => {
   });
   assert.equal(result.charState & CHARACTER_STATE.DOUBLE_JUMP, 2);
   assert.equal(result.buildRange, 0x81);
-  assert.equal(result.punchRange, 0x80);
+  assert.equal(result.punchRange, 0x81);
   assert.equal(result.punchPower, 500);
   assert.equal(result.punchID, 57);
   assert.deepEqual(result.powers, [
     "doubleJump",
     "fireHose",
     "longBuild",
+    "longPunch",
     "strongPunch",
   ]);
 
@@ -286,7 +287,7 @@ test("maps cross-validated legacy punch visuals", () => {
   ]) {
     const result = resolveWearableEffects({ equipped: [itemID] });
     assert.equal(result.punchID, punchID);
-    assert.deepEqual(result.powers, ["punchVisual"]);
+    assert.deepEqual(result.powers, itemID === 138 ? ["longPunch", "punchVisual"] : ["punchVisual"]);
   }
 });
 

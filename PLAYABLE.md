@@ -108,7 +108,7 @@ provider placement codec supports 23 of 41 records, while eight have working
 reward mappings. An admitted
 item or a serializable tile does not establish its complete gameplay behavior.
 
-The unit suite now has **1,017 passing tests**, including silent FMOD initialization,
+The unit suite now has **1,021 passing tests**, including silent FMOD initialization,
 UTF-8 world chat, player inspection and Xenonite editing permissions.
 The latest complete unit run used `DEVELOPER_DIR=/Library/Developer/CommandLineTools`
 because the selected Xcode installation requires license acceptance. No system

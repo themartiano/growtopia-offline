@@ -332,7 +332,8 @@ until explicitly re-enabled, and track visual/audio gaps explicitly.
    pinned GTPS3 implementation depends on an absent external gem-range table;
    its store overrides also include historical/custom values. See
    `docs/recycling-evidence.md`. The implemented estimate explicitly excludes
-   special, untradeable and high/unpriced-rarity items and previews its rate.
+   special/unpriced and gemless items, rolls separately per item and previews a
+   possible range. Exact random weights and store/fish exceptions remain open.
    Native Drop and Trash protect Fist and Wrench. Equipped clothing can be
    removed: partial stacks keep their equipment, while the last copy clears
    the corresponding slot and republishes appearance and powers. Drop journals

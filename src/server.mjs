@@ -1,4 +1,4 @@
-import { canRecycle, estimatedRecycleGems } from "./recycling.mjs";
+import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems } from "./recycling.mjs";
 import { canReachTile } from "./interaction-reach.mjs";
 import { serverStatistics } from "./server-statistics.mjs";
 import { buildPlayerStatus } from "./player-status.mjs";
@@ -1947,7 +1947,7 @@ function handleInventoryItemAction(session, action, rawItemID) {
   const dialog = action === "drop"
     ? buildLocalInventoryDropDialog(item, count, { equipped })
     : action === "trash"
-      ? buildLocalInventoryTrashDialog(item, count, { equipped, recycle: canRecycle(session.controls), gemsPerItem: estimatedRecycleGems(item, itemLookup) })
+      ? buildLocalInventoryTrashDialog(item, count, { equipped, recycle: canRecycle(session.controls), maxGemsPerItem: estimatedRecycleGemMaximum(item, itemLookup) })
       : null;
   if (!dialog) return;
   session.inventoryActionContext = {
@@ -2081,7 +2081,11 @@ function handleLocalInventoryDialog(session, fields) {
     session.peer.send(Variant.from("OnDialogRequest", buildLocalInventoryTrashConfirmationDialog(item, amount)));
     return;
   }
-  const reward = canRecycle(session.controls) ? estimatedRecycleGems(item, itemLookup) * amount : 0;
+  const reward = canRecycle(session.controls) ? rollRecycleGems(item, amount, itemLookup, nextLootEntropy) : 0;
+  if (reward === null) {
+    sendConsole(session, "`6Could not calculate this recycling reward. Your items and gems are unchanged.``");
+    return;
+  }
   const credit = reward ? creditGems(session.gems, reward) : { accepted: true, balance: session.gems };
   if (!credit.accepted) {
     sendConsole(session, "`6Your gem balance is full. No items were removed.``");

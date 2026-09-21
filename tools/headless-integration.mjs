@@ -4528,10 +4528,13 @@ async function runRecyclingChecks() {
   const block = items.find(item => item.type === 17 && item.rarity >= 20 && item.rarity < 100 &&
     !(item.flags & 0x8000) && item.maxAmount === 200 && itemLookup.byID.get(item.id + 1)?.type === 19);
   assert.ok(block);
-  const unit = Math.floor(block.rarity / 10);
+  const unit = (block.rarity < 31 ? Math.floor(Math.floor(block.rarity / 4) * 0.75) : Math.floor(block.rarity / 4)) + 1;
+  const highEntropy = join(root,"recycle-high.mjs"), zeroEntropy = join(root,"recycle-zero.mjs");
+  writeFileSync(highEntropy,"Math.random = () => 0.999999;\n");
+  writeFileSync(zeroEntropy,"Math.random = () => 0;\n");
   store.savePlayerState(new Map([[18,1],[32,1],[block.id,20],[block.id+1,10],[242,2]]), {}, {accountTier:0,feedbackSounds:false}, null, {}, 100, undefined, null);
   store.saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
-  let c = await connect(); await c.waitInventory(0);
+  let c = await connect({randomModule:highEntropy}); await c.waitInventory(0);
   const state = () => new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
   const submit = (count, button="inventory_trash_confirm") => c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|${button}\ninventory_amount|${count}`));
   const dialog = async id => {
@@ -4549,14 +4552,14 @@ async function runRecyclingChecks() {
   let mark=c.received.length; submit(2); await c.waitInventory(mark);
   assert.equal(state().gems,100); assert.equal(state().inventory.get(block.id),18);
   await account("supporter"); assert.equal(state().controls.accountTier,1);
-  assert.match(await dialog(block.id),new RegExp(`${unit} gems per item`));
+  assert.match(await dialog(block.id),new RegExp(`0-${unit} gems per item`));
   const beforeCancel=state(); mark=c.received.length; submit(3,"Cancel"); c.chat("/account");
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account:")); assert.deepEqual(state(),beforeCancel);
   await dialog(block.id); mark=c.received.length; submit(3); await c.waitInventory(mark);
   assert.equal(state().gems,100+unit*3); assert.equal(state().inventory.get(block.id),15);
   const afterRecycle=state(); mark=c.received.length; submit(3);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired")); assert.deepEqual(state(),afterRecycle);
-  assert.match(await dialog(242),/0 gems per item/); mark=c.received.length; submit(1); await c.waitInventory(mark);
+  assert.match(await dialog(242),/0-0 gems per item/); mark=c.received.length; submit(1); await c.waitInventory(mark);
   assert.equal(state().gems,afterRecycle.gems);
   await dialog(block.id); await account("regular"); mark=c.received.length; submit(2);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired")); assert.equal(state().inventory.get(block.id),15);
@@ -4583,23 +4586,35 @@ async function runRecyclingChecks() {
   assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnSetBux"),false);
   rmSync(blocked,{recursive:true});
   await dialog(block.id); mark=c.received.length; submit(1); await c.waitInventory(mark);
-  const saved=state(); await stopServer(); c=await connect(); await c.waitInventory(0);
+  const saved=state(); await stopServer(); c=await connect({randomModule:highEntropy}); await c.waitInventory(0);
   assert.deepEqual(state(),saved); assert.equal(variantValues(await c.waitVariant("OnSetBux"))[3],1);
-  await stopServer(); store.savePlayerState(saved.inventory,saved.clothing,saved.controls,saved.respawn,saved.profile,0x7fffffff);
-  c=await connect(); await c.waitInventory(0); const full=state(); await dialog(block.id); mark=c.received.length; submit(1);
+  // A legitimate zero roll still consumes the chosen items, survives restart,
+  // and cannot be rerolled by replaying its confirmation.
+  await stopServer(); c=await connect({randomModule:zeroEntropy}); await c.waitInventory(0);
+  await dialog(block.id); mark=c.received.length; submit(2); await c.waitInventory(mark);
+  const zero=state(); assert.equal(zero.gems,saved.gems);
+  assert.equal(zero.inventory.get(block.id),saved.inventory.get(block.id)-2);
+  mark=c.received.length;submit(2);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired"));
+  assert.deepEqual(state(),zero);
+  await stopServer(); c=await connect({randomModule:highEntropy});await c.waitInventory(0);assert.deepEqual(state(),zero);
+  await stopServer(); store.savePlayerState(zero.inventory,zero.clothing,zero.controls,zero.respawn,zero.profile,0x7fffffff);
+  c=await connect({randomModule:highEntropy}); await c.waitInventory(0); const full=state(); await dialog(block.id); mark=c.received.length; submit(1);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("gem balance is full")); assert.deepEqual(state(),full);
   await stopServer(); store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
-  checks.push("regular Trash and supporter/super-supporter Recycle: account command and controls, rarity estimates and zero-value locks, seeds, cancel/replay/tier-change rejection, atomic failure, gem overflow and restart preserve inventory and account state");
+  checks.push("regular Trash and supporter/super-supporter Recycle: account command and controls, per-item random rarity rewards (zero and maximum) and zero-value locks, seeds, cancel/replay/tier-change rejection, atomic failure, gem overflow and restart preserve inventory and account state");
 }
 
 async function runGameplayFeedbackChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup}); const original=store.loadPlayerState();
-  store.savePlayerState(new Map([[18,1],[32,1],[2,50],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1]]),{},
+  store.savePlayerState(new Map([[18,1],[32,1],[2,50],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1],[138,1],[1542,1],[3066,1]]),{},
     {accountTier:2,feedbackSounds:true,developerState:true,instantBreak:false},null,{},0,undefined,null);
   const world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
   world.tileAt(5,2).fg=2; world.tileAt(5,1).fg=10; world.tileAt(4,1).bg=14;
+  world.tileAt(7,4).fg=10;world.tileAt(8,4).fg=10;
   store.saveWorld(world);
-  let c=await connect(); await c.waitInventory(0);
+  const entropy=join(root,"feedback-recycle-entropy.mjs");
+  writeFileSync(entropy,"let draw=0; Math.random = () => (++draw % 2 ? 0 : 0.99);\n");
+  let c=await connect({randomModule:entropy}); await c.waitInventory(0);
   const observer=await connect({serverPorts:c.ports,localName:"FeedbackObserver"});await observer.waitInventory(0);
   const spawn=variantValues(await c.waitVariant("OnSpawn",0,v=>v[1].includes("type|local")))[1];
   assert.match(spawn,/mstate\|0\nsmstate\|0/);
@@ -4632,6 +4647,15 @@ async function runGameplayFeedbackChecks() {
   };
   const place=async(id,x,y=2)=>{const m=c.received.length;c.tile(id,x,y);await c.waitInventory(m);assert.equal(tile(x,y).fg,id);};
   await place(2,6);await denied(2,7);await denied(18,7);await denied(32,7);
+  // Common punch-only modifiers add one each, stack, and leave build alone.
+  const hit=async(x,y)=>{const m=c.received.length;c.tile(18,x,y);await waitPunchDamage(c,m,x,y);};
+  await equip(138);await hit(7,4);await denied(18,8,4);await denied(2,7);
+  await equip(1542);await hit(8,4);await denied(18,9,4);await denied(2,7);
+  await equip(138);await denied(18,8,4);await equip(1542);await denied(18,7,4);
+  // Fire Hose accepts its third tile but retains its separate non-damaging rule.
+  await equip(3066);let hoseMark=c.received.length;c.tile(18,7,4);await fence();
+  assert.equal(c.received.slice(hoseMark).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("out of reach")),false);
+  await denied(18,8,4);await equip(3066);
   // Merely carrying the ring did not extend reach. Equipping does.
   await equip(11094);await place(2,7);await denied(2,8);
   await place(242,6,3);await place(2,9);await denied(2,10);
@@ -4648,18 +4672,18 @@ async function runGameplayFeedbackChecks() {
   await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_drop"));
   mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1"));
   await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/change_clothes.wav");assert.equal(state().clothing.hand,0);
-  // The user's Dirt Seed and Daisy stacks must no longer preview/pay zero.
+  // Mixed zero/one per-item rolls: low-rarity stacks do not guarantee one gem each.
   for(const itemID of [3,22]) {
     mark=c.received.length;c.send(TextPacket.from(2,`action|trash\n|itemID|${itemID}`));
-    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_trash")))[1];assert.match(dialog,/1 gems per item; 200 for this full stack/);
+    const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_trash")))[1];assert.match(dialog,/0-1 gems per item; up to 200 for this full stack/);
     const gemsBefore=state().gems;mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|inventory_trash_confirm\ninventory_amount|200"));
-    await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");assert.equal(state().gems,gemsBefore+200);
+    await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");assert.equal(state().gems,gemsBefore+100);
   }
   const saved=state();await stopServer();
   store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},saved.respawn,saved.profile,saved.gems);
   c=await connect();await c.waitInventory(0);assert.equal(state().gems,saved.gems);await equip(11094,false);
   await stopServer();store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
-  checks.push("actor/observer damage through dirt, rock and background destruction; normal/ring/owned-ring/Xenonite reach with forged hit-position rejection; equip/unequip/drop/trash sounds and mute; low-rarity recycling and restart; legacy developer flags cannot grant unlimited reach");
+  checks.push("actor/observer damage through dirt, rock and background destruction; normal/stacked-common-wearable/ring/owned-ring/Xenonite reach with forged hit-position rejection; equip/unequip/drop/trash sounds and mute; mixed zero/one low-rarity recycling and restart; legacy developer flags cannot grant unlimited reach");
 }
 
 async function main() {

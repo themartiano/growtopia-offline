@@ -1,37 +1,73 @@
 # Recycling implementation evidence
 
-## Approximate offline policy (September 18)
+## Chance-based offline policy (September 21 correction)
 
-The user authorized estimated payouts based on rarity. Recycling is now available
-for locally configured Supporter and Super Supporter accounts. Regular accounts
-retain Trash with no gem payout. `/account regular`, `/account supporter` and
-`/account super-supporter` select the current player's saved account tier;
-`/account` shows it. The same setting is in `/controls` as 0, 1 or 2. Old saves
-default to Regular. These tiers currently govern recycling, not all of the
-original game's supporter perks or purchases.
+Supporter and Super Supporter accounts recycle; Regular accounts trash without
+rewards. `/account regular`, `/account supporter`, `/account super-supporter` and
+`/controls` (tiers 0, 1, 2) configure the saved player account. Super Supporter has
+no extra payout multiplier. Other supporter perks are not implied.
 
-The versioned policy in `src/recycling.mjs` pays `max(1, floor(rarity / 10))` gems per
-ordinary foreground/background block (catalog types 17 and 18), only for rarity
-1–99. Seeds use their base block's rate. Other types, untradeables, missing base
-items, permanent basic tiles (including Bedrock) and high/unpriced rarities pay
-zero; Super Supporter has no multiplier.
-Fish and currency items therefore pay zero. Market prices are not in the
-catalogue, so this is not a perfect classification of expensive items. The dialog
-shows the rate and full-stack total before removal and labels it an offline
-estimate. The final quantity uses that same deterministic rate.
+The earlier deterministic `max(1, floor(rarity / 10))` policy was wrong. It has
+been removed, including the guaranteed one-gem minimum. Dirt Seed and Daisy are
+regression examples, not item-specific reward rules.
 
-The September 21 playtest identified Dirt Seed and Daisy as always paying zero.
-The former formula rounded their low rarity down to zero. Eligible low-rarity
-items now receive the minimum one gem per item, and the native gameplay-feedback
-regression verifies both 200-item stacks preview and award 200 gems. This is an
-explicit correction to the approximate economy, not a verified official rate.
+`estimatedRecycleGemMaximum` now derives a possible upper bound from the normal
+catalog rarity: start with `floor(rarity / 4)`, scale that integer by 3/4 and floor
+again below rarity 31, then add one. `rollRecycleGems` independently samples an
+integer from zero through that bound for **each** item at final confirmation.
+Thus zero remains possible, while larger normal rarities increase both expected
+returns and the chance of receiving gems. The dialog previews the range and
+full-stack upper bound, never a promised payout. Opening or cancelling a dialog
+does not roll rewards.
+
+The policy applies across normal item types, including clothing, platforms,
+consumables, backgrounds and ordinary foreground blocks. Seeds use the base
+item's rarity. Rarities 100–998 are no longer arbitrarily excluded. Missing or
+nonpositive rarities, the special/no-rarity sentinel 999 and above, explicit
+gemless flags and protected basic tools/tiles pay zero. An untradeable or seedless
+flag alone does not make an otherwise ordinary item gemless; untradeables retain
+the separate confirmation step. No market-price estimate is used.
+
+### Wiki evidence checked September 21, 2026
+
+- [Recycle Tool, revision 58372](https://growtopiawiki.com/index.php?title=Recycle_Tool&oldid=58372)
+  describes random rarity-based rewards, Supporter access and an untradeable
+  warning. It does not provide exact probabilities.
+- [Rarity, revision 240251](https://growtopiawiki.com/index.php?title=Rarity&oldid=240251)
+  describes roughly one additional gem per four rarity and 999 as the sentinel
+  for special items without rarity.
+- Published ranges include [Dirt](https://growtopiawiki.com/w/Dirt) and
+  [Daisy](https://growtopiawiki.com/w/Daisy) (rarity 1/3, 0–1),
+  [Wooden Table](https://growtopiawiki.com/w/Wooden_Table) (6, 0–1),
+  [Referee Shirt](https://growtopiawiki.com/w/Referee_Shirt) (10, 0–2),
+  [Pickaxe](https://growtopiawiki.com/w/Pickaxe) (17, 0–4),
+  [Note Block](https://growtopiawiki.com/w/Note_Block) (30, 0–6),
+  [Steel Block](https://growtopiawiki.com/w/Steel_Block) (35, 0–9) and
+  [Chandelier](https://growtopiawiki.com/w/Chandelier) (87, 0–22).
+  The generic bound agrees with these examples; they are not a complete reward
+  table. These are listed gem-drop ranges, used as recycling estimates because
+  the Recycle Tool page compares recycling with breaking blocks.
+- The Recycle Tool page's old World Lock 200-gem example conflicts with the
+  [Growtopia Store](https://growtopiawiki.com/w/Growtopia_Store) trivia, which says
+  its historical one-tenth refund no longer applies to World Locks or new items.
+  World Locks remain zero here. Verified old-store fixed-refund exceptions still
+  need a separate versioned policy; the implementation does not infer them from
+  price or rarity 999.
+
+The generic bound is an inference from these examples and the low-rarity scaling
+in the existing community gem model. Uniform sampling is explicitly an offline
+approximation, **not verified original-server probability weights**. Exact fish,
+store exceptions and unusual gem-drop overrides remain fidelity gaps.
 
 Inventory, equipment and gems are saved in one atomic player update. Cancel,
 replayed dialogs, changes of tier during a dialog, insufficient quantities and
 gem overflow cannot grant rewards. Failed saves publish no inventory or gem
 update. The real native ENet regression (`--recycling-only`) covers regular and
-both supporter tiers, command/control edits, block/seed rewards, zero-value World
-Locks, cancellation/replay, tier changes, failed writes and restart. The client
+both supporter tiers, command/control edits, block/seed zero and maximum rewards, zero-value World
+Locks, cancellation/replay, tier changes, failed writes, overflow and restart.
+The gameplay-feedback suite also forces mixed zero/one draws over low-rarity
+stacks. Unit checks cover normal clothing and other types, high normal rarity,
+gemless/special items, independently sampled stacks and malformed entropy. The client
 OnSetBux third signed-int field switches the native label: the inspected 5.55
 handler loads it at 0x1007f50c8 and selects TRASH/RECYCLE at 0x1007f51a0. Private
 binary assertions and packet tests cover that contract; GUI testing stays paused.

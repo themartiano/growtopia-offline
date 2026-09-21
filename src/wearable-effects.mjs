@@ -176,8 +176,9 @@ const DIAMOND_DEVIL_HORNS_EFFECT = gameplayEffect({
 
 const FIRE_HOSE_EFFECT = gameplayEffect({
   punchID: 57,
+  punchRangeDelta: 1,
   punchPowerDelta: 300,
-  powers: ["strongPunch", FIRE_HOSE_POWER],
+  powers: ["strongPunch", "longPunch", FIRE_HOSE_POWER],
 });
 
 const FOCUSED_EYES_EFFECT = gameplayEffect({
@@ -302,6 +303,8 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     [290, NINJA_MASK_EFFECT],
     [1782, DRAGON_OF_LEGEND_EFFECT],
     [1904, ONE_RING_EFFECT],
+    // Wiki Punching: these equipped effects add one tile each and stack.
+    ...[138, 1542].map(id => [id, gameplayEffect({ punchRangeDelta: 1, powers: ["longPunch"] })]),
     [FIRE_HOSE_ITEM_ID, FIRE_HOSE_EFFECT],
     [1204, FOCUSED_EYES_EFFECT],
     [3716, GHOST_HUNTER_EFFECT],
