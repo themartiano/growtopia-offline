@@ -940,3 +940,21 @@ test("world sanitizer preserves Bulletins and removes excluded provider variants
     flags: 0,
   });
 });
+
+test("every positive catalogue hardness byte follows wiki fist/Pickaxe rounding through actual damage accumulation", () => {
+  // Module:Item revision 248453 renders ceil(hardness/6) and ceil(hardness/8).
+  // Exhaust all possible serialized hardness values, including nonmultiples.
+  for (let hardness=1;hardness<=255;hardness++) {
+    for (const bonus of [0,2]) {
+      const expected=Math.ceil(hardness/(6+bonus));
+      const item={breakDamage:hardness,restoreTime:8};
+      assert.equal(localRequiredBreakHits(item,{blockDamage:bonus}),expected);
+      let progress=null;
+      for(let n=1;n<=expected;n++) {
+        const hit=applyLocalBreakHit(progress,item,{blockDamage:bonus},{nowMs:1000+n});
+        assert.equal(hit.breaks,n===expected,`hardness ${hardness}, bonus ${bonus}, hit ${n}`);
+        progress=hit.progress;
+      }
+    }
+  }
+});

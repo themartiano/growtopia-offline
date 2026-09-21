@@ -4012,8 +4012,12 @@ function handleTileChange(session, tank) {
       session.world = session.store.saveWorld(stagedBreak.afterWorld);
     }
     clearSessionSpotlightAt(session, x, y);
-    // sendTileUpdate is the native type-5 destruction event. It already
-    // selects the exact break cue from the removed item's material metadata.
+    // Type 3 runs native destruction particles/material audio against the OLD
+    // tile. Type 5 only replaces serialized state; sending it alone is silent.
+    // Publish only after persistence, and before the authoritative replacement.
+    sendPacketToWorld(world.name, TankPacket.from({
+      type: 3, state: 0, netID: session.avatarNetID, info: 18, xPunch: x, yPunch: y,
+    }));
     sendTileUpdate(session, x, y);
     sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
     if (clearRespawn) {

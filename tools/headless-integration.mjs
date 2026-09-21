@@ -4732,7 +4732,7 @@ async function runGemFeedbackChecks() {
 
 async function runGameplayFeedbackChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup}); const original=store.loadPlayerState();
-  store.savePlayerState(new Map([[18,1],[32,1],[2,50],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1],[138,1],[1542,1],[3066,1]]),{},
+  store.savePlayerState(new Map([[18,1],[32,1],[2,50],[14,20],[2952,1],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1],[138,1],[1542,1],[3066,1]]),{},
     {accountTier:2,feedbackSounds:true,developerState:true,instantBreak:false},null,{},0,undefined,null);
   const world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
   world.tileAt(5,2).fg=2; world.tileAt(5,1).fg=10; world.tileAt(4,1).bg=14;
@@ -4748,12 +4748,21 @@ async function runGameplayFeedbackChecks() {
   const tile=(x,y=2)=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(x,y);
   const fence=async()=>{const m=c.received.length;c.chat("/account");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Account:"));};
   c.send(TankPacket.from({type:0,xPos:128,yPos:64})); await fence();
+  const assertBreakEvent = (client, mark, x, y) => {
+    const packets=client.received.slice(mark);
+    const matching=(p,type)=>p.readUInt32LE(0)===4&&p[4]===type&&p.readInt32LE(48)===x&&p.readInt32LE(52)===y;
+    const events=packets.filter(p=>matching(p,3));
+    assert.equal(events.length,1,"exactly one native material break event");
+    assert.equal(events[0].readInt32LE(24),18);
+    assert.equal(events[0].readInt32LE(8),1);
+    assert.ok(packets.findIndex(p=>matching(p,3))<packets.findIndex(p=>matching(p,5)),"break effects must inspect the old tile before replacement");
+  };
   // Native damage deltas reach both actor and observer; hard blocks survive
   // several crack stages without full-tile resyncs erasing accumulated damage.
   for(const [x,y,hits] of [[5,2,3],[5,1,10],[4,1,3]]) {
     for(let hit=1;hit<=hits;hit++) {
       const marks=[c.received.length,observer.received.length];c.tile(18,x,y);
-      if(hit===hits) {await c.waitTile(marks[0],x,y);await observer.waitTile(marks[1],x,y);}
+      if(hit===hits) {await c.waitTile(marks[0],x,y);await observer.waitTile(marks[1],x,y);for(const [i,client] of [c,observer].entries())assertBreakEvent(client,marks[i],x,y);}
       else for(const [index,client] of [c,observer].entries()) {
         const packet=await waitPunchDamage(client,marks[index],x,y);
         assert.equal(packet.readInt32LE(24),6);assert.equal(packet.readInt32LE(8),1);
@@ -4766,7 +4775,26 @@ async function runGameplayFeedbackChecks() {
     if(sound)await c.waitVariant("OnPlayPositioned",m,v=>v[1]==="audio/change_clothes.wav");
     else assert.equal(c.received.slice(m).some(p=>variantValues(p)[0]==="OnPlayPositioned"),false);
   };
-  await equip(98);await equip(98);
+  for(const [tool,hits] of [[98,3],[2952,1]]) {
+    await equip(tool);
+    // Foreground and background at one coordinate: each layer needs its full
+    // count and its own destruction event, even with the one-hit spade.
+    for(const id of [14,2]) {const marks=[c.received.length,observer.received.length];c.tile(id,5,2);await c.waitInventory(marks[0]);await c.waitTile(marks[0],5,2);await observer.waitTile(marks[1],5,2);}
+    for(const layer of ["fg","bg"]) {
+      for(let n=1;n<=hits;n++) {
+        const marks=[c.received.length,observer.received.length];c.tile(18,5,2);
+        if(n<hits) {await waitPunchDamage(c,marks[0],5,2);assert.notEqual(tile(5,2)[layer],0);}
+        else {
+          await c.waitTile(marks[0],5,2);await observer.waitTile(marks[1],5,2);
+          for(const [i,client] of [c,observer].entries())assertBreakEvent(client,marks[i],5,2);
+          assert.equal(tile(5,2)[layer],0);
+        }
+      }
+    }
+    const mark=c.received.length;c.tile(18,5,2);await fence();
+    assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===3),false,"empty repeat cannot emit another break");
+    await equip(tool);
+  }
   const denied=async(id,x,y=2)=>{const before=state();const m=c.received.length;
     c.send(TankPacket.from({type:3,info:id,xPunch:x,yPunch:y,xPos:x*32,yPos:y*32}));
     await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("out of reach"));assert.deepEqual(state(),before);
@@ -4810,7 +4838,7 @@ async function runGameplayFeedbackChecks() {
   store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},saved.respawn,saved.profile,saved.gems);
   c=await connect();await c.waitInventory(0);assert.equal(state().gems,saved.gems);await equip(11094,false);
   await stopServer();store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
-  checks.push("actor/observer damage through dirt, rock and background destruction; normal/stacked-common-wearable/ring/owned-ring/Xenonite reach with forged hit-position rejection; equip/unequip/drop/trash sounds and mute; mixed zero/one low-rarity recycling and restart; legacy developer flags cannot grant unlimited reach");
+  checks.push("actor/observer damage and ordered native destruction events; three-hit fist/Pickaxe and one-hit Spade on dirt/background; normal/stacked-common-wearable/ring/owned-ring/Xenonite reach with forged hit-position rejection; equip/unequip/drop/trash sounds and mute; mixed zero/one low-rarity recycling and restart; legacy developer flags cannot grant unlimited reach");
 }
 
 async function main() {

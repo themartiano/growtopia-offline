@@ -17,7 +17,8 @@
     "audit:recycling": "node tools/audit-recycling.mjs",
     "test:integration": "node tools/headless-integration.mjs",
     "build:native": "node tools/build-native-transport.mjs",
-    "postinstall": "npm run build:native"
+    "postinstall": "npm run build:native",
+    "audit:hardness": "node tools/audit-hardness.mjs"
   },
   "dependencies": {
     "growtopia.js": "2.2.0"

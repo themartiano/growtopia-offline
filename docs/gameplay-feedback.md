@@ -48,3 +48,7 @@ rendered crack frames or audible playback; GUI testing remains paused.
 The installed catalog and existing effect resolver are the implementation
 reference for item/world modifiers. Many specialized item powers are still
 unmapped; this checkpoint does not claim universal item parity.
+
+The later [hardness and destruction audit](hardness-audit.md) confirms the
+three-hit Dirt/Cave rule and fixes missing final-break audio by publishing the
+native destruction action before the serialized tile replacement.
