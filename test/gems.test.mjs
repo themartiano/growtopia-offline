@@ -141,6 +141,29 @@ test("private client pins OnSetBux balance storage and signed-int default initia
   assert.equal(arm.subarray(0x7f51a0, 0x7f51b4).toString("hex"), "68824b391f050071a1000054215b00b021200e91");
 });
 
+test("private client gem pickup creates a flight effect and the modern HUD directly credits its count", { skip: !existsSync(EXECUTABLE) }, () => {
+  const binary=readFileSync(EXECUTABLE);
+  assert.equal(createHash("sha256").update(binary).digest("hex"),"f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");
+  let arm;
+  for(let i=0;i<binary.readUInt32BE(4);i++) {
+    const offset=8+i*20;
+    if(binary.readUInt32BE(offset)===0x0100000c) arm=binary.subarray(binary.readUInt32BE(offset+8),binary.readUInt32BE(offset+8)+binary.readUInt32BE(offset+12));
+  }
+  for(const [offset,word] of [
+    [0x7f982c,0x94025444], // Create native item/gem flight before credit.
+    [0x7f98cc,0x97ebb27e], // Emit local OnGemsCountChange signal.
+    [0x40fe44,0x140cc3b2], // Modern HUD callback forwards the amount.
+    [0x740d20,0xb9403008], // Load current UI gem count.
+    [0x740d24,0x0b010108], // Add the complete collected amount.
+    [0x740d28,0xb9003008], // Store it directly (no count-up timer here).
+    [0x740d58,0x941c3761], // Invalidate PlayerInfo for rendering.
+  ]) assert.equal(arm.readUInt32LE(offset),word,offset.toString(16));
+  // Validate the named original cue without loading an audio engine or playing it.
+  const cue=readFileSync("/Users/dudas/Downloads/Growtopia.app/Contents/Resources/audio/gem_pickup.wav");
+  assert.equal(cue.toString("ascii",0,4),"RIFF");
+  assert.equal(cue.toString("ascii",8,12),"WAVE");
+});
+
 test("an in-flight schema-4 journal upgrades the profile and world with a zero initial balance", () => {
   const directory = mkdtempSync(join(tmpdir(), "growtopia-gems-legacy-journal-"));
   try {

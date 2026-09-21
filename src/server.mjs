@@ -1627,8 +1627,12 @@ function handleDroppedObjectPickup(session, request) {
   if (staged.remainderObject) sendPacketToWorld(session.worldName, buildDroppedObjectSpawnPacket(staged.remainderObject));
   // The native collector handler locally credits the old object's contents
   // (v5.55 0x1007f9854 / 0x1007fa4b8). Reconcile afterward, never beforehand.
-  if (staged.gems !== undefined) session.peer.send(gemBalancePacket(session.gems, session.controls));
-  else sendInventory(session.peer, session);
+  if (staged.gems !== undefined) {
+    session.peer.send(gemBalancePacket(session.gems, session.controls));
+    // v5.55 credits the collector and creates the flight effect, but its HUD
+    // callback does not play the bundled gem cue. Emit once after committing.
+    playFeedbackSound(session, "gem_pickup.wav");
+  } else sendInventory(session.peer, session);
   if (staged.gems === undefined) {
     const item = itemLookup.byID.get(staged.object.itemID);
     const description = item.type === 64
@@ -2113,6 +2117,7 @@ function handleLocalInventoryDialog(session, fields) {
   sendInventory(session.peer, session);
   if (staged.clothingChanged) sendPlayerAppearance(session);
   playFeedbackSound(session, "trash.wav");
+  if (reward > 0) playFeedbackSound(session, "gem_pickup.wav");
   sendConsole(
     session,
     `\`2Removed ${staged.removed} ${safeVariantText(item.name, 96)}; ${staged.remaining} remain in the local backpack.${canRecycle(session.controls) ? ` Recycled for ${reward} gems (offline estimate).` : ""}\`\``,

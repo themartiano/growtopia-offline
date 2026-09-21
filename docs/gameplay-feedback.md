@@ -6,7 +6,10 @@ checkpoint without running a GUI or playing audio:
 
 - Normal inventory equip/unequip sends `audio/change_clothes.wav` after saving.
   Dropping the final equipped copy also sends that cue. Trash retains its
-  `trash.wav` cue. All explicit cues honor the player's feedback-sound setting.
+  `trash.wav` cue. Successful gem pickups and positive recycling rewards now
+  send `gem_pickup.wav`; all explicit cues honor the player's feedback-sound
+  setting. [Gem feedback evidence](gem-feedback.md) describes per-object sounds
+  and the checked native counter behavior.
 - Recycling now rolls independently for each item, including zero, with a larger
   possible reward at higher normal rarity. The preview shows an estimated range,
   not a guaranteed minimum or stack payout. This replaces the earlier incorrect

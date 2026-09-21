@@ -35,9 +35,15 @@ would allow that subsequent local credit to change it again. The auxiliary
 `-1` field does **not** suppress this local credit.
 
 Collector-aware deletion is separate from ordinary deletion used by merging
-or cleanup, which has no collector. No duplicate `OnPlayPositioned` sound is
-sent; the client owns collection feedback. Native animation and actual sound
-playback remain unverified because testing does not launch the GUI.
+or cleanup, which has no collector. The client creates the collection flight
+and credits its HUD, but the inspected modern HUD callback does not request a
+gem sound. Since the September 21 correction, each successful gem-object pickup
+also sends one collector-only `OnPlayPositioned` cue for `audio/gem_pickup.wav`,
+after durable credit. Rapid separate pickups each retain their cue; one 50-gem
+object does not emit 50 overlapping sounds. The player's `feedbackSounds` setting
+suppresses the explicit cue. Native animation and actual audio playback remain
+unverified because testing does not launch the GUI. See
+[gem feedback evidence](gem-feedback.md).
 
 Fish remain indivisible and one per species in the backpack. Gems remain an
 all-or-nothing balance transfer: overflow rejects the complete object instead

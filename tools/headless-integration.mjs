@@ -4532,7 +4532,7 @@ async function runRecyclingChecks() {
   const highEntropy = join(root,"recycle-high.mjs"), zeroEntropy = join(root,"recycle-zero.mjs");
   writeFileSync(highEntropy,"Math.random = () => 0.999999;\n");
   writeFileSync(zeroEntropy,"Math.random = () => 0;\n");
-  store.savePlayerState(new Map([[18,1],[32,1],[block.id,20],[block.id+1,10],[242,2]]), {}, {accountTier:0,feedbackSounds:false}, null, {}, 100, undefined, null);
+  store.savePlayerState(new Map([[18,1],[32,1],[block.id,20],[block.id+1,10],[242,2]]), {}, {accountTier:0,feedbackSounds:true}, null, {}, 100, undefined, null);
   store.saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
   let c = await connect({randomModule:highEntropy}); await c.waitInventory(0);
   const state = () => new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
@@ -4592,6 +4592,9 @@ async function runRecyclingChecks() {
   // and cannot be rerolled by replaying its confirmation.
   await stopServer(); c=await connect({randomModule:zeroEntropy}); await c.waitInventory(0);
   await dialog(block.id); mark=c.received.length; submit(2); await c.waitInventory(mark);
+  await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");
+  c.chat("/account");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account:"));
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[1]==="audio/gem_pickup.wav"),false);
   const zero=state(); assert.equal(zero.gems,saved.gems);
   assert.equal(zero.inventory.get(block.id),saved.inventory.get(block.id)-2);
   mark=c.received.length;submit(2);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("expired"));
@@ -4602,6 +4605,76 @@ async function runRecyclingChecks() {
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("gem balance is full")); assert.deepEqual(state(),full);
   await stopServer(); store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
   checks.push("regular Trash and supporter/super-supporter Recycle: account command and controls, per-item random rarity rewards (zero and maximum) and zero-value locks, seeds, cancel/replay/tier-change rejection, atomic failure, gem overflow and restart preserve inventory and account state");
+}
+
+async function runGemFeedbackChecks() {
+  const store = new LocalSandboxStore(dataDirectory, {itemLookup});
+  const original = store.loadPlayerState();
+  store.savePlayerState(new Map([[18,1],[32,1]]),{}, {accountTier:1,feedbackSounds:true},null,{},10,undefined,null);
+  const world = LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  world.droppedObjects = [1,5,10,50,100,5,10].map((count,index)=>({uid:index+1,itemID:112,count,x:72,y:72,flags:0}));
+  world.droppedObjects.push({uid:8,itemID:2,count:1,x:72,y:72,flags:0});
+  world.droppedObjects.push(...[1,5,10].map((count,index)=>({uid:9+index,itemID:112,count,x:72,y:72,flags:0})));
+  world.lastDroppedObjectUID=11;store.saveWorld(world);
+  let c=await connect();await c.waitInventory(0);
+  let observer=await connect({serverPorts:c.ports,localName:"GemObserver"});await observer.waitInventory(0);
+  const state=()=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
+  const loadWorld=()=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS");
+  const sounds=(client,mark)=>client.received.slice(mark).filter(p=>{
+    const values=variantValues(p);return values[0]==="OnPlayPositioned"&&values[1]==="audio/gem_pickup.wav";
+  });
+  const fence=async(client=c)=>{const mark=client.received.length;client.chat("/account");await client.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Account:"));};
+  const pickup=id=>c.send(TankPacket.from({type:11,state:0,info:id,xPos:72,yPos:72,xPunch:droppedObjectPickupToken(72,72)}));
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));await fence();
+  assert.equal(sounds(c,0).length,0,"login does not play an earning sound");
+  // Failed journal creation cannot publish pickup, balance or audio feedback.
+  const blocked=store.transactionJournalPath()+".tmp";mkdirSync(blocked);
+  let mark=c.received.length;pickup(1);
+  // The journaled pickup path intentionally stops on a disk-write exception;
+  // restart checks its recovery contract without claiming that it stays live.
+  await until(()=>child?.exitCode!==null,"failed pickup stops server");
+  assert.equal(state().gems,10);assert.equal(loadWorld().droppedObjects.length,11);
+  assert.equal(sounds(c,mark).length,0);
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==="OnSetBux"),false);
+  rmSync(blocked,{recursive:true});await stopServer();
+  c=await connect();await c.waitInventory(0);
+  observer=await connect({serverPorts:c.ports,localName:"GemObserver"});await observer.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));await fence();
+  let expected=10;
+  for (const [index,amount] of [1,5,10,50,100].entries()) {
+    mark=c.received.length;const otherMark=observer.received.length;
+    pickup(index+1);
+    const balance=await c.waitVariant("OnSetBux",mark);
+    await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/gem_pickup.wav");await fence();await fence(observer);
+    expected+=amount;assert.equal(state().gems,expected);
+    assert.equal(variantValues(balance)[1],expected);assert.equal(variantValues(balance)[3],1);
+    const collection=c.received.slice(mark).find(p=>p.readUInt32LE(0)===4&&p[4]===14&&p.readInt32LE(24)===index+1);
+    assert.ok(collection);assert.ok(c.received.indexOf(collection)<c.received.indexOf(balance));
+    assert.equal(sounds(c,mark).length,1);assert.equal(sounds(observer,otherMark).length,0);
+    mark=c.received.length;pickup(index+1);await fence();
+    assert.equal(sounds(c,mark).length,0);assert.equal(state().gems,expected);
+  }
+  mark=c.received.length;
+  for(const id of [9,10,11])pickup(id);
+  await fence();assert.equal(sounds(c,mark).length,3,"rapid collections each retain their cue");
+  expected+=16;assert.equal(state().gems,expected);
+  mark=c.received.length;pickup(8);await c.waitInventory(mark);await fence();
+  assert.equal(sounds(c,mark).length,0,"ordinary items are not gems");
+  const saved=state();await stopServer();
+  store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},saved.respawn,saved.profile,saved.gems);
+  c=await connect();await c.waitInventory(0);assert.equal(state().gems,expected);
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));await fence();
+  mark=c.received.length;pickup(6);await c.waitVariant("OnSetBux",mark);await fence();
+  assert.equal(state().gems,expected+5);assert.equal(sounds(c,mark).length,0);
+  const muted=state();await stopServer();
+  store.savePlayerState(muted.inventory,muted.clothing,{...muted.controls,feedbackSounds:true},muted.respawn,muted.profile,0x7fffffff);
+  c=await connect();await c.waitInventory(0);c.send(TankPacket.from({type:0,xPos:64,yPos:64}));await fence();
+  mark=c.received.length;pickup(7);await fence();
+  assert.equal(state().gems,0x7fffffff);assert.equal(sounds(c,mark).length,0);
+  assert.ok(loadWorld().droppedObjects.some(o=>o.uid===7));
+  await stopServer();
+  store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push("gem pickup denomination credits precede one collector-only chime; failed saves, replay, ordinary items, overflow and mute produce no gem cue; exact balance survives restart");
 }
 
 async function runGameplayFeedbackChecks() {
@@ -4677,7 +4750,8 @@ async function runGameplayFeedbackChecks() {
     mark=c.received.length;c.send(TextPacket.from(2,`action|trash\n|itemID|${itemID}`));
     const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_trash")))[1];assert.match(dialog,/0-1 gems per item; up to 200 for this full stack/);
     const gemsBefore=state().gems;mark=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|inventory_trash_confirm\ninventory_amount|200"));
-    await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");assert.equal(state().gems,gemsBefore+100);
+    await c.waitInventory(mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/trash.wav");
+    await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/gem_pickup.wav");assert.equal(state().gems,gemsBefore+100);
   }
   const saved=state();await stopServer();
   store.savePlayerState(saved.inventory,saved.clothing,{...saved.controls,feedbackSounds:false},saved.respawn,saved.profile,saved.gems);
@@ -4687,6 +4761,7 @@ async function runGameplayFeedbackChecks() {
 }
 
 async function main() {
+  if(requestedFilter === "--gem-feedback-only") { await runGemFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if(requestedFilter === "--gameplay-feedback-only") { await runGameplayFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if (requestedFilter === "--recycling-only") {
     await runRecyclingChecks();
@@ -7500,6 +7575,7 @@ async function main() {
   await runSharedDamageChecks();
   await runLaunchProfileChecks();
   await runRecyclingChecks();
+  await runGemFeedbackChecks();
   await runGameplayFeedbackChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();
