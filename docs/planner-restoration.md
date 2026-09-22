@@ -170,17 +170,38 @@ Restored all **35 Gorillas in UGLYCOMP**. Backup comparison confirmed only their
 foreground IDs and initial ON flags changed. Existing save data, START and other
 worlds were untouched, and a repeat restoration changes zero tiles.
 
-The latest total is **1,024 / 1,173 original tiles restored (87%)**, leaving
+At the Gorilla checkpoint, **1,024 / 1,173 original tiles were restored (87%)**, leaving
 **149 placeholders across 17 families**. This is layout restoration coverage,
 not overall game parity. Verification passes: 1,093 unit tests, two-player native
 adventure gameplay, the existing 126 mechanical toggle regressions, and all 16
 imported world entry/restart checks. GUI and audible playback remain paused.
 
-## Remaining replacements (149 tiles)
+## Howler: enabled and restored (2026-09-22)
+
+Added the exact one-byte native TileExtra, persistent Wrench speed/interval
+settings, and shared native NPC_BLAST projectiles. Blasts use the client's own
+animation, particle and positioned sound paths. The server enforces the ten-blast
+world cap and lethal swept contact, including stationary players. Late joiners
+receive an NPC snapshot without replaying launch sounds. Settings require direct
+lock access and save before acknowledgment. Normal permanent-item pickup takes
+10 Fist / 8 Pickaxe hits and retains inventory conservation.
+
+Restored all **31 Howlers in UGLYCOMP**, preserving their facing. Backup comparison
+confirmed exactly their IDs/default extras changed; every other world including
+START stayed byte-identical. Repeat restoration changes zero tiles and preserves
+future settings edits. Scheduling and boundary-removal choices remain explicit
+local approximations; see [Howler evidence](howler-evidence.md).
+
+The latest total is **1,055 / 1,173 original tiles restored (90%)**, leaving
+**118 placeholders across 16 families**. This measures imported layout restoration,
+not overall game completion. Verification: 1,102 unit tests, native multiplayer
+Howler/settings/death/snapshot/limit/failed-save/restart tests and all 16 imported
+world entry/restart checks pass. No GUI or audio playback was used.
+
+## Remaining replacements (118 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Howler | 31 | Olmec Head |
 | Heart Monitor | 18 | Television |
 | Steam Gear | 15 | High Tech Block |
 | Portrait | 14 | Painting Easel |

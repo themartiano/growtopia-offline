@@ -22,8 +22,8 @@ const itemLookup = buildItemLookup([
   { id: 100, name: "Wood Block", type: 17, flags: 1 },
   { id: 14, name: "Cave Background", type: 18, flags: 0 },
   { id: 542, name: "Pot O' Gold", type: 5, flags: 0 },
-  { id: 4344, name: "Howler", type: 93, flags: 0 },
-  { id: 714, name: "Olmec Head", type: 17, flags: 0 },
+  { id: 1240, name: "Heart Monitor", type: 46, flags: 0 },
+  { id: 1448, name: "Television", type: 12, flags: 0 },
   { id: 260, name: "Golden Block", type: 17, flags: 0 },
   { id: 242, name: "World Lock", type: 3, flags: 0 },
 ]);
@@ -41,9 +41,9 @@ test("planner preserves coordinates, layers, wet/glue/paint/facing flags and Mai
 });
 
 test("unsupported objects have explicit replacements and source coordinates; unknown input fails closed", () => {
-  const { world, report } = convertPlannerWorld(fixture({ fg: { 42: "Howler" } }), { name: "CLONE", itemLookup });
-  assert.equal(world.tileAt(2, 4).fg, 714);
-  assert.deepEqual(report.substitutions[0], { x: 2, y: 4, layer: "fg", originalID: 4344, original: "Howler", replacementID: 714, replacement: "Olmec Head" });
+  const { world, report } = convertPlannerWorld(fixture({ fg: { 42: "Heart Monitor" } }), { name: "CLONE", itemLookup });
+  assert.equal(world.tileAt(2, 4).fg, 1448);
+  assert.deepEqual(report.substitutions[0], { x: 2, y: 4, layer: "fg", originalID: 1240, original: "Heart Monitor", replacementID: 1448, replacement: "Television" });
   assert.throws(() => convertPlannerWorld(fixture({ fg: { 42: "Unknown" } }), { name: "CLONE", itemLookup }), /Unknown/);
   assert.throws(() => convertPlannerWorld(fixture(), { name: "../BAD", itemLookup }), /destination/);
   assert.throws(() => convertPlannerWorld(fixture({ fg: { 42: "Main Door" } }), { name: "CLONE", itemLookup }), /exactly one/);

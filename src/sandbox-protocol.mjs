@@ -1,3 +1,4 @@
+import { isHowlerItem, sanitizeHowlerExtra } from './howler-extra.mjs';
 import { isAdventureItem, isAdventureGorilla } from './adventure-items.mjs';
 import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { isSilkwormItem, sanitizeSilkwormExtra } from './silkworm-extra.mjs';
@@ -1082,6 +1083,7 @@ export function applyBasicTileAction(
     );
   }
 
+  if (isHowlerItem(item)) return replaceForeground(item.id, sanitizeHowlerExtra(), 'howler');
   if (isSilkwormItem(item)) {
     if (world?.tiles?.filter(candidate=>candidate.fg===3316).length >= 40) return {changed:false,supported:false,reason:'silkworm-world-full'};
     return replaceForeground(item.id, sanitizeSilkwormExtra(), 'silkworm');
@@ -1238,6 +1240,7 @@ export function sanitizeBasicWorld(
     const isSpotlight = isSpotlightItem(item);
     const isCountryFlag = isCountryFlagItem(item);
     const isForge = isForgeItem(item);
+    const isHowler = isHowlerItem(item);
     const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
     const isGivingTree = isGivingTreeItem(item);
@@ -1277,6 +1280,7 @@ export function sanitizeBasicWorld(
       !isSpotlight &&
       !isCountryFlag &&
       !isForge &&
+      !isHowler &&
       !isSilkworm &&
       !isStormCloud &&
       !isGivingTree &&
@@ -1308,6 +1312,7 @@ export function sanitizeBasicWorld(
       isSpotlight ||
       isCountryFlag ||
       isForge ||
+      isHowler ||
       isSilkworm ||
       isStormCloud ||
       isGivingTree ||

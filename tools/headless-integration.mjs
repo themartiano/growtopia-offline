@@ -2951,6 +2951,69 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runHowlerChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[4344,2],[98,1]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const wrench=async()=>{move(owner,5,3);const m=owner.received.length;owner.tile(32,6,2);await owner.waitVariant('OnDialogRequest',m,v=>v[1].includes('howler_edit'));};
+  const submit=(c,fields={})=>c.send(TextPacket.from(2,Object.entries({action:'dialog_return',dialog_name:'howler_edit',tilex:'6',tiley:'2',buttonClicked:'OK',interval:'2',speed:'100',...fields}).map(([k,v])=>`${k}|${v}`).join('\n')));
+  const npc=(p,action)=>p.readUInt32LE(0)===4&&p[4]===34&&p[5]===8&&p[7]===action;
+  move(owner,5,2);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:4344,xPunch:6,yPunch:2}));await owner.waitInventory(mark);
+  const placed=await owner.waitTile(mark,6,2);assert.equal(placed.subarray(60).toString('hex'),'f81000000000210034');
+  await wrench();mark=owner.received.length;submit(owner,{buttonClicked:'Cancel',speed:'255'});await fence(owner);assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).extra.speed,100);
+  await wrench();mark=owner.received.length;submit(owner,{speed:'256'});await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('invalid-howler-settings'));
+  await wrench();mark=owner.received.length;submit(owner);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Howler settings saved'));
+  mark=owner.received.length;submit(owner,{speed:'255'});await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));
+  move(owner,5,4);
+  let visitor=await connect({serverPorts:owner.ports,localName:'howler-visitor'});await visitor.waitInventory(0);
+  move(visitor,5,3);mark=visitor.received.length;visitor.tile(32,6,2);await visitor.waitVariant('OnDialogRequest',mark,v=>v[1].includes('howler_view')&&!v[1].includes('add_text_input'));
+  mark=visitor.received.length;submit(visitor,{speed:'255'});await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));
+  move(visitor,4,2);mark=visitor.received.length;
+  const blast=await visitor.waitPacket(p=>npc(p,2),'native Howler blast',mark);
+  assert.equal(blast.readFloatLE(28),208);assert.equal(blast.readFloatLE(32),80);assert.equal(blast.readFloatLE(44),180);assert.equal(blast.readInt32LE(52),100);
+  const killed=await visitor.waitVariant('OnKilled',mark);assert.ok(killed);await fence(visitor);
+  assert.ok(owner.received.some(p=>npc(p,2)&&p[6]===blast[6]));
+  // A joining player gets existing world NPCs at their current position.
+  const late=await connect({serverPorts:owner.ports,localName:'howler-late'});await late.waitInventory(0);
+  const sync=await late.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===34&&p[7]===0&&p.length>61,'existing blast snapshot on join');
+  const at=Array.from({length:sync[60]},(_,i)=>61+i*30).find(at=>sync[at]===8&&sync[at+1]===blast[6]);assert.ok(at!==undefined);assert.ok(sync.readFloatLE(at+2)<208&&sync.readFloatLE(at+2)>0);
+  await owner.waitPacket(p=>npc(p,1)&&p[6]===blast[6],'blast boundary removal');
+  // Slower settings persist; pickup uses the existing ten-hit permanent-item path.
+  await wrench();mark=owner.received.length;submit(owner,{interval:'20',speed:'10'});await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Howler settings saved'));
+  await stopServer();owner=await connect();await owner.waitInventory(0);
+  assert.deepEqual(fresh().loadWorld('HEADLESS').tileAt(6,2).extra,{kind:'howler',intervalSeconds:20,speed:10});
+  move(owner,5,2);
+  for(let hit=1;hit<=10;hit++){mark=owner.received.length;owner.tile(18,6,2);if(hit===10){await owner.waitInventory(mark);await owner.waitTile(mark,6,2);}else await waitPunchDamage(owner,mark,6,2);}
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).fg,0);assert.equal(fresh().loadPlayerState().inventory.get(4344),2);
+  assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,0);
+  // Default placement is right-facing; an equipped Pickaxe retrieves it in eight hits.
+  mark=owner.received.length;owner.tile(4344,6,2);await owner.waitInventory(mark);await owner.waitTile(mark,6,2);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).flags&0x20,0);
+  mark=owner.received.length;owner.send(TankPacket.from({type:10,info:98}));await owner.waitInventory(mark);
+  for(let hit=1;hit<=8;hit++){mark=owner.received.length;owner.tile(18,6,2);if(hit===8){await owner.waitInventory(mark);await owner.waitTile(mark,6,2);}else await waitPunchDamage(owner,mark,6,2);}
+  assert.equal(fresh().loadPlayerState().inventory.get(4344),2);
+  mark=owner.received.length;owner.tile(4344,6,2);await owner.waitInventory(mark);await owner.waitTile(mark,6,2);
+  await wrench();const beforeFailure=fresh().loadWorld('HEADLESS').toJSON();
+  const blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;submit(owner,{interval:'2',speed:'255'});
+  await until(()=>child?.exitCode!==null,'Howler settings save failure');assert.equal(child.exitCode,1);
+  assert.equal(owner.received.slice(mark).some(p=>variantValues(p)[1]==='Howler settings saved.'),false);
+  assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),beforeFailure);
+  await stopServer();rmSync(blocked,{recursive:true});
+  const crowded=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(let y=2;y<13;y++){applyBasicTileAction(crowded.tileAt(3,y),itemLookup.byID.get(4344),{world:crowded});crowded.tileAt(3,y).extra={kind:'howler',intervalSeconds:2,speed:10};}
+  fresh().saveWorld(crowded);owner=await connect();await owner.waitInventory(0);
+  await until(()=>owner.received.filter(p=>npc(p,2)).length===10,'ten world-wide Howler blasts');
+  await delay(2200);await fence(owner);
+  assert.equal(owner.received.filter(p=>npc(p,2)).length,10);
+  assert.equal(new Set(owner.received.filter(p=>npc(p,2)).map(p=>p[6])).size,10);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Howler: native one-byte extra and owned facing, bounded Wrench settings, private visitor/cancel/replay rejection, native blast/sound-trigger packet, shared NPCs and late join, stationary death, boundary removal, restart settings, ten/eight-hit permanent pickup without drops, failed-save publication guard and ten-blast world cap');
+}
+
 async function runAdventureChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5411,6 +5474,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--howler-only")) {
+    await runHowlerChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--adventure-only")) {
@@ -8183,6 +8250,7 @@ async function main() {
   await runLuckyCloverChecks();
   await runTreasureChecks();
   await runAdventureChecks();
+  await runHowlerChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

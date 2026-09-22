@@ -1,3 +1,5 @@
+import { HOWLER_ID } from './howler-extra.mjs';
+import { buildHowlerDialog, applyHowlerSettings, howlerSnapshot, createHowlerRuntime, advanceHowlers, howlerSnapshotPacket } from './howlers.mjs';
 import { createAdventureState, isAdventureItem, GORILLA_ID, collectAdventureItem, feedAdventureGorilla, projectAdventureTile, invalidateAdventureTile, expireAdventureGorillas, breakAdventureGoblet } from './adventure-items.mjs';
 import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { stageSilkwormCare, buildSilkwormDialog, silkwormSnapshot } from './silkworm-care.mjs';
@@ -406,6 +408,7 @@ const LOGIN_PATHS = new Set([
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   ...MECHANICAL_DIALOG_NAMES,
   "silkworm_edit",
+  "howler_edit",
   "door_edit",
   "password_reply",
   "lock_edit",
@@ -597,7 +600,9 @@ const playerTrading = createPlayerTrading({ itemLookup,
     process.exit(1);
   },
 });
+const howlerWorlds = new Map();
 if (!PROBE_ONLY) setInterval(() => {
+  advanceOccupiedHowlers();
   for (const session of sessions.values()) {
     checkLoomingShadows(session);
     checkAdventureTimers(session);
@@ -608,6 +613,25 @@ if (!PROBE_ONLY) setInterval(() => {
 if (!PROBE_ONLY) setInterval(() => {
   for (const player of sessions.values()) if (player.loggedIn) player.activity.checkpoint();
 }, 60000).unref();
+
+function advanceOccupiedHowlers() {
+  const occupied = new Map();
+  for (const player of sessions.values()) if (player.inWorld && player.world) {
+    if (!occupied.has(player.worldName)) occupied.set(player.worldName, []);
+    occupied.get(player.worldName).push(player);
+  }
+  for (const name of howlerWorlds.keys()) if (!occupied.has(name)) howlerWorlds.delete(name);
+  const nowMs = Date.now();
+  for (const [name, players] of occupied) {
+    if (!howlerWorlds.has(name)) howlerWorlds.set(name, createHowlerRuntime());
+    const result = advanceHowlers(players[0].world, howlerWorlds.get(name), nowMs, players);
+    for (const packet of result.packets) sendPacketToWorld(name, packet);
+    for (const player of result.hitPlayers) {
+      const cooldown = tryStartDeathCooldown(player.deathCooldownUntil, { nowMs });
+      if (cooldown.accepted) { player.deathCooldownUntil = cooldown.cooldownUntil; respawnSession(player, { cause: 'Howler blast' }); }
+    }
+  }
+}
 
 function sendAdventureTile(session, x, y) {
   const data = session.world?.serializeTile(x, y);
@@ -893,6 +917,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === 'howler_edit' ? { howlerSnapshot: howlerSnapshot(session.world?.tileAt(x,y)) } : {}),
     ...(match[1] === 'silkworm_edit' ? { silkwormSnapshot: silkwormSnapshot(session.world?.tileAt(x,y)) } : {}),
     ...(MECHANICAL_DIALOG_NAMES.has(match[1]) ? { mechanicalSnapshot: mechanicalSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
@@ -2669,6 +2694,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   session.worldName = world.name;
   session.x = spawnX;
   session.y = spawnY;
+  session.peer.send(howlerSnapshotPacket(howlerWorlds.get(world.name)?.blasts.values() ?? []));
   for (const other of sessions.values()) {
     if (other === session || !other.inWorld || other.worldName !== world.name) continue;
     other.peer.send(avatarSpawnPacket(session));
@@ -3002,6 +3028,9 @@ function handleTileChange(session, tank) {
       if (collected.reason === 'adventure-full') sendConsole(session, 'Your adventure inventory is full.');
       return;
     }
+  }
+  if (tile.fg === HOWLER_ID && item?.id === 32) {
+    sendLocalInteractiveDialog(session, buildHowlerDialog(world,x,y,session.userID),x,y);return;
   }
   if (tile.fg === 3316) {
     if (item?.id === 32) {
@@ -4638,6 +4667,18 @@ function handleInteractiveDialog(session, fields) {
     applyDoorActivationResult(session, result);
     return;
   }
+  if (fields.dialog_name === 'howler_edit') {
+    if (!['','OK'].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (!canReachTile(session,context.x,context.y) || context.howlerSnapshot !== howlerSnapshot(session.world.tileAt(context.x,context.y))) {
+      sendConsole(session,'That Howler changed or is out of reach. Open its editor again.');return;
+    }
+    const afterWorld=cloneWorldAfterImage(session.world);
+    const result=applyHowlerSettings(afterWorld,context.x,context.y,fields,session.userID);
+    if (!result.accepted) { sendConsole(session,result.reason);return; }
+    if (result.changed) session.world=session.store.saveWorld(afterWorld);
+    sendTileUpdate(session,context.x,context.y);
+    sendConsole(session,'Howler settings saved.');return;
+  }
   if (fields.dialog_name === 'silkworm_edit') {
     if (!['','OK'].includes(cleanDialogButton(fields.buttonClicked))) return;
     if(context.silkwormSnapshot!==silkwormSnapshot(session.world.tileAt(context.x,context.y))) {
@@ -5248,6 +5289,7 @@ function handleWorldResetDialog(session, fields) {
     if (key.startsWith(`${name}:`)) worldBreakProgress.delete(key);
   }
   publishedWorldTiles.delete(name);
+  howlerWorlds.delete(name);
   for (const candidate of occupants) removeAvatarFromWorld(candidate);
   for (const candidate of occupants) candidate.inWorld = false;
   for (const candidate of occupants) enterWorld(candidate.peer, name);

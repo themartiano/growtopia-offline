@@ -68,14 +68,14 @@ not complete working copies of the online activities.
 
 Every name in this collection matches the local item catalogue. Objects without
 an audited placement codec use explicit substitutes from `PLANNER_SUBSTITUTIONS`;
-for example Howler becomes Olmec Head. Reports
+for example Heart Monitor becomes Television. Reports
 retain each original name/ID and coordinate for future restoration. New support
 for an original item takes precedence over its substitute on future conversions.
 Unknown items or unsupported items without a reviewed substitute abort conversion.
 
 Old START requires zero block substitutions. On this checkpoint, the collection
-originally used 1,173 substitutions across 96,000 tiles. Acid, Evil Eye, core Silkworm, Pot O' Gold and Angry Adventure Gorilla support now remove
-1,024 of those substitutions, leaving 149. Their original tiles have also been
+originally used 1,173 substitutions across 96,000 tiles. Acid, Evil Eye, core Silkworm, Pot O' Gold, Angry Adventure Gorilla and Howler support now remove
+1,055 of those substitutions, leaving 118. Their original tiles have also been
 restored in the affected saved worlds, with exact backups and unrelated
 save state verified unchanged; see [restoration progress](planner-restoration.md).
 The native protocol has one paint/
