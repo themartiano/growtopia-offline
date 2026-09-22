@@ -28,8 +28,8 @@ The [Pot O' Gold wiki](https://growtopiawiki.com/w/Pot_O%27_Gold) confirms up to
 200 gems and a chance of Ride'O'Gold, plus Rainbow Silk Scarf with active Clover.
 It provides no rare-drop probabilities, while its automatic infobox shows the
 ordinary rarity-derived range rather than the described special reward. Treasure
-placement/drop/restoration work remains pending; no new original tiles were
-restored in this checkpoint.
+placement and approximate drops are now implemented separately; see
+[treasure evidence](treasure-evidence.md) for the remaining uncertainty.
 
 ## Implementation
 

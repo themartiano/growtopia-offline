@@ -2951,6 +2951,43 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runTreasureChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState(),originalEffects=fresh().loadTemporaryEffects();
+  const high=join(root,'treasure-high.mjs'),low=join(root,'treasure-low.mjs');writeFileSync(high,'Math.random = () => 0.999999;\n');writeFileSync(low,'Math.random = () => 0;\n');
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));fresh().saveTemporaryEffects(new Map());
+  fresh().savePlayerState(new Map([[18,1],[32,1],[542,4],[120,1],[98,1],[528,1]]),{},{instantBreak:false,feedbackSounds:false},null,{level:3},0,0,{level:3,xp:0});
+  let c=await connect({randomModule:high});await c.waitInventory(0);
+  const fence=async()=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const move=()=>c.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  const place=async id=>{move();const m=c.received.length;c.send(TankPacket.from({type:3,state:16,info:id,xPunch:3,yPunch:2}));await c.waitInventory(m);const p=await c.waitTile(m,3,2);assert.equal(p.subarray(60).toString('hex'),id===542?'1e02000000002000':'7800000000000000');};
+  const punch=async(final=false)=>{move();const m=c.received.length;c.tile(18,3,2);if(final){await c.waitTile(m,3,2);await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===3&&p.readInt32LE(24)===18,'treasure destruction',m);await fence();}else await waitPunchDamage(c,m,3,2);};
+  const use=async id=>{const m=c.received.length;c.send(TankPacket.from({type:10,info:id}));await c.waitInventory(m);await fence();};
+  const objects=()=>fresh().loadWorld('HEADLESS').droppedObjects;
+  await place(542);for(let n=1;n<=10;n++)await punch(n===10);
+  assert.equal(objects().reduce((sum,o)=>sum+o.count,0),200);assert.ok(objects().every(o=>o.itemID===112));
+  for(const o of objects()) {c.send(TankPacket.from({type:0,xPos:o.x,yPos:o.y}));const m=c.received.length;c.send(TankPacket.from({type:11,state:0,info:o.uid,xPos:o.x,yPos:o.y,xPunch:droppedObjectPickupToken(o.x,o.y)}));await c.waitVariant('OnSetBux',m);}
+  assert.equal(fresh().loadPlayerState().gems,200);
+  await use(98);await place(542);for(let n=1;n<=8;n++)await punch(n===8);
+  await place(120);for(let n=1;n<=3;n++)await punch(n===3);
+  assert.equal(objects().reduce((sum,o)=>sum+o.count,0),250);
+  await stopServer();c=await connect({randomModule:low});await c.waitInventory(0);assert.equal(fresh().loadPlayerState().gems,200);
+  await use(528);await place(542);for(let n=1;n<=8;n++)await punch(n===8);
+  assert.deepEqual(objects().filter(o=>o.itemID!==112).map(o=>o.itemID).sort((a,b)=>a-b),[2574,15232]);
+  for(const o of objects().filter(o=>o.itemID!==112)) {c.send(TankPacket.from({type:0,xPos:o.x,yPos:o.y}));const m=c.received.length;c.send(TankPacket.from({type:11,state:0,info:o.uid,xPos:o.x,yPos:o.y,xPunch:droppedObjectPickupToken(o.x,o.y)}));await c.waitInventory(m);}
+  let m=c.received.length;await use(15232);await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===20&&(p.readUInt32LE(24)&2)!==0,'scarf double jump',m);
+  assert.equal(fresh().loadPlayerState().clothing.chest,15232);
+  await use(2574);assert.equal(fresh().loadPlayerState().clothing.shoes,2574);
+  await place(542);for(let n=1;n<8;n++)await punch();await fence();
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);m=c.received.length;c.tile(18,3,2);
+  await until(()=>child?.exitCode!==null,'treasure paired save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(m).some(p=>p.readUInt32LE(0)===4&&[3,5,14].includes(p[4])),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect({randomModule:low});await c.waitInventory(0);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,0);assert.deepEqual(objects().filter(o=>o.itemID!==112).map(o=>o.itemID).sort((a,b)=>a-b),[2574,15232]);
+  const persisted=structuredClone(objects());move();m=c.received.length;c.tile(18,3,2);await c.waitTile(m,3,2);await fence();assert.deepEqual(objects(),persisted);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
+  checks.push('Treasures: owned native no-extra placement/facing, ten/eight-hit Pot and three-hit Mystery Block, destruction event, 200/50-gem drops and pickup balance, Clover rare drops, reward pickup/equip, restart and interrupted reward-save recovery without replay');
+}
+
 async function runLuckyCloverChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState(), originalEffects=fresh().loadTemporaryEffects();
   const entropy=join(root,'clover-entropy.mjs');writeFileSync(entropy,'Math.random = () => 0;\n');
@@ -5302,6 +5339,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--treasure-only")) {
+    await runTreasureChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--lucky-clover-only")) {
@@ -8064,6 +8105,7 @@ async function main() {
   await runEvilEyeChecks();
   await runSilkwormChecks();
   await runLuckyCloverChecks();
+  await runTreasureChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

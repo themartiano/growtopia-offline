@@ -1,3 +1,4 @@
+import { isSupportedTreasure, treasureGemAmount } from './treasure-rewards.mjs';
 import { maximumDroppedObjectCount, stageCreativeDroppedObject } from "./dropped-objects.mjs";
 import { GEM_ITEM_ID } from "./gems.mjs";
 
@@ -11,6 +12,10 @@ const validSample = (sample) => Number.isFinite(sample) && sample >= 0 && sample
 // before the gem roll, unless a separately rolled Lucky effect succeeds.
 export function blockGemAmount(item, { sample, bonusSample = 0.5, amountSample = 0, doubleChanceActive = false, doubleSample = 0.5, lucky = false } = {}) {
   if (![sample, bonusSample, amountSample, doubleSample].every(validSample) || typeof doubleChanceActive !== "boolean" || typeof lucky !== 'boolean') return null;
+  if (isSupportedTreasure(item)) {
+    if ((item.flags & PERMANENT_OR_AUTOPICKUP) || (item.flags2 & GEMLESS)) return 0;
+    return treasureGemAmount(item, amountSample) * (lucky ? 5 : 1) * (doubleChanceActive && doubleSample < 0.1 ? 2 : 1);
+  }
   if (!Number.isInteger(item?.rarity) || item.rarity < 0 || item.rarity >= 999 ||
       (item.flags & (SEEDLESS | PERMANENT_OR_AUTOPICKUP)) || (item.flags2 & GEMLESS) ||
       item.type === 19 || item.type === 5 || (!lucky && sample < 1 / 3)) return 0;

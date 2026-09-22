@@ -39,7 +39,7 @@ test('lucky gems follow reference rarity thresholds and stack with Gemmin Juice 
  assert.equal(blockGemAmount(block,options),105);
  assert.equal(blockGemAmount(block,{...options,doubleChanceActive:true,doubleSample:0}),210);
  assert.equal(blockGemAmount({...block,rarity:998},{...options,doubleChanceActive:true,doubleSample:0}),2490);
- for(const id of [242,542,341,528])assert.equal(blockGemAmount(lookup.byID.get(id),options),0);
+ for(const id of [242,2478,341,528])assert.equal(blockGemAmount(lookup.byID.get(id),options),0);
  const world=LocalWorld.create('LUCK',40,24,{itemLookup:lookup});
  const gems=stageTileGems(world,3,2,2490,lookup);assert.equal(gems.accepted,true);assert.equal(gems.objects.reduce((s,o)=>s+o.count,0),2490);
  assert.equal(stageTileGems(world,3,2,2491,lookup).accepted,false);

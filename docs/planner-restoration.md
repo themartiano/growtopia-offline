@@ -121,16 +121,38 @@ Verification: 1,075 unit tests, native Silkworm care/harvest/rename/access/resta
 and interrupted-save recovery, and native entry/restart for all 16 planner worlds
 pass. No client window or audio playback was launched.
 
-## Remaining replacements (234 tiles)
+## Pot O' Gold: enabled and restored (2026-09-22)
 
-Pot O' Gold work now has its shared Lucky Clover prerequisite: owned activation,
-30-minute persistence and ordinary lucky block/seed/gem rewards are implemented
-and headless-tested. Treasure drops and all 50 Pot placeholders remain pending;
-see [luck evidence and limits](lucky-clover-evidence.md).
+Pot O' Gold and the related Mystery Block now use their native no-extra format,
+owned placement, catalog durability, normal crack/destruction packets and
+transactional ground gems. Pot supports facing, Ride'O'Gold and Clover-gated
+Rainbow Silk Scarf rewards. The reward wearables now have their documented
+Speedy or Double Jump + Slow Fall powers, including the related Silk Scarf family.
+
+The wiki verifies reward identities and gem ceilings, but not exact distributions
+or rare odds. The centralized local policy currently uses uniform base gems
+(Mystery 10–50, Pot 0–200), 0.1% independent rare-item chances, and the shared
+luck/gem multipliers. These are explicitly **provisional**, not exact online
+parity. See [treasure evidence](treasure-evidence.md) for the sources and limits.
+
+Restored all **50 original pots**: BRETZRAEI 2, MONEYCHANGER 4, BLARNEY1 2,
+BLARNEY3 8, BLARNEY4 14, BLARNEY5 2, BLARNEY6 2, BLARNEY7 4 and BLARNEY8 12.
+Three source-facing flips were recovered. Exact backups and comparison confirmed
+only those foreground IDs/facing flags changed. START and earlier restorations
+were untouched; repeating the restoration produces zero changes.
+
+The latest total is **989 / 1,173 original tiles restored (84%)**, leaving
+**184 placeholders across 18 families**. This measures the recorded layout
+substitutions, not overall gameplay parity.
+
+Verification: 1,086 unit tests, native treasure placement/hit counts/gem and rare
+rewards/pickup/equip/restart/interrupted-save recovery, and all 16 imported world
+entry/restart checks pass. GUI and audible output remain unverified and paused.
+
+## Remaining replacements (184 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Pot O' Gold | 50 | Golden Block |
 | Angry Adventure Gorilla | 35 | Olmec Head |
 | Howler | 31 | Olmec Head |
 | Heart Monitor | 18 | Television |

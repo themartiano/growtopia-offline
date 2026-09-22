@@ -429,7 +429,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5, luckyActive = false, luckySample = 0.5, luckySeedSample = 0.5 } = {},
+  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5, luckyActive = false, luckySample = 0.5, luckySeedSample = 0.5, treasureScarfSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -494,7 +494,7 @@ export function stageOrdinaryFistBreak(
     return rejected('invalid-luck-entropy');
   }
   const lucky = luckyActive && luckySample < 0.1;
-  const loot = planDestroyedTileLoot(removedItem, itemLookup, { sample, lucky, luckySeedSample });
+  const loot = planDestroyedTileLoot(removedItem, itemLookup, { sample, lucky, luckySeedSample, cloverActive: luckyActive, treasureScarfSample });
   if (!loot.accepted) {
     return rejected("break-loot-rejected", { lootReason: loot.reason });
   }

@@ -1,3 +1,4 @@
+import { isSupportedTreasure, planTreasureItemLoot } from './treasure-rewards.mjs';
 import { droppedObjectChanges, stageMergedDroppedObject } from "./dropped-object-merging.mjs";
 import {
   isSafeDroppedObjectItem,
@@ -105,7 +106,7 @@ export function safeAdjacentSeedFor(item, itemLookup) {
 export function planDestroyedTileLoot(
   item,
   itemLookup,
-  { sample, lucky = false, luckySeedSample = 0.5 } = {},
+  { sample, lucky = false, luckySeedSample = 0.5, cloverActive = false, treasureScarfSample = 0.5 } = {},
 ) {
   const canonical = canonicalItem(item, itemLookup);
   if (!canonical || !validItemFlags(canonical)) {
@@ -126,6 +127,8 @@ export function planDestroyedTileLoot(
   if ((canonical.flags & CATALOG_ITEM_FLAG_AUTOPICKUP) !== 0) {
     return policyResult(true, "creative-autopickup-retained");
   }
+
+  if (isSupportedTreasure(canonical)) return planTreasureItemLoot(canonical, itemLookup, { sample, scarfSample: treasureScarfSample, cloverActive });
 
   // Mature trees use their persisted harvest plan before ordinary breaking.
   // Removing a growing tree can recover only its own seed, never its fruit.

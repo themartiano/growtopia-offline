@@ -246,11 +246,12 @@ const DOUBLE_JUMP_ITEM_IDS = [
   2642, 2722, 4414, 4534, 4628, 4970, 4972, 5020, 5754, 6004, 6284, 7304,
   7910, 8286, 8576, 8578, 8580, 8582, 9182, 9210, 9760, 2390, 2392,
   3442, 9352,
+  10632, 10634, 15232, // Wiki-confirmed Silk Scarf family, including Golden/Rainbow.
 ];
 
 const SLOW_FALL_ITEM_IDS = [
   1020, 1762, 1876, 3074, 4880, 4946, 5482, 7034, 7696, 8286, 9424,
-  10634, 11048, 11588, 13610, 15524,
+  10632, 10634, 11048, 11588, 13610, 15232, 15524,
 ];
 
 const HIGH_JUMP_ITEM_IDS = [
@@ -301,7 +302,7 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     // One shared, non-stacking mod: the same eight damage as Pickaxe.
     ...PUNCH_DAMAGE_ITEMS.map(({ itemID }) => [itemID,
       gameplayEffect({ powers: ["enhancedDigging"] })]),
-    ...[496, 1822, 1940].map((id) => [id, SPEED_EFFECT]),
+    ...[496, 1822, 1940, 2574].map((id) => [id, SPEED_EFFECT]),
     ...[898, 1830, 1966].map((id) => [id, SLOW_EFFECT]),
     [250, HEAT_RESISTANCE_EFFECT],
     // v5.55 names item type 16 ITEM_TYPE_LAVA and the pinned description for

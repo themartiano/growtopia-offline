@@ -1,3 +1,4 @@
+import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { isSilkwormItem, sanitizeSilkwormExtra } from './silkworm-extra.mjs';
 import { encodeInventoryData, MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { phoneBoothHasContents } from "./phone-booth-inventory.mjs";
@@ -314,7 +315,7 @@ export function clearLocalBreakProgressAt(progress, worldName, x, y) {
 
 export function isPlainForegroundItem(item) {
   return (
-    isPlainStrongItem(item) || isPunchToggleDeadlyItem(item) ||
+    isPlainStrongItem(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
     (PLAIN_FOREGROUND_ITEM_TYPES.has(item?.type) &&
       !TYPE_17_WITH_EXTRA_DATA.has(item.id))
   );

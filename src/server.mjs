@@ -1,3 +1,4 @@
+import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { stageSilkwormCare, buildSilkwormDialog, silkwormSnapshot } from './silkworm-care.mjs';
 import { buildInitialWorldMenu } from "./planner-world-menu.mjs";
 import { canRecycle, recycleRewardPolicy, rollRecycleGems } from "./recycling.mjs";
@@ -3985,6 +3986,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18) {
+    const treasure = isSupportedTreasure(itemLookup.byID.get(tile.fg));
     const luckyActive = session.characterProfile?.temporaryPowers?.includes(TEMPORARY_POWER.LUCKY) === true &&
       (session.temporaryEffects.get(TEMPORARY_POWER.LUCKY)?.expiresAt ?? 0) > Date.now();
     const stagedBreak = stageOrdinaryFistBreak(
@@ -3996,7 +3998,7 @@ function handleTileChange(session, tank) {
       { playerUserID: session.userID,
         inventory: session.inventory,
         sample: nextLootEntropy(),
-        positionSamples: [nextLootEntropy(), nextLootEntropy(), ...(luckyActive ? [nextLootEntropy(), nextLootEntropy()] : [])],
+        positionSamples: [nextLootEntropy(), nextLootEntropy(), ...(luckyActive || treasure ? [nextLootEntropy(), nextLootEntropy()] : [])],
         gemBonusSample: nextLootEntropy(),
         gemAmountSample: nextLootEntropy(),
         gemPositionSample: nextLootEntropy,
@@ -4004,6 +4006,7 @@ function handleTileChange(session, tank) {
           (session.temporaryEffects.get(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS)?.expiresAt ?? 0) > Date.now(),
         gemDoubleSample: nextLootEntropy(),
         luckyActive,
+        ...(treasure ? { treasureScarfSample: nextLootEntropy() } : {}),
         ...(luckyActive ? { luckySample: nextLootEntropy(), luckySeedSample: nextLootEntropy() } : {}),
       },
     );
