@@ -28,6 +28,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--after-phone-booth',
   '--builder-only',
   '--checkpoint-recovery-only',
+  '--game-recovery-only',
   '--checkpoints-only',
   '--chests-only',
   '--consumable-xp-only',

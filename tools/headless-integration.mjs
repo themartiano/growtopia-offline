@@ -1,3 +1,5 @@
+import { startGameWorld, punchGameBlock, takeGameFlag } from '../src/game-world.mjs';
+import { sanitizeGameTileExtra } from '../src/game-tile-extra.mjs';
 import { CAMERA_SETTING_KEYS } from '../src/security-camera-extra.mjs';
 import { sanitizeSilkwormExtra } from '../src/silkworm-extra.mjs';
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
@@ -4625,6 +4627,36 @@ async function runTradeRecoveryChecks() {
   checks.push("two-player exchange recovery blocks admission on an unwritable second profile, completes both inventories before native login, preserves profile/gems/settings/nonzero XP with native status after both restarts and replays no transfer on a second restart; trade UI remains separate");
 }
 
+async function runGameRecoveryChecks() {
+  const fresh = () => new LocalSandboxStore(dataDirectory, { itemLookup });
+  const store = fresh(), world = LocalWorld.create("GAMERECOVERY", 40, 24, { itemLookup });
+  for (const [x, fg] of [[3, 1618], [4, 1622]]) Object.assign(world.tileAt(x, 2), { fg, bg: 14, flags: 1024, extra: sanitizeGameTileExtra({ team: 1 }) });
+  const original = world.toJSON();
+  const rules = { teams: 2, lives: 3, timeSeconds: 60, goalScore: 0, minTeamSize: 1, maxTeamSize: 0, playerHits: 3, blockHits: 1,
+    points: { kill: 5, lastStanding: 50, goal: 2, flag: 10, smash: 1, die: -2 }, respawnOnScore: false, resetOnScore: false,
+    ownerPlays: true, lateJoins: false, smashEnemyBlocks: true, smashOwnBlocks: false };
+  let transition = startGameWorld(world, rules, [{ userID: 1, staged: false }, { userID: 2, staged: false }], 1, 1000);
+  transition = punchGameBlock(transition.world, transition.state, 1, 3, 2, 1001);
+  transition = takeGameFlag(transition.world, transition.state, 1, 84, 4, 2, 1002);
+  store.saveGameTransition(transition);
+  const path = store.worldPath("GAMERECOVERY"), before = readFileSync(path), blocked = path + '.tmp';
+  mkdirSync(blocked);
+  await assert.rejects(connect({ autoLogin: false }), /Server exited|Timed out waiting for isolated server startup/);
+  assert.doesNotMatch(logs, /ENet listening on/);
+  assert.deepEqual(readFileSync(path), before);
+  await stopServer(); rmSync(blocked, { recursive: true });
+  await connect({ autoLogin: false });
+  assert.match(logs, /recovered 1 interrupted game/);
+  assert.deepEqual(JSON.parse(readFileSync(path)), original);
+  await stopServer();
+  const clean = readFileSync(path);
+  await connect({ autoLogin: false });
+  assert.doesNotMatch(logs, /interrupted game/);
+  assert.deepEqual(readFileSync(path), clean);
+  await stopServer();
+  checks.push("startup restores interrupted Game Blocks and flags before admission; unwritable recovery blocks readiness, retry restores only game foregrounds, repeated startup is idempotent (no live match or GUI claim)");
+}
+
 async function runCheckpointRecoveryChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   const ids = ["offline-headless", "RecoveryOffline"].map(name => registry.resolve(name).identity.userID);
@@ -6037,6 +6069,11 @@ async function main() {
   }
   if (process.argv.includes("--trade-recovery-only")) {
     await runTradeRecoveryChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--game-recovery-only")) {
+    await runGameRecoveryChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
@@ -8663,6 +8700,7 @@ async function main() {
   await runSharedResetChecks();
   await runSharedCheckpointChecks();
   await runCheckpointRecoveryChecks();
+  await runGameRecoveryChecks();
   await runTradeRecoveryChecks();
   await runPlayerTradingChecks();
   await runPrivateMessageChecks();

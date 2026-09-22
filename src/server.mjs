@@ -5934,6 +5934,7 @@ let persistenceReady = false;
 function announceReady() {
   if (!enetReady || !loginReady || startupAnnounced) return;
   const recovery = sandboxStore.recoverPendingTransaction();
+  const gameRecovery = PROBE_ONLY ? { recoveredWorldNames: [] } : sandboxStore.recoverInterruptedGames();
   const checkpointRecovery = PROBE_ONLY ? { recoveredUserIDs: [] }
     : sandboxStore.recoverCheckpointSelections([1, ...localIdentities.load().identities.map(identity => identity.userID)]);
   if (!PROBE_ONLY) { friendshipStore.load(); friendshipStore.loadOptions(); }
@@ -5950,6 +5951,7 @@ function announceReady() {
       `[offline-lab] recovered local transaction ${recovery.transactionID} for ${recovery.worldName}`,
     );
   }
+  if (gameRecovery.recoveredWorldNames.length) console.log(`[offline-lab] recovered ${gameRecovery.recoveredWorldNames.length} interrupted game(s)`);
   if (checkpointRecovery.recoveredUserIDs.length) {
     console.log(`[offline-lab] recovered ${checkpointRecovery.recoveredUserIDs.length} stale checkpoint selection(s)`);
   }

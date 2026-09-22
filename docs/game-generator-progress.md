@@ -69,7 +69,7 @@ Remaining work includes generator/tile editors and ownership, persistent
 configuration, staging selection from actual positions, late joins and exits,
 player punches, flag stealing/carrying/drops/delivery, goal contact debouncing,
 team grave respawns, game-block temporary replacement/restoration, native
-team/score/timer/effect/audio packets, and durable interrupted-match recovery.
+team/score/timer/effect/audio packets, and use of the durable transition saver.
 Then run multiplayer native protocol tests before restoring the six associated
 Game Block/Generator placeholders. Challenge timers/flags are a separate system
 with prize inventory and supporter eligibility; Scoreboard opens world rankings
@@ -111,6 +111,32 @@ the imported Game Block/Generator substitutes based only on these tests.
 The engine produces requested effects; the adapter still must resolve player
 positions, enforce normal punch reach/death cooldown, choose team graves,
 complete score-caused respawns (including flag handling), send native packets,
-and commit world plus match state durably. The JSON test is a state round trip,
-not a server crash-recovery test. Late joins/exits and the actual network UI
+and commit transitions through the durable saver. Late joins/exits and the actual network UI
 remain unfinished. Existing imported worlds and all 25 placeholders are unchanged.
+
+
+## Interrupted-match recovery checkpoint
+
+`src/game-recovery.mjs` and `LocalSandboxStore.saveGameTransition` now persist
+original game foregrounds in the same atomic world save as temporary blocks and
+flags. A finished match removes the marker only after its originals are restored.
+Player membership, score and partial damage remain transient: a server restart
+cancels an interrupted match rather than resuming its clock or players.
+
+Server startup first rolls pending world/player transactions forward, then
+restores interrupted games before admitting players. Ordinary world inspection
+and loading preserve the recovery marker and do not cancel active matches.
+Recovery validates every record before writing, rejects conflicting tiles or
+teams, and restores only the recorded foregrounds. Unrelated raw save fields,
+backgrounds, flags, players and world objects remain intact. A partial multi-world
+cleanup is retryable; completed worlds are not rewritten on the next attempt.
+
+Seven isolated persistence tests cover successful recovery, finished matches,
+failed writes without cache adoption, malformed records, player transaction
+ordering, preservation and partial recovery. The native headless
+`--game-recovery-only` test confirms startup fails readiness on an unwritable
+recovery save, retries successfully, and restores blocks/flags before admission.
+The existing native checkpoint-recovery test also passes with this startup order.
+These tests do not enter a Game Generator world or verify its live gameplay/UI.
+The six Game Block/Generator substitutes and all 25 remaining placeholders stay
+in place pending the live adapter and native feedback contract.

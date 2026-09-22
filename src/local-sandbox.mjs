@@ -1,3 +1,4 @@
+import { validateGameRecovery, gameRecoveryForTransition, recoverGameWorldJSON } from './game-recovery.mjs';
 import { projectHeartMonitorTile } from './heart-monitor-extra.mjs';
 import { MAX_LOCAL_USER_ID } from "./local-identities.mjs";
 import { isCheckpointItem } from "./mechanical-tiles.mjs";
@@ -116,6 +117,7 @@ export class LocalWorld {
       weatherSourceIndex = null,
       lastDroppedObjectUID = 0,
       droppedObjects = [],
+      gameRecovery = null,
     } = {},
   ) {
     this.name = normalizeWorldName(name);
@@ -213,6 +215,7 @@ export class LocalWorld {
         this.repairedOnLoad = true;
       }
     }
+    this.gameRecovery = gameRecovery === null ? null : validateGameRecovery(gameRecovery, this);
   }
 
   static create(
@@ -286,6 +289,7 @@ export class LocalWorld {
       weatherSourceIndex: value.weatherSourceIndex,
       lastDroppedObjectUID: value.lastDroppedObjectUID,
       droppedObjects: value.droppedObjects,
+      gameRecovery: Object.hasOwn(value, "gameRecovery") ? validateGameRecovery(value.gameRecovery, value) : null,
     });
     if (weatherID !== value.weatherID) world.repairedOnLoad = true;
     return world;
@@ -386,6 +390,7 @@ export class LocalWorld {
       lastDroppedObjectUID: this.lastDroppedObjectUID,
       droppedObjects: this.droppedObjects,
       tiles: this.tiles,
+      ...(this.gameRecovery === null ? {} : { gameRecovery: validateGameRecovery(this.gameRecovery, this) }),
     };
   }
 }
@@ -785,8 +790,37 @@ export class LocalSandboxStore {
     cached.weatherSourceIndex = world.weatherSourceIndex;
     cached.lastDroppedObjectUID = world.lastDroppedObjectUID;
     cached.droppedObjects = world.droppedObjects;
+    cached.gameRecovery = world.gameRecovery;
     cached.repairedOnLoad = false;
     return cached;
+  }
+
+  saveGameTransition(transition) {
+    const gameRecovery = gameRecoveryForTransition(transition);
+    const value = structuredClone(typeof transition.world.toJSON === 'function' ? transition.world.toJSON() : transition.world);
+    delete value.gameRecovery;
+    if (gameRecovery) value.gameRecovery = gameRecovery;
+    const world = LocalWorld.fromJSON(value, { itemLookup: this.itemLookup });
+    const saved = this.saveWorld(world);
+    return { ...transition, world: saved };
+  }
+
+  recoverInterruptedGames() {
+    if (this.worlds.size || existsSync(this.transactionJournalPath())) throw new Error('Game recovery requires transaction recovery before loading worlds');
+    const plans = [];
+    for (const name of this.listWorldNames()) {
+      const path = this.worldPath(name);
+      if (!existsSync(path)) continue;
+      const value = JSON.parse(readFileSync(path, 'utf8'));
+      if (!Object.hasOwn(value, 'gameRecovery')) continue;
+      // Validate every record before changing any saved world. A malformed
+      // record must not turn into permission to overwrite arbitrary tiles.
+      const recovered = recoverGameWorldJSON(value);
+      LocalWorld.fromJSON(structuredClone(recovered.world), { itemLookup: this.itemLookup });
+      plans.push({ name, path, value: recovered.world });
+    }
+    for (const plan of plans) atomicWriteJSON(plan.path, plan.value);
+    return { recoveredWorldNames: plans.map(plan => plan.name) };
   }
 
   recoverPendingTransaction() {
