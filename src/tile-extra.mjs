@@ -1,3 +1,4 @@
+import { SILKWORM_ITEM_ID, sanitizeSilkwormExtra, serializeSilkwormExtra } from './silkworm-extra.mjs';
 import { BUNNY_EGG_ID, sanitizeBunnyEggExtra, serializeBunnyEggExtra } from "./magic-egg-extra.mjs";
 import { FORGE_ITEM_ID, sanitizeForgeExtra, serializeForgeExtra } from "./forge-extra.mjs";
 import {
@@ -825,6 +826,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
       value?.countryFlag ?? value?.extra ?? value,
     );
   }
+  if (itemID === SILKWORM_ITEM_ID) return serializeSilkwormExtra(value?.extra ?? value, options);
   if (itemID === FORGE_ITEM_ID) return serializeForgeExtra(value?.extra ?? value, options);
   if (itemID === STORM_CLOUD_ITEM_ID) return serializeStormCloudExtra();
   if (itemID === BUNNY_EGG_ID) return serializeBunnyEggExtra(value?.extra ?? value);
@@ -903,6 +905,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return sanitizeStormCloudExtra(extra);
   }
+  if (foregroundID === SILKWORM_ITEM_ID) return sanitizeSilkwormExtra(extra, options);
   if (foregroundID === FORGE_ITEM_ID) return sanitizeForgeExtra(extra);
   if (foregroundID === BUNNY_EGG_ID) return sanitizeBunnyEggExtra(extra);
   if (foregroundID === GIVING_TREE_ITEM_ID) return sanitizeGivingTreeExtra(extra, options);
@@ -974,6 +977,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return serializeStormCloudExtra();
   }
+  if (foregroundID === SILKWORM_ITEM_ID) return serializeSilkwormExtra(extra, options);
   if (foregroundID === FORGE_ITEM_ID) return serializeForgeExtra(extra, options);
   if (foregroundID === BUNNY_EGG_ID) return serializeBunnyEggExtra(extra);
   if (foregroundID === GIVING_TREE_ITEM_ID) return serializeGivingTreeExtra(extra, options);
@@ -1012,6 +1016,7 @@ export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
     foregroundID === PAINTING_EASEL_ITEM_ID ||
     foregroundID === SPOTLIGHT_ITEM_ID ||
     foregroundID === COUNTRY_FLAG_ITEM_ID ||
+    foregroundID === SILKWORM_ITEM_ID ||
     foregroundID === FORGE_ITEM_ID ||
     foregroundID === STORM_CLOUD_ITEM_ID ||
     foregroundID === GIVING_TREE_ITEM_ID ||

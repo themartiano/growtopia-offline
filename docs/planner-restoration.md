@@ -97,6 +97,11 @@ No client GUI or audio was launched.
 
 ## Remaining replacements (309 tiles)
 
+Silkworm work is in progress: its native extra-data format, persistence and timer
+projection are implemented, with maturity/health checks for future harvesting.
+Care interactions and placement are still pending, so none of its 75 Daisy
+placeholders have been restored. See [Silkworm evidence](silkworm-evidence.md).
+
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
 | Silkworm | 75 | Daisy |
