@@ -116,6 +116,12 @@ xattr -cr /Users/dudas/Downloads/Growtopia.app
 
 ## Local sandbox
 
+All 16 historical presets from Cernodile's planner can be installed with
+`npm run worlds:import -- --download`. New users see these worlds as their
+initial suggestions; after their first visit, normal world navigation resumes.
+See [planner worlds](docs/planner-worlds.md) for the collection, safe re-imports
+and replica limitations.
+
 The world selector lists every saved local world. Choose `LAB`, enter any 1-24
 character A-Z/0-9 name, or use `/world NAME` from chat to create/rejoin one. A
 typed name receives the exact client validation response, saved-world floater

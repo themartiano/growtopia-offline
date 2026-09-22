@@ -1,0 +1,97 @@
+# Imported planner worlds
+
+The local collection imports all 16 presets published by
+[Cernodile's World Planner, hosted by healLV](https://okass.net/growtopia/planner.php).
+The manifest in `src/planner-presets.json` records each source URL, attribution,
+local world name, and SHA-256. Preset files were fetched on 2026-09-22.
+These are the planner's historical replicas, not live snapshots of today's worlds.
+
+| Local world | Planner preset / author |
+| --- | --- |
+| START | Old START by @Jenuine |
+| PARKOUR | PARKOUR by Artemis |
+| BRETZRAEI | BRETZRAEI by BretZraei |
+| MONEYCHANGER | MONEYCHANGER by MoneyChanger |
+| BLARNEY1–BLARNEY8 | Blarney worlds by @Hamumu |
+| UGLYCOMP | topazi's ugly world competition winner — ChuckinDuckins |
+| EMPTYWORLDNOGRID | Empty World [Default] |
+| EMPTYWORLD | Empty World with numbers |
+| DIRTWORLD | Default dirt world |
+
+BLARNEY9 and HONORS are not offered by this planner. All imported maps are 100×60.
+START_OLD is installed as START because local world names allow only letters and
+numbers. Existing destinations always win; the importer never replaces a save.
+
+## Installation
+
+```sh
+npm run worlds:import -- --download
+```
+
+This explicitly downloads the pinned public files through curl into ignored
+`runtime/planner-presets/`, validates the entire collection, then installs missing
+worlds into ignored `data/worlds/`. It does not launch/restart the game or server.
+Files already cached can be re-imported with `npm run worlds:import`. For a check
+without publishing saves, use `npm run worlds:import -- --dry-run`.
+
+Optional `--source-dir DIR`, `--data-dir DIR`, `--catalogue FILE`, and `--owner ID`
+select input/output locations and the local lock owner (default user 1). The
+normal pinned local catalogue is the default. Every download must match the
+manifest checksum; source changes require review, not silent replacement.
+Generated maps and downloaded layouts are private local data, never Git content.
+
+Publishing uses a flushed private temporary file and a no-replace hard link.
+Even if a live server creates a destination during import, its save wins. Rerunning
+is safe after partial I/O failure. Per-run reports in `data/planner-import-reports/`
+record installed/skipped worlds, source hashes and every conversion difference.
+No inventory, credentials, profile settings or existing builds are modified.
+
+## First visit
+
+Players with empty persistent world history see the available imported presets
+under **Explore Imported Worlds** after login. Active Signal Jammers still hide
+worlds from shared discovery. The first successful world visit uses the existing
+history writer, after which the standard saved-world, owned-world and recent-world
+sections behave as before, including after restart. Existing players retain their
+normal menus. An installation without presets falls back to the normal list.
+
+## Fidelity limits
+
+The `.gtworld` format contains foreground/background item names, per-layer paint
+and facing, water, glue and a weather name. It has no sign text, door/portal links,
+container/display contents, original ownership/access, switch state or event logic.
+The importer creates safe local default extra records. Imported locks are public,
+owned by the selected local user, and have no inferred area-lock coverage.
+Switches/jammers start off. Doors without source destinations remain unlinked;
+Blarney objectives and rewards are not reconstructed. These are explorable layouts,
+not complete working copies of the online activities.
+
+Every name in this collection matches the local item catalogue. Objects without
+an audited placement codec use explicit substitutes from `PLANNER_SUBSTITUTIONS`;
+for example Acid becomes Toxic Waste and Pot O' Gold becomes Golden Block. Reports
+retain each original name/ID and coordinate for future restoration. New support
+for an original item takes precedence over its substitute on future conversions.
+Unknown items or unsupported items without a reviewed substitute abort conversion.
+
+Old START requires zero block substitutions. On this checkpoint, the collection
+uses 1,173 substitutions across 96,000 tiles. The native protocol has one paint/
+facing set per tile; the planner has independent sets per layer. Foreground wins
+at 31 conflicts (19 in START, 10 in MONEYCHANGER, 2 in PARKOUR), with both source
+values recorded. Nonflippable item overrides are also reported. MONEYCHANGER's
+Undersea Blast weather falls back to clear because it is not in the server's
+supported weather list. No artwork or client resources are downloaded.
+
+## Verification
+
+`npm test` includes parser validation, literal tile bytes, coordinates, overlays,
+substitutions, no-overwrite persistence and first-visit menu behavior. When the
+private catalogue and cached source layouts exist, it also validates the hashes
+and all 16 complete save/reload/serialization paths.
+
+`npm run test:planner-worlds` runs the real server and native ENet transport with
+temporary saves and random loopback ports. It enters every imported world,
+checks map headers/dimensions, verifies the new-user list and subsequent normal
+list, restarts to verify history, and checks a separate new identity. It requires
+the private runtime/catalogue and cached source files. It opens no game window
+and plays no audio. Rendering and parkour completion remain unverified while GUI
+testing is paused.

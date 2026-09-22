@@ -1,0 +1,114 @@
+[
+  {
+    "name": "EMPTYWORLDNOGRID",
+    "file": "EMPTYWORLDNOGRID.gtworld",
+    "label": "Empty World [Default]",
+    "url": "https://okass.net/growtopia/presets/EMPTYWORLDNOGRID.gtworld",
+    "sha256": "23b230a29094ec19b1c2330f7644b68ac38fb2b309a9ca98e12fe8b55bd590c5"
+  },
+  {
+    "name": "EMPTYWORLD",
+    "file": "EMPTYWORLD.gtworld",
+    "label": "Empty World with numbers",
+    "url": "https://okass.net/growtopia/presets/EMPTYWORLD.gtworld",
+    "sha256": "f4358d01e8c528803ff70e3f6487ad7b681319b98a48da9a5b7dd650bc8def85"
+  },
+  {
+    "name": "DIRTWORLD",
+    "file": "DIRTWORLD.gtworld",
+    "label": "Default dirt world",
+    "url": "https://okass.net/growtopia/presets/DIRTWORLD.gtworld",
+    "sha256": "1ceeea4597170923ad390c99e7279d0151b0b920ff88764c8e152cd60e4fff84"
+  },
+  {
+    "name": "UGLYCOMP",
+    "file": "UGLYCOMP.gtworld",
+    "label": "topazi's ugly world competition winner - ChuckinDuckins",
+    "url": "https://okass.net/growtopia/presets/UGLYCOMP.gtworld",
+    "sha256": "07b4be7e04950cf4364cea498f7488eb361a6a9d56da6bb5077f62758399c006"
+  },
+  {
+    "name": "PARKOUR",
+    "file": "PARKOUR.gtworld",
+    "label": "PARKOUR by Artemis",
+    "url": "https://okass.net/growtopia/presets/PARKOUR.gtworld",
+    "sha256": "e1ce580dccc36f6921fffeb79f87dcdbdd8208868fbbe295844c4a811da19fd4"
+  },
+  {
+    "name": "BRETZRAEI",
+    "file": "BRETZRAEI.gtworld",
+    "label": "BRETZRAEI by BretZraei",
+    "url": "https://okass.net/growtopia/presets/BRETZRAEI.gtworld",
+    "sha256": "d8192fea7eef35844f4c620140b581e0af50c898ed213d65952779946855b3ff"
+  },
+  {
+    "name": "MONEYCHANGER",
+    "file": "MONEYCHANGER.gtworld",
+    "label": "MONEYCHANGER by MoneyChanger",
+    "url": "https://okass.net/growtopia/presets/MONEYCHANGER.gtworld",
+    "sha256": "0208493d6ad13c4c434501a25dfa33b7e8692cab3737a1c194aa0835e32a232a"
+  },
+  {
+    "name": "BLARNEY1",
+    "file": "BLARNEY1.gtworld",
+    "label": "BLARNEY1 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY1.gtworld",
+    "sha256": "da9849ad89b041d4bd207042d662f765329456e03b536473f599bf23dacbfb05"
+  },
+  {
+    "name": "BLARNEY2",
+    "file": "BLARNEY2.gtworld",
+    "label": "BLARNEY2 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY2.gtworld",
+    "sha256": "bbed040258131932038fef6f091a82895b19bee70ee48c6756d990913637a928"
+  },
+  {
+    "name": "BLARNEY3",
+    "file": "BLARNEY3.gtworld",
+    "label": "BLARNEY3 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY3.gtworld",
+    "sha256": "f5f15326bb68eadd2c1606e89d465b69633d9dda5dd7a69809288d545b8b23bb"
+  },
+  {
+    "name": "BLARNEY4",
+    "file": "BLARNEY4.gtworld",
+    "label": "BLARNEY4 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY4.gtworld",
+    "sha256": "fdcf64205a9e93f376fd9867f38a3525b45334407b458e879f370b479819b56e"
+  },
+  {
+    "name": "BLARNEY5",
+    "file": "BLARNEY5.gtworld",
+    "label": "BLARNEY5 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY5.gtworld",
+    "sha256": "7cde15a8cea8a64e85749fca3d21a1bba8840d667dfb2ac5532cf0dac3b8f2be"
+  },
+  {
+    "name": "BLARNEY6",
+    "file": "BLARNEY6.gtworld",
+    "label": "BLARNEY6 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY6.gtworld",
+    "sha256": "d643598e9990b7b61112a5801bcfb428760629a67e80a0b6cb36e4a4f2acdb6b"
+  },
+  {
+    "name": "BLARNEY7",
+    "file": "BLARNEY7.gtworld",
+    "label": "BLARNEY7 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY7.gtworld",
+    "sha256": "ad3c336c84483aafa281f3f97f06f7bea34e37e808150b93b7508038a0115d29"
+  },
+  {
+    "name": "BLARNEY8",
+    "file": "BLARNEY8.gtworld",
+    "label": "BLARNEY8 by @Hamumu",
+    "url": "https://okass.net/growtopia/presets/BLARNEY8.gtworld",
+    "sha256": "270e0f8c6e8bd470d2016d94ec4df983048f39b4e9e1ec813a9acc989d1b58f4"
+  },
+  {
+    "name": "START",
+    "file": "START_OLD.gtworld",
+    "label": "Old START by @Jenuine",
+    "url": "https://okass.net/growtopia/presets/START_OLD.gtworld",
+    "sha256": "aa4f733eefb2daf567857e2c59efaea672271b1f7f8a0314ad9c41700dc88c94"
+  }
+]

@@ -1,3 +1,4 @@
+import { buildInitialWorldMenu } from "./planner-world-menu.mjs";
 import { canRecycle, recycleRewardPolicy, rollRecycleGems } from "./recycling.mjs";
 import { canReachTile } from "./interaction-reach.mjs";
 import { serverStatistics } from "./server-statistics.mjs";
@@ -240,7 +241,6 @@ import { planRandomBlockPunch } from "./random-block-interactions.mjs";
 import { planWeatherMachinePunch } from "./weather-punches.mjs";
 import {
   buildWorldValidationMessage,
-  buildWorldSelectMenu,
   parseWorldTravelArgument,
 } from "./world-navigation.mjs";
 import {
@@ -802,11 +802,12 @@ function sendInitialSession(peer, login) {
 
 function showWorldMenu(peer) {
   const session = sessions.get(peer.data.netID);
-  const personal = session?.loggedIn ? buildPersonalWorldMenu(sandboxStore.listWorldNames().map(name => sandboxStore.loadWorld(name)), session.userID, session.worldHistory.load()) : "";
+  const history = session?.loggedIn ? session.worldHistory.load() : null;
+  const personal = history ? buildPersonalWorldMenu(sandboxStore.listWorldNames().map(name => sandboxStore.loadWorld(name)), session.userID, history) : "";
   peer.send(
     Variant.from(
       "OnRequestWorldSelectMenu",
-      buildWorldSelectMenu(sandboxStore.listWorldNames(), { hiddenNames: hiddenDiscoveryWorlds(sandboxStore) }) + personal,
+      buildInitialWorldMenu(sandboxStore.listWorldNames(), { history, hiddenNames: hiddenDiscoveryWorlds(sandboxStore) }) + personal,
     ),
     Variant.from(
       "OnConsoleMessage",

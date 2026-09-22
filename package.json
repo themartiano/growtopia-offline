@@ -18,7 +18,9 @@
     "test:integration": "node tools/headless-integration.mjs",
     "build:native": "node tools/build-native-transport.mjs",
     "postinstall": "npm run build:native",
-    "audit:hardness": "node tools/audit-hardness.mjs"
+    "audit:hardness": "node tools/audit-hardness.mjs",
+    "worlds:import": "node tools/import-planner-worlds.mjs",
+    "test:planner-worlds": "node tools/headless-planner-worlds.mjs"
   },
   "dependencies": {
     "growtopia.js": "2.2.0"
