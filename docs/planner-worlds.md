@@ -24,6 +24,26 @@ numbers. Existing destinations always win; the importer never replaces a save.
 
 ## Installation
 
+The planner is a layout data source. A standalone script converts its exports
+to ordinary offline world saves; the running server does not connect to the
+planner or execute its code.
+
+To create a local world from an individual Cernodile `.gtworld` export:
+
+```sh
+npm run worlds:import -- --file "/path/to/export.gtworld" --name MYWORLD --dry-run
+npm run worlds:import -- --file "/path/to/export.gtworld" --name MYWORLD
+```
+
+The first command validates and reports substitutions without writing files.
+The second installs the world if the name is unused. This works entirely from
+the exported file and local item catalogue. The import report retains the input
+path, SHA-256 and original item coordinates. `--owner ID` selects the local owner
+for imported locks. An export must use the Cernodile format; other generator
+formats need their own data adapter. No existing save is overwritten.
+
+To install the pinned collection of 16 presets:
+
 ```sh
 npm run worlds:import -- --download
 ```
