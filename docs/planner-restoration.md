@@ -217,17 +217,37 @@ Backup comparison proved only those foreground IDs and owner/name extras changed
 START and every other saved world stayed byte-identical. Repeating restoration
 makes zero changes and preserves later ownership edits.
 
-The current total is **1,073 / 1,173 original tiles restored (91%)**, leaving
+At that checkpoint, **1,073 / 1,173 original tiles were restored (91%)**, leaving
 **100 placeholders across 15 families**. This is layout restoration, not complete
 item behavior or game parity. Verification: 1,107 unit tests, silent native
 multiplayer presence/cap/pickup/save-failure/recovery checks, and all 16 imported
 world entry/restart checks pass. No client GUI or audio playback was used.
 
-## Remaining replacements (100 tiles)
+## Core steam routing: enabled and Steam Gears restored (2026-09-22)
+
+Added eleven audited steam conductors, directional routing, Stomper/Revolver
+contact activation, Crank rotation/public access and persistent Steam Door
+activation. Steam can open a private door; closing it kills an overlapping
+avatar. Sources use the catalogue's two-second animation cooldown. Native steam
+packets delegate particles, animation and catalogue sounds to the client; actual
+audiovisual output remains unverified. Advanced steam devices and Sprocket drops
+remain unfinished; see [steam evidence and limits](steam-evidence.md).
+
+Restored **15 Steam Gears**: UGLYCOMP 2 and BRETZRAEI 13. Backup comparison
+proved exactly those foreground IDs changed; every other tile, save field and
+world, including START, stayed unchanged. Repeating restoration changes zero
+tiles and preserves player edits. Original facing is retained when present.
+
+The current total is **1,088 / 1,173 original tiles restored (93%)**, leaving
+**85 placeholders across 14 families**. This measures layout restoration, not
+full behavior or game parity. Verification: 1,116 unit tests, native steam tests,
+the complete 127-item mechanical regression and all 16 imported-world checks
+pass. No GUI or audio playback was used.
+
+## Remaining replacements (85 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Steam Gear | 15 | High Tech Block |
 | Portrait | 14 | Painting Easel |
 | Sungate | 13 | Dragon Gate |
 | Laboratory | 12 | Stove |

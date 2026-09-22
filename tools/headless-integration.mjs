@@ -1810,7 +1810,7 @@ async function runMechanicalInteractionChecks() {
     return mark;
   };
   const family = items.filter(isPunchToggleItem);
-  assert.equal(family.length, 126);
+  assert.equal(family.length, 127);
   await setup({ ids: family.map(item => item.id) });
   for (let i = 0; i < family.length; i++) {
     const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
@@ -1904,7 +1904,7 @@ async function runMechanicalInteractionChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
   }
   await stopServer();
-  checks.push("all 126 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+  checks.push("all 127 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
 async function runWeatherPunchChecks() {
@@ -2949,6 +2949,51 @@ async function runConsumableXPChecks() {
   await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
+}
+
+async function runSteamChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(const [id,x,y] of [[242,30,0],[3270,3,2],[3592,3,4],[3286,3,5],[3768,6,3],[3496,10,5],[3260,10,4],[3286,10,3]])applyBasicTileAction(world.tileAt(x,y),itemLookup.byID.get(id),{world,playerUserID:1});fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[3258,2],[98,1]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const activate=(c,x=3,y=2)=>c.send(TankPacket.from({type:7,state:0,xPunch:x,yPunch:y}));
+  const steam=(p,action,x,y)=>p.readUInt32LE(0)===4&&p[4]===32&&p[7]===action&&p.readInt32LE(48)===x&&p.readInt32LE(52)===y;
+  move(owner,3,2);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:3258,xPunch:3,yPunch:3}));await owner.waitInventory(mark);
+  assert.equal((await owner.waitTile(mark,3,3)).subarray(60).toString('hex'),'ba0c000000002000');
+  let visitor=await connect({serverPorts:owner.ports,localName:'steam-visitor'});await visitor.waitInventory(0);
+  move(visitor,3,4);mark=visitor.received.length;visitor.tile(18,3,5);await fence(visitor);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,5).flags&64,0);
+  move(visitor,0,0);mark=visitor.received.length;activate(visitor);await fence(visitor);assert.equal(visitor.received.slice(mark).some(p=>steam(p,0,3,2)),false);
+  move(visitor,3,2);mark=visitor.received.length;const ownerMark=owner.received.length;activate(visitor);activate(visitor);
+  await visitor.waitPacket(p=>steam(p,0,3,2),'Stomper native source',mark);await visitor.waitPacket(p=>steam(p,4,3,5),'steam opens private door',mark);
+  assert.equal(visitor.received.slice(mark).filter(p=>steam(p,0,3,2)).length,1);assert.ok(owner.received.slice(ownerMark).some(p=>steam(p,0,3,2)));
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,5).flags&64,64);
+  const late=await connect({serverPorts:owner.ports,localName:'steam-late'});await late.waitInventory(0);
+  const map=await late.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'late join open door');assert.ok(map.includes(fresh().loadWorld('HEADLESS').serializeTile(3,5)));
+  move(owner,3,5);await delay(2100);mark=owner.received.length;activate(visitor);await owner.waitPacket(p=>steam(p,5,3,5),'steam closes door',mark);await owner.waitVariant('OnKilled',mark);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,5).flags&64,0);
+  // A second native source shoots upward through Tubes to its door.
+  move(visitor,10,5);mark=visitor.received.length;activate(visitor,10,5);await visitor.waitPacket(p=>steam(p,16,10,5),'Revolver native source',mark);await visitor.waitPacket(p=>steam(p,4,10,3),'Revolver opens upper door',mark);
+  // Crank uses the standard native punch/authorized public editor, with damage.
+  move(visitor,5,3);mark=visitor.received.length;visitor.tile(18,6,3);await fence(visitor);assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,3).flags&64,0);
+  move(owner,5,3);mark=owner.received.length;owner.tile(18,6,3);await waitPunchDamage(owner,mark,6,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,3).flags&64,64);
+  mark=owner.received.length;owner.tile(32,6,3);await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('switcheroo_edit'));
+  mark=owner.received.length;owner.send(TextPacket.from(2,'action|dialog_return\ndialog_name|switcheroo_edit\ntilex|6\ntiley|3\nbuttonClicked|OK\ncheckbox_public|1'));await owner.waitTile(mark,6,3);
+  mark=visitor.received.length;visitor.tile(18,6,3);await visitor.waitTile(mark,6,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,3).flags&64,0);
+  await stopServer();owner=await connect();await owner.waitInventory(0);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(10,3).flags&64,64);assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,3).flags&128,128);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,3).flags&32,32);
+  // Gear still follows its catalogue seven-hit break behavior.
+  move(owner,3,2);for(let hit=1;hit<=7;hit++){mark=owner.received.length;owner.tile(18,3,3);if(hit===7)await owner.waitTile(mark,3,3);else await waitPunchDamage(owner,mark,3,3);}assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,3).fg,0);
+  mark=owner.received.length;activate(owner);await owner.waitPacket(p=>steam(p,0,3,2),'source after conductor removed',mark);await delay(700);assert.equal(owner.received.slice(mark).some(p=>steam(p,4,3,5)),false);
+  mark=owner.received.length;owner.tile(3258,3,3);await owner.waitInventory(mark);await owner.waitTile(mark,3,3);
+  await delay(2100);const before=fresh().loadWorld('HEADLESS').toJSON(),blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;activate(owner);
+  await owner.waitPacket(p=>steam(p,0,3,2),'source before failed device save',mark);await until(()=>child?.exitCode!==null,'steam door save failure');assert.equal(child.exitCode,1);
+  assert.equal(owner.received.slice(mark).some(p=>steam(p,4,3,5)),false);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),before);
+  await stopServer();rmSync(blocked,{recursive:true});owner=await connect();await owner.waitInventory(0);await delay(700);assert.equal(owner.received.some(p=>p.readUInt32LE(0)===4&&p[4]===32),false);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Steam: owned Gear facing and seven-hit break, native Stomper/Revolver source packets, remote/replay rejection, gear/pipe/tube routing, shared private-door activation and crushing, late join/restart state, crank private/public punch and editor, broken-path interruption, failed-save publication guard and transient pulse reset');
 }
 
 async function runHeartMonitorChecks() {
@@ -5534,6 +5579,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--steam-only")) {
+    await runSteamChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--heart-monitor-only")) {
@@ -8314,6 +8363,7 @@ async function main() {
   await runLuckyCloverChecks();
   await runTreasureChecks();
   await runAdventureChecks();
+  await runSteamChecks();
   await runHeartMonitorChecks();
   await runHowlerChecks();
   await runConsumableXPChecks();

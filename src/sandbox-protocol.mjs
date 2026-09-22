@@ -1,3 +1,4 @@
+import { isSteamConductorItem, STEAM_CRANK_ID } from './steam-system.mjs';
 import { HEART_MONITOR_ID, HEART_MONITOR_WORLD_LIMIT, isHeartMonitorItem, sanitizeHeartMonitorExtra } from './heart-monitor-extra.mjs';
 import { isHowlerItem, sanitizeHowlerExtra } from './howler-extra.mjs';
 import { isAdventureItem, isAdventureGorilla } from './adventure-items.mjs';
@@ -318,7 +319,7 @@ export function clearLocalBreakProgressAt(progress, worldName, x, y) {
 
 export function isPlainForegroundItem(item) {
   return (
-    isPlainStrongItem(item) || isAdventureGorilla(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
+    isSteamConductorItem(item) || isPlainStrongItem(item) || isAdventureGorilla(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
     (PLAIN_FOREGROUND_ITEM_TYPES.has(item?.type) &&
       !TYPE_17_WITH_EXTRA_DATA.has(item.id))
   );
@@ -1377,7 +1378,7 @@ export function sanitizeBasicWorld(
       allowedFlagMask |= TILE_FLAG_IS_ON;
     } else if (isAdventureItem(item)) {
       // A carried source is hidden only in that player's native map.
-    } else if (isSwitcheroo || isSignalJammerItem(item) || isPunchToggleDeadlyItem(item)) {
+    } else if (tile.fg === STEAM_CRANK_ID || isSwitcheroo || isSignalJammerItem(item) || isPunchToggleDeadlyItem(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (isToggleableAnimated || isAudiovisualAction || isGuardianPineapple(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;

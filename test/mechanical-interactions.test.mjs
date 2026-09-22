@@ -23,7 +23,7 @@ function fixture(id = 62, { owner = 1, access = [], publicLock = false, publicTi
 const fields = (item, values = {}) => ({ dialog_name: mechanicalDialogName(item), tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', ...(item.type === 12 || item.type === 122 ? { checkbox_silence: '1' } : {}), ...values });
 
 test('every audited toggle family accumulates catalogue damage while preserving other flags', () => {
-  const family = items.filter(isPunchToggleItem); assert.equal(family.length, 126);
+  const family = items.filter(isPunchToggleItem); assert.equal(family.length, 127);
   for (const item of family) for (const damage of [6, 8]) {
     const f = fixture(item.id); let previous;
     const hits = Math.ceil(item.breakDamage / damage);
@@ -64,8 +64,8 @@ test('toggle damage heals after Restore and Fire Hose overrides instant breaking
   assert.equal(hose.damage, 0); assert.equal(hose.breaks, false); assert.deepEqual(hose.progress, old);
 });
 
-test('all 143 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
-  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 143);
+test('all 144 editable mechanical items round-trip owned public/audio settings without inventory changes', () => {
+  const family = items.filter(item => mechanicalDialogName(item)); assert.equal(family.length, 144);
   for (const item of family) {
     const f = fixture(item.id); f.tile.flags |= 0x40;
     const before = f.world.toJSON();

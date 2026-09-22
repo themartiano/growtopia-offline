@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 
 // Silkworms add their native record to the otherwise ordinary Daisy baseline.
 // Import layouts have no pet history: restored pets begin newly placed.
-const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714], [1240, 1448]]);
+const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714], [1240, 1448], [3258, 324]]);
 
 // Compare against the pinned import layout before changing a saved tile.
 // User edits elsewhere are retained; edits to this tile prevent restoration.
-export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240]) {
+export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240, 3258]) {
   if (saved.name !== imported.name || saved.width !== imported.width || saved.height !== imported.height ||
       saved.tiles?.length !== imported.tiles?.length) throw Error('Planner restoration world mismatch');
   const after = structuredClone(saved), restored = [], skipped = [];
@@ -26,8 +26,8 @@ export function planPlannerRestoration(saved, imported, substitutions, originalI
     if(isDeepStrictEqual(saved.tiles[index],desired))continue;
     const previous={...desired,fg:replacementID};
     if([3316,4344,1240].includes(row.originalID))delete previous.extra;
-    // Golden Block could not retain the original pot's horizontal facing.
-    if(row.originalID===542)previous.flags &= ~0x20;
+    // Golden/High Tech Block could not retain the original pot/gear facing.
+    if([542,3258].includes(row.originalID))previous.flags &= ~0x20;
     if(row.originalID===4712)previous.flags &= ~0x40;
     if(!isDeepStrictEqual(saved.tiles[index],previous)){skipped.push({x,y,reason:'tile-modified'});continue;}
     after.tiles[index]=structuredClone(desired);restored.push({x,y});

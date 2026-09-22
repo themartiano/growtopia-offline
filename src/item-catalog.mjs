@@ -118,8 +118,9 @@ export function decodeItemCatalog(buffer) {
     const bodyPart = reader.u8();
     const rarity = reader.i16();
     const maxAmount = reader.u8();
-    reader.string(); // extra file/string
-    reader.skip(8); // extra hash + animation milliseconds
+    const extraFile = reader.string();
+    reader.skip(4); // extra-file hash
+    const animationMs = reader.u32();
 
     if (version > 3) {
       reader.string(); // pet name
@@ -208,6 +209,8 @@ export function decodeItemCatalog(buffer) {
       bodyPart,
       rarity,
       maxAmount,
+      extraFile,
+      animationMs,
       legacyIngredient,
       growTime,
       fxFlags,

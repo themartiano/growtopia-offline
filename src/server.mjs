@@ -1,3 +1,4 @@
+import { STEAM_SOURCE_IDS, createSteamRuntime, activateSteamSource, advanceSteam } from './steam-system.mjs';
 import { HEART_MONITOR_ID } from './heart-monitor-extra.mjs';
 import { HOWLER_ID } from './howler-extra.mjs';
 import { buildHowlerDialog, applyHowlerSettings, howlerSnapshot, createHowlerRuntime, advanceHowlers, howlerSnapshotPacket } from './howlers.mjs';
@@ -602,6 +603,7 @@ const playerTrading = createPlayerTrading({ itemLookup,
   },
 });
 const howlerWorlds = new Map();
+const steamWorlds = new Map();
 const publishedHeartMonitors = new Map();
 const heartMonitorNames = new Map();
 if (!PROBE_ONLY) setInterval(refreshHeartMonitors, 1000).unref();
@@ -639,6 +641,7 @@ function refreshHeartMonitors() {
 
 if (!PROBE_ONLY) setInterval(() => {
   advanceOccupiedHowlers();
+  advanceOccupiedSteam();
   for (const session of sessions.values()) {
     checkLoomingShadows(session);
     checkAdventureTimers(session);
@@ -649,6 +652,30 @@ if (!PROBE_ONLY) setInterval(() => {
 if (!PROBE_ONLY) setInterval(() => {
   for (const player of sessions.values()) if (player.loggedIn) player.activity.checkpoint();
 }, 60000).unref();
+
+function advanceOccupiedSteam() {
+  const occupied = new Map();
+  for (const player of sessions.values()) if (player.inWorld && player.world) occupied.set(player.worldName, player);
+  for (const name of steamWorlds.keys()) if (!occupied.has(name)) steamWorlds.delete(name);
+  for (const [name, session] of occupied) {
+    const runtime = steamWorlds.get(name);
+    if (!runtime) continue;
+    const result = advanceSteam(session.world, runtime);
+    if (result.changes.length) {
+      const after = cloneWorldAfterImage(session.world);
+      for (const {index,flags} of result.changes) after.tiles[index].flags = flags;
+      session.world = session.store.saveWorld(after);
+    }
+    // Source/travel feedback is client-owned. Only durable device state changes
+    // are sent here, after saving, through the native steam handler.
+    for (const packet of result.packets) sendPacketToWorld(name, packet);
+    for (const door of result.closedDoors) for (const player of sessions.values()) {
+      if (!player.inWorld || player.worldName !== name || !overlappingAvatarTiles(player.world, player.x, player.y).some(tile => tile.x === door.x && tile.y === door.y)) continue;
+      const cooldown = tryStartDeathCooldown(player.deathCooldownUntil, { nowMs: Date.now() });
+      if (cooldown.accepted) { player.deathCooldownUntil = cooldown.cooldownUntil; respawnSession(player, { cause: 'Steam Door' }); }
+    }
+  }
+}
 
 function advanceOccupiedHowlers() {
   const occupied = new Map();
@@ -5331,6 +5358,7 @@ function handleWorldResetDialog(session, fields) {
   }
   publishedWorldTiles.delete(name);
   howlerWorlds.delete(name);
+  steamWorlds.delete(name);
   for (const candidate of occupants) removeAvatarFromWorld(candidate);
   for (const candidate of occupants) candidate.inWorld = false;
   for (const candidate of occupants) enterWorld(candidate.peer, name);
@@ -5383,6 +5411,12 @@ function handleCreativeDialog(session, fields) {
 function handleDoorActivation(session, tank) {
   session.interactiveDialogContext = null;
   const x = tank.xPunch, y = tank.yPunch;
+  if (STEAM_SOURCE_IDS.has(session.world.tileAt(x, y)?.fg)) {
+    if (!steamWorlds.has(session.worldName)) steamWorlds.set(session.worldName, createSteamRuntime());
+    const result = activateSteamSource(session.world, steamWorlds.get(session.worldName), x, y, session);
+    if (result.accepted) sendPacketToWorld(session.worldName, result.packet);
+    return;
+  }
   if (session.world.tileAt(x, y)?.fg === GORILLA_ID) {
     if (!canReachTile(session, x, y, { punch: true })) return;
     const fed = feedAdventureGorilla(session.adventure, session.world, x, y);
