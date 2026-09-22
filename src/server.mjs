@@ -1,3 +1,4 @@
+import { OBELISK_ID, activateObelisk, expireObelisks, obeliskAnimationPacket } from './sungates.mjs';
 import { PORTRAIT_IDS } from './portrait-extra.mjs';
 import { buildPortraitDialog, buildPortraitExpressionDialog, portraitSnapshot } from './portraits.mjs';
 import { STEAM_SOURCE_IDS, createSteamRuntime, activateSteamSource, advanceSteam } from './steam-system.mjs';
@@ -608,6 +609,7 @@ const playerTrading = createPlayerTrading({ itemLookup,
 });
 const howlerWorlds = new Map();
 const steamWorlds = new Map();
+const obeliskWorlds = new Map();
 const publishedHeartMonitors = new Map();
 const heartMonitorNames = new Map();
 if (!PROBE_ONLY) setInterval(refreshHeartMonitors, 1000).unref();
@@ -646,6 +648,7 @@ function refreshHeartMonitors() {
 if (!PROBE_ONLY) setInterval(() => {
   advanceOccupiedHowlers();
   advanceOccupiedSteam();
+  advanceOccupiedObelisks();
   for (const session of sessions.values()) {
     checkLoomingShadows(session);
     checkAdventureTimers(session);
@@ -656,6 +659,22 @@ if (!PROBE_ONLY) setInterval(() => {
 if (!PROBE_ONLY) setInterval(() => {
   for (const player of sessions.values()) if (player.loggedIn) player.activity.checkpoint();
 }, 60000).unref();
+
+function advanceOccupiedObelisks() {
+  const occupied = new Map();
+  for (const player of sessions.values()) if (player.inWorld && player.world) occupied.set(player.worldName, player.world);
+  for (const [name, timers] of obeliskWorlds) {
+    const world = occupied.get(name);
+    if (!world) { obeliskWorlds.delete(name); continue; }
+    for (const index of expireObelisks(world, timers)) {
+      const x = index % world.width, y = Math.floor(index / world.width);
+      // Native full tile reads reset the animation clock. This also ends the
+      // replayed effect of a player who joined partway through the countdown.
+      sendPacketToWorld(name, TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y,
+        data: () => world.serializeTile(x, y) }));
+    }
+  }
+}
 
 function advanceOccupiedSteam() {
   const occupied = new Map();
@@ -1612,6 +1631,7 @@ function rememberPublishedTile(world, x, y) {
     const beforeTile = JSON.parse(previous);
     if (beforeTile.fg !== tile?.fg || beforeTile.bg !== tile?.bg) {
       clearLocalBreakProgressAt(worldBreakProgress, world.name, x, y);
+      obeliskWorlds.get(world.name)?.delete(index);
     }
   }
   const current = JSON.stringify(tile);
@@ -2766,6 +2786,9 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   session.x = spawnX;
   session.y = spawnY;
   session.peer.send(howlerSnapshotPacket(howlerWorlds.get(world.name)?.blasts.values() ?? []));
+  for (const [index, until] of obeliskWorlds.get(world.name) ?? []) {
+    if (until > Date.now() && world.tiles[index]?.fg === OBELISK_ID) session.peer.send(obeliskAnimationPacket(index % world.width, Math.floor(index / world.width)));
+  }
   for (const other of sessions.values()) {
     if (other === session || !other.inWorld || other.worldName !== world.name) continue;
     other.peer.send(avatarSpawnPacket(session));
@@ -2825,6 +2848,9 @@ function sendTileUpdate(session, x, y) {
     const invalidated = invalidateAdventureTile(observer.adventure, world, x, y);
     observer.peer.send(...invalidated, TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y,
       data: () => projectAdventureTile(data, observer.adventure, world, x, y) }));
+    if (world.tileAt(x, y)?.fg === OBELISK_ID && (obeliskWorlds.get(world.name)?.get(x + y * world.width) ?? 0) > Date.now()) {
+      observer.peer.send(obeliskAnimationPacket(x, y));
+    }
     if (changed) refreshPlayerTitles(observer);
   }
   if (checkpointRemoved) clearCheckpointSelections(world.name, { x, y });
@@ -3593,6 +3619,21 @@ function handleTileChange(session, tank) {
       sendPacketToWorld(world.name, TankPacket.from({
         type: 8, netID: session.avatarNetID, info: hit.damage, punchRange: hit.symbol, xPunch: x, yPunch: y,
       }));
+      return;
+    }
+  }
+
+  if (item?.id === 18 && tile.fg === OBELISK_ID) {
+    const canBreak = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup }).accepted;
+    const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
+    const damage = canBreak ? localPunchBlockDamage(session.characterProfile, tileItem) : 0;
+    const hit = canBreak ? applyLocalBreakHit(worldBreakProgress.get(key), tileItem, session.characterProfile) : { breaks: false };
+    mechanicalBreaks = damage > 0 && (session.controls.instantBreak || hit.breaks);
+    if (!mechanicalBreaks) {
+      if (!obeliskWorlds.has(world.name)) obeliskWorlds.set(world.name, new Map());
+      activateObelisk(world, obeliskWorlds.get(world.name), x, y);
+      if (hit.progress) worldBreakProgress.set(key, hit.progress);
+      sendPacketToWorld(world.name, TankPacket.from({ type: 8, netID: session.avatarNetID, info: damage, xPunch: x, yPunch: y }));
       return;
     }
   }
@@ -5390,6 +5431,7 @@ function handleWorldResetDialog(session, fields) {
   publishedWorldTiles.delete(name);
   howlerWorlds.delete(name);
   steamWorlds.delete(name);
+  obeliskWorlds.delete(name);
   for (const candidate of occupants) removeAvatarFromWorld(candidate);
   for (const candidate of occupants) candidate.inWorld = false;
   for (const candidate of occupants) enterWorld(candidate.peer, name);
@@ -5460,7 +5502,7 @@ function handleDoorActivation(session, tank) {
     tank.xPunch,
     tank.yPunch,
     (name) => session.store.loadWorld(name),
-    { playerUserID: session.userID },
+    { playerUserID: session.userID, obeliskTimers: obeliskWorlds.get(session.worldName), player: session },
   );
   applyDoorActivationResult(session, result);
 }

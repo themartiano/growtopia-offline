@@ -1,3 +1,4 @@
+import { SUNGATE_ID } from './sungates.mjs';
 import { PORTRAIT_IDS, sanitizePortraitExtra, serializePortraitExtra } from './portrait-extra.mjs';
 import { HEART_MONITOR_ID, sanitizeHeartMonitorExtra, serializeHeartMonitorExtra } from './heart-monitor-extra.mjs';
 import { HOWLER_ID, sanitizeHowlerExtra, serializeHowlerExtra } from './howler-extra.mjs';
@@ -766,7 +767,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
       mainDoor: true,
     });
   }
-  if (DOOR_ITEM_IDS.has(itemID) || PORTAL_ITEM_IDS.has(itemID)) {
+  if (itemID === SUNGATE_ID || DOOR_ITEM_IDS.has(itemID) || PORTAL_ITEM_IDS.has(itemID)) {
     return serializeDoorExtra(value?.door ?? value?.extra ?? value);
   }
   if (SIGN_ITEM_IDS.has(itemID)) {
@@ -858,7 +859,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
   if (MAIN_DOOR_ITEM_IDS.has(foregroundID)) {
     return sanitizeDoorExtra(extra, { mainDoor: true });
   }
-  if (DOOR_ITEM_IDS.has(foregroundID) || PORTAL_ITEM_IDS.has(foregroundID)) {
+  if (foregroundID === SUNGATE_ID || DOOR_ITEM_IDS.has(foregroundID) || PORTAL_ITEM_IDS.has(foregroundID)) {
     return sanitizeDoorExtra(extra, { foregroundID });
   }
   if (SIGN_ITEM_IDS.has(foregroundID)) return sanitizeSignExtra(extra);
@@ -935,7 +936,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
   if (MAIN_DOOR_ITEM_IDS.has(foregroundID)) {
     return serializeDoorExtra(extra, { mainDoor: true });
   }
-  if (DOOR_ITEM_IDS.has(foregroundID) || PORTAL_ITEM_IDS.has(foregroundID)) {
+  if (foregroundID === SUNGATE_ID || DOOR_ITEM_IDS.has(foregroundID) || PORTAL_ITEM_IDS.has(foregroundID)) {
     return serializeDoorExtra(extra);
   }
   if (SIGN_ITEM_IDS.has(foregroundID)) return serializeSignExtra(extra);
@@ -1008,6 +1009,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
 /** Derive the framing flags owned by the TileExtra payload itself. */
 export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
   if (
+    foregroundID === SUNGATE_ID ||
     MAIN_DOOR_ITEM_IDS.has(foregroundID) ||
     DOOR_ITEM_IDS.has(foregroundID) ||
     PORTAL_ITEM_IDS.has(foregroundID) ||

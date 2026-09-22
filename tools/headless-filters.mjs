@@ -16,6 +16,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   "--adventure-only",
   "--steam-only",
   "--portrait-only",
+  "--sungates-only",
   "--heart-monitor-only",
   "--howler-only",
   "--xp-fixture-transitions-only",

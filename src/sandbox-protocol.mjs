@@ -1,3 +1,4 @@
+import { SUNGATE_ID } from './sungates.mjs';
 import { isPortraitItem, sanitizePortraitExtra } from './portrait-extra.mjs';
 import { isSteamConductorItem, STEAM_CRANK_ID } from './steam-system.mjs';
 import { HEART_MONITOR_ID, HEART_MONITOR_WORLD_LIMIT, isHeartMonitorItem, sanitizeHeartMonitorExtra } from './heart-monitor-extra.mjs';
@@ -889,6 +890,7 @@ export function applyBasicTileAction(
   }
 
   if (
+    item.id === SUNGATE_ID ||
     DOOR_ITEM_IDS.has(item.id) ||
     MAIN_DOOR_ITEM_IDS.has(item.id) ||
     PORTAL_ITEM_IDS.has(item.id)
@@ -1214,6 +1216,7 @@ export function sanitizeBasicWorld(
     }
     const item = itemLookup.byID.get(tile.fg);
     const isDoor =
+      tile.fg === SUNGATE_ID ||
       DOOR_ITEM_IDS.has(tile.fg) ||
       MAIN_DOOR_ITEM_IDS.has(tile.fg) ||
       PORTAL_ITEM_IDS.has(tile.fg);

@@ -1,3 +1,4 @@
+import { SUNGATE_ID, sungateEntry } from './sungates.mjs';
 import { applyPortraitDialogReturn } from './portraits.mjs';
 import { applySilkwormDialogReturn } from './silkworm-care.mjs';
 import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
@@ -123,6 +124,7 @@ function optionalCheckbox(value) {
 
 export function isDoorTile(tile) {
   return (
+    tile?.fg === SUNGATE_ID ||
     DOOR_ITEM_IDS.has(tile?.fg) ||
     MAIN_DOOR_ITEM_IDS.has(tile?.fg) ||
     PORTAL_ITEM_IDS.has(tile?.fg)
@@ -697,7 +699,7 @@ export function applyDoorDialogReturn(world, fields, options = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (
     !tile ||
-    (!DOOR_ITEM_IDS.has(tile.fg) && !PORTAL_ITEM_IDS.has(tile.fg))
+    (tile.fg !== SUNGATE_ID && !DOOR_ITEM_IDS.has(tile.fg) && !PORTAL_ITEM_IDS.has(tile.fg))
   ) {
     return { changed: false, accepted: false, reason: "door-gone", x, y };
   }
@@ -1472,10 +1474,14 @@ export function findDoorArrival(world, targetID = "") {
   };
 }
 
-export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = LOCAL_OWNER_USER_ID, password = null } = {}) {
+export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = LOCAL_OWNER_USER_ID, password = null, obeliskTimers, player, nowMs = Date.now() } = {}) {
   const tile = world?.tileAt?.(x, y);
   if (!isDoorTile(tile)) return { kind: "ignored", reason: "not-a-door" };
   if (MAIN_DOOR_ITEM_IDS.has(tile.fg)) return { kind: "exit" };
+  if (tile.fg === SUNGATE_ID) {
+    const entry = sungateEntry(world, obeliskTimers, x, y, player, nowMs);
+    if (!entry.accepted) return { kind: "ignored", reason: entry.reason };
+  }
 
   // Check the source before interpreting EXIT, loading another world, or
   // applying an empty portal's Main Door fallback.
@@ -1495,7 +1501,7 @@ export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = L
   }
 
   if ((tile.extra?.destination ?? "").trim() === "") {
-    if (!PORTAL_ITEM_IDS.has(tile.fg)) {
+    if (tile.fg !== SUNGATE_ID && !PORTAL_ITEM_IDS.has(tile.fg)) {
       return { kind: "ignored", reason: "empty-destination" };
     }
     return {
@@ -1530,6 +1536,10 @@ export function resolveDoorActivation(world, x, y, loadWorld, { playerUserID = L
 
 export function doorActivationFailureMessage(reason) {
   switch (reason) {
+    case "sungate-too-far":
+      return "Touch the Sungate to enter it.";
+    case "sungate-uncharged":
+      return "Activate seven Obelisks at once to power this Sungate.";
     case "door-locked":
       return "The door is locked.";
     case "password-not-set":

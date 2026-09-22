@@ -261,17 +261,28 @@ changed. START, every other world and all unrelated fields stayed unchanged.
 Repeating restoration makes zero changes; later paintings/edited easels are
 protected.
 
-The current total is **1,102 / 1,173 original tiles restored (94%)**, leaving
-**71 placeholders across 13 families**. This is imported-layout restoration,
-not overall gameplay completion. Verification: **1,123 unit tests**, native
-multiplayer Portrait checks including atomic failure recovery, and all 16
-imported-world entry/restart checks pass. No GUI or audio playback was used.
+## Sungates restored
 
-## Remaining replacements (71 tiles)
+All 13 original Sungates now have their native Door extra and timed Obelisk
+activation: BLARNEY3 (1), BLARNEY4 (1), BLARNEY5 (3), BLARNEY7 (8).
+Links are blank because planner files do not contain destinations. Wrench them
+to set local links. [Evidence and limits](sungate-evidence.md) document native
+animation/audio routing, multiplayer synchronization and unverified phase details.
+
+Backup: `data/planner-restoration-backups/1790077555309-ad3ed778-9edd-4895-8057-28716d5ee843`.
+An exact comparison verified that only the 13 foreground IDs and their default
+Door extras changed. START and all unrelated fields/worlds remained identical.
+Repeating restoration produces zero changes or skips; later link edits are kept.
+
+The current total is **1,115 / 1,173 original tiles restored (95%)**, leaving
+**58 placeholders across 12 families**. This measures layout restoration, not
+complete gameplay parity. Unit, native Sungate multiplayer and all 16 imported
+world entry/restart tests pass. GUI and audio playback remain untested.
+
+## Remaining replacements (58 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Sungate | 13 | Dragon Gate |
 | Laboratory | 12 | Stove |
 | Western Banner | 12 | Sign |
 | Crime In Progress | 6 | Sign |

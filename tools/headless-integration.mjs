@@ -2951,6 +2951,54 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runSungateChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});
+  for(let x=2;x<9;x++)applyBasicTileAction(world.tileAt(x,3),itemLookup.byID.get(974),{world});
+  applyBasicTileAction(world.tileAt(12,2),itemLookup.byID.get(12),{world});world.tileAt(12,2).extra.id='TARGET';fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[976,1],[974,1]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const edit=async(c,open)=>{move(c,9,2);let m=c.received.length;c.tile(32,10,2);await c.waitVariant('OnDialogRequest',m,v=>v[1].includes('door_edit'));m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|door_edit\ntilex|10\ntiley|2\nbuttonClicked|OK\ndoor_name|Sun\ndoor_target|:TARGET\ndoor_id|SUN\ncheckbox_locked|${open}`));await c.waitTile(m,10,2);};
+  const activate=c=>c.send(TankPacket.from({type:7,xPunch:10,yPunch:2}));
+  const damage=(p,x,amount)=>p.readUInt32LE(0)===4&&p[4]===8&&p.readInt32LE(48)===x&&p.readInt32LE(52)===3&&p.readInt32LE(24)===amount;
+  move(owner,9,2);let mark=owner.received.length;owner.tile(976,10,2);await owner.waitInventory(mark);let tile=await owner.waitTile(mark,10,2);assert.equal(tile.subarray(60).toString('hex'),'d00300000000010001000000');
+  await edit(owner,1);const gate=fresh().loadWorld('HEADLESS').tileAt(10,2).extra;assert.equal(gate.destination,':TARGET');
+  let visitor=await connect({serverPorts:owner.ports,localName:'sungate-visitor'});await visitor.waitInventory(0);
+  // A normal visitor may activate the puzzle without damaging locked Obelisks.
+  const before=fresh().loadWorld('HEADLESS').toJSON();let firstHitAt;
+  for(let x=2;x<8;x++){move(visitor,x,2);mark=visitor.received.length;visitor.tile(18,x,3);const hit=await visitor.waitPacket(p=>damage(p,x,0),'visitor Obelisk activation',mark);firstHitAt??=Date.now();await fence(owner);assert.ok(owner.received.some(p=>p.equals(hit)));}
+  assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),before);
+  move(visitor,10,2);mark=visitor.received.length;activate(visitor);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('seven Obelisks'));await visitor.waitVariant('OnSetFreezeState',mark,v=>v[1]===0);
+  // Repeated hits on one stone cannot count as a seventh stone.
+  move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,2,3);await visitor.waitPacket(p=>damage(p,2,0),'repeat hit',mark);
+  move(visitor,10,2);mark=visitor.received.length;activate(visitor);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('seven Obelisks'));
+  // A remote hit cannot supply the missing Obelisk.
+  move(visitor,25,8);mark=visitor.received.length;visitor.tile(18,8,3);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('out of reach'));
+  move(visitor,8,2);mark=visitor.received.length;visitor.tile(18,8,3);await visitor.waitPacket(p=>damage(p,8,0),'seventh activation',mark);
+  mark=visitor.received.length;activate(visitor);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Touch the Sungate'));
+  move(visitor,10,2);mark=visitor.received.length;activate(visitor);await visitor.waitVariant('OnSetPos',mark,v=>v[1][0]===384&&v[1][1]===64);
+  await edit(owner,0);move(visitor,10,2);mark=visitor.received.length;activate(visitor);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('door is locked'));
+  move(owner,10,2);mark=owner.received.length;activate(owner);await owner.waitVariant('OnSetPos',mark,v=>v[1][0]===384&&v[1][1]===64);await edit(owner,1);
+  const late=await connect({serverPorts:owner.ports,localName:'sungate-late'});await late.waitInventory(0);await fence(late);
+  for(let x=2;x<9;x++)assert.ok(late.received.some(p=>damage(p,x,0)&&p.readInt32LE(8)===-1));
+  move(late,10,2);mark=late.received.length;activate(late);await late.waitVariant('OnSetPos',mark,v=>v[1][0]===384&&v[1][1]===64);
+  // Refreshing a single stone before expiry does not extend the original timer.
+  await delay(Math.max(0,firstHitAt+10000-Date.now()));move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,2,3);await visitor.waitPacket(p=>damage(p,2,0),'hit during timer',mark);
+  mark=late.received.length;await late.waitTile(mark,2,3);assert.ok(Date.now()-firstHitAt<19000);
+  move(late,10,2);mark=late.received.length;activate(late);await late.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('seven Obelisks'));
+  // No activation is persisted across restart, while the portal links are.
+  await stopServer();owner=await connect();await owner.waitInventory(0);assert.deepEqual(fresh().loadWorld('HEADLESS').tileAt(10,2).extra,gate);
+  move(owner,10,2);mark=owner.received.length;activate(owner);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('seven Obelisks'));assert.equal(owner.received.some(p=>p.readUInt32LE(0)===4&&p[4]===8),false);
+  // Authorized hits still produce native damage and destroy on the catalogue hit count.
+  move(owner,2,2);for(let i=1;i<=10;i++){mark=owner.received.length;owner.tile(18,2,3);if(i===10)await owner.waitTile(mark,2,3);else await owner.waitPacket(p=>damage(p,2,6),'owner damage',mark);}assert.equal(fresh().loadWorld('HEADLESS').tileAt(2,3).fg,0);
+  move(owner,9,2);for(let i=1;i<=20;i++){mark=owner.received.length;owner.tile(18,10,2);if(i===20)await owner.waitTile(mark,10,2);else await waitPunchDamage(owner,mark,10,2);}assert.equal(fresh().loadWorld('HEADLESS').tileAt(10,2).fg,0);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Sungates: native placement/extra1, protected persistent links, public zero-damage Obelisk activation, six/seven threshold, duplicate/remote rejection, source contact, private/public portal permissions, late-join animation replay with shared original expiry, no timer extension, restart reset, ten/twenty-hit destruction');
+}
+
 async function runPortraitChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5636,6 +5684,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--sungates-only")) {
+    await runSungateChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--portrait-only")) {
@@ -8425,6 +8477,7 @@ async function main() {
   await runLuckyCloverChecks();
   await runTreasureChecks();
   await runAdventureChecks();
+  await runSungateChecks();
   await runPortraitChecks();
   await runSteamChecks();
   await runHeartMonitorChecks();
