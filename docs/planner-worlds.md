@@ -74,9 +74,9 @@ for an original item takes precedence over its substitute on future conversions.
 Unknown items or unsupported items without a reviewed substitute abort conversion.
 
 Old START requires zero block substitutions. On this checkpoint, the collection
-originally used 1,173 substitutions across 96,000 tiles. Acid support now removes
-700 of those substitutions, leaving 473. Its original tiles have also been
-restored in the nine affected saved worlds, with exact backups and unrelated
+originally used 1,173 substitutions across 96,000 tiles. Acid and Evil Eye support now remove
+864 of those substitutions, leaving 309. Their original tiles have also been
+restored in the affected saved worlds, with exact backups and unrelated
 save state verified unchanged; see [restoration progress](planner-restoration.md).
 The native protocol has one paint/
 facing set per tile; the planner has independent sets per layer. Foreground wins

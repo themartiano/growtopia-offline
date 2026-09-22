@@ -46,11 +46,59 @@ damage, safe/idempotent restoration and all 700 original planner tiles.
 death with and without Fireproof boots. All 16 imported worlds pass the separate
 native map-entry/restart/menu suite. No client GUI or audio was launched.
 
-## Remaining replacements (473 tiles)
+## Evil Eye: enabled and restored (2026-09-22)
+
+Evil Eye (1226, type 45) now has ordinary placement, native punch toggling,
+lock permissions, contact death, break rewards and persisted state. It starts
+closed. Each surviving permitted punch toggles ON and accumulates normal
+catalogue damage: six Fist hits or five Pickaxe hits, healing after three seconds.
+The client receives type 8 for native cracks/toggling; the final hit uses the
+ordinary destruction event. Closed eyes are safe; active eyes trigger the shared
+death/respawn path. Existing collision-type-9 rules also handle drop placement,
+pickup obstruction and seed support according to ON state.
+
+Evidence:
+- [Evil Eye wiki](https://growtopiawiki.com/w/Evil_Eye), fetched through the public
+  MediaWiki parse API: punching opens/closes it; only the open state is deadly.
+- The pinned private client constructor maps type 45 to the no-extra epilogue
+  `0x100aa42c0`, so the tile is exactly eight bytes. Its damage handler checks
+  type 45 at `0x100a8f1a0` and XORs flag `0x40` at `0x100a8f1c8`. Steam Spikes
+  and Angry Adventure Gorilla have explicit exclusions immediately before it.
+- Collision at `0x1009bfaec` checks type 45; ON bit 6 branches to the same death
+  handler as type-6 hazards. Byte-level regression assertions pin these branches.
+- [GTopia PunchTile](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/Source/World/TileInfo.cpp)
+  independently corroborates simultaneous damage and ON toggling.
+
+Only the reviewed Evil Eye member is admitted from type 45. Steam, proximity,
+adventure and airlock triggers remain separate work. Evil Eye's catalogue does
+not mark it wrench-editable; no unsupported settings dialog was added. Automatic
+Growganoth/Carnival switching is event-specific and remains pending. Planner
+files contain no original switch states, so restored eyes begin closed rather
+than inventing event timing. Native GUI/audio fidelity remains unverified.
+
+`node tools/restore-planner-tiles.mjs` now previews all audited restorations;
+`--apply` requires the server stopped. The Acid-only command remains compatible.
+These two families share their placeholder's no-extra, initially-off baseline;
+future families with extra data must supply a separately verified baseline.
+Only unchanged recorded tiles are replaced, with exact backups and idempotence.
+
+The actual saves restored **164 Evil Eyes**: BLARNEY5 137 and BLARNEY8 27.
+Comparison against backups confirmed only those foreground IDs changed. START
+and all previous Acid restorations are unchanged. The collection now has
+**864 / 1,173 original tiles restored (74%)**, with 309 replacements remaining.
+
+Verification: 1,057 unit tests pass. `--evil-eye-only` checks owned placement,
+closed/active contact, broadcast toggles, restart, death/respawn, six/five-hit
+breaking and visitor rejection through native ENet. All 16 imported worlds pass
+native entry and restart checks. The full `--mechanical-interactions-only`
+regression also passes for all 133 toggle items and their applicable editors;
+its older fixtures now move into valid range before punches and after reconnect.
+No client GUI or audio was launched.
+
+## Remaining replacements (309 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Evil Eye | 164 | Olmec Head |
 | Silkworm | 75 | Daisy |
 | Pot O' Gold | 50 | Golden Block |
 | Angry Adventure Gorilla | 35 | Olmec Head |

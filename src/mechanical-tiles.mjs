@@ -18,6 +18,10 @@ export {
 } from "./placement-facing.mjs";
 
 export const TILE_FLAG_IS_ON = 0x0040;
+
+// Audited punch-operated deadly blocks. Other type-45 items have distinct
+// triggers (steam, proximity, adventure items) and are not interchangeable.
+export const isPunchToggleDeadlyItem = item => item?.type === 45 && item.id === 1226;
 export const TILE_FLAG_OPEN_TO_PUBLIC = 0x0080;
 export const TILE_FLAG_SILENCED = 0x0200;
 

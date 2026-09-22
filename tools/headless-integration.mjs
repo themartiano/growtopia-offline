@@ -1794,8 +1794,10 @@ async function runMechanicalInteractionChecks() {
       clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
       controls: { ...player.controls, instantBreak, feedbackSounds: true } });
     c = await connect({ randomModule: entropy }); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 64, yPos: 32 }));
   };
   const punch = async ({ x = 2, y = 2, update = false, damage = 6 } = {}) => {
+    c.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: (y - 1) * 32 }));
     const mark = c.received.length; c.tile(18, x, y);
     if (update) await c.waitTile(mark, x, y);
     else {
@@ -1807,7 +1809,7 @@ async function runMechanicalInteractionChecks() {
     return mark;
   };
   const family = items.filter(isPunchToggleItem);
-  assert.equal(family.length, 132);
+  assert.equal(family.length, 133);
   await setup({ ids: family.map(item => item.id) });
   for (let i = 0; i < family.length; i++) {
     const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
@@ -1822,6 +1824,7 @@ async function runMechanicalInteractionChecks() {
   }
   const broken = freshStore().loadWorld("HEADLESS").toJSON(), balances = freshStore().loadPlayerState();
   await stopServer(); c = await connect(); await c.waitInventory(0);
+  c.send(TankPacket.from({ type: 0, xPos: 64, yPos: 32 }));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), broken); assert.deepEqual(freshStore().loadPlayerState(), balances);
   for (const id of [1446, 62, 6772]) {
     for (const role of ["listed", "public", "private"]) {
@@ -1882,6 +1885,7 @@ async function runMechanicalInteractionChecks() {
     await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("expired"));
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
     await stopServer(); c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 64, yPos: 32 }));
     dialog = await wrench(id); assert.ok(dialog.includes(`checkbox_public|${id === 60 ? "Is open to public" : "Usable by public"}|1`));
     if (audio) assert.ok(dialog.includes("checkbox_silence|Silenced|1"));
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), saved);
@@ -1889,6 +1893,7 @@ async function runMechanicalInteractionChecks() {
     await stopServer(); const store = freshStore(), world = store.loadWorld("HEADLESS");
     world.tileAt(30, 0).extra.ownerUserID = 2; store.saveWorld(world);
     c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 64, yPos: 32 }));
     mark = c.received.length; c.tile(32, 2, 2);
     const view = variantValues(await c.waitVariant("OnDialogRequest", mark))[1];
     assert.ok(view.includes("need lock access")); assert.equal(view.includes("add_checkbox"), false);
@@ -1898,7 +1903,7 @@ async function runMechanicalInteractionChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
   }
   await stopServer();
-  checks.push("all 132 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+  checks.push("all 133 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
 async function runWeatherPunchChecks() {
@@ -2943,6 +2948,54 @@ async function runConsumableXPChecks() {
   await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
+}
+
+async function runEvilEyeChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  fresh().savePlayerState(new Map([[18,1],[32,1],[1226,3],[98,1]]),{},
+    {instantBreak:false,feedbackSounds:false},null,{level:125},0,0,null);
+  let c=await connect();await c.waitInventory(0);
+  const place=async()=>{c.send(TankPacket.from({type:0,xPos:64,yPos:64}));const mark=c.received.length;c.tile(1226,3,2);await c.waitInventory(mark);
+    const packet=await c.waitTile(mark,3,2);assert.equal(packet.subarray(60).toString('hex'),'ca04000000000000');};
+  await place();
+  let observer=await connect({serverPorts:c.ports,localName:'EyeObserver'});await observer.waitInventory(0);
+  // A forwarded movement acknowledges processing and proves closed contact is safe.
+  let mark=c.received.length, otherMark=observer.received.length;
+  c.send(TankPacket.from({type:0,xPos:96,yPos:64}));
+  await observer.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===0&&p.readFloatLE(28)===96,'closed Eye movement',otherMark);
+  assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnKilled'),false);
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  mark=c.received.length;otherMark=observer.received.length;c.tile(18,3,2);
+  await waitPunchDamage(c,mark,3,2);await waitPunchDamage(observer,otherMark,3,2);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags,0x40);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===5),false,'damage retains native cracks');
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags,0x40);
+  observer=await connect({serverPorts:c.ports,localName:'EyeObserver'});await observer.waitInventory(0);
+  mark=c.received.length;otherMark=observer.received.length;c.send(TankPacket.from({type:0,xPos:96,yPos:64}));
+  await c.waitVariant('OnKilled',mark);await c.waitVariant('OnSetPos',mark);await observer.waitVariant('OnKilled',otherMark);
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  // Restart clears transient cracks, so all six new hits are required.
+  for(const [tool,hits] of [[0,6],[98,5]]) {
+    if(tool){mark=c.received.length;c.send(TankPacket.from({type:10,info:tool}));await c.waitInventory(mark);await place();}
+    for(let n=1;n<=hits;n++) {
+      mark=c.received.length;c.tile(18,3,2);
+      if(n<hits){await waitPunchDamage(c,mark,3,2);const tile=fresh().loadWorld('HEADLESS').tileAt(3,2);assert.equal(tile.fg,1226);assert.equal(Boolean(tile.flags&0x40),Boolean((tool?0:1)^(n%2)));}
+      else {await c.waitTile(mark,3,2);await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===3&&p.readInt32LE(24)===18,'Evil Eye destruction',mark);}
+    }
+  }
+  // Private visitors cannot toggle a protected eye.
+  await stopServer();const locked=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(locked.tileAt(30,0),itemLookup.byID.get(242),{world:locked,playerUserID:2});
+  applyBasicTileAction(locked.tileAt(3,2),itemLookup.byID.get(1226),{world:locked});
+  fresh().saveWorld(locked);c=await connect();await c.waitInventory(0);c.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  mark=c.received.length;c.tile(18,3,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('permission'));
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags,0);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===8),false);
+  await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Evil Eye: owned no-extra placement, safe closed contact, shared native punch/crack toggles, active-state restart, contact death/respawn and observer broadcast, six fist/five Pickaxe destruction and private visitor rejection');
 }
 
 async function runAcidChecks() {
@@ -5157,6 +5210,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--evil-eye-only")) {
+    await runEvilEyeChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--acid-only")) {
@@ -7904,6 +7961,7 @@ async function main() {
   await runProviderXPChecks();
   await runFarmingXPChecks();
   await runAcidChecks();
+  await runEvilEyeChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();
