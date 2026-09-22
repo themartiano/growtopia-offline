@@ -125,6 +125,7 @@ import {
   DIGGERS_SPADE_POWER,
   FIRE_HOSE_POWER,
   POSEIDONS_DIGGER_TRIDENT_POWER,
+  MINING_MECH_POWER,
 } from "./wearable-effects.mjs";
 import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
 
@@ -186,6 +187,7 @@ const PLAIN_BACKGROUND_ITEM_TYPES = new Set([18, 22, 23, 28]);
 export const NORMAL_FIST_BLOCK_DAMAGE = 6;
 export const DIGGERS_SPADE_FAST_ITEM_IDS = new Set([2, 14]);
 export const POSEIDONS_DIGGER_FAST_ITEM_IDS = new Set([850, 1536]);
+const MINING_MECH_FAST_ITEM_IDS = new Set([3556, 3564, 9380, 9382]);
 export const GROW_SPRAY_FERTILIZER_ITEM_ID = 228;
 export const GROW_SPRAY_ADVANCE_MS = 60 * 60 * 1_000;
 export const TARGETED_GROW_SPRAY_ADVANCE_MS = Object.freeze({
@@ -240,6 +242,9 @@ export function localPunchBlockDamage(profile = {}, item = null) {
     POSEIDONS_DIGGER_FAST_ITEM_IDS.has(item?.id) &&
     powers.includes(POSEIDONS_DIGGER_TRIDENT_POWER)
   ) {
+    return localBlockDurability(item);
+  }
+  if (MINING_MECH_FAST_ITEM_IDS.has(item?.id) && powers.includes(MINING_MECH_POWER)) {
     return localBlockDurability(item);
   }
   const bonus = Number.isFinite(profile?.blockDamage)

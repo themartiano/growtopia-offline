@@ -58,3 +58,7 @@ The native `--shared-damage-only` suite also passes: mixed players/tools,
 foreground/background and interactive families, permission failures, healing,
 replacement, restart, and concurrent finishing requests preserve the expected
 single removal and rewards.
+
+The subsequent [Punch Damage equipment audit](punch-damage-equipment.md) found
+and corrected overly strong Dragon/temporary bonuses, added the shared mod
+to 294 wearables, and established non-stacking across slots and consumables.

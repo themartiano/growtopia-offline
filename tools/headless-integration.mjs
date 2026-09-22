@@ -4730,6 +4730,54 @@ async function runGemFeedbackChecks() {
   checks.push("gem pickup denomination credits precede one collector-only chime; failed saves, replay, ordinary items, overflow and mute produce no gem cue; exact balance survives restart");
 }
 
+async function runPunchDamageEquipmentChecks() {
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup});
+  const original=store.loadPlayerState(), originalEffects=store.loadTemporaryEffects();
+  const equipment=[98,1438,930,1782,6260,9376,3066];
+  store.savePlayerState(new Map([[18,1],[32,1],[2,100],[10,100],...[3556,3564,9380,9382].map(id=>[id,10]),...equipment.map(id=>[id,1])]),{},
+    {instantBreak:false,feedbackSounds:false},null,{},0,undefined,null);
+  store.saveTemporaryEffects(new Map());
+  store.saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
+  let c=await connect();await c.waitInventory(0);
+  const tile=()=>new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(5,2);
+  const fence=async()=>{const m=c.received.length;c.chat("/account");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Account:"));};
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();
+  const equip=async id=>{const m=c.received.length;c.send(TankPacket.from({type:10,info:id}));await c.waitVariant("OnSetClothing",m);await fence();};
+  const place=async id=>{const m=c.received.length;c.tile(id,5,2);await c.waitInventory(m);await c.waitTile(m,5,2);};
+  const breakBlock=async(id,hits,damage)=>{
+    await place(id);
+    const layer=itemLookup.byID.get(id).type===18?'bg':'fg';
+    for(let n=1;n<=hits;n++) {
+      const m=c.received.length;c.tile(18,5,2);
+      if(n===hits){await c.waitTile(m,5,2);assert.equal(tile()[layer],0);}
+      else {const packet=await waitPunchDamage(c,m,5,2);assert.equal(packet.readInt32LE(24),damage);assert.equal(tile()[layer],id);}
+    }
+  };
+  // Real equip handlers must activate the shared mod in multiple slots.
+  for(const id of [1438,930,1782,6260]) {
+    await equip(id);await breakBlock(2,3,8);await breakBlock(10,8,8);await equip(id);
+  }
+  await equip(98);await equip(6260);await breakBlock(2,3,8);await breakBlock(10,8,8);
+  await equip(98);await breakBlock(10,8,8); // chest alone still grants the mod
+  await equip(6260);await breakBlock(10,10,6);
+  await equip(9376);
+  for(const id of [3556,3564,9380,9382]) await breakBlock(id,1,0);
+  await breakBlock(2,3,8);await breakBlock(10,8,8);
+  await equip(3066);await place(3564);
+  let m=c.received.length;c.tile(18,5,2);await c.waitTile(m,5,2);await fence();
+  assert.equal(tile().fg,3564,"Fire Hose overrides Mining Mech");
+  assert.equal(c.received.slice(m).some(p=>p.readUInt32LE(0)===4&&p[4]===8),false);
+  await equip(3066);m=c.received.length;c.tile(18,5,2);await c.waitTile(m,5,2);assert.equal(tile().fg,0);
+  await equip(9376);await equip(6260);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();
+  await breakBlock(10,8,8); // equipped damage capability survives relaunch
+  await stopServer();
+  store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  store.saveTemporaryEffects(originalEffects);
+  checks.push("wiki-backed Punch Damage equipment: Golden Pickaxe, Death Ray, Dragon and Amulet, non-stacking hand/chest equipment, unequip/restart, Mining Mech cave targets and Fire Hose precedence");
+}
+
 async function runGameplayFeedbackChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup}); const original=store.loadPlayerState();
   store.savePlayerState(new Map([[18,1],[32,1],[2,50],[14,20],[2952,1],[3,200],[22,200],[98,1],[11094,1],[242,1],[2072,1],[138,1],[1542,1],[3066,1]]),{},
@@ -4843,6 +4891,7 @@ async function runGameplayFeedbackChecks() {
 
 async function main() {
   if(requestedFilter === "--gem-feedback-only") { await runGemFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
+  if(requestedFilter === "--punch-damage-only") { await runPunchDamageEquipmentChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if(requestedFilter === "--gameplay-feedback-only") { await runGameplayFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if (requestedFilter === "--recycling-only") {
     await runRecyclingChecks();
@@ -7657,6 +7706,7 @@ async function main() {
   await runLaunchProfileChecks();
   await runRecyclingChecks();
   await runGemFeedbackChecks();
+  await runPunchDamageEquipmentChecks();
   await runGameplayFeedbackChecks();
   await runProbeLoggingChecks();
   await runNativePortChecks();

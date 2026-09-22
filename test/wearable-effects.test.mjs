@@ -11,6 +11,7 @@ import { decodeItemCatalog } from "../src/item-catalog.mjs";
 import { BLUEBERRY_SKIN_COLOR, TEMPORARY_POWER } from "../src/temporary-effects.mjs";
 import {
   CHARACTER_STATE,
+  PUNCH_DAMAGE_ITEMS,
   CLOTHING_SLOTS,
   HAZMAT_BOOTS_ITEM_ID,
   FIRE_HOSE_ITEM_ID,
@@ -250,9 +251,10 @@ test("rejects cross-version false positives and applies audited cosmetic combat 
   assert.equal(result.skinColor, 0x64646496);
   assert.equal(result.punchID, 21);
   assert.equal(result.punchPower, 500);
-  assert.equal(result.blockDamage, 4);
+  assert.equal(result.blockDamage, 2);
   assert.deepEqual(result.powers, [
     "blockDamage",
+    "enhancedDigging",
     "ninjaSkin",
     "renderEyesOnly",
     "strongPunch",
@@ -287,7 +289,7 @@ test("maps cross-validated legacy punch visuals", () => {
   ]) {
     const result = resolveWearableEffects({ equipped: [itemID] });
     assert.equal(result.punchID, punchID);
-    assert.deepEqual(result.powers, itemID === 138 ? ["longPunch", "punchVisual"] : ["punchVisual"]);
+    assert.deepEqual(result.powers, itemID === 138 ? ["longPunch", "punchVisual"] : itemID === 930 ? ["enhancedDigging", "punchVisual"] : ["punchVisual"]);
   }
 });
 
@@ -426,7 +428,7 @@ test("temporary consumable powers resolve before Xenonite and never stack blindl
   assert.equal(active.gravity, 700);
   assert.equal(active.speed, 1260);
   assert.equal(active.acceleration, 310);
-  assert.equal(active.blockDamage, 4);
+  assert.equal(active.blockDamage, 2);
   assert.deepEqual(active.temporaryPowers, ["highJump", "punchDamage", "speedy"]);
 
   const blockedAll = resolveWearableEffects({
@@ -444,7 +446,7 @@ test("temporary consumable powers resolve before Xenonite and never stack blindl
     xenonite: { flags: XENONITE_FLAGS.BLOCK_HIGH_JUMP },
   });
   assert.equal(blockedHighJump.gravity, 1000);
-  assert.equal(blockedHighJump.blockDamage, 4);
+  assert.equal(blockedHighJump.blockDamage, 2);
   assert.deepEqual(blockedHighJump.temporaryPowers, ["punchDamage"]);
 });
 
@@ -520,4 +522,37 @@ test("builds subtype-20 fields and exposes the missing water-speed write", () =>
   assert.equal(packet.readFloatLE(36), 250);
   assert.equal(packet.readFloatLE(40), 1000);
   assert.equal(packet.readUInt32LE(56), 0);
+});
+
+test("wiki-confirmed Punch Damage clothes share Pickaxe damage and cannot stack", () => {
+  assert.equal(PUNCH_DAMAGE_ITEMS.length,294);
+  assert.equal(new Set(PUNCH_DAMAGE_ITEMS.map(i=>i.itemID)).size,294);
+  for(const entry of PUNCH_DAMAGE_ITEMS) {
+    const item=wearableByID.get(entry.itemID);
+    assert.equal(item.name,entry.name);
+    assert.equal(item.type,20);
+    assert.ok(entry.revision>0);
+    assert.equal(localPunchBlockDamage(resolveWearableEffects({equipped:[entry.itemID]}),wearableByID.get(10)),8,entry.name);
+    for(const temporaryPowers of [[],[TEMPORARY_POWER.PUNCH_DAMAGE]]) {
+      const profile=resolveWearableEffects({equipped:[entry.itemID,98,6260],temporaryPowers});
+      assert.equal(localPunchBlockDamage(profile,wearableByID.get(2)),8,entry.name);
+      assert.equal(localRequiredBreakHits(wearableByID.get(2),profile),3,entry.name);
+      assert.equal(localRequiredBreakHits(wearableByID.get(10),profile),8,entry.name);
+    }
+  }
+  assert.equal(localPunchBlockDamage(resolveWearableEffects({equipped:{chest:6260}})),8);
+  assert.equal(localPunchBlockDamage(resolveWearableEffects()),6);
+  assert.equal(localPunchBlockDamage(resolveWearableEffects({equipped:{hand:1748}})),6,"fuel-dependent Flamethrower is excluded");
+  assert.equal(localPunchBlockDamage(resolveWearableEffects({equipped:{hand:3066,chest:6260}})),0,"Fire Hose takes precedence");
+  const blocked=resolveWearableEffects({equipped:{chest:6260},temporaryPowers:[TEMPORARY_POWER.PUNCH_DAMAGE],xenonite:{flags:XENONITE_FLAGS.BLOCK_STRONG_PUNCH,flags2:XENONITE_FLAGS_2.BLOCK_TEMPORARY_POWERUPS}});
+  assert.equal(localPunchBlockDamage(blocked),8,"blocking knockback/temporary powers does not remove equipped digging");
+});
+
+test("Mining Mech one-hits its four cave materials and uses ordinary enhanced digging elsewhere", () => {
+  const profile=resolveWearableEffects({equipped:{chest:9376}});
+  for(const id of [3556,3564,9380,9382]) assert.equal(localRequiredBreakHits(wearableByID.get(id),profile),1);
+  for(const id of [2,14,850,1536]) assert.equal(localRequiredBreakHits(wearableByID.get(id),profile),3);
+  assert.equal(localRequiredBreakHits(wearableByID.get(10),profile),8);
+  const hose=resolveWearableEffects({equipped:{hand:3066,chest:9376}});
+  assert.equal(localRequiredBreakHits(wearableByID.get(3564),hose),Infinity);
 });

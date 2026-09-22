@@ -1,0 +1,1930 @@
+{
+  "checkedAt": "2026-09-22T08:21:33.236Z",
+  "rule": {
+    "bonusDamage": 2,
+    "stacks": false,
+    "sources": [
+      "https://growtopiawiki.com/index.php?title=Fist&oldid=5218",
+      "https://growtopiawiki.com/index.php?title=Module:Item&oldid=248453",
+      "https://growtopiawiki.com/index.php?title=Amulet_of_Force&oldid=145331"
+    ]
+  },
+  "items": [
+    {
+      "itemID": 98,
+      "name": "Pickaxe",
+      "wikiTitle": "Pickaxe",
+      "revision": 13195
+    },
+    {
+      "itemID": 734,
+      "name": "Cybernetic Arm",
+      "wikiTitle": "Cybernetic Arm",
+      "revision": 24089
+    },
+    {
+      "itemID": 900,
+      "name": "Dragon Hand",
+      "wikiTitle": "Dragon Hand",
+      "revision": 32107
+    },
+    {
+      "itemID": 930,
+      "name": "Death Ray",
+      "wikiTitle": "Death Ray",
+      "revision": 31870
+    },
+    {
+      "itemID": 1378,
+      "name": "Ice Dragon Hand",
+      "wikiTitle": "Ice Dragon Hand",
+      "revision": 43405
+    },
+    {
+      "itemID": 1438,
+      "name": "Golden Pickaxe",
+      "wikiTitle": "Golden Pickaxe",
+      "revision": 45355
+    },
+    {
+      "itemID": 1484,
+      "name": "Atomic Shadow Scythe",
+      "wikiTitle": "Atomic Shadow Scythe",
+      "revision": 47124
+    },
+    {
+      "itemID": 1576,
+      "name": "Fiesta Dragon",
+      "wikiTitle": "Fiesta Dragon",
+      "revision": 50888
+    },
+    {
+      "itemID": 1708,
+      "name": "Explorer's Shovel",
+      "wikiTitle": "Explorer's Shovel",
+      "revision": 61117
+    },
+    {
+      "itemID": 1780,
+      "name": "Legendbot-009",
+      "wikiTitle": "Legendbot-009",
+      "revision": 59674
+    },
+    {
+      "itemID": 1782,
+      "name": "Dragon of Legend",
+      "wikiTitle": "Dragon of Legend",
+      "revision": 59571
+    },
+    {
+      "itemID": 1836,
+      "name": "Diamond Flashaxe",
+      "wikiTitle": "Diamond Flashaxe",
+      "revision": 60122
+    },
+    {
+      "itemID": 1874,
+      "name": "Ring Of Force",
+      "wikiTitle": "Ring Of Force",
+      "revision": 65045
+    },
+    {
+      "itemID": 1956,
+      "name": "Chaos Cursed Wand",
+      "wikiTitle": "Chaos Cursed Wand",
+      "revision": 64338
+    },
+    {
+      "itemID": 1998,
+      "name": "Skeletal Dragon Claw",
+      "wikiTitle": "Skeletal Dragon Claw",
+      "revision": 65098
+    },
+    {
+      "itemID": 2212,
+      "name": "Black Crystal Dragon",
+      "wikiTitle": "Black Crystal Dragon",
+      "revision": 69116
+    },
+    {
+      "itemID": 2218,
+      "name": "Mighty Snow Rod",
+      "wikiTitle": "Mighty Snow Rod",
+      "revision": 68077
+    },
+    {
+      "itemID": 2386,
+      "name": "Heavenly Scythe",
+      "wikiTitle": "Heavenly Scythe",
+      "revision": 70313
+    },
+    {
+      "itemID": 2388,
+      "name": "Heartbreaker Hammer",
+      "wikiTitle": "Heartbreaker Hammer",
+      "revision": 240766
+    },
+    {
+      "itemID": 2450,
+      "name": "Diamond Dragon",
+      "wikiTitle": "Diamond Dragon",
+      "revision": 247014
+    },
+    {
+      "itemID": 2572,
+      "name": "Flame Scythe",
+      "wikiTitle": "Flame Scythe",
+      "revision": 73325
+    },
+    {
+      "itemID": 2592,
+      "name": "Legendary Katana",
+      "wikiTitle": "Legendary Katana",
+      "revision": 248856
+    },
+    {
+      "itemID": 2754,
+      "name": "Demonic Arm",
+      "wikiTitle": "Demonic Arm",
+      "revision": 76332
+    },
+    {
+      "itemID": 2854,
+      "name": "Phoenix Pacifier",
+      "wikiTitle": "Phoenix Pacifier",
+      "revision": 77926
+    },
+    {
+      "itemID": 2910,
+      "name": "Emerald Staff",
+      "wikiTitle": "Emerald Staff",
+      "revision": 80655
+    },
+    {
+      "itemID": 3166,
+      "name": "Pet Slime",
+      "wikiTitle": "Pet Slime",
+      "revision": 84130
+    },
+    {
+      "itemID": 3168,
+      "name": "Strawberry Slime",
+      "wikiTitle": "Strawberry Slime",
+      "revision": 84385
+    },
+    {
+      "itemID": 3214,
+      "name": "Axe Of Winter",
+      "wikiTitle": "Axe Of Winter",
+      "revision": 86081
+    },
+    {
+      "itemID": 3418,
+      "name": "Serpent Staff",
+      "wikiTitle": "Serpent Staff",
+      "revision": 90817
+    },
+    {
+      "itemID": 3588,
+      "name": "Climbing Picks",
+      "wikiTitle": "Climbing Picks",
+      "revision": 92816
+    },
+    {
+      "itemID": 3686,
+      "name": "Toy Lock-Bot",
+      "wikiTitle": "Toy Lock-Bot",
+      "revision": 94808
+    },
+    {
+      "itemID": 4166,
+      "name": "Death's Scythe",
+      "wikiTitle": "Death's Scythe",
+      "revision": 101154
+    },
+    {
+      "itemID": 4170,
+      "name": "Logarithmic Wheel",
+      "wikiTitle": "Logarithmic Wheel",
+      "revision": 101088
+    },
+    {
+      "itemID": 4590,
+      "name": "Zraei's Dragoscarf",
+      "wikiTitle": "Zraei's Dragoscarf",
+      "revision": 114871
+    },
+    {
+      "itemID": 4956,
+      "name": "Emerald Pickaxe",
+      "wikiTitle": "Emerald Pickaxe",
+      "revision": 124237
+    },
+    {
+      "itemID": 4996,
+      "name": "Burning Hands",
+      "wikiTitle": "Burning Hands",
+      "revision": 123445
+    },
+    {
+      "itemID": 5424,
+      "name": "Winter Frost Bow",
+      "wikiTitle": "Winter Frost Bow",
+      "revision": 133943
+    },
+    {
+      "itemID": 6240,
+      "name": "Exquisite Hammer",
+      "wikiTitle": "Exquisite Hammer",
+      "revision": 239705
+    },
+    {
+      "itemID": 6260,
+      "name": "Amulet of Force",
+      "wikiTitle": "Amulet of Force",
+      "revision": 145331
+    },
+    {
+      "itemID": 6312,
+      "name": "Phoenix Sword",
+      "wikiTitle": "Phoenix Sword",
+      "revision": 147573
+    },
+    {
+      "itemID": 6358,
+      "name": "Startopian Empire - Combat Rifle",
+      "wikiTitle": "Startopian Empire - Combat Rifle",
+      "revision": 149281
+    },
+    {
+      "itemID": 6368,
+      "name": "Greezak Horde - Shoulder Cannon",
+      "wikiTitle": "Greezak Horde - Shoulder Cannon",
+      "revision": 147465
+    },
+    {
+      "itemID": 6756,
+      "name": "Scepter of the Honor Guard",
+      "wikiTitle": "Scepter of the Honor Guard",
+      "revision": 150559
+    },
+    {
+      "itemID": 6804,
+      "name": "Bubble Gun",
+      "wikiTitle": "Bubble Gun",
+      "revision": 151700
+    },
+    {
+      "itemID": 6892,
+      "name": "Sorcerer's Tunic of Mystery",
+      "wikiTitle": "Sorcerer's Tunic of Mystery",
+      "revision": 153047
+    },
+    {
+      "itemID": 6966,
+      "name": "Riding Bull",
+      "wikiTitle": "Riding Bull",
+      "revision": 154144
+    },
+    {
+      "itemID": 7098,
+      "name": "Apocalypse Scythe",
+      "wikiTitle": "Apocalypse Scythe",
+      "revision": 157599
+    },
+    {
+      "itemID": 7216,
+      "name": "Mad Hatter",
+      "wikiTitle": "Mad Hatter",
+      "revision": 240482
+    },
+    {
+      "itemID": 7392,
+      "name": "Mage's Orb",
+      "wikiTitle": "Mage's Orb",
+      "revision": 160667
+    },
+    {
+      "itemID": 7396,
+      "name": "Snowflake Eyes",
+      "wikiTitle": "Snowflake Eyes",
+      "revision": 161824
+    },
+    {
+      "itemID": 7568,
+      "name": "Hovernator Drone - White",
+      "wikiTitle": "Hovernator Drone - White",
+      "revision": 162801
+    },
+    {
+      "itemID": 7570,
+      "name": "Hovernator Drone - Black",
+      "wikiTitle": "Hovernator Drone - Black",
+      "revision": 162785
+    },
+    {
+      "itemID": 7572,
+      "name": "Hovernator Drone - Red",
+      "wikiTitle": "Hovernator Drone - Red",
+      "revision": 239784
+    },
+    {
+      "itemID": 7574,
+      "name": "Hovernator Drone - Golden",
+      "wikiTitle": "Hovernator Drone - Golden",
+      "revision": 162845
+    },
+    {
+      "itemID": 7586,
+      "name": "Sonic Buster Sword",
+      "wikiTitle": "Sonic Buster Sword",
+      "revision": 249130
+    },
+    {
+      "itemID": 7650,
+      "name": "Mjolnir",
+      "wikiTitle": "Mjolnir",
+      "revision": 163614
+    },
+    {
+      "itemID": 7826,
+      "name": "Heartstaff",
+      "wikiTitle": "Heartstaff",
+      "revision": 168057
+    },
+    {
+      "itemID": 7828,
+      "name": "Golden Heartstaff",
+      "wikiTitle": "Golden Heartstaff",
+      "revision": 167964
+    },
+    {
+      "itemID": 7830,
+      "name": "Heartsword",
+      "wikiTitle": "Heartsword",
+      "revision": 168068
+    },
+    {
+      "itemID": 7832,
+      "name": "Golden Heartsword",
+      "wikiTitle": "Golden Heartsword",
+      "revision": 167977
+    },
+    {
+      "itemID": 7912,
+      "name": "War Hammers of Darkness",
+      "wikiTitle": "War Hammers of Darkness",
+      "revision": 169683
+    },
+    {
+      "itemID": 7940,
+      "name": "Flaming Boxing Gloves",
+      "wikiTitle": "Flaming Boxing Gloves",
+      "revision": 169946
+    },
+    {
+      "itemID": 7950,
+      "name": "Ionic Pulse Cannon Tank",
+      "wikiTitle": "Ionic Pulse Cannon Tank",
+      "revision": 169985
+    },
+    {
+      "itemID": 8366,
+      "name": "Extra Undead Arms",
+      "wikiTitle": "Extra Undead Arms",
+      "revision": 173009
+    },
+    {
+      "itemID": 8372,
+      "name": "Giant Eye Head",
+      "wikiTitle": "Giant Eye Head",
+      "revision": 173223
+    },
+    {
+      "itemID": 8432,
+      "name": "Galactic Destructor - Green",
+      "wikiTitle": "Galactic Destructor - Green",
+      "revision": 239711
+    },
+    {
+      "itemID": 8434,
+      "name": "Galactic Destructor - Purple",
+      "wikiTitle": "Galactic Destructor - Purple",
+      "revision": 174312
+    },
+    {
+      "itemID": 8436,
+      "name": "Galactic Destructor - Red",
+      "wikiTitle": "Galactic Destructor - Red",
+      "revision": 174323
+    },
+    {
+      "itemID": 8438,
+      "name": "Galactic Destructor - Blue",
+      "wikiTitle": "Galactic Destructor - Blue",
+      "revision": 174333
+    },
+    {
+      "itemID": 8492,
+      "name": "Wormtouch",
+      "wikiTitle": "Wormtouch",
+      "revision": 175116
+    },
+    {
+      "itemID": 8604,
+      "name": "Crab Claw & Shield",
+      "wikiTitle": "Crab Claw & Shield",
+      "revision": 175873
+    },
+    {
+      "itemID": 8814,
+      "name": "Slithering Serpent Hair",
+      "wikiTitle": "Slithering Serpent Hair",
+      "revision": 177084
+    },
+    {
+      "itemID": 8816,
+      "name": "Astro Shades - Red",
+      "wikiTitle": "Astro Shades - Red",
+      "revision": 177376
+    },
+    {
+      "itemID": 8818,
+      "name": "Astro Shades - Orange",
+      "wikiTitle": "Astro Shades - Orange",
+      "revision": 177386
+    },
+    {
+      "itemID": 8820,
+      "name": "Astro Shades - Purple",
+      "wikiTitle": "Astro Shades - Purple",
+      "revision": 177339
+    },
+    {
+      "itemID": 8822,
+      "name": "Astro Shades - Green",
+      "wikiTitle": "Astro Shades - Green",
+      "revision": 239678
+    },
+    {
+      "itemID": 8942,
+      "name": "Dual Crescent Blade",
+      "wikiTitle": "Dual Crescent Blade",
+      "revision": 180308
+    },
+    {
+      "itemID": 8944,
+      "name": "Sun Blade",
+      "wikiTitle": "Sun Blade",
+      "revision": 180293
+    },
+    {
+      "itemID": 8946,
+      "name": "Storm Breaker",
+      "wikiTitle": "Storm Breaker",
+      "revision": 230489
+    },
+    {
+      "itemID": 9006,
+      "name": "Spirit of Anubis",
+      "wikiTitle": "Spirit of Anubis",
+      "revision": 180040
+    },
+    {
+      "itemID": 9032,
+      "name": "Scythe of the Underworld",
+      "wikiTitle": "Scythe of the Underworld",
+      "revision": 181281
+    },
+    {
+      "itemID": 9058,
+      "name": "Cursed Katana",
+      "wikiTitle": "Cursed Katana",
+      "revision": 181292
+    },
+    {
+      "itemID": 9082,
+      "name": "Rocket-Powered Warhammer",
+      "wikiTitle": "Rocket-Powered Warhammer",
+      "revision": 180820
+    },
+    {
+      "itemID": 9176,
+      "name": "Armored WinterBot - Fists",
+      "wikiTitle": "Armored WinterBot - Fists",
+      "revision": 182867
+    },
+    {
+      "itemID": 9194,
+      "name": "Hammer Of Winter",
+      "wikiTitle": "Hammer Of Winter",
+      "revision": 182472
+    },
+    {
+      "itemID": 9254,
+      "name": "Euphoric Dragon",
+      "wikiTitle": "Euphoric Dragon",
+      "revision": 183652
+    },
+    {
+      "itemID": 9272,
+      "name": "Draconic Claw",
+      "wikiTitle": "Draconic Claw",
+      "revision": 184227
+    },
+    {
+      "itemID": 9316,
+      "name": "Beefy Biceps",
+      "wikiTitle": "Beefy Biceps",
+      "revision": 185322
+    },
+    {
+      "itemID": 9326,
+      "name": "Golden Heartthrob Helm",
+      "wikiTitle": "Golden Heartthrob Helm",
+      "revision": 185376
+    },
+    {
+      "itemID": 9340,
+      "name": "Datemaster's Rose",
+      "wikiTitle": "Datemaster's Rose",
+      "revision": 185130
+    },
+    {
+      "itemID": 9342,
+      "name": "Datemaster's Bling",
+      "wikiTitle": "Datemaster's Bling",
+      "revision": 185142
+    },
+    {
+      "itemID": 9376,
+      "name": "Mining Mech",
+      "wikiTitle": "Mining Mech",
+      "revision": 184692
+    },
+    {
+      "itemID": 9410,
+      "name": "Radiant Doom Staff",
+      "wikiTitle": "Radiant Doom Staff",
+      "revision": 249132
+    },
+    {
+      "itemID": 9462,
+      "name": "Boastful Brawler Hair",
+      "wikiTitle": "Boastful Brawler Hair",
+      "revision": 186830
+    },
+    {
+      "itemID": 9464,
+      "name": "Powerful Ponytail Hair",
+      "wikiTitle": "Powerful Ponytail Hair",
+      "revision": 186842
+    },
+    {
+      "itemID": 9606,
+      "name": "Doomsday Warhammer",
+      "wikiTitle": "Doomsday Warhammer",
+      "revision": 230430
+    },
+    {
+      "itemID": 9654,
+      "name": "Pineapple Superhero",
+      "wikiTitle": "Pineapple Superhero",
+      "revision": 189767
+    },
+    {
+      "itemID": 9698,
+      "name": "Arm Blaster",
+      "wikiTitle": "Arm Blaster",
+      "revision": 189463
+    },
+    {
+      "itemID": 9714,
+      "name": "My Pet Sputnik",
+      "wikiTitle": "My Pet Sputnik",
+      "revision": 240122
+    },
+    {
+      "itemID": 9716,
+      "name": "Crystal Infused Sword",
+      "wikiTitle": "Crystal Infused Sword",
+      "revision": 190457
+    },
+    {
+      "itemID": 9734,
+      "name": "Starfish Leash",
+      "wikiTitle": "Starfish Leash",
+      "revision": 191721
+    },
+    {
+      "itemID": 9738,
+      "name": "Staff of the Deep",
+      "wikiTitle": "Staff of the Deep",
+      "revision": 192075
+    },
+    {
+      "itemID": 9758,
+      "name": "Neptune's Trident",
+      "wikiTitle": "Neptune's Trident",
+      "revision": 191617
+    },
+    {
+      "itemID": 10048,
+      "name": "Tactical Stealth Espionage Device",
+      "wikiTitle": "Tactical Stealth Espionage Device",
+      "revision": 230455
+    },
+    {
+      "itemID": 10050,
+      "name": "Really Dangerous Pet Llama",
+      "wikiTitle": "Really Dangerous Pet Llama",
+      "revision": 194595
+    },
+    {
+      "itemID": 10064,
+      "name": "Capuchin Leash",
+      "wikiTitle": "Capuchin Leash",
+      "revision": 230293
+    },
+    {
+      "itemID": 10128,
+      "name": "Mechanical Butler",
+      "wikiTitle": "Mechanical Butler",
+      "revision": 195443
+    },
+    {
+      "itemID": 10130,
+      "name": "Sun Shooter Bow",
+      "wikiTitle": "Sun Shooter Bow",
+      "revision": 196655
+    },
+    {
+      "itemID": 10166,
+      "name": "Haunted Jack O' Lantern",
+      "wikiTitle": "Haunted Jack O' Lantern",
+      "revision": 197093
+    },
+    {
+      "itemID": 10232,
+      "name": "Reanimated Howly Hat",
+      "wikiTitle": "Reanimated Howly Hat",
+      "revision": 197695
+    },
+    {
+      "itemID": 10278,
+      "name": "Torch of Enlightenment",
+      "wikiTitle": "Torch of Enlightenment",
+      "revision": 247973
+    },
+    {
+      "itemID": 10330,
+      "name": "Shadow Crown",
+      "wikiTitle": "Shadow Crown",
+      "revision": 198376
+    },
+    {
+      "itemID": 10388,
+      "name": "Swordfish Sword",
+      "wikiTitle": "Swordfish Sword",
+      "revision": 198925
+    },
+    {
+      "itemID": 10402,
+      "name": "Christmas Tree Sword",
+      "wikiTitle": "Christmas Tree Sword",
+      "revision": 199439
+    },
+    {
+      "itemID": 10406,
+      "name": "Staff of Deepest Winter",
+      "wikiTitle": "Staff of Deepest Winter",
+      "revision": 199385
+    },
+    {
+      "itemID": 10494,
+      "name": "Walktopian",
+      "wikiTitle": "Walktopian",
+      "revision": 200109
+    },
+    {
+      "itemID": 10506,
+      "name": "Spruce Goose",
+      "wikiTitle": "Spruce Goose",
+      "revision": 199291
+    },
+    {
+      "itemID": 10578,
+      "name": "Mystic Battle Lance",
+      "wikiTitle": "Mystic Battle Lance",
+      "revision": 200779
+    },
+    {
+      "itemID": 10618,
+      "name": "Perilous Pirate Ship",
+      "wikiTitle": "Perilous Pirate Ship",
+      "revision": 200460
+    },
+    {
+      "itemID": 10652,
+      "name": "Love Charged Hands",
+      "wikiTitle": "Love Charged Hands",
+      "revision": 200958
+    },
+    {
+      "itemID": 10676,
+      "name": "Shamrock Shuriken",
+      "wikiTitle": "Shamrock Shuriken",
+      "revision": 201404
+    },
+    {
+      "itemID": 10686,
+      "name": "Shady Agent Shades",
+      "wikiTitle": "Shady Agent Shades",
+      "revision": 201599
+    },
+    {
+      "itemID": 10694,
+      "name": "Mini Minokawa",
+      "wikiTitle": "Mini Minokawa",
+      "revision": 201618
+    },
+    {
+      "itemID": 10714,
+      "name": "Steampunk Arm",
+      "wikiTitle": "Steampunk Arm",
+      "revision": 249133
+    },
+    {
+      "itemID": 10722,
+      "name": "Bunny Ear Magnifying Glass",
+      "wikiTitle": "Bunny Ear Magnifying Glass",
+      "revision": 202151
+    },
+    {
+      "itemID": 10780,
+      "name": "Giving Growaxe",
+      "wikiTitle": "Giving Growaxe",
+      "revision": 202486
+    },
+    {
+      "itemID": 10802,
+      "name": "Sombrero Assault",
+      "wikiTitle": "Sombrero Assault",
+      "revision": 203233
+    },
+    {
+      "itemID": 10888,
+      "name": "Giant Pineapple Pizza Paddle",
+      "wikiTitle": "Giant Pineapple Pizza Paddle",
+      "revision": 203651
+    },
+    {
+      "itemID": 10894,
+      "name": "Pineapple Shoulder Cannon",
+      "wikiTitle": "Pineapple Shoulder Cannon",
+      "revision": 203493
+    },
+    {
+      "itemID": 10922,
+      "name": "Pegasus Lance",
+      "wikiTitle": "Pegasus Lance",
+      "revision": 203958
+    },
+    {
+      "itemID": 10994,
+      "name": "Unknown Space Pet",
+      "wikiTitle": "Unknown Space Pet",
+      "revision": 207148
+    },
+    {
+      "itemID": 10996,
+      "name": "Space Rover",
+      "wikiTitle": "Space Rover",
+      "revision": 207102
+    },
+    {
+      "itemID": 11006,
+      "name": "Soul Scythe",
+      "wikiTitle": "Soul Scythe",
+      "revision": 204109
+    },
+    {
+      "itemID": 11046,
+      "name": "Hydro Cannon",
+      "wikiTitle": "Hydro Cannon",
+      "revision": 204228
+    },
+    {
+      "itemID": 11076,
+      "name": "Ambu-Lance",
+      "wikiTitle": "Ambu-Lance",
+      "revision": 204771
+    },
+    {
+      "itemID": 11084,
+      "name": "Beowulf's Blade",
+      "wikiTitle": "Beowulf's Blade",
+      "revision": 204660
+    },
+    {
+      "itemID": 11116,
+      "name": "Crystal Crown",
+      "wikiTitle": "Crystal Crown",
+      "revision": 204862
+    },
+    {
+      "itemID": 11118,
+      "name": "Sonic Buster Katana",
+      "wikiTitle": "Sonic Buster Katana",
+      "revision": 205546
+    },
+    {
+      "itemID": 11120,
+      "name": "Primordial Jade Lance",
+      "wikiTitle": "Primordial Jade Lance",
+      "revision": 230481
+    },
+    {
+      "itemID": 11140,
+      "name": "Legendary Destroyer",
+      "wikiTitle": "Legendary Destroyer",
+      "revision": 205732
+    },
+    {
+      "itemID": 11244,
+      "name": "Crystal of Hoa",
+      "wikiTitle": "Crystal of Hoa",
+      "revision": 206236
+    },
+    {
+      "itemID": 11290,
+      "name": "Robot Lord Cape",
+      "wikiTitle": "Robot Lord Cape",
+      "revision": 206659
+    },
+    {
+      "itemID": 11298,
+      "name": "Sakura's Revenge",
+      "wikiTitle": "Sakura's Revenge",
+      "revision": 206605
+    },
+    {
+      "itemID": 11306,
+      "name": "Clam Cruiser",
+      "wikiTitle": "Clam Cruiser",
+      "revision": 206352
+    },
+    {
+      "itemID": 11308,
+      "name": "Royal Clam Cruiser",
+      "wikiTitle": "Royal Clam Cruiser",
+      "revision": 206436
+    },
+    {
+      "itemID": 11314,
+      "name": "Cauldron Cannon",
+      "wikiTitle": "Cauldron Cannon",
+      "revision": 206803
+    },
+    {
+      "itemID": 11316,
+      "name": "Skull of Burning Horrors",
+      "wikiTitle": "Skull of Burning Horrors",
+      "revision": 206819
+    },
+    {
+      "itemID": 11358,
+      "name": "Super Slapshot Stick",
+      "wikiTitle": "Super Slapshot Stick",
+      "revision": 207418
+    },
+    {
+      "itemID": 11384,
+      "name": "Matrix Visor",
+      "wikiTitle": "Matrix Visor",
+      "revision": 207526
+    },
+    {
+      "itemID": 11458,
+      "name": "Santa's Super Sack",
+      "wikiTitle": "Santa's Super Sack",
+      "revision": 208122
+    },
+    {
+      "itemID": 11464,
+      "name": "Ice Dragon Scythe",
+      "wikiTitle": "Ice Dragon Scythe",
+      "revision": 208181
+    },
+    {
+      "itemID": 11482,
+      "name": "Cloak of S'mores",
+      "wikiTitle": "Cloak of S'mores",
+      "revision": 208131
+    },
+    {
+      "itemID": 11536,
+      "name": "Beat Box Mask",
+      "wikiTitle": "Beat Box Mask",
+      "revision": 208496
+    },
+    {
+      "itemID": 11562,
+      "name": "Pet Blood Dragon",
+      "wikiTitle": "Pet Blood Dragon",
+      "revision": 242503
+    },
+    {
+      "itemID": 11626,
+      "name": "Mythic Tiger Crown",
+      "wikiTitle": "Mythic Tiger Crown",
+      "revision": 209689
+    },
+    {
+      "itemID": 11630,
+      "name": "Monkey Warrior's Staff",
+      "wikiTitle": "Monkey Warrior's Staff",
+      "revision": 209577
+    },
+    {
+      "itemID": 11672,
+      "name": "Stained Glass Crown",
+      "wikiTitle": "Stained Glass Crown",
+      "revision": 209852
+    },
+    {
+      "itemID": 11674,
+      "name": "Fancy Flute",
+      "wikiTitle": "Fancy Flute",
+      "revision": 209941
+    },
+    {
+      "itemID": 11704,
+      "name": "Alpha Wolf",
+      "wikiTitle": "Alpha Wolf",
+      "revision": 210084
+    },
+    {
+      "itemID": 11706,
+      "name": "Royal Alpha Wolf",
+      "wikiTitle": "Royal Alpha Wolf",
+      "revision": 210070
+    },
+    {
+      "itemID": 11716,
+      "name": "Mallet of Sucelles",
+      "wikiTitle": "Mallet of Sucelles",
+      "revision": 210327
+    },
+    {
+      "itemID": 11764,
+      "name": "Edison, The Lightbulb",
+      "wikiTitle": "Edison, The Lightbulb",
+      "revision": 211540
+    },
+    {
+      "itemID": 11872,
+      "name": "Comida Crusher",
+      "wikiTitle": "Comida Crusher",
+      "revision": 212081
+    },
+    {
+      "itemID": 11876,
+      "name": "Serpent Shoulders",
+      "wikiTitle": "Serpent Shoulders",
+      "revision": 212068
+    },
+    {
+      "itemID": 11994,
+      "name": "Pineapple of Locksley",
+      "wikiTitle": "Pineapple of Locksley",
+      "revision": 212898
+    },
+    {
+      "itemID": 12016,
+      "name": "Gwyn's Heirloom",
+      "wikiTitle": "Gwyn's Heirloom",
+      "revision": 213688
+    },
+    {
+      "itemID": 12018,
+      "name": "Rok's Fists",
+      "wikiTitle": "Rok's Fists",
+      "revision": 214003
+    },
+    {
+      "itemID": 12022,
+      "name": "Mek'leth",
+      "wikiTitle": "Mek'leth",
+      "revision": 213831
+    },
+    {
+      "itemID": 12052,
+      "name": "Drednok's Chestplate",
+      "wikiTitle": "Drednok's Chestplate",
+      "revision": 213651
+    },
+    {
+      "itemID": 12102,
+      "name": "Zero's Arms",
+      "wikiTitle": "Zero's Arms",
+      "revision": 214075
+    },
+    {
+      "itemID": 12176,
+      "name": "Poppin' Popsicle Pickaxe",
+      "wikiTitle": "Poppin' Popsicle Pickaxe",
+      "revision": 214786
+    },
+    {
+      "itemID": 12230,
+      "name": "Ghost Pirate Scimitar",
+      "wikiTitle": "Ghost Pirate Scimitar",
+      "revision": 215341
+    },
+    {
+      "itemID": 12232,
+      "name": "Neon Manta Ray",
+      "wikiTitle": "Neon Manta Ray",
+      "revision": 215322
+    },
+    {
+      "itemID": 12238,
+      "name": "Cruisin' Crab",
+      "wikiTitle": "Cruisin' Crab",
+      "revision": 215331
+    },
+    {
+      "itemID": 12242,
+      "name": "bllade's Celestius",
+      "wikiTitle": "Bllade's Celestius",
+      "revision": 240394
+    },
+    {
+      "itemID": 12284,
+      "name": "Pet Royal Guard",
+      "wikiTitle": "Pet Royal Guard",
+      "revision": 249079
+    },
+    {
+      "itemID": 12286,
+      "name": "Pet Pink Crocodile",
+      "wikiTitle": "Pet Pink Crocodile",
+      "revision": 249077
+    },
+    {
+      "itemID": 12342,
+      "name": "Mageblade",
+      "wikiTitle": "Mageblade",
+      "revision": 249086
+    },
+    {
+      "itemID": 12356,
+      "name": "Garuda Battle Axe",
+      "wikiTitle": "Garuda Battle Axe",
+      "revision": 215783
+    },
+    {
+      "itemID": 12368,
+      "name": "Strange Eddie Axe",
+      "wikiTitle": "Strange Eddie Axe",
+      "revision": 230464
+    },
+    {
+      "itemID": 12374,
+      "name": "Mighty Legend Gauntlets",
+      "wikiTitle": "Mighty Legend Gauntlets",
+      "revision": 230506
+    },
+    {
+      "itemID": 12392,
+      "name": "Oldsock's Old Mate Ricky",
+      "wikiTitle": "Oldsock's Old Mate Ricky",
+      "revision": 249135
+    },
+    {
+      "itemID": 12420,
+      "name": "Skull Surged Veins",
+      "wikiTitle": "Skull Surged Veins",
+      "revision": 216854
+    },
+    {
+      "itemID": 12564,
+      "name": "Gatling Gum",
+      "wikiTitle": "Gatling Gum",
+      "revision": 247384
+    },
+    {
+      "itemID": 12628,
+      "name": "Shattered Spear",
+      "wikiTitle": "Shattered Spear",
+      "revision": 216606
+    },
+    {
+      "itemID": 12658,
+      "name": "Fist of Vengeance",
+      "wikiTitle": "Fist of Vengeance",
+      "revision": 217143
+    },
+    {
+      "itemID": 12850,
+      "name": "Growtronic Food Replicator",
+      "wikiTitle": "Growtronic Food Replicator",
+      "revision": 230550
+    },
+    {
+      "itemID": 12862,
+      "name": "Scepter of Shadows",
+      "wikiTitle": "Scepter of Shadows",
+      "revision": 217576
+    },
+    {
+      "itemID": 12880,
+      "name": "Freezing Fists",
+      "wikiTitle": "Freezing Fists",
+      "revision": 217771
+    },
+    {
+      "itemID": 12884,
+      "name": "Candle Crown",
+      "wikiTitle": "Candle Crown",
+      "revision": 217847
+    },
+    {
+      "itemID": 12886,
+      "name": "Icicle Lance",
+      "wikiTitle": "Icicle Lance",
+      "revision": 217899
+    },
+    {
+      "itemID": 12958,
+      "name": "Infinity Crown",
+      "wikiTitle": "Infinity Crown",
+      "revision": 217738
+    },
+    {
+      "itemID": 12990,
+      "name": "Disco Fever",
+      "wikiTitle": "Disco Fever",
+      "revision": 217928
+    },
+    {
+      "itemID": 12992,
+      "name": "Lightning Guitar",
+      "wikiTitle": "Lightning Guitar",
+      "revision": 218061
+    },
+    {
+      "itemID": 12994,
+      "name": "Rave Cap",
+      "wikiTitle": "Rave Cap",
+      "revision": 218117
+    },
+    {
+      "itemID": 13050,
+      "name": "Mythic Vermillion Crown",
+      "wikiTitle": "Mythic Vermillion Crown",
+      "revision": 218265
+    },
+    {
+      "itemID": 13060,
+      "name": "Lunar Drum",
+      "wikiTitle": "Lunar Drum",
+      "revision": 218277
+    },
+    {
+      "itemID": 13114,
+      "name": "Stained Glass Scepter",
+      "wikiTitle": "Stained Glass Scepter",
+      "revision": 218590
+    },
+    {
+      "itemID": 13116,
+      "name": "Crimson Thief Mask",
+      "wikiTitle": "Crimson Thief Mask",
+      "revision": 218607
+    },
+    {
+      "itemID": 13118,
+      "name": "Bear That Cares",
+      "wikiTitle": "Bear That Cares",
+      "revision": 218595
+    },
+    {
+      "itemID": 13136,
+      "name": "Golden Stained Glass Scepter",
+      "wikiTitle": "Golden Stained Glass Scepter",
+      "revision": 218657
+    },
+    {
+      "itemID": 13190,
+      "name": "Dagger of Time",
+      "wikiTitle": "Dagger of Time",
+      "revision": 242497
+    },
+    {
+      "itemID": 13366,
+      "name": "Carrot Lance",
+      "wikiTitle": "Carrot Lance",
+      "revision": 219585
+    },
+    {
+      "itemID": 13396,
+      "name": "World Owner Blingin' Chain",
+      "wikiTitle": "World Owner Blingin' Chain",
+      "revision": 219499
+    },
+    {
+      "itemID": 13398,
+      "name": "Royal World Owner Blingin' Chain",
+      "wikiTitle": "Royal World Owner Blingin' Chain",
+      "revision": 219509
+    },
+    {
+      "itemID": 13410,
+      "name": "Healing Beam",
+      "wikiTitle": "Healing Beam",
+      "revision": 219684
+    },
+    {
+      "itemID": 13428,
+      "name": "Volcanic Pauldrons",
+      "wikiTitle": "Volcanic Pauldrons",
+      "revision": 219812
+    },
+    {
+      "itemID": 13430,
+      "name": "Aquatic Volcanic Pauldrons",
+      "wikiTitle": "Aquatic Volcanic Pauldrons",
+      "revision": 219801
+    },
+    {
+      "itemID": 13484,
+      "name": "Black Tie Baller Cane",
+      "wikiTitle": "Black Tie Baller Cane",
+      "revision": 220134
+    },
+    {
+      "itemID": 13486,
+      "name": "Pineapple Bussin' Sword",
+      "wikiTitle": "Pineapple Bussin' Sword",
+      "revision": 219953
+    },
+    {
+      "itemID": 13488,
+      "name": "Kiwi Bussin' Sword",
+      "wikiTitle": "Kiwi Bussin' Sword",
+      "revision": 219979
+    },
+    {
+      "itemID": 13490,
+      "name": "Papaya Bussin' Sword",
+      "wikiTitle": "Papaya Bussin' Sword",
+      "revision": 219975
+    },
+    {
+      "itemID": 13492,
+      "name": "Watermelon Bussin' Sword",
+      "wikiTitle": "Watermelon Bussin' Sword",
+      "revision": 219950
+    },
+    {
+      "itemID": 13494,
+      "name": "Dragon Fruit Bussin' Sword",
+      "wikiTitle": "Dragon Fruit Bussin' Sword",
+      "revision": 219977
+    },
+    {
+      "itemID": 13496,
+      "name": "Porcupineapple Pair",
+      "wikiTitle": "Porcupineapple Pair",
+      "revision": 219926
+    },
+    {
+      "itemID": 13498,
+      "name": "Fruit Brigade",
+      "wikiTitle": "Fruit Brigade",
+      "revision": 219981
+    },
+    {
+      "itemID": 13566,
+      "name": "Neptune's Armor",
+      "wikiTitle": "Neptune's Armor",
+      "revision": 220226
+    },
+    {
+      "itemID": 13580,
+      "name": "Pearl Shark Crown",
+      "wikiTitle": "Pearl Shark Crown",
+      "revision": 220169
+    },
+    {
+      "itemID": 13606,
+      "name": "Ultraviolet Sword",
+      "wikiTitle": "Ultraviolet Sword",
+      "revision": 220238
+    },
+    {
+      "itemID": 13638,
+      "name": "Lembuswana Trident",
+      "wikiTitle": "Lembuswana Trident",
+      "revision": 230551
+    },
+    {
+      "itemID": 13688,
+      "name": "School Bag",
+      "wikiTitle": "School Bag",
+      "revision": 221060
+    },
+    {
+      "itemID": 13710,
+      "name": "Dark Magic Katana",
+      "wikiTitle": "Dark Magic Katana",
+      "revision": 230436
+    },
+    {
+      "itemID": 13824,
+      "name": "Aurorasaurus Rex",
+      "wikiTitle": "Aurorasaurus Rex",
+      "revision": 221172
+    },
+    {
+      "itemID": 13826,
+      "name": "Royal Aurorasaurus Rex",
+      "wikiTitle": "Royal Aurorasaurus Rex",
+      "revision": 221178
+    },
+    {
+      "itemID": 13828,
+      "name": "Soul Harvester's Scythe",
+      "wikiTitle": "Soul Harvester's Scythe",
+      "revision": 221256
+    },
+    {
+      "itemID": 13932,
+      "name": "Heart of Diamond Crown",
+      "wikiTitle": "Heart of Diamond Crown",
+      "revision": 221586
+    },
+    {
+      "itemID": 13970,
+      "name": "Spooky Stained Glass Scepter",
+      "wikiTitle": "Spooky Stained Glass Scepter",
+      "revision": 221722
+    },
+    {
+      "itemID": 14018,
+      "name": "Greatest Swordsman's Dual Wield",
+      "wikiTitle": "Greatest Swordsman's Dual Wield",
+      "revision": 230490
+    },
+    {
+      "itemID": 14026,
+      "name": "Black Ultraviolet Sword",
+      "wikiTitle": "Black Ultraviolet Sword",
+      "revision": 241561
+    },
+    {
+      "itemID": 14046,
+      "name": "Feathered Polearm",
+      "wikiTitle": "Feathered Polearm",
+      "revision": 221914
+    },
+    {
+      "itemID": 14050,
+      "name": "Band Leader's Baton",
+      "wikiTitle": "Band Leader's Baton",
+      "revision": 221944
+    },
+    {
+      "itemID": 14084,
+      "name": "Growch Biceps",
+      "wikiTitle": "Growch Biceps",
+      "revision": 249269
+    },
+    {
+      "itemID": 14090,
+      "name": "Missile Toad Pet",
+      "wikiTitle": "Missile Toad Pet",
+      "revision": 249268
+    },
+    {
+      "itemID": 14092,
+      "name": "Snowglobe Staff",
+      "wikiTitle": "Snowglobe Staff",
+      "revision": 222334
+    },
+    {
+      "itemID": 14158,
+      "name": "Crabbitz's Golden Crab Claw",
+      "wikiTitle": "Crabbitz's Golden Crab Claw",
+      "revision": 222542
+    },
+    {
+      "itemID": 14194,
+      "name": "Mythic Azure Crown",
+      "wikiTitle": "Mythic Azure Crown",
+      "revision": 222706
+    },
+    {
+      "itemID": 14240,
+      "name": "Pet Mech Robot",
+      "wikiTitle": "Pet Mech Robot",
+      "revision": 222813
+    },
+    {
+      "itemID": 14258,
+      "name": "Dual Spears of Diarmuid",
+      "wikiTitle": "Dual Spears of Diarmuid",
+      "revision": 230488
+    },
+    {
+      "itemID": 14292,
+      "name": "Bullfrog",
+      "wikiTitle": "Bullfrog",
+      "revision": 223253
+    },
+    {
+      "itemID": 14298,
+      "name": "Jade's Dai-Jo Staff",
+      "wikiTitle": "Jade's Dai-Jo Staff",
+      "revision": 223215
+    },
+    {
+      "itemID": 14302,
+      "name": "Qays & Layla",
+      "wikiTitle": "Qays & Layla",
+      "revision": 223131
+    },
+    {
+      "itemID": 14306,
+      "name": "Captain Laserhawk's Arm",
+      "wikiTitle": "Captain Laserhawk's Arm",
+      "revision": 223179
+    },
+    {
+      "itemID": 14346,
+      "name": "Smashin' Pot",
+      "wikiTitle": "Smashin' Pot",
+      "revision": 223351
+    },
+    {
+      "itemID": 14380,
+      "name": "Fierce Wingman Blades",
+      "wikiTitle": "Fierce Wingman Blades",
+      "revision": 249333
+    },
+    {
+      "itemID": 14418,
+      "name": "Buster Brush",
+      "wikiTitle": "Buster Brush",
+      "revision": 223475
+    },
+    {
+      "itemID": 14554,
+      "name": "Mixed Fruit Bender",
+      "wikiTitle": "Mixed Fruit Bender",
+      "revision": 224199
+    },
+    {
+      "itemID": 14558,
+      "name": "Watermelon Chunkzooka",
+      "wikiTitle": "Watermelon Chunkzooka",
+      "revision": 224217
+    },
+    {
+      "itemID": 14608,
+      "name": "Crab Claws",
+      "wikiTitle": "Crab Claws",
+      "revision": 224325
+    },
+    {
+      "itemID": 14622,
+      "name": "Arcane Armor",
+      "wikiTitle": "Arcane Armor",
+      "revision": 224472
+    },
+    {
+      "itemID": 14624,
+      "name": "Royal Arcane Armor",
+      "wikiTitle": "Royal Arcane Armor",
+      "revision": 224479
+    },
+    {
+      "itemID": 14630,
+      "name": "Lightning Lord's Trousers",
+      "wikiTitle": "Lightning Lord's Trousers",
+      "revision": 230498
+    },
+    {
+      "itemID": 14692,
+      "name": "Corrupted Blade",
+      "wikiTitle": "Corrupted Blade",
+      "revision": 225211
+    },
+    {
+      "itemID": 14706,
+      "name": "ChiggaLam's Hachimaki",
+      "wikiTitle": "ChiggaLam's Hachimaki",
+      "revision": 249232
+    },
+    {
+      "itemID": 14708,
+      "name": "sSpark's Paintin' Backpack",
+      "wikiTitle": "SSpark's Paintin' Backpack",
+      "revision": 240397
+    },
+    {
+      "itemID": 14710,
+      "name": "Misthios' Hugo",
+      "wikiTitle": "Misthios' Hugo",
+      "revision": 229212
+    },
+    {
+      "itemID": 14764,
+      "name": "Blade of Revolt",
+      "wikiTitle": "Blade of Revolt",
+      "revision": 249248
+    },
+    {
+      "itemID": 14796,
+      "name": "Scarecrow's Chains",
+      "wikiTitle": "Scarecrow's Chains",
+      "revision": 225083
+    },
+    {
+      "itemID": 14818,
+      "name": "Muscle Minigun",
+      "wikiTitle": "Muscle Minigun",
+      "revision": 225238
+    },
+    {
+      "itemID": 14820,
+      "name": "Royal Muscle Minigun",
+      "wikiTitle": "Royal Muscle Minigun",
+      "revision": 225255
+    },
+    {
+      "itemID": 14832,
+      "name": "Incognito Hat",
+      "wikiTitle": "Incognito Hat",
+      "revision": 225368
+    },
+    {
+      "itemID": 14834,
+      "name": "Primal Bow",
+      "wikiTitle": "Primal Bow",
+      "revision": 225385
+    },
+    {
+      "itemID": 14838,
+      "name": "Reality Visor",
+      "wikiTitle": "Reality Visor",
+      "revision": 225346
+    },
+    {
+      "itemID": 14864,
+      "name": "Count Duckula",
+      "wikiTitle": "Count Duckula",
+      "revision": 225437
+    },
+    {
+      "itemID": 14914,
+      "name": "Mighty Eagle",
+      "wikiTitle": "Mighty Eagle",
+      "revision": 225725
+    },
+    {
+      "itemID": 14960,
+      "name": "Pet Stealth Mech Robot",
+      "wikiTitle": "Pet Stealth Mech Robot",
+      "revision": 225790
+    },
+    {
+      "itemID": 14964,
+      "name": "Dual Obsidian Spears",
+      "wikiTitle": "Dual Obsidian Spears",
+      "revision": 225796
+    },
+    {
+      "itemID": 14982,
+      "name": "Moon Greatsword",
+      "wikiTitle": "Moon Greatsword",
+      "revision": 249257
+    },
+    {
+      "itemID": 15022,
+      "name": "Fist of Infinity",
+      "wikiTitle": "Fist of Infinity",
+      "revision": 226307
+    },
+    {
+      "itemID": 15080,
+      "name": "Icy Daggers of Deepest Winter",
+      "wikiTitle": "Icy Daggers of Deepest Winter",
+      "revision": 226489
+    },
+    {
+      "itemID": 15118,
+      "name": "Party Drumsticks",
+      "wikiTitle": "Party Drumsticks",
+      "revision": 226685
+    },
+    {
+      "itemID": 15122,
+      "name": "Loki's Scepter",
+      "wikiTitle": "Loki's Scepter",
+      "revision": 226694
+    },
+    {
+      "itemID": 15154,
+      "name": "Mythic Tortoise Charm",
+      "wikiTitle": "Mythic Tortoise Charm",
+      "revision": 226769
+    },
+    {
+      "itemID": 15182,
+      "name": "Dragonhunter's Blade",
+      "wikiTitle": "Dragonhunter's Blade",
+      "revision": 226845
+    },
+    {
+      "itemID": 15184,
+      "name": "Dragonhunter's Dual Wield",
+      "wikiTitle": "Dragonhunter's Dual Wield",
+      "revision": 226837
+    },
+    {
+      "itemID": 15190,
+      "name": "Golden Sparkling Mallet",
+      "wikiTitle": "Golden Sparkling Mallet",
+      "revision": 226921
+    },
+    {
+      "itemID": 15198,
+      "name": "Sparkling Mallet",
+      "wikiTitle": "Sparkling Mallet",
+      "revision": 226924
+    },
+    {
+      "itemID": 15234,
+      "name": "Cu Chulainn's Mythical Lance",
+      "wikiTitle": "Cu Chulainn's Mythical Lance",
+      "revision": 227565
+    },
+    {
+      "itemID": 15276,
+      "name": "Ash's Blade",
+      "wikiTitle": "Ash's Blade",
+      "revision": 228028
+    },
+    {
+      "itemID": 15394,
+      "name": "Flying Bell",
+      "wikiTitle": "Flying Bell",
+      "revision": 228360
+    },
+    {
+      "itemID": 15432,
+      "name": "Volcanic Cannon",
+      "wikiTitle": "Volcanic Cannon",
+      "revision": 228537
+    },
+    {
+      "itemID": 15434,
+      "name": "Aquatic Volcanic Cannon",
+      "wikiTitle": "Aquatic Volcanic Cannon",
+      "revision": 228534
+    },
+    {
+      "itemID": 15458,
+      "name": "Kiwi Khopeshes",
+      "wikiTitle": "Kiwi Khopeshes",
+      "revision": 228740
+    },
+    {
+      "itemID": 15462,
+      "name": "Papaya Gatling Gun",
+      "wikiTitle": "Papaya Gatling Gun",
+      "revision": 228745
+    },
+    {
+      "itemID": 15500,
+      "name": "Great Pink Jawbreakers",
+      "wikiTitle": "Great Pink Jawbreakers",
+      "revision": 248023
+    },
+    {
+      "itemID": 15504,
+      "name": "Riffstorm",
+      "wikiTitle": "Riffstorm",
+      "revision": 228694
+    },
+    {
+      "itemID": 15506,
+      "name": "Royal Riffstorm",
+      "wikiTitle": "Royal Riffstorm",
+      "revision": 228705
+    },
+    {
+      "itemID": 15514,
+      "name": "Mechasaurus Rex",
+      "wikiTitle": "Mechasaurus Rex",
+      "revision": 230448
+    },
+    {
+      "itemID": 15574,
+      "name": "Scythed Hero Scythes",
+      "wikiTitle": "Scythed Hero Scythes",
+      "revision": 229003
+    },
+    {
+      "itemID": 15594,
+      "name": "chat's Moeru Blade",
+      "wikiTitle": "Chat's Moeru Blade",
+      "revision": 249139
+    },
+    {
+      "itemID": 15614,
+      "name": "NewWool's Whip of Knit",
+      "wikiTitle": "NewWool's Whip of Knit",
+      "revision": 229577
+    },
+    {
+      "itemID": 15700,
+      "name": "Pop Idol's Shin-kal",
+      "wikiTitle": "Pop Idol's Shin-kal",
+      "revision": 240731
+    },
+    {
+      "itemID": 15724,
+      "name": "Ring Lord's Mace",
+      "wikiTitle": "Ring Lord's Mace",
+      "revision": 229757
+    },
+    {
+      "itemID": 15766,
+      "name": "Fists of the Undercity",
+      "wikiTitle": "Fists of the Undercity",
+      "revision": 229848
+    },
+    {
+      "itemID": 15768,
+      "name": "Royal Fists of the Undercity",
+      "wikiTitle": "Royal Fists of the Undercity",
+      "revision": 229845
+    }
+  ],
+  "excluded": [
+    {
+      "name": "Astro Shades (disambiguation)",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Blood Truffle Biscuits with Sweet Radish Pie",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Beatmaster Aura",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Battlegrid Discs",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Bandage Cannon",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Aquatic Volcanic Gauntlets",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Berserker Claws",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Condiment Blasters",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Cornucopia Cannon",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Clown Pirate Knives",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Divine Astras",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "itemID": 1748,
+      "name": "Flamethrower",
+      "reason": "requires-fuel-consumption"
+    },
+    {
+      "name": "Galactic Destructor (disambiguation)",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Fists of Iron",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Draconic Guardian",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Eldritch Spawn",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Fusion Blades",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Farmer Aura",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Hovernator Drone (disambiguation)",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Giant Turkey Leg",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Hair Longbow",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Grand Minimus Magic",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "itemID": 7044,
+      "name": "Jade Crescent Axe",
+      "reason": "malformed-mod-template-needs-review"
+    },
+    {
+      "name": "Mods/Punch Damage",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Infinity Aura",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Immortal Swordfish Sword",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Neptune's Gauntlet",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Pop Rebel's Gok-Do",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Parade Leader's Baton",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Royal Eldritch Spawn",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Royal Fusion Blades",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Sharkzooka",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Riding Pearl Golem",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Royal Berserker Claws",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Staff of the North Star",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Volcanic Gauntlets",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Watermelon Axe",
+      "reason": "no-exact-local-clothing-match"
+    }
+  ]
+}

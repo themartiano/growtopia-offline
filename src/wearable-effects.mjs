@@ -5,7 +5,9 @@
  * an explicit local table so an unknown wearable can safely stay cosmetic.
  */
 
+import { readFileSync } from "node:fs";
 import { BLUEBERRY_SKIN_COLOR, TEMPORARY_POWER } from "./temporary-effects.mjs";
+
 import {
   RING_OF_NATURE_ITEM_ID,
   RING_OF_NATURE_POWER,
@@ -16,9 +18,17 @@ import {
   HARVESTER_ITEM_IDS,
 } from "./tree-harvest-modifiers.mjs";
 
+// Explicit wiki mod declarations, matched to the pinned local clothing names.
+// This grants the shared damage mod only, not every power on these items.
+export const PUNCH_DAMAGE_ITEMS = Object.freeze(JSON.parse(readFileSync(
+  new URL("./punch-damage-items.json", import.meta.url), "utf8",
+)).items.map(entry => Object.freeze(entry)));
+export const ENHANCED_DIGGING_BONUS = 2;
+
 export const CLOTHING_ITEM_TYPE = 20;
 export const DIGGERS_SPADE_POWER = "diggersSpade";
 export const POSEIDONS_DIGGER_TRIDENT_POWER = "poseidonsDiggerTrident";
+export const MINING_MECH_POWER = "miningMech";
 export const HAZMAT_BOOTS_ITEM_ID = 4646;
 export const RING_OF_RANGE_ITEM_ID = 11094;
 export const RING_OF_RANGE_UNOWNED_DELTA = 1;
@@ -102,7 +112,7 @@ export const DEFAULT_XENONITE_TARGETS = Object.freeze({
 });
 
 export const DEFAULT_TEMPORARY_POWER_TARGETS = Object.freeze({
-  punchDamage: 4,
+  punchDamage: ENHANCED_DIGGING_BONUS,
 });
 
 export const CHARACTER_STATE_TANK = Object.freeze({
@@ -217,7 +227,6 @@ const HIGH_JUMP_EFFECT = gameplayEffect({
 const DRAGON_OF_LEGEND_EFFECT = gameplayEffect({
   punchID: 21,
   punchPowerDelta: 300,
-  blockDamageDelta: 4,
   powers: ["blockDamage", "strongPunch"],
 });
 
@@ -286,10 +295,9 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     ...DOUBLE_JUMP_ITEM_IDS.map((id) => [id, DOUBLE_JUMP_EFFECT]),
     ...SLOW_FALL_ITEM_IDS.map((id) => [id, SLOW_FALL_EFFECT]),
     ...HIGH_JUMP_ITEM_IDS.map((id) => [id, HIGH_JUMP_EFFECT]),
-    // Enhanced Digging reduces normal hit count by 25% (GTPS3's pinned
-    // TileChange handler). With six raw damage per Fist hit, eight damage
-    // gives that same ratio while retaining fractional durability progress.
-    [98, gameplayEffect({ blockDamageDelta: 2, powers: ["enhancedDigging"] })],
+    // One shared, non-stacking mod: the same eight damage as Pickaxe.
+    ...PUNCH_DAMAGE_ITEMS.map(({ itemID }) => [itemID,
+      gameplayEffect({ powers: ["enhancedDigging"] })]),
     ...[496, 1822, 1940].map((id) => [id, SPEED_EFFECT]),
     ...[898, 1830, 1966].map((id) => [id, SLOW_EFFECT]),
     [250, HEAT_RESISTANCE_EFFECT],
@@ -317,6 +325,7 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     // single-hit wording; treat that as compatibility evidence, not proof of
     // unpublished server internals. Target IDs remain beside durability.
     [7434, gameplayEffect({ powers: [POSEIDONS_DIGGER_TRIDENT_POWER] })],
+    [9376, gameplayEffect({ powers: [MINING_MECH_POWER] })],
     // Its pinned description specifies an exact two-percent reduction when a
     // seed is planted or spliced. Timestamp application lives beside those
     // actions; this entry exposes the equipped capability to the local profile.
@@ -607,6 +616,10 @@ export function resolveWearableEffects({
       profile.skinColor = uint32(effect.skinColor);
     }
     for (const power of effect.powers ?? []) powers.add(power);
+  }
+
+  if (powers.has("enhancedDigging")) {
+    profile.blockDamage = Math.max(profile.blockDamage, ENHANCED_DIGGING_BONUS);
   }
 
   if (powers.has("ringOfRange")) {
