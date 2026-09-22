@@ -1484,6 +1484,7 @@ async function runProviderPunchChecks() {
       clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
       controls: { ...player.controls, instantBreak, feedbackSounds: true } });
     c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 1 * 32 }));
   };
   const punch = async () => {
     const mark = c.received.length; c.tile(18, 2, 2);
@@ -1554,6 +1555,7 @@ async function runGrowthUndoChecks() {
     clothing: Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])),
     controls: { ...player.controls, instantBreak: false }, gems: 123 });
   let c = await connect(); await c.waitInventory(0);
+  c.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 1 * 32 }));
   const command = async (text, expected) => {
     const mark = c.received.length; c.chat(text);
     await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes(expected));
@@ -1617,6 +1619,7 @@ async function runImmatureTreeChecks() {
       clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
       controls: { ...player.controls, instantBreak, feedbackSounds: true } });
     c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 4 * 32, yPos: 2 * 32 }));
   };
   const punch = async ({ final = false } = {}) => {
     const mark = c.received.length; c.tile(18, 2, 2);
@@ -1690,6 +1693,7 @@ async function runChestChecks() {
       clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
       controls: { ...player.controls, instantBreak, feedbackSounds: true } });
     c = await connect({ randomModule: chestEntropy }); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 1 * 32 }));
   };
   const punch = async ({ update = false, damage = 6 } = {}) => {
     const mark = c.received.length; c.tile(18, 2, 2);
@@ -1986,6 +1990,7 @@ async function runWeatherPunchChecks() {
     c = await connect(); await c.waitInventory(0);
   };
   const punch = async ({ x = 2, y = 2, weather = null, damage = 6, final = false, denied = false } = {}) => {
+    c.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: (y - 1) * 32 }));
     const mark = c.received.length; c.tile(18, x, y);
     if (!final && !denied && damage > 0) {
       const p = await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === x && p.readInt32LE(52) === y, "weather machine damage", mark);
@@ -2094,6 +2099,7 @@ async function runGuardianChecks() {
     const joined = c.received.length; c.tile(32, 39, 1); await c.waitTile(joined, 39, 1);
   };
   const punch = async ({ update = false, damage = 6 } = {}) => {
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 }));
     const mark = c.received.length; c.tile(18, 2, 2);
     if (update) await c.waitTile(mark, 2, 2);
     else { const packet = await waitPunchDamage(c, mark, 2, 2); assert.equal(packet.readInt32LE(24), damage); assert.equal(packet.readInt32LE(8), 1); }
@@ -2105,6 +2111,7 @@ async function runGuardianChecks() {
     return mark;
   };
   const blockedConsumables = async () => {
+    c.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 32 }));
     const world = freshStore().loadWorld('HEADLESS').toJSON(), player = freshStore().loadPlayerState(), effects = freshStore().loadTemporaryEffects();
     for (const use of [() => c.send(TankPacket.from({ type: 10, info: 196 })), () => c.tile(3400, 4, 2)]) {
       const mark = c.received.length; use(); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes("Can't use consumables"));
@@ -2126,6 +2133,7 @@ async function runGuardianChecks() {
     let mark = c.received.length; c.tile(3400, 4, 2); await c.waitInventory(mark); await c.waitTile(mark, 4, 2);
     assert.equal(freshStore().loadPlayerState().inventory.get(3400), 1); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(4, 2).fg, 392);
     mark = c.received.length; c.send(TankPacket.from({ type: 10, info: 196 })); await c.waitInventory(mark); assert.equal(freshStore().loadPlayerState().inventory.get(196), 1);
+    c.send(TankPacket.from({ type: 0, xPos: 5 * 32, yPos: 32 }));
     mark = c.received.length; c.tile(3616, 5, 2); await c.waitInventory(mark); await c.waitTile(mark, 5, 2);
     assert.equal(freshStore().loadWorld('HEADLESS').tileAt(5, 2).fg, 3616, 'removal releases one-Guardian placement restriction');
     const saved = freshStore().loadWorld('HEADLESS').toJSON(), player = freshStore().loadPlayerState();
@@ -2159,11 +2167,14 @@ async function runGuardianChecks() {
   const wetGuardian = freshStore().loadWorld('HEADLESS').tileAt(2, 2); assert.equal(wetGuardian.flags & (0x1000 | 0x40), 0); assert.equal(wetGuardian.fg, 3616); assert.equal(freshStore().loadPlayerState().firesExtinguished, 1);
   await setup({ instantBreak: true, active: true }); await punch({ update: true }); assert.equal(freshStore().loadWorld('HEADLESS').tileAt(2, 2).fg, 0);
   await setup({ full: true }); await punch();
-  for (let n = 2; n < 30; n++) await punch({ update: true });
+  // Capacity rejection does not refresh damage: keep this check inside the
+  // four-second Restore window rather than assuming thirty rejections freeze it.
+  let deniedMark = await punch({ update: true });
+  await c.waitVariant("OnConsoleMessage", deniedMark, v => v[1].includes("no room to pick it up"));
   const full = freshStore().loadWorld('HEADLESS').toJSON(), fullPlayer = freshStore().loadPlayerState(); await punch({ update: true });
   assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); assert.deepEqual(freshStore().loadPlayerState(), fullPlayer); await blockedConsumables();
   await stopServer(); c = await connect(); await c.waitInventory(0); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); await blockedConsumables();
-  await setup(); const wrench = async () => { const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
+  await setup(); const wrench = async () => { c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 })); const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
   const submit = (values = {}) => c.send(TextPacket.from(2, Object.entries({ action: 'dialog_return', dialog_name: 'boombox_edit', tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', checkbox_silence: '1', ...values }).map(([k, v]) => `${k}|${v}`).join('\n')));
   const before = freshStore().loadWorld('HEADLESS').toJSON(); let dialog = await wrench(); assert.ok(dialog.includes('checkbox_silence|Silenced|0'));
   mark = c.received.length; submit({ buttonClicked: 'Cancel' }); c.chat('/events'); await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('Use /event')); assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), before);
@@ -2204,16 +2215,18 @@ async function runRandomBlockChecks() {
       clothing: { ...Object.fromEntries(Object.keys(player.clothing).map(key => [key, 0])), hand },
       controls: { ...player.controls, instantBreak, feedbackSounds: true } });
     c = await connect({ randomModule: entropy }); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 }));
     // Inventory/appearance precede active-season notices. Fence the completed
     // join on the ordered request channel before attributing packets to a roll.
-    const joined = c.received.length; c.tile(32, 39, 1); await c.waitTile(joined, 39, 1);
+    const joined = c.received.length; c.tile(32, 2, 0); await c.waitTile(joined, 2, 0);
     for (const name of ['WinterFest', 'Lunar New Year']) assert.ok(c.received.map(variantValues).some(v => v[0] === 'OnConsoleMessage' && v[1].includes(`Offline ${name} is active`)));
   };
   const punch = async ({ damage = 6, symbol = 5, update = false } = {}) => {
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 }));
     const mark = c.received.length; c.tile(18, 2, 2);
     if (update) await c.waitTile(mark, 2, 2);
     else await c.waitPacket(p => p.readUInt32LE(0) === 4 && p[4] === 8 && p.readInt32LE(48) === 2 && p.readInt32LE(52) === 2, 'random block native roll', mark);
-    c.tile(32, 39, 1); await c.waitTile(mark, 39, 1);
+    c.tile(32, 2, 0); await c.waitTile(mark, 2, 0);
     const packets = c.received.slice(mark), rolls = packets.filter(p => p.readUInt32LE(0) === 4 && p[4] === 8);
     assert.equal(rolls.length, update ? 0 : 1, 'one roll per surviving hit, none on rejection/destruction');
     if (!update) {
@@ -2260,7 +2273,7 @@ async function runRandomBlockChecks() {
     await stopServer(); c = await connect(); await c.waitInventory(0);
     assert.deepEqual(freshStore().loadWorld('HEADLESS').toJSON(), full); assert.deepEqual(freshStore().loadPlayerState(), player);
     await setup({ id }); await punch({ symbol });
-    const wrench = async () => { const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
+    const wrench = async () => { c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 })); const mark = c.received.length; c.tile(32, 2, 2); return variantValues(await c.waitVariant('OnDialogRequest', mark))[1]; };
     const submit = (values = {}) => c.send(TextPacket.from(2, Object.entries({ action: 'dialog_return', dialog_name: 'switcheroo_edit', tilex: '2', tiley: '2', buttonClicked: 'OK', checkbox_public: '1', ...values }).map(([k, v]) => `${k}|${v}`).join('\n')));
     let dialog = await wrench(); assert.ok(dialog.includes('checkbox_public|Usable by public|0')); assert.equal(dialog.includes('checkbox_silence'), false);
     const before = freshStore().loadWorld('HEADLESS').toJSON();

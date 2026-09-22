@@ -191,3 +191,26 @@ packets. They do not verify rendered UI or audible playback. All eight native
 processes exited successfully. No production gameplay rule changed in this
 checkpoint. The latest completed full-suite attempt remains at 82 groups;
 these focused passes must not be counted as a new complete-suite result.
+
+Eleven additional focused native groups pass: provider punches, growth undo,
+immature trees, chests, pickup access, mechanical interactions, weather punches,
+default-weather migration, checkpoints, random blocks and Guardians. This
+includes the catalogue sweeps for 132 toggle blocks, 44 fixed weather machines,
+27 checkpoints and eight chest types. Provider, tree, chest, weather, random-block
+and Guardian fixtures now approach their actual targets. Random-block request
+barriers use reachable empty tiles so unrelated reach warnings cannot pollute
+the assertion that native rolls emit no invented console text.
+
+The Guardian full-backpack test previously assumed thirty rejected punches
+would keep the initial damage alive. Capacity rejection deliberately does not
+refresh shared damage, so the four-second Restore boundary could be crossed
+inside that loop. The fixture now checks repeated capacity rejection within the
+window, explicitly requires the capacity message, and retains the separate
+Restore scenarios. Its restart editor and replacement placement also approach
+their targets. Three focused auto-pickup transaction unit tests pass, including
+the exact Restore deadline and unchanged damage clock/inventory.
+
+All eleven native processes exited successfully; GUI/audio playback remain
+unverified. Production rules were unchanged. These are focused results, not a
+new complete-suite pass: the last combined run still completed 82 groups before
+its recorded failure.
