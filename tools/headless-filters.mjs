@@ -7,6 +7,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   "--gem-feedback-only",
   "--recycling-only",
   "--player-pull-only",
+  "--farming-xp-only",
   "--xp-fixture-transitions-only",
   "--ordinary-food-only",
   '--activity-checkpoint-only',

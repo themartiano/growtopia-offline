@@ -2945,6 +2945,84 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runFarmingXPChecks() {
+  const fresh = () => new LocalSandboxStore(dataDirectory, {itemLookup});
+  const original = fresh().loadPlayerState();
+  const originalEffects = fresh().loadTemporaryEffects();
+  const world = LocalWorld.create('HEADLESS', 40, 24, {itemLookup});
+  for (let x=3;x<=14;x++) Object.assign(world.tileAt(x,2), {fg:0,bg:0,parent:0,flags:0,extra:null});
+  Object.assign(world.tileAt(3,2), {fg:2,bg:14});
+  world.tileAt(4,2).fg=626;
+  for (const x of [5,6,12,13]) Object.assign(world.tileAt(x,2), {fg:627,
+    extra:{kind:'seed',placedAtMs:x===6?Date.now():0,fruitCount:3,willSpawnSeed:false}});
+  Object.assign(world.tileAt(7,2), {fg:202,extra:createWorldLockExtra({ownerUserID:1})});
+  Object.assign(world.tileAt(8,0), {fg:202,extra:createWorldLockExtra({ownerUserID:2})});
+  Object.assign(world.tileAt(8,2), {fg:2,parent:8});
+  world.tileAt(11,2).fg=2;
+  fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[2,2],[8908,1]]), {},
+    {instantBreak:false,feedbackSounds:false}, null, {level:2}, 0, 0, {level:2,xp:299});
+  fresh().saveTemporaryEffects(new Map());
+  let c=await connect(); await c.waitInventory(0);
+  const observer=await connect({serverPorts:c.ports,localName:'FarmObserver'});await observer.waitInventory(0);
+  const elsewhere=await connect({serverPorts:c.ports,localName:'FarmElsewhere',worldName:'FARMELSE'});await elsewhere.waitInventory(0);
+  const observerMark=observer.received.length, elsewhereMark=elsewhere.received.length;
+  const move = x => c.send(TankPacket.from({type:0,xPos:x*32,yPos:64}));
+  const status = async xp => {
+    const mark=c.received.length;c.chat('/status');
+    await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes(`XP: ${xp} / 550`));
+    assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp});
+  };
+  const punch = async (x, breaks=false) => {
+    move(x);const mark=c.received.length;c.tile(18,x,2);
+    if (breaks) await c.waitTile(mark,x,2);else await waitPunchDamage(c,mark,x,2);
+    return mark;
+  };
+  await punch(3);await punch(3);
+  assert.deepEqual(fresh().loadPlayerState().progression,{level:2,xp:299});
+  const levelMark=await punch(3,true);
+  await c.waitVariant('OnTalkBubble',levelMark,v=>v[2].includes('is now level 3!'));
+  await observer.waitVariant('OnTalkBubble',observerMark,v=>v[2].includes('is now level 3!'));
+  await status(0);
+  assert.equal(elsewhere.received.slice(elsewhereMark).some(p=>variantValues(p)[0]==='OnTalkBubble'),false);
+  await punch(3);await punch(3);await punch(3,true);await status(1);
+  await punch(3,true);await status(1); // Replayed empty punch.
+  for(let n=1;n<=7;n++) await punch(4,n===7);
+  await status(5); // Rarity 15: four XP, not ceil(15/5).
+  await punch(5,true);await status(9);
+  assert.ok(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.itemID===626&&o.count===3));
+  await punch(5,true);await status(9);
+  for(let n=1;n<=20;n++) await punch(6,n===20);
+  await status(9); // Destroying an immature tree is not harvesting.
+  for(let n=1;n<=10;n++) await punch(7,n===10);
+  await status(9); // Permanent/special auto-pickup lock.
+  const denied=await punch(8,true);await c.waitVariant('OnConsoleMessage',denied,v=>v[1].includes('permission'));await status(9);
+  move(10);let mark=c.received.length;c.tile(2,10,2);await c.waitInventory(mark);await status(9);
+  // Recovery must roll XP forward with the removed block, never separately.
+  await punch(11);await punch(11);
+  const blockedPlayer=fresh().playerPath('player.json')+'.tmp';mkdirSync(blockedPlayer);
+  mark=c.received.length;c.tile(18,11,2);await until(()=>child?.exitCode!==null,'farming XP player-save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[5,14].includes(p[4])),false);
+  await stopServer();rmSync(blockedPlayer,{recursive:true});c=await connect();await c.waitInventory(0);await status(10);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(11,2).fg,0);
+  await punch(11,true);await status(10);
+  // The ordinary ground-loot harvest now uses the same durable XP transaction.
+  const blockedWorld=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blockedWorld);
+  move(12);mark=c.received.length;c.tile(18,12,2);await until(()=>child?.exitCode!==null,'farming XP world-save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[5,14].includes(p[4])),false);
+  await stopServer();rmSync(blockedWorld,{recursive:true});c=await connect();await c.waitInventory(0);await status(14);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(12,2).fg,0);
+  await punch(12,true);await status(14);
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:8908}));await c.waitInventory(mark);
+  await punch(13,true);await status(18);
+  assert.equal(fresh().loadPlayerState().inventory.get(626),3);
+  await stopServer();c=await connect();await c.waitInventory(0);await status(18);
+  await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  fresh().saveTemporaryEffects(originalEffects);
+  checks.push('base farming XP: finishing foreground/background punches, rarity formula, mature ground/Basket harvest, no partial/replayed/denied/immature/special/placement credit, same-world level-up, failed world/player writes recover rewards and XP once, restart');
+}
+
 async function runProviderXPChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5039,6 +5117,10 @@ async function main() {
   }
   if (process.argv.includes("--provider-xp-only")) {
     await runProviderXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--farming-xp-only")) {
+    await runFarmingXPChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--experience-potion-only")) {
@@ -7780,6 +7862,7 @@ async function main() {
   await runProfileSharingChecks();
   await runFireXPChecks();
   await runProviderXPChecks();
+  await runFarmingXPChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

@@ -28,6 +28,7 @@ import { stageOwnedGrowSpray, validWorldGrowSprayConfirmation, WORLD_GROW_SPRAY_
 import { stageOwnedPlacement } from "./owned-placement.mjs";
 import { planNativeEmote } from "./emotes.mjs";
 import { planBasePlayerXPAward } from "./player-xp.mjs";
+import { baseFarmingXP } from "./farming-xp.mjs";
 import { overlappingAvatarTiles } from "./hazards.mjs";
 import { EXPERIENCE_POTION_ID, stageExperiencePotion } from "./experience-potion.mjs";
 import { isOrdinaryFood, stageOrdinaryFood } from "./ordinary-food.mjs";
@@ -3530,23 +3531,26 @@ function handleTileChange(session, tank) {
           const collectedToInventory =
             harvest.collectionModifierItemID === TEA_BASKET_ITEM_ID;
           const playerStateChanged = harvest.inventory instanceof Map;
-          if (playerStateChanged) {
-            // Tea Basket transfers the removed tree and complete reward batch
+          const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression,
+            baseFarmingXP(tileItem, 'harvest'));
+          if (playerStateChanged || xp.changed) {
+            // Save the removed tree, XP and any inventory rewards together
             // through the durable world/player after-image journal. Publish
             // neither authoritative in-memory state nor a client packet until
             // both files are committed (or recoverable by roll-forward).
             const committed = session.store.saveWorldAndPlayerState(
               harvest.afterWorld,
               {
-                inventory: harvest.inventory,
+                inventory: harvest.inventory ?? session.inventory,
                 clothing: harvest.clothing ?? session.clothing,
                 controls: session.controls,
                 respawn: session.respawn,
-                profile: session.profile,
+                profile: xp.profile,
+                progression: xp.progression,
               },
             );
             session.world = committed.world;
-            session.inventory = harvest.inventory;
+            session.inventory = harvest.inventory ?? session.inventory;
             session.clothing = harvest.clothing ?? session.clothing;
           } else {
             // The removed tree and every reward object reach durable storage
@@ -3554,6 +3558,7 @@ function handleTileChange(session, tank) {
             session.world = session.store.saveWorld(harvest.afterWorld);
           }
           sendTileUpdate(session, x, y);
+          publishPlayerXPAward(session, xp);
           if (playerStateChanged) {
             sendInventory(session.peer, session);
             sendPlayerAppearance(session);
@@ -3994,11 +3999,14 @@ function handleTileChange(session, tank) {
     // Checkpoint removal must clear its saved respawn in the same durable
     // transaction, even when its ordinary reward goes onto the ground.
     const clearRespawn = removesSavedCheckpoint(world, x, y, session.respawn, itemLookup);
-    if (stagedBreak.inventory || clearRespawn) {
+    const xp = planBasePlayerXPAward(session.profile, session.store.loadPlayerState().progression,
+      baseFarmingXP(itemLookup.byID.get(stagedBreak.removedItemID), 'break'));
+    if (stagedBreak.inventory || clearRespawn || xp.changed) {
       const inventory = stagedBreak.inventory ?? session.inventory;
       const committed = session.store.saveWorldAndPlayerState(stagedBreak.afterWorld, {
         inventory, clothing: session.clothing, controls: session.controls,
-        respawn: clearRespawn ? null : session.respawn, profile: session.profile, gems: session.gems,
+        respawn: clearRespawn ? null : session.respawn, profile: xp.profile,
+        progression: xp.progression, gems: session.gems,
       });
       session.world = committed.world;
       session.inventory = inventory;
@@ -4021,6 +4029,7 @@ function handleTileChange(session, tank) {
     }));
     sendTileUpdate(session, x, y);
     sendTileUpdates(session, stagedBreak.action.affectedTileIndices);
+    publishPlayerXPAward(session, xp);
     if (clearRespawn) {
       // The native client uses -1 for no checkpoint. A Main Door index
       // would instead mark that tile ON and run its checkpoint audio path.

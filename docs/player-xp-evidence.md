@@ -4,7 +4,36 @@ The runtime has configurable profile levels from 1 through 125, defaulting to
 125 for the creative sandbox. It persists tracked XP and now awards one base XP
 per extinguished fire, successful supported-provider harvest, or consumed
 supported temporary-effect item. Broader XP progression remains a common gameplay gap;
-ordinary break/harvest awards, boosts and milestone items remain unimplemented.
+ordinary break/harvest base awards are now integrated as described below;
+boosts and milestone items remain unimplemented.
+
+## Base farming awards (2026-09-22)
+
+Successful ordinary block destruction and mature-tree harvesting now award
+`1 + floor(rarity / 5)` XP, using the removed block or harvested seed's rarity.
+This follows the explicit formula in the [wiki Leveling page](https://growtopiawiki.com/w/Leveling)
+and the pinned [GTopia tile handler](https://github.com/keichira/GTopia/blob/caaddd843efc5e8b295979a7dd3eb5eb9f005202/GameServer/Event/UDP/GamePacket/TileChangeRequest.cpp#L726)
+(harvest at line 726; destruction at line 958). The wiki's older prose says
+round up, which disagrees at multiples of five; the explicit formula and this
+independent implementation agree on adding one. This replaces no previously
+earned credit. It is a source-backed base policy, not observed official-server
+validation of every special item or XP modifier.
+
+As in that reference, rarity 999 is excluded, permanent blocks do not earn break
+XP, and breaking immature trees earns none. Awards do not depend on the random
+gem/item drop outcome. Placement, planting and gem collection grant no additional
+farming credit. Provider harvest remains its separate one-XP action.
+
+The XP/profile after-image is saved with the removed tile and rewards, including
+ordinary ground loot and Tea Basket inventory harvests. Partial hits, rejected
+actions and empty-tile replays cannot award credit. Level-up feedback is published
+only after commit. At level 125 the existing capped balance policy applies.
+
+`--farming-xp-only` passes against the real headless server: foreground/background
+finishing hits; a rarity-15 boundary; ordinary/Basket harvest; denied, partial,
+replayed, immature-tree, special-lock and placement exclusions; same-world
+level-up feedback; both world-write and player-write interruption with exactly-once
+XP/reward recovery; and restart. The complete unit suite passes 1,047 tests.
 
 ## Conflicting progression representations
 
