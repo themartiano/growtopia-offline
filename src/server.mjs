@@ -1,3 +1,4 @@
+import { createKickAllController } from './kick-all.mjs';
 import { WorldBanStore, mayManageWorldBans, mayBanWorldPlayer } from './world-bans.mjs';
 import { SECURITY_CAMERA_IDS, cameraSettingsSnapshot } from './security-camera-extra.mjs';
 import { buildCameraDialog, applyCameraSettings, mayReadCamera, recordCameraEvent, CAMERA_PAGE_SIZE } from './security-camera.mjs';
@@ -971,6 +972,7 @@ function recordCameraPresence(session, world, event) {
 }
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  kickAll.cancel(session);
   myWorldsMenu.cancel(session);
   profileSharingMenu.cancel(session);
   friendMenus.cancel(session);
@@ -1919,6 +1921,11 @@ function kickPlayer(session, target) {
       : "Can't kick, that player is not standing in an area you control!");
     return;
   }
+  kickPlayerToDoor(session, target);
+}
+
+function kickPlayerToDoor(session, target) {
+  if (target.peer.native?.connected !== true) return;
   playerTrading.cancel(target, "A player was kicked. Trade canceled.");
   for (const candidate of sessions.values()) {
     if (candidate === target || candidate.playerInspectionContext?.connectionID === target.connectionID) candidate.playerInspectionContext = null;
@@ -1926,6 +1933,15 @@ function kickPlayer(session, target) {
   respawnSession(target, { cause: "Kick", announce: false, ignoreCheckpoint: true });
   target.peer.send(Variant.from("OnTextOverlay", `You were kicked by ${session.displayName}`));
 }
+
+const kickAll = createKickAllController({
+  players: () => sessions.values(),
+  kick: kickPlayerToDoor,
+  announce: (actor, worldName) => {
+    for (const player of sessions.values()) if (player.inWorld && player.worldName === worldName)
+      sendConsole(player, `${actor.displayName} will kick visitors to the Main Door in 5 seconds.`);
+  },
+});
 
 function showSandboxPlayerDashboard(session, rawNetID) {
   if (!session.inWorld || !session.world) return;
@@ -2392,6 +2408,14 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (command === "kickall") {
+    const result = kickAll(session);
+    if (!result.accepted) sendConsole(session, result.reason === 'cooldown'
+      ? `Kickall is recharging. Try again in ${Math.ceil(result.remainingMs / 1000)} seconds.`
+      : "World Lock access is required to kick everyone.");
+    return;
+  }
+
   if (command === "ban") {
     if (argumentsText.trim().toLowerCase() === session.identityName?.toLowerCase()) {
       sendConsole(session, "You cannot ban yourself."); return;
@@ -2685,7 +2709,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /kick, /ban, /uba, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /kick, /kickall, /ban, /uba, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;

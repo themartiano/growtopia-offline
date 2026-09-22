@@ -161,5 +161,5 @@ trade cancellation, unchanged saves, moving out of an area and access removal
 while a menu is open. The existing `--player-pull-only` remains a regression
 check. Command-resolution tests cover self-kick, invalid input and local handles.
 The full unit suite passed 1,203 tests before the additional focused Kick
-resolution test, which also passes. Kickall remains unimplemented. Temporary world bans now have command and
+resolution test, which also passes. Kickall now has [delayed world-control support](kickall.md). Temporary world bans now have command and
 Wrench support; see [world ban coverage](world-bans.md).

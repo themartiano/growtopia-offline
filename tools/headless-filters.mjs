@@ -9,6 +9,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   "--player-pull-only",
   "--player-kick-only",
   "--world-bans-only",
+  "--kickall-only",
   "--farming-xp-only",
   "--acid-only",
   "--evil-eye-only",

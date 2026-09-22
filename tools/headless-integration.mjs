@@ -2810,6 +2810,36 @@ buttonClicked|Pull`));
   checks.push('Pull command and Wrench: owner movement, native position/broadcast/overlay, stale menu rejection, trade cancellation, unchanged saves, area-target movement and access revocation checked at submission, other-world exclusion');
 }
 
+async function runKickAllChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','KickAllAdmin','KickAllGuest'];
+  const ids=names.map(name=>registry.resolve(name).identity.userID);
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup}),world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  Object.assign(world.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0],accessIDs:[ids[1]]})});store.saveWorld(world);
+  const cancelWorld=LocalWorld.create('KICKCANCEL',40,24,{itemLookup});Object.assign(cancelWorld.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0]})});store.saveWorld(cancelWorld);
+  const owner=await connect();await owner.waitInventory(0);
+  const admin=await connect({serverPorts:owner.ports,localName:names[1]});await admin.waitInventory(0);
+  const guest=await connect({serverPorts:owner.ports,localName:names[2]});await guest.waitInventory(0);
+  const all=[owner,admin,guest];
+  for(const c of all){const m=c.received.length;c.send(TankPacket.from({type:0,xPos:640,yPos:64}));c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));}
+  const before=ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState());
+  let mark=guest.received.length;guest.chat('/kickall');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('World Lock access'));
+  const marks=all.map(c=>c.received.length),started=performance.now();owner.chat('/kickall');
+  await guest.waitVariant('OnConsoleMessage',marks[2],v=>v[1].includes('in 5 seconds'));
+  admin.chat('/kickall');await admin.waitVariant('OnConsoleMessage',marks[1],v=>v[1].includes('recharging'));
+  await delay(500);assert.equal(guest.received.slice(marks[2]).some(p=>variantValues(p)[0]==='OnSetPos'),false);
+  const pos=variantValues(await guest.waitVariant('OnSetPos',marks[2]))[1],arrival=findDoorArrival(world);
+  assert.ok(performance.now()-started>=4900);assert.deepEqual(pos,[arrival.x*32,arrival.y*32]);
+  for(const [i,c] of all.entries()){mark=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));if(i<2)assert.equal(c.received.slice(marks[i]).some(p=>variantValues(p)[0]==='OnSetPos'),false);}
+  assert.deepEqual(ids.map(playerUserID=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID}).loadPlayerState()),before);
+  for(const c of [owner,guest]){mark=c.received.length;c.chat('/world KICKCANCEL');await c.waitVariant('OnSpawn',mark,v=>v[1].includes('type|local'));}
+  mark=guest.received.length;owner.chat('/kickall');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('in 5 seconds'));
+  const cancelMark=guest.received.length;mark=owner.received.length;owner.chat('/world HEADLESS');await owner.waitVariant('OnSpawn',mark,v=>v[1].includes('type|local'));
+  await delay(5250);mark=guest.received.length;guest.chat('/events');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));
+  assert.equal(guest.received.slice(cancelMark).some(p=>variantValues(p)[0]==='OnSetPos'),false);
+  await stopServer();
+  checks.push('Kickall: real five-second delay, shared admin cooldown, owner/admin exclusions, guest Main Door respawn, requester travel cancels delayed action, and unchanged player saves');
+}
+
 async function runWorldBanChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','BanGuest'];
   const ids=names.map(name=>registry.resolve(name).identity.userID);
@@ -6092,6 +6122,11 @@ async function main() {
     await runPlayerTradingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
+  if (process.argv.includes("--kickall-only")) {
+    await runKickAllChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--world-bans-only")) {
     await runWorldBanChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -8857,6 +8892,7 @@ async function main() {
   await runPlayerPullChecks();
   await runPlayerKickChecks();
   await runWorldBanChecks();
+  await runKickAllChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();
