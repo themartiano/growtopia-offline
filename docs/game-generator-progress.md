@@ -2,8 +2,9 @@
 
 This is a foundation checkpoint, not enabled gameplay. Game Generator and Game
 Block remain unsupported for placement/import; the recorded substitutes remain
-in saved worlds. No live server handler imports `game-rules.mjs` or
-`game-tile-extra.mjs` yet.
+in saved worlds. No live server handler starts matches yet. The shared world
+codec now understands `game-tile-extra.mjs`, so staged game worlds can retain
+their team fields through serialization and reload.
 
 ## Evidence gathered
 
@@ -45,7 +46,8 @@ remaining lives. Match transitions do not modify their input and reject score
 overflow before adoption. Score-caused respawns request no life deduction.
 
 `src/game-tile-extra.mjs` defines the complete catalogue family and verified
-extra16 codec but is intentionally not wired into general tile placement yet.
+extra16 codec. It is wired into world serialization/normalization, but general
+tile placement remains disabled until the match adapter is ready.
 
 Unit coverage includes invalid configuration, owner exclusion, staging priority,
 capacity and minimums, free-for-all, unlimited lives, team aggregation, ties,
@@ -75,3 +77,40 @@ and is not the Game Generator's score display.
 
 GUI and audio playback remain paused. All 25 remaining placeholder tiles are
 unchanged by this checkpoint.
+
+## World transition checkpoint
+
+`src/game-world.mjs` now stages actual world/runtime after-images for Game Block
+hits and temporary replacement, flag/egg ownership and death drops, goal entry
+scoring, player hit thresholds, stop/reset, and time expiry. It uses the real
+LocalWorld team codec. No transition credits inventory or creates ordinary
+item drops. A dropped game flag remains a distinct match object, preserving
+whatever foreground is at its drop location.
+
+Cleanup restores only recorded game foreground IDs, preserving backgrounds,
+paint/water flags, area-lock parents, world objects and unrelated tiles. An
+unexpected game foreground/team replacement rejects the transition instead of
+overwriting the edit. Starting over an unrecovered temporary tile is rejected.
+A mid-match world plus runtime JSON round trip retains a carried flag and
+partial block damage, and can then restore the original game tiles.
+
+The Game Block catalogue supplies its two-second damage-healing interval.
+Goal contact is tracked per player so repeated movement on the same goal does
+not repeatedly award points; leaving and re-entering does. Multiple awards from
+one contact are calculated together before the victory check. A positive award
+still requests a scoring respawn when another award cancels its score value.
+Reset clears game damage/contact state and returns flags to their sources.
+
+Additional provisional decisions requiring live/reference validation are:
+one carried flag per player, additive goal and flag points on delivery,
+captured flags remaining missing until reset/end, ordinary-flag/egg goal-family
+matching, and rejecting friendly-team punches. These match the current reading
+of the catalogue/guide but are not proven by an online capture. Do not restore
+the imported Game Block/Generator substitutes based only on these tests.
+
+The engine produces requested effects; the adapter still must resolve player
+positions, enforce normal punch reach/death cooldown, choose team graves,
+complete score-caused respawns (including flag handling), send native packets,
+and commit world plus match state durably. The JSON test is a state round trip,
+not a server crash-recovery test. Late joins/exits and the actual network UI
+remain unfinished. Existing imported worlds and all 25 placeholders are unchanged.

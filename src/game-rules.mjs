@@ -98,13 +98,14 @@ export function advanceGameMatch(match, nowMs) {
   return { accepted: true, changed: after.status !== match.status, match: after, effects: after.status === 'finished' ? ['restore-game-tiles'] : [] };
 }
 
-export function scoreGameEvent(match, scoringUserID, event, nowMs) {
-  if (!GAME_POINT_EVENTS.includes(event)) return { accepted: false, reason: 'invalid-game-event' };
+export function scoreGameEvents(match, scoringUserID, events, nowMs) {
+  if (!Array.isArray(events) || !events.length || new Set(events).size !== events.length || events.some(event => !GAME_POINT_EVENTS.includes(event))) return { accepted: false, reason: 'invalid-game-event' };
   const advanced = advanceGameMatch(match, nowMs);
   if (!advanced.accepted || advanced.changed) return advanced;
   const after = advanced.match, player = after.players.find(p => p.userID === scoringUserID);
   if (!player || !alive(player)) return { accepted: false, reason: 'game-player-inactive' };
-  const points = after.rules.points[event];
+  const awards = events.map(event => after.rules.points[event]);
+  const points = awards.reduce((sum, value) => sum + value, 0);
   if (!Number.isSafeInteger(player.score + points)) return { accepted: false, reason: 'game-score-overflow' };
   player.score += points;
   const standings = gameScoreStandings(after);
@@ -113,11 +114,13 @@ export function scoreGameEvent(match, scoringUserID, event, nowMs) {
   if (after.rules.goalScore && standings.some(row => row.score >= after.rules.goalScore)) {
     finish(after, 'score'); effects.push('restore-game-tiles');
   } else {
-    if (points > 0 && after.rules.respawnOnScore) effects.push({ type: 'respawn', userID: player.userID, loseLife: false });
-    if (points !== 0 && after.rules.resetOnScore) effects.push('reset-players-and-game-tiles');
+    if (awards.some(value => value > 0) && after.rules.respawnOnScore) effects.push({ type: 'respawn', userID: player.userID, loseLife: false });
+    if (awards.some(value => value !== 0) && after.rules.resetOnScore) effects.push('reset-players-and-game-tiles');
   }
   return { accepted: true, changed: points !== 0 || effects.length > 0, match: after, effects };
 }
+
+export const scoreGameEvent = (match, userID, event, nowMs) => scoreGameEvents(match, userID, [event], nowMs);
 
 export function gamePlayerDeath(match, victimUserID, lastPuncherUserID, nowMs) {
   const advanced = advanceGameMatch(match, nowMs);
@@ -130,6 +133,7 @@ export function gamePlayerDeath(match, victimUserID, lastPuncherUserID, nowMs) {
   victim.score += after.rules.points.die;
   if (victim.lives !== null) victim.lives--;
   victim.hits = 0;
+  delete victim.lastPuncherUserID;
   const killer = after.players.find(p => p.userID === lastPuncherUserID && p.userID !== victimUserID);
   if (killer) killer.score += after.rules.points.kill;
   const survivors = after.players.filter(alive), standing = new Set(survivors.map(p => after.rules.teams ? p.team : p.userID));

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { validateGameRules, assignGamePlayers, createGameMatch, scoreGameEvent, gamePlayerDeath, advanceGameMatch, gameBlockPunchRule, gameScoreStandings } from '../src/game-rules.mjs';
+import { validateGameRules, assignGamePlayers, createGameMatch, scoreGameEvent, gamePlayerDeath, advanceGameMatch, gameBlockPunchRule, gameScoreStandings, scoreGameEvents } from '../src/game-rules.mjs';
 import { sanitizeGameTileExtra, serializeGameTileExtra } from '../src/game-tile-extra.mjs';
 const rules=(overrides={})=>({teams:2,lives:3,timeSeconds:60,goalScore:100,minTeamSize:1,maxTeamSize:0,playerHits:3,blockHits:4,points:{kill:5,lastStanding:50,goal:2,flag:10,smash:1,die:-2},respawnOnScore:false,resetOnScore:false,ownerPlays:true,lateJoins:false,smashEnemyBlocks:true,smashOwnBlocks:false,...overrides});
 const candidates=(count=4)=>Array.from({length:count},(_,i)=>({userID:i+1,staged:false}));
@@ -80,4 +80,11 @@ test('pinned client type52 constructor and extra16 codec establish team default 
  for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}
  assert.equal(0xaa3ac0+4*arm.readUInt16LE(0x12be3e2+50*2),0xaa3e88);assert.equal(0xaa01f8+4*arm.readUInt16LE(0x12be340+15*2),0xaa0334);
  for(const [offset,hex] of [[0xaa3e88,'08028052'],[0xaa3e90,'88008052'],[0xaa3e94,'68820139'],[0xaa0340,'89820191'],[0xaa0bf0,'49014039'],[0xaa0bfc,'08050011']])assert.equal(arm.subarray(offset,offset+4).toString('hex'),hex);
+});
+
+test('combined scoring checks the complete result and preserves positive-score effects even when awards cancel',()=>{
+ const base=match({goalScore:5,respawnOnScore:true,resetOnScore:true,points:{...rules().points,goal:10,flag:-10}});
+ const result=scoreGameEvents(base,1,['goal','flag'],2000);assert.equal(result.match.status,'running');assert.equal(result.match.players[0].score,0);assert.equal(result.changed,true);
+ assert.ok(result.effects.some(e=>e.type==='respawn'&&e.loseLife===false));assert.ok(result.effects.includes('reset-players-and-game-tiles'));
+ assert.equal(scoreGameEvents(base,1,['goal','goal'],2000).reason,'invalid-game-event');
 });
