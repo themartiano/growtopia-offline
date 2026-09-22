@@ -29,3 +29,7 @@ reuse Janeway's ten-minute timer.
 [Cherry](https://growtopia.fandom.com/wiki/Cherry) changes skin for 30 minutes.
 Its exact packed color and interaction with other simultaneous skin effects
 remain unverified, so it is not yet enabled as a temporary effect.
+
+Lucky Clover (528) now grants the thirty-minute Lucky! effect and modifies
+ordinary block rewards. See [Lucky Clover evidence](lucky-clover-evidence.md)
+for the public wiki/reference policy, verified persistence and remaining gaps.

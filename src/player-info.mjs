@@ -15,6 +15,7 @@ export const EFFECT_LABELS = Object.freeze({
   punchDamage: "Punch damage",
   spikeJuiceImmunity: "Heat and Death Spike immunity",
   doctorRepulsion: "Doctor Repulsion",
+  lucky: "Lucky!",
   doubleBlockGems: "10% chance of double block gems",
 });
 

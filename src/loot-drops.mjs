@@ -96,7 +96,7 @@ export function safeAdjacentSeedFor(item, itemLookup) {
 }
 
 /**
- * Plan at most one item reward for a successfully destroyed ordinary tile.
+ * Plan item rewards for a successfully destroyed ordinary tile.
  *
  * Protection, lock ownership, durability, and whether destruction succeeded
  * are intentionally outside this function. The caller must pass one explicit
@@ -105,7 +105,7 @@ export function safeAdjacentSeedFor(item, itemLookup) {
 export function planDestroyedTileLoot(
   item,
   itemLookup,
-  { sample } = {},
+  { sample, lucky = false, luckySeedSample = 0.5 } = {},
 ) {
   const canonical = canonicalItem(item, itemLookup);
   if (!canonical || !validItemFlags(canonical)) {
@@ -113,6 +113,9 @@ export function planDestroyedTileLoot(
   }
   if (!validEntropy(sample)) {
     return policyResult(false, "invalid-entropy");
+  }
+  if (typeof lucky !== 'boolean' || (lucky && !validEntropy(luckySeedSample))) {
+    return policyResult(false, 'invalid-luck-entropy');
   }
 
   // Permanent and auto-pickup records never generate ordinary ground loot.
@@ -141,6 +144,18 @@ export function planDestroyedTileLoot(
           frozenReward(canonical.id, 1, "immature-tree-seed"),
         ]))
       : policyResult(true, "no-drop");
+  }
+
+  // GTopia GetBlockSpawnInfo: a successful luck roll permits the block and
+  // a separate one-in-four seed roll, without suppressing the gem branch.
+  if (lucky) {
+    const rewards = [];
+    if (!(canonical.flags & CATALOG_ITEM_FLAG_DROPLESS) && isSafeDroppedObjectItem(canonical)) {
+      rewards.push(frozenReward(canonical.id, 1, 'lucky-block'));
+    }
+    const seed = safeAdjacentSeedFor(canonical, itemLookup);
+    if (seed && luckySeedSample < 0.25) rewards.push(frozenReward(seed.id, 1, 'lucky-seed'));
+    return policyResult(true, 'lucky-drop', Object.freeze(rewards));
   }
 
   if (sample < DESTROYED_TILE_BLOCK_DROP_CHANCE) {

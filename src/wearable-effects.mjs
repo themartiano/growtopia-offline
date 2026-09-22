@@ -659,6 +659,10 @@ export function resolveWearableEffects({
   profile.temporaryPowerupsAllowed =
     baseProfile.temporaryPowerupsAllowed && !policy.blockTemporaryPowerups;
   if (profile.temporaryPowerupsAllowed) {
+    if (requestedTemporaryPowers.has(TEMPORARY_POWER.LUCKY)) {
+      powers.add(TEMPORARY_POWER.LUCKY);
+      effectiveTemporaryPowers.add(TEMPORARY_POWER.LUCKY);
+    }
     if (requestedTemporaryPowers.has(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS)) {
       powers.add(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS);
       effectiveTemporaryPowers.add(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS);

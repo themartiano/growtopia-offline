@@ -48,6 +48,7 @@ test("documented Bunny, Janeway and Biscuit durations retain exact deadlines acr
 test("the strict consumable allowlist is pinned by catalogue descriptions", () => {
   assert.deepEqual(Object.keys(TEMPORARY_EFFECTS_BY_ITEM_ID).map(Number), [
     196,
+    528,
     676,
     1662,
     2002,
@@ -56,7 +57,7 @@ test("the strict consumable allowlist is pinned by catalogue descriptions", () =
     12152,
     12156,
   ]);
-  for (const itemID of [196, 676, 1662, 2002, 4348, 5984, 12152, 12156]) {
+  for (const itemID of [196, 528, 676, 1662, 2002, 4348, 5984, 12152, 12156]) {
     assert.equal(byID.get(itemID)?.type, TEMPORARY_EFFECT_ITEM_TYPE);
     assert.ok(temporaryEffectForItem(byID.get(itemID)));
   }

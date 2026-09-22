@@ -429,7 +429,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5 } = {},
+  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5, luckyActive = false, luckySample = 0.5, luckySeedSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -490,7 +490,11 @@ export function stageOrdinaryFistBreak(
     };
   }
 
-  const loot = planDestroyedTileLoot(removedItem, itemLookup, { sample });
+  if (typeof luckyActive !== 'boolean' || !Number.isFinite(luckySample) || luckySample < 0 || luckySample >= 1) {
+    return rejected('invalid-luck-entropy');
+  }
+  const lucky = luckyActive && luckySample < 0.1;
+  const loot = planDestroyedTileLoot(removedItem, itemLookup, { sample, lucky, luckySeedSample });
   if (!loot.accepted) {
     return rejected("break-loot-rejected", { lootReason: loot.reason });
   }
@@ -508,7 +512,7 @@ export function stageOrdinaryFistBreak(
       rewardCount: loot.rewards.length,
     });
   }
-  const gemAmount = blockGemAmount(removedItem, { sample, bonusSample: gemBonusSample, amountSample: gemAmountSample, doubleChanceActive: gemDoubleChanceActive, doubleSample: gemDoubleSample });
+  const gemAmount = blockGemAmount(removedItem, { sample, bonusSample: gemBonusSample, amountSample: gemAmountSample, doubleChanceActive: gemDoubleChanceActive, doubleSample: gemDoubleSample, lucky });
   const gems = stageTileGems(afterWorld, x, y, gemAmount, itemLookup, { positionSample: gemPositionSample });
   if (!gems.accepted) return rejected("break-object-stage-rejected", { stageReason: gems.reason });
   adoptObjectBatch(afterWorld, gems);

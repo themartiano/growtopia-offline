@@ -123,6 +123,11 @@ pass. No client window or audio playback was launched.
 
 ## Remaining replacements (234 tiles)
 
+Pot O' Gold work now has its shared Lucky Clover prerequisite: owned activation,
+30-minute persistence and ordinary lucky block/seed/gem rewards are implemented
+and headless-tested. Treasure drops and all 50 Pot placeholders remain pending;
+see [luck evidence and limits](lucky-clover-evidence.md).
+
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
 | Pot O' Gold | 50 | Golden Block |

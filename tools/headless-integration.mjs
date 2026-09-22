@@ -2951,6 +2951,46 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runLuckyCloverChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState(), originalEffects=fresh().loadTemporaryEffects();
+  const entropy=join(root,'clover-entropy.mjs');writeFileSync(entropy,'Math.random = () => 0;\n');
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(let x=3;x<=7;x++)world.tileAt(x,2).fg=340;
+  fresh().saveWorld(world);fresh().saveTemporaryEffects(new Map());
+  fresh().savePlayerState(new Map([[18,1],[32,1],[528,2],[4348,1]]),{},{instantBreak:true,feedbackSounds:false},null,{level:3},0,0,{level:3,xp:0});
+  let c=await connect({randomModule:entropy});await c.waitInventory(0);
+  const use=async id=>{const mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));await c.waitInventory(mark);};
+  const totals=()=>{const totals=new Map();for(const o of fresh().loadWorld('HEADLESS').droppedObjects)totals.set(o.itemID,(totals.get(o.itemID)??0)+o.count);return totals;};
+  const breakAt=async x=>{c.send(TankPacket.from({type:0,xPos:(x-1)*32,yPos:64}));const m=c.received.length;c.tile(18,x,2);await c.waitTile(m,x,2);c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));return m;};
+  await use(528);let effects=fresh().loadTemporaryEffects();const expiresAt=effects.get('lucky').expiresAt;
+  assert.ok(expiresAt>Date.now()+1790000);assert.equal(fresh().loadPlayerState().inventory.get(528),1);
+  await breakAt(3);assert.deepEqual([...totals()].sort(),[[112,5],[340,1],[341,1]]);
+  await stopServer();c=await connect({randomModule:entropy});await c.waitInventory(0);assert.equal(fresh().loadTemporaryEffects().get('lucky').expiresAt,expiresAt);
+  await use(4348);await breakAt(4);assert.deepEqual([...totals()].sort(),[[112,15],[340,2],[341,2]]);
+  // Fail after journal publication: all three rewards and farming XP recover once.
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64}));const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);
+  let mark=c.received.length;c.tile(18,5,2);await until(()=>child?.exitCode!==null,'lucky reward interrupted save');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[3,5,14].includes(p[4])),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect({randomModule:entropy});await c.waitInventory(0);
+  assert.deepEqual([...totals()].sort(),[[112,25],[340,3],[341,3]]);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).fg,0);assert.equal(fresh().loadPlayerState().progression.xp,56);
+  await breakAt(5);assert.deepEqual([...totals()].sort(),[[112,25],[340,3],[341,3]]);
+  // Expired luck cannot affect a break even if a persisted effect record exists.
+  await stopServer();effects=fresh().loadTemporaryEffects();effects.get('lucky').expiresAt=Date.now()-1;fresh().saveTemporaryEffects(effects);
+  c=await connect({randomModule:entropy});await c.waitInventory(0);assert.equal(fresh().loadTemporaryEffects().has('lucky'),false);
+  await breakAt(6);assert.deepEqual([...totals()].sort(),[[112,25],[340,4],[341,3]]);
+  // World temporary-power restrictions suppress existing luck and prevent new use.
+  await use(528);await stopServer();const restricted=fresh().loadWorld('HEADLESS');
+  applyBasicTileAction(restricted.tileAt(20,0),itemLookup.byID.get(2072),{world:restricted});
+  restricted.tileAt(20,0).extra.flags2|=16;fresh().saveWorld(restricted);
+  c=await connect({randomModule:entropy});await c.waitInventory(0);await breakAt(7);
+  assert.deepEqual([...totals()].sort(),[[112,25],[340,5],[341,3]]);
+  mark=c.received.length;c.chat('/item 528 1');await c.waitInventory(mark);
+  mark=c.received.length;c.send(TankPacket.from({type:10,info:528}));await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('blocks temporary powerups'));
+  assert.equal(fresh().loadPlayerState().inventory.get(528),1);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
+  checks.push('Lucky Clover: owned activation and exact restart deadline, simultaneous block/seed/gem rewards, Gemmin Juice stacking, interrupted reward/XP save recovery without replay, expiry and Xenonite suppression');
+}
+
 async function runSilkwormChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
   const potion=items.find(i=>i.name==='Experience Potion').id;
@@ -5262,6 +5302,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--lucky-clover-only")) {
+    await runLuckyCloverChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--silkworm-only")) {
@@ -8019,6 +8063,7 @@ async function main() {
   await runAcidChecks();
   await runEvilEyeChecks();
   await runSilkwormChecks();
+  await runLuckyCloverChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

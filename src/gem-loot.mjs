@@ -8,17 +8,18 @@ const validSample = (sample) => Number.isFinite(sample) && sample >= 0 && sample
 
 // GTopia caaddd843efc5e8b295979a7dd3eb5eb9f005202, ItemInfo.cpp.
 // The normal block/seed branch consumes one third of outcomes and returns
-// before the gem roll. Lucky modifiers are a separate, unimplemented policy.
-export function blockGemAmount(item, { sample, bonusSample = 0.5, amountSample = 0, doubleChanceActive = false, doubleSample = 0.5 } = {}) {
-  if (![sample, bonusSample, amountSample, doubleSample].every(validSample) || typeof doubleChanceActive !== "boolean") return null;
+// before the gem roll, unless a separately rolled Lucky effect succeeds.
+export function blockGemAmount(item, { sample, bonusSample = 0.5, amountSample = 0, doubleChanceActive = false, doubleSample = 0.5, lucky = false } = {}) {
+  if (![sample, bonusSample, amountSample, doubleSample].every(validSample) || typeof doubleChanceActive !== "boolean" || typeof lucky !== 'boolean') return null;
   if (!Number.isInteger(item?.rarity) || item.rarity < 0 || item.rarity >= 999 ||
       (item.flags & (SEEDLESS | PERMANENT_OR_AUTOPICKUP)) || (item.flags2 & GEMLESS) ||
-      item.type === 19 || item.type === 5 || sample < 1 / 3) return 0;
-  let amount = Math.floor(bonusSample * 20) === 0 ? 1 : 0;
+      item.type === 19 || item.type === 5 || (!lucky && sample < 1 / 3)) return 0;
+  let amount = lucky || Math.floor(bonusSample * 20) === 0 ? 1 : 0;
   let range = Math.floor(item.rarity / 4);
   if (range > 1) {
     if (item.rarity < 31) range = Math.floor(range * 3 / 4);
     amount += Math.floor(amountSample * range);
+    if (lucky) amount *= 5;
   }
   // Gemmin' Juice's pinned description grants a 10% chance to double the
   // complete block gem reward. It does not create gems on an item/seed roll.
@@ -48,7 +49,7 @@ export function gemDenominations(amount) {
 export function stageTileGems(world, x, y, amount, itemLookup, { positionSample = () => 0.5 } = {}) {
   const reject = (reason) => ({ accepted: false, changed: false, reason });
   if (!world?.tileAt?.(x, y) || !Array.isArray(world.droppedObjects) ||
-      !Number.isSafeInteger(amount) || amount < 0 || amount > 498) return reject("invalid-gem-context");
+      !Number.isSafeInteger(amount) || amount < 0 || amount > 2490) return reject("invalid-gem-context");
   if (amount === 0) return { accepted: true, changed: false, objects: [], modifiedObjects: [], removedObjects: [], droppedObjects: world.droppedObjects, lastDroppedObjectUID: world.lastDroppedObjectUID };
   const item = itemLookup?.byID?.get(GEM_ITEM_ID);
   if (item?.type !== 4 || maximumDroppedObjectCount(item) < 100) return reject("invalid-gem-item");

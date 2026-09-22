@@ -3985,6 +3985,8 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18) {
+    const luckyActive = session.characterProfile?.temporaryPowers?.includes(TEMPORARY_POWER.LUCKY) === true &&
+      (session.temporaryEffects.get(TEMPORARY_POWER.LUCKY)?.expiresAt ?? 0) > Date.now();
     const stagedBreak = stageOrdinaryFistBreak(
       world,
       x,
@@ -3994,13 +3996,15 @@ function handleTileChange(session, tank) {
       { playerUserID: session.userID,
         inventory: session.inventory,
         sample: nextLootEntropy(),
-        positionSamples: [nextLootEntropy(), nextLootEntropy()],
+        positionSamples: [nextLootEntropy(), nextLootEntropy(), ...(luckyActive ? [nextLootEntropy(), nextLootEntropy()] : [])],
         gemBonusSample: nextLootEntropy(),
         gemAmountSample: nextLootEntropy(),
         gemPositionSample: nextLootEntropy,
         gemDoubleChanceActive: session.characterProfile?.temporaryPowers?.includes(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS) === true &&
           (session.temporaryEffects.get(TEMPORARY_POWER.DOUBLE_BLOCK_GEMS)?.expiresAt ?? 0) > Date.now(),
         gemDoubleSample: nextLootEntropy(),
+        luckyActive,
+        ...(luckyActive ? { luckySample: nextLootEntropy(), luckySeedSample: nextLootEntropy() } : {}),
       },
     );
     if (!stagedBreak.changed) {
@@ -5461,7 +5465,7 @@ function handleItemActivation(session, tank) {
     playFeedbackSound(session, "eat.wav");
     sendConsole(
       session,
-      `\`2${safeVariantText(item.name, 96)} activated ${activated.power === TEMPORARY_POWER.DOUBLE_BLOCK_GEMS ? "a 10% chance of double block gems" : safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. ${activated.remaining} remain.\`\``,
+      `\`2${safeVariantText(item.name, 96)} activated ${activated.power === TEMPORARY_POWER.DOUBLE_BLOCK_GEMS ? "a 10% chance of double block gems" : activated.power === TEMPORARY_POWER.LUCKY ? "Lucky!" : safeVariantText(activated.power, 32)} for ${formatTemporaryEffectDuration(activated.durationMs)}. ${activated.remaining} remain.\`\``,
     );
     console.log(
       `[offline-lab] consumable item=${item.id} power=${activated.power} expiresAt=${activated.expiresAt}`,
