@@ -95,7 +95,7 @@ may be inert even when an item is available in the browser.
 
 | Area | Current state | Remaining work |
 | --- | --- | --- |
-| Building and farming | Placement, breaking, shared tile damage, seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
+| Building and farming | Placement, breaking, shared tile damage, [catalog-wide wiki hit-count audit](docs/hardness-audit.md), seeds, 951 audited splice recipes, growth and harvests | Exact online yields and specialized farming modifiers |
 | Backpack and currency | 500-slot backpacks with version-1 packets, native drops, collection, gems, trashing, account-gated approximate recycling, favorites, equipment, supported activation recipes, lock conversions and ordinary player trading | Exact recycling payouts, ownership-key trades, special inventory handlers and exact economic parity |
 | Locks and local players | World/area locks, owner/access checks, invitations, revocation, isolated profiles, shared worlds, avatars, world chat, `/me`, `/status`, `/stats`, `/who`, private messages and reciprocal friend requests | Player controls such as Pull/Kick and continued audit of specialized interactions |
 | Profile and settings | Name, level, skin, seven title selections, Player Info, age/home sharing with preview, wardrobe, other-player worn-clothes inspection, persistent sandbox controls and saved XP with limited gameplay awards | Ordinary farming XP, XP bonuses and milestone rewards, achievements, quests, historical activity and remaining native settings |
