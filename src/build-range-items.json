@@ -1,0 +1,675 @@
+{
+  "checkedAt": "2026-09-22T08:36:20.653Z",
+  "rule": {
+    "tilesPerItem": 1,
+    "stacking": "existing-additive-model-not-online-verified",
+    "source": "https://growtopiawiki.com/index.php?title=Mods/Build_Range&oldid=239453"
+  },
+  "items": [
+    {
+      "itemID": 4746,
+      "name": "Diamond Horn",
+      "wikiTitle": "Diamond Horn",
+      "revision": 240440,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 4748,
+      "name": "Diamond Horns",
+      "wikiTitle": "Diamond Horns",
+      "revision": 126154,
+      "sourceTitle": "Diamond Horn",
+      "sourceRevision": 240440,
+      "evidence": "redirect-to-three-form-item"
+    },
+    {
+      "itemID": 4750,
+      "name": "Diamond Devil Horns",
+      "wikiTitle": "Diamond Devil Horns",
+      "revision": 126156,
+      "sourceTitle": "Diamond Horn",
+      "sourceRevision": 240440,
+      "evidence": "redirect-to-three-form-item"
+    },
+    {
+      "itemID": 6830,
+      "name": "Exquisite Trowel",
+      "wikiTitle": "Exquisite Trowel",
+      "revision": 150535,
+      "evidence": "explicit-function-prose"
+    },
+    {
+      "itemID": 7192,
+      "name": "Shadow Spirit of the Underworld",
+      "wikiTitle": "Shadow Spirit of the Underworld",
+      "revision": 155819,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 7938,
+      "name": "Paintball Power Popper",
+      "wikiTitle": "Paintball Power Popper",
+      "revision": 169878,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9116,
+      "name": "Red Laser Scimitar",
+      "wikiTitle": "Red Laser Scimitar",
+      "revision": 181523,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9118,
+      "name": "Green Laser Scimitar",
+      "wikiTitle": "Green Laser Scimitar",
+      "revision": 181473,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9120,
+      "name": "Blue Laser Scimitar",
+      "wikiTitle": "Blue Laser Scimitar",
+      "revision": 181507,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9122,
+      "name": "Purple Laser Scimitar",
+      "wikiTitle": "Purple Laser Scimitar",
+      "revision": 239780,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9378,
+      "name": "Lightning Gauntlets",
+      "wikiTitle": "Lightning Gauntlets",
+      "revision": 184734,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 9758,
+      "name": "Neptune's Trident",
+      "wikiTitle": "Neptune's Trident",
+      "revision": 191617,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10578,
+      "name": "Mystic Battle Lance",
+      "wikiTitle": "Mystic Battle Lance",
+      "revision": 200779,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10594,
+      "name": "Golden Ox Pendant",
+      "wikiTitle": "Golden Ox Pendant",
+      "revision": 200556,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10678,
+      "name": "Hooves of Cernunnos",
+      "wikiTitle": "Hooves of Cernunnos",
+      "revision": 201279,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10726,
+      "name": "Bloom Aura",
+      "wikiTitle": "Bloom Aura",
+      "revision": 201885,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10748,
+      "name": "One Winged Angel",
+      "wikiTitle": "One Winged Angel",
+      "revision": 240752,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 10810,
+      "name": "Plasma Heart",
+      "wikiTitle": "Plasma Heart",
+      "revision": 202993,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11030,
+      "name": "Pegasus Crown",
+      "wikiTitle": "Pegasus Crown",
+      "revision": 204007,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11232,
+      "name": "Ouroboros Charm",
+      "wikiTitle": "Ouroboros Charm",
+      "revision": 205966,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11386,
+      "name": "Shadow Cubes Aura",
+      "wikiTitle": "Shadow Cubes Aura",
+      "revision": 207478,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11624,
+      "name": "Tiger Pauldrons",
+      "wikiTitle": "Tiger Pauldrons",
+      "revision": 209610,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11750,
+      "name": "Crescent Charm",
+      "wikiTitle": "Crescent Charm",
+      "revision": 210971,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11752,
+      "name": "Royal Crescent Charm",
+      "wikiTitle": "Royal Crescent Charm",
+      "revision": 210983,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11760,
+      "name": "Growing Guardian Armor",
+      "wikiTitle": "Growing Guardian Armor",
+      "revision": 211502,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11788,
+      "name": "Easter Creature",
+      "wikiTitle": "Easter Creature",
+      "revision": 211248,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11820,
+      "name": "Crown of Spring",
+      "wikiTitle": "Crown of Spring",
+      "revision": 210823,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11822,
+      "name": "Crown of Summer",
+      "wikiTitle": "Crown of Summer",
+      "revision": 210830,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11824,
+      "name": "Crown of Autumn",
+      "wikiTitle": "Crown of Autumn",
+      "revision": 210836,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11826,
+      "name": "Crown of Winter",
+      "wikiTitle": "Crown of Winter",
+      "revision": 210806,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11878,
+      "name": "Artist's Hair",
+      "wikiTitle": "Artist's Hair",
+      "revision": 212140,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11882,
+      "name": "Neurovision",
+      "wikiTitle": "Neurovision",
+      "revision": 211803,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 11884,
+      "name": "Royal Neurovision",
+      "wikiTitle": "Royal Neurovision",
+      "revision": 211818,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12000,
+      "name": "Pineapple Warrior Charm",
+      "wikiTitle": "Pineapple Warrior Charm",
+      "revision": 230505,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12014,
+      "name": "Dal's Phasers",
+      "wikiTitle": "Dal's Phasers",
+      "revision": 213744,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12016,
+      "name": "Gwyn's Heirloom",
+      "wikiTitle": "Gwyn's Heirloom",
+      "revision": 213688,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12020,
+      "name": "Jankom Pog's Multi-Mitt",
+      "wikiTitle": "Jankom Pog's Multi-Mitt",
+      "revision": 214012,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12172,
+      "name": "Ethereal Chains",
+      "wikiTitle": "Ethereal Chains",
+      "revision": 230523,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12178,
+      "name": "Parrot Dude!",
+      "wikiTitle": "Parrot Dude!",
+      "revision": 214763,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12182,
+      "name": "Pearl Tiki Crown",
+      "wikiTitle": "Pearl Tiki Crown",
+      "revision": 213330,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12188,
+      "name": "Neptune's Crown",
+      "wikiTitle": "Neptune's Crown",
+      "revision": 214774,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12190,
+      "name": "Ultraviolet Charm",
+      "wikiTitle": "Ultraviolet Charm",
+      "revision": 214725,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12240,
+      "name": "Oceanaura",
+      "wikiTitle": "Oceanaura",
+      "revision": 215347,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12296,
+      "name": "Braided Golden Hair",
+      "wikiTitle": "Braided Golden Hair",
+      "revision": 249099,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12302,
+      "name": "Lightning Horns",
+      "wikiTitle": "Lightning Horns",
+      "revision": 249143,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12304,
+      "name": "Owls of Athena",
+      "wikiTitle": "Owls of Athena",
+      "revision": 249083,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12386,
+      "name": "Mooncake Paper Lanterns",
+      "wikiTitle": "Mooncake Paper Lanterns",
+      "revision": 216276,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12656,
+      "name": "Pontianak Pet",
+      "wikiTitle": "Pontianak Pet",
+      "revision": 217153,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12834,
+      "name": "Cape of Dunes",
+      "wikiTitle": "Cape of Dunes",
+      "revision": 217161,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12836,
+      "name": "Royal Cape of Dunes",
+      "wikiTitle": "Royal Cape of Dunes",
+      "revision": 217175,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12858,
+      "name": "Black Ultraviolet Charm",
+      "wikiTitle": "Black Ultraviolet Charm",
+      "revision": 217560,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 12888,
+      "name": "Boots of Deepest Winter",
+      "wikiTitle": "Boots of Deepest Winter",
+      "revision": 217832,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13076,
+      "name": "Wujing's Beads",
+      "wikiTitle": "Wujing's Beads",
+      "revision": 218286,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13168,
+      "name": "Pet Chorizo",
+      "wikiTitle": "Pet Chorizo",
+      "revision": 242527,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13394,
+      "name": "Showman's Mantle",
+      "wikiTitle": "Showman's Mantle",
+      "revision": 219730,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13402,
+      "name": "Sgt. Stubs",
+      "wikiTitle": "Sgt. Stubs",
+      "revision": 219713,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13424,
+      "name": "Aztec Crown",
+      "wikiTitle": "Aztec Crown",
+      "revision": 219824,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13426,
+      "name": "Avocado Advocate",
+      "wikiTitle": "Avocado Advocate",
+      "revision": 219765,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13632,
+      "name": "Soulbinder",
+      "wikiTitle": "Soulbinder",
+      "revision": 220336,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 13934,
+      "name": "Crack-a-lackin Kraken",
+      "wikiTitle": "Crack-a-lackin Kraken",
+      "revision": 221655,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14088,
+      "name": "Mantle of Deepest Winter",
+      "wikiTitle": "Mantle of Deepest Winter",
+      "revision": 248899,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14156,
+      "name": "Disco Head",
+      "wikiTitle": "Disco Head",
+      "revision": 222579,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14262,
+      "name": "Hair of Fionn",
+      "wikiTitle": "Hair of Fionn",
+      "revision": 223026,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14342,
+      "name": "Hatched Dancer",
+      "wikiTitle": "Hatched Dancer",
+      "revision": 247338,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14546,
+      "name": "Horned Crown",
+      "wikiTitle": "Horned Crown",
+      "revision": 224098,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14548,
+      "name": "Royal Horned Crown",
+      "wikiTitle": "Royal Horned Crown",
+      "revision": 224093,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14586,
+      "name": "Primal Spirit",
+      "wikiTitle": "Primal Spirit",
+      "revision": 224268,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14588,
+      "name": "Royal Primal Spirit",
+      "wikiTitle": "Royal Primal Spirit",
+      "revision": 224275,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14628,
+      "name": "Celestial Belt",
+      "wikiTitle": "Celestial Belt",
+      "revision": 224660,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14664,
+      "name": "Aura of Zen",
+      "wikiTitle": "Aura of Zen",
+      "revision": 224950,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14702,
+      "name": "Ooopsi's Ancient Lich",
+      "wikiTitle": "Ooopsi's Ancient Lich",
+      "revision": 249231,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14830,
+      "name": "Cursed Stone Chestplate",
+      "wikiTitle": "Cursed Stone Chestplate",
+      "revision": 225360,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14832,
+      "name": "Incognito Hat",
+      "wikiTitle": "Incognito Hat",
+      "revision": 225368,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14838,
+      "name": "Reality Visor",
+      "wikiTitle": "Reality Visor",
+      "revision": 225346,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14912,
+      "name": "Celebration Charm",
+      "wikiTitle": "Celebration Charm",
+      "revision": 225743,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 14966,
+      "name": "Neon LED Mask",
+      "wikiTitle": "Neon LED Mask",
+      "revision": 225800,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15124,
+      "name": "OmriTheBest's Brain",
+      "wikiTitle": "OmriTheBest's Brain",
+      "revision": 226697,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15156,
+      "name": "Pipa Jing's Instrument",
+      "wikiTitle": "Pipa Jing's Instrument",
+      "revision": 226798,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15188,
+      "name": "Angelic Circlet",
+      "wikiTitle": "Angelic Circlet",
+      "revision": 226916,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15194,
+      "name": "Lovey Dovey Mantle",
+      "wikiTitle": "Lovey Dovey Mantle",
+      "revision": 226963,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15372,
+      "name": "Cheerful Pom-Poms",
+      "wikiTitle": "Cheerful Pom-Poms",
+      "revision": 228278,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15502,
+      "name": "Ghost Pirate Charm",
+      "wikiTitle": "Ghost Pirate Charm",
+      "revision": 228770,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15516,
+      "name": "Bek and Cal",
+      "wikiTitle": "Bek and Cal",
+      "revision": 228913,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15520,
+      "name": "Neptune's Pendant",
+      "wikiTitle": "Neptune's Pendant",
+      "revision": 239768,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15536,
+      "name": "Deck of Cards",
+      "wikiTitle": "Deck of Cards",
+      "revision": 228785,
+      "evidence": "explicit-mod-template"
+    },
+    {
+      "itemID": 15538,
+      "name": "Royal Deck of Cards",
+      "wikiTitle": "Royal Deck of Cards",
+      "revision": 228790,
+      "evidence": "explicit-mod-template"
+    }
+  ],
+  "excluded": [
+    {
+      "name": "Feathers of Fate",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Easter Clouds",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Enchanted Forest Aura",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Architect's Gate",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Laser Scimitar (disambiguation)",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Mods/Build Range",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Links' Mugunghwa",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Hair of Eostre",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Naga Raja Mantle",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Mantle of Corn",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "itemID": 11094,
+      "name": "Ring of Range",
+      "reason": "separate-world-ownership-rule"
+    },
+    {
+      "name": "Royal Architect's Gate",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Ultraviolet Crown",
+      "reason": "no-exact-local-clothing-match"
+    },
+    {
+      "name": "Shadow-You",
+      "reason": "no-exact-local-clothing-match"
+    }
+  ]
+}

@@ -28,6 +28,9 @@ export const PUNCH_RANGE_ITEMS = Object.freeze(JSON.parse(readFileSync(
   new URL("./punch-range-items.json", import.meta.url), "utf8",
 )).items.map(entry => Object.freeze(entry)));
 export const MAX_ORDINARY_PUNCH_RANGE_BONUS = 2;
+export const BUILD_RANGE_ITEMS = Object.freeze(JSON.parse(readFileSync(
+  new URL("./build-range-items.json", import.meta.url), "utf8",
+)).items.map(entry => Object.freeze(entry)));
 
 export const CLOTHING_ITEM_TYPE = 20;
 export const DIGGERS_SPADE_POWER = "diggersSpade";
@@ -173,18 +176,15 @@ const HEAT_RESISTANCE_EFFECT = gameplayEffect({
 
 const DIAMOND_HORN_EFFECT = gameplayEffect({
   punchID: 75,
-  buildRangeDelta: 1,
   powers: ["longBuild"],
 });
 
 const DIAMOND_HORNS_EFFECT = gameplayEffect({
   punchID: 40,
-  buildRangeDelta: 1,
   powers: ["longBuild"],
 });
 
 const DIAMOND_DEVIL_HORNS_EFFECT = gameplayEffect({
-  buildRangeDelta: 1,
   powers: ["longBuild"],
 });
 
@@ -316,6 +316,8 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     [1904, ONE_RING_EFFECT],
     ...PUNCH_RANGE_ITEMS.map(({ itemID }) => [itemID,
       gameplayEffect({ punchRangeDelta: 1, powers: ["longPunch"] })]),
+    ...BUILD_RANGE_ITEMS.map(({ itemID }) => [itemID,
+      gameplayEffect({ buildRangeDelta: 1, powers: ["longBuild"] })]),
     [FIRE_HOSE_ITEM_ID, FIRE_HOSE_EFFECT],
     [1204, FOCUSED_EYES_EFFECT],
     [3716, GHOST_HUNTER_EFFECT],

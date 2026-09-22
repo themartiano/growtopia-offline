@@ -3,7 +3,7 @@ import { decodeItemCatalog } from "../src/item-catalog.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { canReachTile, interactionReach } from "../src/interaction-reach.mjs";
-import { PUNCH_RANGE_ITEMS, serializeCharacterStatePacket, resolveWearableEffects, XENONITE_FLAGS_2 } from "../src/wearable-effects.mjs";
+import { BUILD_RANGE_ITEMS, PUNCH_RANGE_ITEMS, serializeCharacterStatePacket, resolveWearableEffects, XENONITE_FLAGS_2 } from "../src/wearable-effects.mjs";
 
 test("normal reach is two tiles on each axis and rejects malformed targets", () => {
   const session = { x: 320, y: 320, characterProfile: resolveWearableEffects({}) };
@@ -85,4 +85,37 @@ test("ordinary range stacks to two tiles, ring owns-world exception stays bounde
     const forced=resolveWearableEffects({equipped:ringGear,ownsWorld,xenonite:{flags2:XENONITE_FLAGS_2.FORCE_LONG_PUNCH}});
     assert.equal(interactionReach(forced,{punch:true}),ownsWorld?5:4);
   }
+});
+
+test("every confirmed Build Range item extends placement and encodes its actual reach", () => {
+  const {items}=decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url)));
+  assert.equal(BUILD_RANGE_ITEMS.length,86);
+  assert.equal(new Set(BUILD_RANGE_ITEMS.map(i=>i.itemID)).size,86);
+  for(const entry of BUILD_RANGE_ITEMS) {
+    assert.equal(items[entry.itemID].name,entry.name);assert.equal(items[entry.itemID].type,20);assert.ok(entry.revision>0);
+    const profile=resolveWearableEffects({equipped:[entry.itemID]});
+    assert.equal(profile.buildRange,129,entry.name);
+    assert.equal(serializeCharacterStatePacket(profile)[6],129,entry.name);
+    const session={x:320,y:320,characterProfile:profile};
+    assert.equal(canReachTile(session,13,13),true,entry.name);
+    assert.equal(canReachTile(session,14,10),false,entry.name);
+    const blocked=resolveWearableEffects({equipped:[entry.itemID],xenonite:{flags2:XENONITE_FLAGS_2.BLOCK_LONG_BUILD}});
+    assert.equal(interactionReach(blocked),2,entry.name);
+    assert.equal(blocked.punchRange,profile.punchRange,"build suppression must not alter punches");
+  }
+});
+
+test("build and punch capabilities remain independent through removal and world overrides", () => {
+  const trowel=resolveWearableEffects({equipped:{hand:6830}});
+  assert.equal(interactionReach(trowel),3);assert.equal(interactionReach(trowel,{punch:true}),2);
+  const dual=resolveWearableEffects({equipped:{hair:12296}});
+  assert.equal(interactionReach(dual),3);assert.equal(interactionReach(dual,{punch:true}),3);
+  const combined=resolveWearableEffects({equipped:{hand:6830,hair:12296}});
+  assert.equal(interactionReach(combined),4,"preserves existing additive offline stacking, online cap unverified");
+  assert.equal(interactionReach(combined,{punch:true}),3);
+  assert.equal(resolveWearableEffects({equipped:[6830,6830]}).buildRange,129);
+  assert.equal(resolveWearableEffects({equipped:{hand:6830},base:{buildRange:255}}).buildRange,255);
+  assert.equal(interactionReach(resolveWearableEffects()),2);
+  const forced=resolveWearableEffects({equipped:{hair:12296},xenonite:{flags2:XENONITE_FLAGS_2.FORCE_LONG_BUILD|XENONITE_FLAGS_2.BLOCK_LONG_PUNCH}});
+  assert.equal(interactionReach(forced),3);assert.equal(interactionReach(forced,{punch:true}),2);
 });

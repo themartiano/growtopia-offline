@@ -60,9 +60,12 @@ live Xenonite edits and restart. `--gameplay-feedback-only` also passes, retaini
 actor/observer damage, Spade destruction events, reach, equipment feedback and
 recycling regressions. No game window or audio was opened.
 
-Remaining common work includes the Build Range family and its stacking rules,
+Remaining common work includes the Build Range stacking rules,
 negative-range fossil tools, weaker block-damage tools, and broader Punch Power
-behavior. Items with both Punch Range and Build Range (for example Braided
-Golden Hair) currently receive the newly mapped punch modifier; their build
-modifier still needs implementation. This is capability coverage, not complete
+behavior. The later Build Range checkpoint also supplies the second modifier for items
+such as Braided Golden Hair. This is capability coverage, not complete
 behavior or audiovisual verification of all 307 items.
+
+The subsequent [Build Range checkpoint](build-range-equipment.md) maps 86
+items, including the second modifier on Braided Golden Hair. Combined build
+stacking remains explicitly unverified.
