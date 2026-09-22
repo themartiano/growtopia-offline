@@ -259,6 +259,7 @@ async function runPlacementTargetChecks() {
   const inventory=new Map([[18,1],[32,1],[2,1],[12,1],[14,1]]);
   store.saveWorldAndPlayerState(world,{inventory});
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:11*32,yPos:0}));
   const beforeWorld=freshStore().loadWorld("HEADLESS").toJSON(),beforePlayer=freshStore().loadPlayerState();
   for(const [id,x] of [[2,11],[12,11],[2,12]]) {
     const mark=c.received.length;c.tile(id,x,0);
@@ -295,6 +296,7 @@ async function runGrowSprayChecks() {
   const guardianFixturePlayer = store.loadPlayerState();
   store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:4*32,yPos:0}));
   let age=plantedAt;
   for(const [id,hours] of [[228,1],[10672,1],[1778,24],[1062,720]]) {
     let mark=c.received.length;c.tile(id,5,0);
@@ -371,6 +373,7 @@ async function runTileFinishChecks() {
   const guardianFixturePlayer = store.loadPlayerState();
   store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:4*32,yPos:0}));
   let mark=c.received.length;c.tile(3478,3,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Equip a Paintbrush"));
   assert.equal(freshStore().loadPlayerState().inventory.get(3478),1);
@@ -414,11 +417,14 @@ async function runDoorMoverChecks() {
   const guardianFixturePlayer = store.loadPlayerState();
   store.saveWorldAndPlayerState(world, { ...guardianFixturePlayer, controls: { ...guardianFixturePlayer.controls, instantBreak: false }, clothing: { ...guardianFixturePlayer.clothing, hand: 0 } });
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:10*32,yPos:0}));
   let mark=c.received.length;c.tile(1404,10,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Can't use consumables"));
   assert.equal(freshStore().loadPlayerState().inventory.get(1404),2);
+  c.send(TankPacket.from({type:0,xPos:6*32,yPos:0}));
   mark=c.received.length;c.tile(18,6,0);await waitPunchDamage(c,mark,6,0);
   for(const [x,count] of [[10,1],[12,0]]) {
+    c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
     mark=c.received.length;c.tile(1404,x,0);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1404)??0,count);
     await c.waitVariant("OnSpawn",mark,v=>v[1].includes(`posXY|${x*32}|0\n`));
@@ -458,6 +464,7 @@ async function runWaterBucketChecks() {
     await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Water cannot be changed"));
     assert.equal(freshStore().loadPlayerState().inventory.get(822),1);
   }
+  c.send(TankPacket.from({type:0,xPos:5*32,yPos:0}));
   let mark=c.received.length;c.tile(822,3,0);
   assert.equal(inventoryEntries(await c.waitInventory(mark)).has(822),false);
   assert.equal((await c.waitTile(mark,3,0)).readUInt16LE(66),0x400);
@@ -516,6 +523,7 @@ async function runSeedSupportChecks() {
     clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
   let c=await connect();await c.waitInventory(0);let count=10;
   for(const [x,id,flags,supported] of cases) {
+    c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
     const mark=c.received.length;c.tile(3,x,0);
     if(supported) {
       assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3),--count);
@@ -528,6 +536,7 @@ async function runSeedSupportChecks() {
     }
     assert.equal(freshStore().loadPlayerState().inventory.get(3),count);
   }
+  c.send(TankPacket.from({type:0,xPos:15*32,yPos:0}));
   let mark=c.received.length;c.tile(15,15,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("seed needs a supporting tile"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).fg,3);
@@ -565,6 +574,7 @@ async function runLockPermissionChecks() {
       controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,slot==="hand"?3494:0]))});
     let c=await connect();await c.waitInventory(0);
     const accepted=mode!=="private";
+    c.send(TankPacket.from({type:0,xPos:10*32,yPos:0}));
     let mark=c.received.length;c.tile(2,10,0);
     if(accepted) {assert.equal(inventoryEntries(await c.waitInventory(mark)).get(2),1);await c.waitTile(mark,10,0);}
     else {await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));assert.equal(freshStore().loadPlayerState().inventory.get(2),2);}
@@ -579,12 +589,14 @@ async function runLockPermissionChecks() {
       assert.equal(freshStore().loadWorld("HEADLESS").tileAt(x,0).fg,accepted?0:x===11?2:3);
     }
     for(const [id,x] of [[2,21],[202,14],[18,2],[18,20]]) {
+      c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
       mark=c.received.length;c.tile(id,x,0);
       await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes(id===18?"permission to break":"permission to build"));
       if(id===18)assert.equal((await c.waitTile(mark,x,0)).readUInt16LE(60),x===2?242:202);
     }
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(21,0).fg,0);
     assert.equal(freshStore().loadPlayerState().inventory.get(202),1);
+    c.send(TankPacket.from({type:0,xPos:16*32,yPos:0}));
     mark=c.received.length;c.tile(822,16,0);
     if(mode==="access") {
       assert.equal(inventoryEntries(await c.waitInventory(mark)).get(822),1);
@@ -594,6 +606,7 @@ async function runLockPermissionChecks() {
       assert.equal(freshStore().loadPlayerState().inventory.get(822),2);
       assert.equal(freshStore().loadWorld("HEADLESS").tileAt(16,0).flags,0);
     }
+    c.send(TankPacket.from({type:0,xPos:21*32,yPos:0}));
     mark=c.received.length;c.tile(822,21,0);
     await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change water"));
     const previousFireCount=freshStore().loadPlayerState().firesExtinguished;
@@ -605,6 +618,7 @@ async function runLockPermissionChecks() {
     await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Fire extinguished"));
     assert.equal(freshStore().loadPlayerState().firesExtinguished,previousFireCount+1);
     for(const id of [3478,1866]) {
+      c.send(TankPacket.from({type:0,xPos:15*32,yPos:0}));
       mark=c.received.length;c.tile(id,15,0);
       if(accepted) {
         assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),1);
@@ -613,17 +627,20 @@ async function runLockPermissionChecks() {
         await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this tile's finish"));
         assert.equal(freshStore().loadPlayerState().inventory.get(id),2);
       }
+      c.send(TankPacket.from({type:0,xPos:21*32,yPos:0}));
       mark=c.received.length;c.tile(id,21,0);
       await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this tile's finish"));
     }
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).flags,accepted?0x2800:0);
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(21,0).flags,0);
     if(accepted) {
+      c.send(TankPacket.from({type:0,xPos:15*32,yPos:0}));
       mark=c.received.length;c.tile(1866,15,0);
       assert.equal(inventoryEntries(await c.waitInventory(mark)).get(1866),1);
       await c.waitTile(mark,15,0);
       assert.equal(freshStore().loadWorld("HEADLESS").tileAt(15,0).flags,0x2000);
     }
+    c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
     mark=c.received.length;c.tile(32,2,0);
     const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
     assert.ok(!dialog.includes("checkbox_public"));
@@ -652,6 +669,7 @@ async function runUnaccessChecks() {
   store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2]]),
     controls:{...player.controls,instantBreak:false},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   let mark=c.received.length;c.tile(32,2,0);
   const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_view")))[1];
   assert.ok(dialog.includes("lock_remove_access"));assert.ok(dialog.includes("embed_data|tilex|2"));
@@ -663,9 +681,11 @@ async function runUnaccessChecks() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").tileAt(20,0).extra.accessIDs,[1,7,-120]);
   mark=c.received.length;c.send(TextPacket.from(2,reply));
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
+  c.send(TankPacket.from({type:0,xPos:10*32,yPos:0}));
   mark=c.received.length;c.tile(2,10,0);
   await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("permission to build"));
   // An open area-lock dialog must expire when the command removes access.
+  c.send(TankPacket.from({type:0,xPos:20*32,yPos:0}));
   mark=c.received.length;c.tile(32,20,0);
   await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_remove_access"));
   mark=c.received.length;c.chat("/unaccess");
@@ -682,6 +702,7 @@ async function runUnaccessChecks() {
   assert.deepEqual(freshStore().loadWorld("OTHERACCESS").toJSON(),other.toJSON());
   const savedPlayer=freshStore().loadPlayerState();assert.equal(savedPlayer.inventory.get(2),2);
   await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
   assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
   mark=c.received.length;c.tile(32,2,0);
@@ -708,6 +729,7 @@ async function runNameColorChecks() {
     const raw=originalProfile.displayName,name=color=>`${color}${raw} of Legend`+"``";
     let color=mode==="owner"?"`2":mode.startsWith("admin")?"`^":"`w";
     let c=await connect();await c.waitInventory(0);
+    c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
     assert.ok(variantValues(await c.waitVariant("OnSpawn"))[1].includes(`name|${name(color)}\n`));
     if(mode.startsWith("admin")) {
       let mark=c.received.length;
@@ -754,6 +776,7 @@ async function runIgnoreAirChecks() {
       controls:{...player.controls,instantBreak:true},clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
     let c=await connect();await c.waitInventory(0);
     const edit=async (ignore,button)=>{
+      c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
       let mark=c.received.length;c.tile(32,2,0);
       const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_edit")))[1];
       assert.ok(dialog.includes("checkbox_ignore|Ignore empty air|"));
@@ -800,6 +823,7 @@ async function runBuilderChecks() {
     store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[2,2]]),controls:{...player.controls,instantBreak:true},
       clothing:Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0]))});
     let c=await connect();await c.waitInventory(0);
+    c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
     let mark=c.received.length;c.tile(32,2,0);
     const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("lock_edit")))[1];
     assert.ok(dialog.includes("checkbox_buildonly"));assert.ok(dialog.includes("checkbox_admins"));
@@ -818,6 +842,7 @@ async function runBuilderChecks() {
     Object.assign(saved.tileAt(2,0).extra,{ownerUserID:2,accessIDs:["admin","limited"].includes(role)?[1]:[]});
     freshStore().saveWorld(saved);
     c=await connect();await c.waitInventory(0);
+    c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
     const mayPlace=role==="admin"||(["public","limited"].includes(role)&&buildOnly===1);
     const mayBreak=role==="admin"||(["public","limited"].includes(role)&&buildOnly===0);
     mark=c.received.length;c.tile(2,3,0);
@@ -829,6 +854,7 @@ async function runBuilderChecks() {
     assert.equal(freshStore().loadWorld("HEADLESS").tileAt(4,0).fg,mayBreak?0:2);
     const expected=freshStore().loadWorld("HEADLESS").toJSON(),savedPlayer=freshStore().loadPlayerState();
     await stopServer();c=await connect();await c.waitInventory(0);
+    c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),expected);
     assert.deepEqual(freshStore().loadPlayerState(),savedPlayer);
     await stopServer();
@@ -846,6 +872,7 @@ async function runMannequinChecks() {
   store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[hat,1],[otherHat,1]]),controls:{...player.controls,instantBreak:true,feedbackSounds:true},
     clothing:{...Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0])),hat}});
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   const putPacket=(id,button="Yes")=>TextPacket.from(2,`action|dialog_return\ndialog_name|mannequin_put\ntilex|2\ntiley|0\nput|${id}|\nbuttonClicked|${button}`);
   const beginPut=async id=>{const mark=c.received.length;c.tile(id,2,0);await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("mannequin_put"));};
   const sync=async()=>{const mark=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Use /event"));};
@@ -862,6 +889,7 @@ async function runMannequinChecks() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],hat);
   mark=c.received.length;c.send(putPacket(hat));await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));
   await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   assert.equal(freshStore().loadPlayerState().inventory.has(hat),false);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.clothing[0],hat);
   // Swapping must admit the old item before taking the new one.
@@ -895,6 +923,7 @@ async function runMannequinChecks() {
   applyBasicTileAction(privateWorld.tileAt(20,0),itemLookup.byID.get(242),{world:privateWorld});privateWorld.tileAt(20,0).extra.ownerUserID=2;
   freshStore().saveWorld(privateWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   mark=c.received.length;c.tile(hat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("access to change this mannequin"));
   for(const tool of [18,32]) {
     mark=c.received.length;c.tile(tool,2,0);
@@ -904,6 +933,7 @@ async function runMannequinChecks() {
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),privateWorld.toJSON());
   const finalPlayer=freshStore().loadPlayerState();
   await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),privateWorld.toJSON());
   assert.deepEqual(freshStore().loadPlayerState(),finalPlayer);await stopServer();
   checks.push("mannequin Yes/No and bound item confirmation transfer owned clothing, unequip last copies, return replaced/cleared items, reject full backpacks, exhausted supplies, forged/replayed replies and private-lock edits, preserve dressed mannequins on punch, emit clothing feedback and persist across restart");
@@ -919,9 +949,12 @@ async function runDisplayBlockChecks() {
   store.saveWorldAndPlayerState(world,{inventory:new Map([[18,1],[32,1],[hat,1],[water,2],[242,1]]),gems:321,
     controls:{...player.controls,instantBreak:true,feedbackSounds:true},clothing:{...Object.fromEntries(Object.keys(player.clothing).map(slot=>[slot,0])),hat}});
   let c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   let mark=c.received.length;c.tile(hat,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Lock this area"));
   assert.equal(freshStore().loadPlayerState().inventory.get(hat),1);
+  c.send(TankPacket.from({type:0,xPos:20*32,yPos:0}));
   mark=c.received.length;c.tile(242,20,0);await c.waitInventory(mark);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   mark=c.received.length;c.tile(hat,2,0);
   assert.equal(inventoryEntries(await c.waitInventory(mark)).has(hat),false);
   await c.waitVariant("OnSetClothing",mark);await c.waitVariant("OnPlayPositioned",mark,v=>v[1]==="audio/blorb.wav");
@@ -931,6 +964,7 @@ async function runDisplayBlockChecks() {
   mark=c.received.length;c.tile(water,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Remove the displayed item first"));
   assert.equal(freshStore().loadPlayerState().inventory.get(water),2);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).flags,0);
   await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.displayedItemID,hat);
   const reply=(button="Pick it up",x=2)=>TextPacket.from(2,`action|dialog_return\ndialog_name|displayblock_edit\ntilex|${x}\ntiley|0\nbuttonClicked|${button}`);
   const open=async()=>{const m=c.received.length;c.tile(32,2,0);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("displayblock_edit"));};
@@ -954,9 +988,11 @@ async function runDisplayBlockChecks() {
   applyBasicTileAction(privateWorld.tileAt(2,0),itemLookup.byID.get(2946),{world:privateWorld});
   privateWorld.tileAt(20,0).extra.ownerUserID=2;privateWorld.tileAt(20,0).extra.accessIDs=[1];privateWorld.tileAt(20,0).flags=0x80;
   freshStore().saveWorld(privateWorld);c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   mark=c.received.length;c.tile(water,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Only the block's owner"));
   await stopServer();privateWorld.tileAt(2,0).extra.displayedItemID=hat;freshStore().saveWorld(privateWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:2*32,yPos:0}));
   mark=c.received.length;c.tile(18,2,0);await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("Only the block's owner"));
   mark=c.received.length;c.tile(32,2,0);const view=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("displayblock_view")))[1];assert.ok(!view.includes("Pick it up"));
   mark=c.received.length;c.send(reply());await c.waitVariant("OnConsoleMessage",mark,v=>v[1].includes("editor expired"));

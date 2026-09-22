@@ -155,3 +155,22 @@ tests pass as well. The full suite has not yet been rerun beyond that correction
 70 groups plus the focused recovery result is not a complete-suite pass.
 Both test servers have exited. No production reach rule changed and no GUI or
 audio playback was used.
+
+A further fixture pass explicitly approaches targets in thirteen focused native
+groups: placement protection, growth sprays, paints/glue, Door Mover, water/fire,
+seed support, lock permissions, access removal, name colors, Ignore empty air,
+Builder's Lock, mannequins and Display Blocks. All thirteen focused commands pass.
+These checks retain their existing authorization, item conservation, failure
+feedback, stale/replayed dialog and persistence assertions. Only test-avatar
+movement changed; production reach and gameplay rules remain unchanged.
+
+The combined rerun started with the first eleven of these corrections and logs
+to `/tmp/growtopia-full-controls-regression-12.log`. Mannequin and Display Block
+position fixes were added and independently verified after that run started.
+The combined run completed **82 groups** before stopping at the old mannequin
+fixture's distant clothing deposit. Its preserved fixture is
+`/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-IVTJ6D`.
+The subsequent focused mannequin and Display Block runs pass with the position
+corrections now included here. A complete-suite pass remains unverified; the
+next combined run must include those last two fixes. No GUI or audio playback
+was used, and all test servers from this checkpoint have exited.
