@@ -9,7 +9,7 @@ import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
 import { LocalWorld } from '../src/local-sandbox.mjs';
 
-export function restorePlannerTiles(originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240, 3258, 3818, 976, 1042]) {
+export function restorePlannerTiles(originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240, 3258, 3818, 976, 1042, 912, 952]) {
   const root=resolve(fileURLToPath(new URL('../',import.meta.url))), apply=process.argv.includes('--apply');
   if(process.argv.slice(2).some(a=>a!=='--apply'))throw Error('Usage: node tools/restore-planner-tiles.mjs [--apply] (server must be stopped)');
   const directory=join(root,'data'), reports=join(directory,'planner-import-reports');

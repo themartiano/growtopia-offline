@@ -1,3 +1,4 @@
+import { isChemicalCombinerItem, ART_WALL_ID } from './chemical-combiner-items.mjs';
 import { STEAM_CRANK_ID, isSteamConductorItem } from './steam-system.mjs';
 import { isAdventureItem } from './adventure-items.mjs';
 import { isGuardianPineapple } from "./player-consumables.mjs";
@@ -7,7 +8,7 @@ import { isPunchToggleDeadlyItem, isSignalJammerItem, isAudiovisualActionItem, i
 import { applyLocalBreakHit, localPunchBlockDamage } from "./sandbox-protocol.mjs";
 
 export const MECHANICAL_DIALOG_NAMES = new Set(["switcheroo_edit", "boombox_edit"]);
-export const isPunchToggleItem = item => (item?.id === STEAM_CRANK_ID && isSteamConductorItem(item)) || isPunchToggleDeadlyItem(item) || isSignalJammerItem(item) || (isSwitcherooItem(item) && !isAdventureItem(item)) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
+export const isPunchToggleItem = item => isChemicalCombinerItem(item) || (item?.id === STEAM_CRANK_ID && isSteamConductorItem(item)) || isPunchToggleDeadlyItem(item) || isSignalJammerItem(item) || (isSwitcherooItem(item) && !isAdventureItem(item)) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
 const isAudio = item => isGuardianPineapple(item) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
 export const mechanicalDialogName = item => !isSignalJammerItem(item) && item?.flags & 2 && (isPunchToggleItem(item) || isGatewayItem(item) || isRandomBlockItem(item) || isGuardianPineapple(item))
   ? isAudio(item) ? "boombox_edit" : "switcheroo_edit" : null;
@@ -20,7 +21,7 @@ export function planMechanicalPunch(world, tile, item, previous, profile, {
 } = {}) {
   if (!world || !tile || tile.fg !== item?.id || !isPunchToggleItem(item)) return { accepted: false, reason: "not-punch-toggle" };
   const canBreak = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup }).accepted;
-  const canUse = canBreak || tileEditPermission(world, tile, { playerUserID }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
+  const canUse = (isChemicalCombinerItem(item) && tile.bg === ART_WALL_ID) || canBreak || tileEditPermission(world, tile, { playerUserID }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
   if (!canUse) return { accepted: false, reason: "mechanical-access-required" };
   const damage = canBreak ? localPunchBlockDamage(profile, item) : 0;
   const hit = canBreak ? applyLocalBreakHit(previous, item, profile, { nowMs }) : { breaks: false, progress: null };

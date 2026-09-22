@@ -41,7 +41,8 @@ No game window or audio playback was used.
 The five seasonal-food additions also have zero-duration `consume` mappings in
 the pinned source (World.h lines 92–109). Their catalogue records confirm type 8
 and stacks of 200. The mooncake descriptions additionally identify Laboratory
-and E-Z Cook Oven recipes; those recipe interactions remain unimplemented.
+and E-Z Cook Oven recipes; the shared [combining implementation](chemical-combining-evidence.md)
+now supports the sourced exact-quantity subset.
 Consumption support does not establish full Harvest Festival or winter parity.
 
 The expanded native group passes all eleven foods and their cumulative 22 XP

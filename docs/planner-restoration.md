@@ -285,17 +285,34 @@ Backup: `data/planner-restoration-backups/1790077814905-80542c6c-0c41-469c-a298-
 An exact comparison verified that only 12 foreground IDs changed. START and all
 other fields/worlds were unchanged. Repeat restoration makes zero changes/skips.
 
-The current total is **1,127 / 1,173 original tiles restored (96%)**, leaving
+At that checkpoint, **1,127 / 1,173 original tiles were restored (96%)**, leaving
 **46 placeholders across 11 families**. This measures layout restoration, not
 complete gameplay parity. **1,133 unit tests**, native text-editor checks across
 all lock roles, and all 16 imported-world entry/restart tests pass. GUI and audio
 playback remain untested.
 
-## Remaining replacements (46 tiles)
+## Laboratories and E-Z Cook Oven restored
+
+All 12 Laboratories in UGLYCOMP and the E-Z Cook Oven in BRETZRAEI now use the
+shared chemical-combiner behavior. All five machine types support native
+open/closed state and 415 sourced recipes, with machine, water, adjacent-block
+and supported event requirements. See [evidence and remaining limits](chemical-combining-evidence.md).
+
+Backup: `data/planner-restoration-backups/1790079083688-f86b0805-4921-4209-b3fc-ae9f5cb5da02`.
+The exact comparison found only the 13 recorded foreground substitutions changed;
+all other tile fields and the other 26 saved worlds, including START, were
+unchanged. Repeat restoration makes zero changes or skips.
+
+The current total is **1,140 / 1,173 original tiles restored (97%)**, leaving
+**33 placeholders across nine families**. This is layout coverage, not full
+gameplay parity. The unit suite, silent native combining and 132-item mechanical
+checks, and all 16 imported-world entry/restart checks pass. GUI and audio
+playback remain untested.
+
+## Remaining replacements (33 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Laboratory | 12 | Stove |
 | Crime In Progress | 6 | Sign |
 | Game Block | 5 | High Tech Block |
 | Security Camera | 5 | Television |
@@ -305,7 +322,6 @@ playback remain untested.
 | VIP Entrance | 3 | House Entrance |
 | Scoreboard | 1 | Sign |
 | Game Generator | 1 | High Tech Block |
-| E-Z Cook Oven | 1 | Stove |
 
 These remain placeholders. Each needs its codec, placement, relevant interactions,
 permission rules, persistence and protocol tests before restoring originals.

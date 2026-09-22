@@ -1,0 +1,9904 @@
+{
+  "schema": 1,
+  "source": "https://growtopiawiki.com",
+  "guideRevision": 249351,
+  "inputSHA256": "bf18e531abbf0f262d1f367ed1b7e8e1d372fd6f3376d3e3ec745390f6c4af26",
+  "pagesRead": 475,
+  "missingPages": [
+    "Bountiful Jungle Temple Pillar Seed",
+    "Bountiful Jungle Temple Door Seed",
+    "Bountiful Jungle Temple Background Seed",
+    "Bountiful Growtopian-Eating Looming Plant Seed",
+    "Bountiful Flowering Garland Seed",
+    "Bountiful Corpse Flower Seed",
+    "Bountiful Climbing Hydrangea Lattice Seed",
+    "Bountiful Bamboo Spikes Seed",
+    "Bountiful Bamboo Platform Seed",
+    "Bountiful Bamboo Ladder Seed",
+    "Bountiful Monkshood Seed",
+    "Bountiful Lattice Fence Seed"
+  ],
+  "recipes": [
+    {
+      "itemID": 42,
+      "name": "Boots",
+      "count": 1,
+      "ingredients": [
+        [
+          166,
+          20
+        ],
+        [
+          1030,
+          1
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Boots",
+        "revision": 18757
+      }
+    },
+    {
+      "itemID": 234,
+      "name": "Santa Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          170,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1380,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Santa Hat",
+        "revision": 14354
+      }
+    },
+    {
+      "itemID": 592,
+      "name": "Tiny Horsie",
+      "count": 1,
+      "ingredients": [
+        [
+          184,
+          20
+        ],
+        [
+          1018,
+          1
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Tiny Horsie",
+        "revision": 22085
+      }
+    },
+    {
+      "itemID": 770,
+      "name": "Combover",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          1
+        ],
+        [
+          916,
+          5
+        ],
+        [
+          924,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Combover",
+        "revision": 36777
+      }
+    },
+    {
+      "itemID": 772,
+      "name": "Lab Coat",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          10
+        ],
+        [
+          918,
+          3
+        ],
+        [
+          924,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Lab Coat",
+        "revision": 45805
+      }
+    },
+    {
+      "itemID": 900,
+      "name": "Dragon Hand",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1378,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Hand",
+        "revision": 32107
+      }
+    },
+    {
+      "itemID": 902,
+      "name": "Shockinator",
+      "count": 3,
+      "ingredients": [
+        [
+          914,
+          10
+        ],
+        [
+          916,
+          5
+        ],
+        [
+          918,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Shockinator",
+        "revision": 32861
+      }
+    },
+    {
+      "itemID": 904,
+      "name": "Ze Goggles",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          2
+        ],
+        [
+          918,
+          3
+        ],
+        [
+          920,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Ze Goggles",
+        "revision": 230844
+      }
+    },
+    {
+      "itemID": 906,
+      "name": "Shocking Hair",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          30
+        ],
+        [
+          916,
+          4
+        ],
+        [
+          920,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Shocking Hair",
+        "revision": 40490
+      }
+    },
+    {
+      "itemID": 908,
+      "name": "Enhanced Intellect",
+      "count": 1,
+      "ingredients": [
+        [
+          920,
+          3
+        ],
+        [
+          922,
+          3
+        ],
+        [
+          924,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Enhanced Intellect",
+        "revision": 50321
+      }
+    },
+    {
+      "itemID": 910,
+      "name": "Reanimator Remote",
+      "count": 1,
+      "ingredients": [
+        [
+          918,
+          200
+        ],
+        [
+          920,
+          200
+        ],
+        [
+          922,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Reanimator Remote",
+        "revision": 240123
+      }
+    },
+    {
+      "itemID": 922,
+      "name": "Mysterious Chemical",
+      "count": 1,
+      "ingredients": [
+        [
+          918,
+          5
+        ],
+        [
+          920,
+          10
+        ],
+        [
+          924,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Mysterious Chemical",
+        "revision": 37728
+      }
+    },
+    {
+      "itemID": 926,
+      "name": "Steel Table",
+      "count": 5,
+      "ingredients": [
+        [
+          914,
+          5
+        ],
+        [
+          920,
+          2
+        ],
+        [
+          924,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Steel Table",
+        "revision": 36812
+      }
+    },
+    {
+      "itemID": 950,
+      "name": "Bread",
+      "count": 1,
+      "ingredients": [
+        [
+          868,
+          1
+        ],
+        [
+          874,
+          1
+        ],
+        [
+          956,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Bread",
+        "revision": 32421
+      }
+    },
+    {
+      "itemID": 956,
+      "name": "Dough",
+      "count": 1,
+      "ingredients": [
+        [
+          874,
+          1
+        ],
+        [
+          880,
+          4
+        ],
+        [
+          954,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dough",
+        "revision": 32510
+      }
+    },
+    {
+      "itemID": 958,
+      "name": "Blueberry Muffin",
+      "count": 1,
+      "ingredients": [
+        [
+          196,
+          6
+        ],
+        [
+          954,
+          2
+        ],
+        [
+          956,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Blueberry Muffin",
+        "revision": 32381
+      }
+    },
+    {
+      "itemID": 960,
+      "name": "Habanero Cheese Bread",
+      "count": 1,
+      "ingredients": [
+        [
+          664,
+          1
+        ],
+        [
+          712,
+          1
+        ],
+        [
+          956,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Habanero Cheese Bread",
+        "revision": 32607
+      }
+    },
+    {
+      "itemID": 964,
+      "name": "Pizza",
+      "count": 1,
+      "ingredients": [
+        [
+          664,
+          1
+        ],
+        [
+          956,
+          3
+        ],
+        [
+          962,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pizza",
+        "revision": 32467
+      }
+    },
+    {
+      "itemID": 966,
+      "name": "Apple Pie",
+      "count": 1,
+      "ingredients": [
+        [
+          676,
+          2
+        ],
+        [
+          954,
+          2
+        ],
+        [
+          956,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Apple Pie",
+        "revision": 32535
+      }
+    },
+    {
+      "itemID": 968,
+      "name": "Cheeseburger",
+      "count": 1,
+      "ingredients": [
+        [
+          664,
+          1
+        ],
+        [
+          866,
+          1
+        ],
+        [
+          950,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Cheeseburger",
+        "revision": 32576
+      }
+    },
+    {
+      "itemID": 978,
+      "name": "Slime",
+      "count": 4,
+      "ingredients": [
+        [
+          914,
+          15
+        ],
+        [
+          918,
+          2
+        ],
+        [
+          920,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Slime",
+        "revision": 31935
+      }
+    },
+    {
+      "itemID": 1014,
+      "name": "Tumbleweed Attractor",
+      "count": 1,
+      "ingredients": [
+        [
+          1004,
+          200
+        ],
+        [
+          1005,
+          200
+        ],
+        [
+          1048,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Tumbleweed Attractor",
+        "revision": 36010
+      }
+    },
+    {
+      "itemID": 1018,
+      "name": "Tiny Appaloosa",
+      "count": 1,
+      "ingredients": [
+        [
+          282,
+          20
+        ],
+        [
+          592,
+          1
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Tiny Appaloosa",
+        "revision": 34748
+      }
+    },
+    {
+      "itemID": 1030,
+      "name": "Cowboy Boots",
+      "count": 1,
+      "ingredients": [
+        [
+          42,
+          1
+        ],
+        [
+          162,
+          20
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Cowboy Boots",
+        "revision": 35603
+      }
+    },
+    {
+      "itemID": 1036,
+      "name": "Layer Cake Dress",
+      "count": 1,
+      "ingredients": [
+        [
+          342,
+          1
+        ],
+        [
+          954,
+          4
+        ],
+        [
+          956,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Layer Cake Dress",
+        "revision": 35637
+      }
+    },
+    {
+      "itemID": 1044,
+      "name": "Buffalo",
+      "count": 1,
+      "ingredients": [
+        [
+          184,
+          20
+        ],
+        [
+          866,
+          1
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Buffalo",
+        "revision": 41784
+      }
+    },
+    {
+      "itemID": 1054,
+      "name": "Chinese Lantern",
+      "count": 3,
+      "ingredients": [
+        [
+          1094,
+          1
+        ],
+        [
+          1098,
+          1
+        ],
+        [
+          1828,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Chinese Lantern",
+        "revision": 35287
+      }
+    },
+    {
+      "itemID": 1056,
+      "name": "Songpyeon",
+      "count": 1,
+      "ingredients": [
+        [
+          1096,
+          4
+        ],
+        [
+          1098,
+          4
+        ],
+        [
+          1828,
+          6
+        ]
+      ],
+      "source": {
+        "page": "Songpyeon",
+        "revision": 35093
+      }
+    },
+    {
+      "itemID": 1060,
+      "name": "Harvest Moon Blast",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          10
+        ],
+        [
+          1058,
+          10
+        ],
+        [
+          1094,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Harvest Moon Blast",
+        "revision": 230594
+      }
+    },
+    {
+      "itemID": 1062,
+      "name": "Ultra Grow Spray",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          5
+        ],
+        [
+          1096,
+          20
+        ],
+        [
+          1098,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Ultra Grow Spray",
+        "revision": 35140
+      }
+    },
+    {
+      "itemID": 1064,
+      "name": "Scarecrow",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          5
+        ],
+        [
+          1094,
+          5
+        ],
+        [
+          1096,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Scarecrow",
+        "revision": 35008
+      }
+    },
+    {
+      "itemID": 1066,
+      "name": "Sky Lantern",
+      "count": 3,
+      "ingredients": [
+        [
+          1058,
+          2
+        ],
+        [
+          1094,
+          2
+        ],
+        [
+          1098,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Sky Lantern",
+        "revision": 35308
+      }
+    },
+    {
+      "itemID": 1068,
+      "name": "Hand Scythe",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          2
+        ],
+        [
+          1058,
+          4
+        ],
+        [
+          1096,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Hand Scythe",
+        "revision": 34824
+      }
+    },
+    {
+      "itemID": 1114,
+      "name": "Dragon Tail",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          6
+        ],
+        [
+          918,
+          4
+        ],
+        [
+          924,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Dragon Tail",
+        "revision": 52565
+      }
+    },
+    {
+      "itemID": 1148,
+      "name": "Astronaut Helmet",
+      "count": 1,
+      "ingredients": [
+        [
+          450,
+          1
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1140,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Astronaut Helmet",
+        "revision": 40031
+      }
+    },
+    {
+      "itemID": 1162,
+      "name": "Forcefield",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          20
+        ],
+        [
+          916,
+          10
+        ],
+        [
+          922,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Forcefield",
+        "revision": 36932
+      }
+    },
+    {
+      "itemID": 1178,
+      "name": "Skeletal Horsie",
+      "count": 1,
+      "ingredients": [
+        [
+          688,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1978,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Skeletal Horsie",
+        "revision": 39482
+      }
+    },
+    {
+      "itemID": 1180,
+      "name": "Spiritual Resonator",
+      "count": 1,
+      "ingredients": [
+        [
+          132,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1760,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Spiritual Resonator",
+        "revision": 39922
+      }
+    },
+    {
+      "itemID": 1206,
+      "name": "Devil Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1112,
+          20
+        ],
+        [
+          4986,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Devil Wings",
+        "revision": 39772
+      }
+    },
+    {
+      "itemID": 1216,
+      "name": "Cultist Hood",
+      "count": 1,
+      "ingredients": [
+        [
+          182,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1764,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Cultist Hood",
+        "revision": 39271
+      }
+    },
+    {
+      "itemID": 1218,
+      "name": "Cultist Robe",
+      "count": 1,
+      "ingredients": [
+        [
+          182,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          2956,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Cultist Robe",
+        "revision": 39340
+      }
+    },
+    {
+      "itemID": 1252,
+      "name": "Magnifying Glass",
+      "count": 1,
+      "ingredients": [
+        [
+          382,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1254,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Magnifying Glass",
+        "revision": 42588
+      }
+    },
+    {
+      "itemID": 1254,
+      "name": "Retro Magnifying Glass",
+      "count": 1,
+      "ingredients": [
+        [
+          72,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1252,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Retro Magnifying Glass",
+        "revision": 41574
+      }
+    },
+    {
+      "itemID": 1310,
+      "name": "Thingamajig",
+      "count": 1,
+      "ingredients": [
+        [
+          918,
+          3
+        ],
+        [
+          922,
+          1
+        ],
+        [
+          924,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Thingamajig",
+        "revision": 40688
+      }
+    },
+    {
+      "itemID": 1316,
+      "name": "Happy Sun Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          172,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1318,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Happy Sun Shirt",
+        "revision": 40515
+      }
+    },
+    {
+      "itemID": 1318,
+      "name": "Blue Sun Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          180,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1316,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Blue Sun Shirt",
+        "revision": 247978
+      }
+    },
+    {
+      "itemID": 1460,
+      "name": "Golden Angel Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          362,
+          1
+        ],
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Angel Wings",
+        "revision": 46862
+      }
+    },
+    {
+      "itemID": 1462,
+      "name": "Golden Diaper",
+      "count": 1,
+      "ingredients": [
+        [
+          364,
+          1
+        ],
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Diaper",
+        "revision": 46971
+      }
+    },
+    {
+      "itemID": 1464,
+      "name": "Golden Heartbow",
+      "count": 1,
+      "ingredients": [
+        [
+          366,
+          1
+        ],
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heartbow",
+        "revision": 47019
+      }
+    },
+    {
+      "itemID": 1466,
+      "name": "Golden Diamond Necklace",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          1470,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Diamond Necklace",
+        "revision": 247942
+      }
+    },
+    {
+      "itemID": 1542,
+      "name": "Battle Trout",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          20
+        ],
+        [
+          918,
+          15
+        ],
+        [
+          922,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Battle Trout",
+        "revision": 50616
+      }
+    },
+    {
+      "itemID": 1630,
+      "name": "Lava Cube",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          1
+        ],
+        [
+          376,
+          20
+        ],
+        [
+          1052,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Lava Cube",
+        "revision": 52908
+      }
+    },
+    {
+      "itemID": 1740,
+      "name": "StarBoard",
+      "count": 1,
+      "ingredients": [
+        [
+          432,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1758,
+          1
+        ]
+      ],
+      "source": {
+        "page": "StarBoard",
+        "revision": 56918
+      }
+    },
+    {
+      "itemID": 1746,
+      "name": "Fuel Pack",
+      "count": 5,
+      "ingredients": [
+        [
+          914,
+          10
+        ],
+        [
+          920,
+          2
+        ],
+        [
+          922,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Fuel Pack",
+        "revision": 56786
+      }
+    },
+    {
+      "itemID": 1758,
+      "name": "Growboard",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1740,
+          1
+        ],
+        [
+          1748,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Growboard",
+        "revision": 57468
+      }
+    },
+    {
+      "itemID": 1760,
+      "name": "Spiritfire Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          816,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1180,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Spiritfire Mask",
+        "revision": 57567
+      }
+    },
+    {
+      "itemID": 1764,
+      "name": "Dominatus Moderateus",
+      "count": 1,
+      "ingredients": [
+        [
+          168,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1216,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dominatus Moderateus",
+        "revision": 240760
+      }
+    },
+    {
+      "itemID": 1786,
+      "name": "Legen",
+      "count": 1,
+      "ingredients": [
+        [
+          1352,
+          1
+        ],
+        [
+          1396,
+          1
+        ],
+        [
+          1492,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Legen Seed",
+        "revision": 242072
+      }
+    },
+    {
+      "itemID": 1788,
+      "name": "Dary",
+      "count": 1,
+      "ingredients": [
+        [
+          1310,
+          1
+        ],
+        [
+          1354,
+          1
+        ],
+        [
+          8284,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dary Seed",
+        "revision": 242070
+      }
+    },
+    {
+      "itemID": 1796,
+      "name": "Diamond Lock",
+      "count": 1,
+      "ingredients": [
+        [
+          262,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          2950,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Diamond Lock",
+        "revision": 247575
+      }
+    },
+    {
+      "itemID": 1804,
+      "name": "Zeus' Lightning Bolt",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          20
+        ],
+        [
+          1096,
+          20
+        ],
+        [
+          1828,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Zeus' Lightning Bolt",
+        "revision": 60422
+      }
+    },
+    {
+      "itemID": 1806,
+      "name": "Chinese Dragon Head",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          2
+        ],
+        [
+          1058,
+          3
+        ],
+        [
+          1828,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Chinese Dragon Head",
+        "revision": 60793
+      }
+    },
+    {
+      "itemID": 1808,
+      "name": "Chinese Dragon Body",
+      "count": 1,
+      "ingredients": [
+        [
+          1094,
+          2
+        ],
+        [
+          1096,
+          2
+        ],
+        [
+          1828,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Chinese Dragon Body",
+        "revision": 60729
+      }
+    },
+    {
+      "itemID": 1810,
+      "name": "Chinese Dragon Tail",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          5
+        ],
+        [
+          1098,
+          5
+        ],
+        [
+          1828,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Chinese Dragon Tail",
+        "revision": 60762
+      }
+    },
+    {
+      "itemID": 1822,
+      "name": "Golden Air Robinsons",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          496,
+          1
+        ],
+        [
+          1458,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Air Robinsons",
+        "revision": 60056
+      }
+    },
+    {
+      "itemID": 1824,
+      "name": "Autumn Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          40
+        ],
+        [
+          1098,
+          200
+        ],
+        [
+          1828,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Autumn Wings",
+        "revision": 60609
+      }
+    },
+    {
+      "itemID": 1826,
+      "name": "Autumn Bomb",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          7
+        ],
+        [
+          1096,
+          7
+        ],
+        [
+          1828,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Autumn Bomb",
+        "revision": 60233
+      }
+    },
+    {
+      "itemID": 1830,
+      "name": "Harvester",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          4
+        ],
+        [
+          1094,
+          8
+        ],
+        [
+          1828,
+          12
+        ]
+      ],
+      "source": {
+        "page": "Harvester",
+        "revision": 60519
+      }
+    },
+    {
+      "itemID": 1832,
+      "name": "Sunflower Checkpoint",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          1
+        ],
+        [
+          1058,
+          3
+        ],
+        [
+          1098,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Sunflower Checkpoint",
+        "revision": 60647
+      }
+    },
+    {
+      "itemID": 1834,
+      "name": "Moon Block",
+      "count": 3,
+      "ingredients": [
+        [
+          1058,
+          2
+        ],
+        [
+          1096,
+          2
+        ],
+        [
+          1098,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Moon Block",
+        "revision": 60449
+      }
+    },
+    {
+      "itemID": 1836,
+      "name": "Diamond Flashaxe",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          20
+        ],
+        [
+          1094,
+          20
+        ],
+        [
+          1098,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Diamond Flashaxe",
+        "revision": 60122
+      }
+    },
+    {
+      "itemID": 1866,
+      "name": "Block Glue",
+      "count": 10,
+      "ingredients": [
+        [
+          916,
+          1
+        ],
+        [
+          918,
+          1
+        ],
+        [
+          922,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Block Glue",
+        "revision": 61413
+      }
+    },
+    {
+      "itemID": 1978,
+      "name": "Avenie Golden Horse",
+      "count": 1,
+      "ingredients": [
+        [
+          260,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1178,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Avenie Golden Horse",
+        "revision": 65239
+      }
+    },
+    {
+      "itemID": 2072,
+      "name": "Xenonite Crystal",
+      "count": 1,
+      "ingredients": [
+        [
+          1962,
+          200
+        ],
+        [
+          2038,
+          200
+        ],
+        [
+          2206,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Xenonite Crystal",
+        "revision": 230308
+      }
+    },
+    {
+      "itemID": 2386,
+      "name": "Heavenly Scythe",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          2388,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Heavenly Scythe",
+        "revision": 70313
+      }
+    },
+    {
+      "itemID": 2392,
+      "name": "Teeny Golden Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          2390,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Teeny Golden Wings",
+        "revision": 70406
+      }
+    },
+    {
+      "itemID": 2394,
+      "name": "Golden Love Bug",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          2384,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Love Bug",
+        "revision": 70357
+      }
+    },
+    {
+      "itemID": 2494,
+      "name": "Baby Bunny",
+      "count": 1,
+      "ingredients": [
+        [
+          2550,
+          10
+        ],
+        [
+          2552,
+          10
+        ],
+        [
+          2554,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Baby Bunny",
+        "revision": 73123
+      }
+    },
+    {
+      "itemID": 2496,
+      "name": "Pastel Pink Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2546,
+          1
+        ],
+        [
+          2548,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Pink Wallpaper",
+        "revision": 90303
+      }
+    },
+    {
+      "itemID": 2498,
+      "name": "Pastel Orange Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2546,
+          1
+        ],
+        [
+          2550,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Orange Wallpaper",
+        "revision": 90321
+      }
+    },
+    {
+      "itemID": 2500,
+      "name": "Pastel Yellow Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2546,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Yellow Wallpaper",
+        "revision": 90334
+      }
+    },
+    {
+      "itemID": 2502,
+      "name": "Pastel Green Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2550,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Green Wallpaper",
+        "revision": 72851
+      }
+    },
+    {
+      "itemID": 2504,
+      "name": "Pastel Aqua Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Aqua Wallpaper",
+        "revision": 90285
+      }
+    },
+    {
+      "itemID": 2506,
+      "name": "Pastel Blue Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Blue Wallpaper",
+        "revision": 90263
+      }
+    },
+    {
+      "itemID": 2508,
+      "name": "Pastel Purple Wallpaper",
+      "count": 10,
+      "ingredients": [
+        [
+          2546,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2550,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pastel Purple Wallpaper",
+        "revision": 72727
+      }
+    },
+    {
+      "itemID": 2512,
+      "name": "Marshmallow Basket",
+      "count": 1,
+      "ingredients": [
+        [
+          2546,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Marshmallow Basket",
+        "revision": 240157
+      }
+    },
+    {
+      "itemID": 2514,
+      "name": "Happy Flower Grass",
+      "count": 10,
+      "ingredients": [
+        [
+          2546,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Happy Flower Grass",
+        "revision": 72804
+      }
+    },
+    {
+      "itemID": 2516,
+      "name": "Bouncy Bunny",
+      "count": 1,
+      "ingredients": [
+        [
+          2546,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bouncy Bunny",
+        "revision": 72895
+      }
+    },
+    {
+      "itemID": 2556,
+      "name": "Cursed Jet Engine",
+      "count": 1,
+      "ingredients": [
+        [
+          2548,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          9460,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Cursed Jet Engine",
+        "revision": 72973
+      }
+    },
+    {
+      "itemID": 2562,
+      "name": "Egghead",
+      "count": 1,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2548,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Egghead",
+        "revision": 242209
+      }
+    },
+    {
+      "itemID": 2564,
+      "name": "Chocolate Block",
+      "count": 10,
+      "ingredients": [
+        [
+          2548,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          2552,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Chocolate Block",
+        "revision": 72691
+      }
+    },
+    {
+      "itemID": 2588,
+      "name": "Sassy Boots",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          8
+        ],
+        [
+          922,
+          1
+        ],
+        [
+          924,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Sassy Boots",
+        "revision": 73481
+      }
+    },
+    {
+      "itemID": 2866,
+      "name": "Wizard's Staff",
+      "count": 1,
+      "ingredients": [
+        [
+          172,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          2910,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Wizard's Staff",
+        "revision": 80762
+      }
+    },
+    {
+      "itemID": 2910,
+      "name": "Emerald Staff",
+      "count": 1,
+      "ingredients": [
+        [
+          826,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          2866,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Emerald Staff",
+        "revision": 80655
+      }
+    },
+    {
+      "itemID": 2950,
+      "name": "Robotic Lock",
+      "count": 1,
+      "ingredients": [
+        [
+          254,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          1796,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Robotic Lock",
+        "revision": 79732
+      }
+    },
+    {
+      "itemID": 2956,
+      "name": "Growch Cultist Robe",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1218,
+          1
+        ],
+        [
+          1368,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Growch Cultist Robe",
+        "revision": 80467
+      }
+    },
+    {
+      "itemID": 3160,
+      "name": "Sword And Shield",
+      "count": 1,
+      "ingredients": [
+        [
+          3188,
+          1
+        ],
+        [
+          3190,
+          1
+        ],
+        [
+          3192,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sword And Shield",
+        "revision": 85298
+      }
+    },
+    {
+      "itemID": 3162,
+      "name": "Twin Swords",
+      "count": 1,
+      "ingredients": [
+        [
+          3188,
+          2
+        ],
+        [
+          3190,
+          2
+        ],
+        [
+          3198,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Twin Swords",
+        "revision": 85260
+      }
+    },
+    {
+      "itemID": 3214,
+      "name": "Axe Of Winter",
+      "count": 1,
+      "ingredients": [
+        [
+          3244,
+          2
+        ],
+        [
+          3246,
+          1
+        ],
+        [
+          3248,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Axe Of Winter",
+        "revision": 86081
+      }
+    },
+    {
+      "itemID": 3300,
+      "name": "Party Blaster",
+      "count": 1,
+      "ingredients": [
+        [
+          1730,
+          2
+        ],
+        [
+          3304,
+          1
+        ],
+        [
+          3306,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Party Blaster",
+        "revision": 87855
+      }
+    },
+    {
+      "itemID": 3418,
+      "name": "Serpent Staff",
+      "count": 1,
+      "ingredients": [
+        [
+          528,
+          10
+        ],
+        [
+          3422,
+          1
+        ],
+        [
+          3424,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Serpent Staff",
+        "revision": 90817
+      }
+    },
+    {
+      "itemID": 3446,
+      "name": "Weather Machine - Spring",
+      "count": 1,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2546,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Weather Machine - Spring",
+        "revision": 91357
+      }
+    },
+    {
+      "itemID": 3462,
+      "name": "Brainflower",
+      "count": 1,
+      "ingredients": [
+        [
+          2546,
+          10
+        ],
+        [
+          2552,
+          10
+        ],
+        [
+          2554,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Brainflower",
+        "revision": 91309
+      }
+    },
+    {
+      "itemID": 3474,
+      "name": "Maki Roll",
+      "count": 1,
+      "ingredients": [
+        [
+          846,
+          1
+        ],
+        [
+          3468,
+          3
+        ],
+        [
+          3472,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Maki Roll",
+        "revision": 90217
+      }
+    },
+    {
+      "itemID": 3476,
+      "name": "Spring Bouquet",
+      "count": 1,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2552,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Spring Bouquet",
+        "revision": 91334
+      }
+    },
+    {
+      "itemID": 3528,
+      "name": "Painting Easel",
+      "count": 1,
+      "ingredients": [
+        [
+          334,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          3494,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Painting Easel",
+        "revision": 92183
+      }
+    },
+    {
+      "itemID": 3546,
+      "name": "Fish And Chips",
+      "count": 1,
+      "ingredients": [
+        [
+          880,
+          3
+        ],
+        [
+          3428,
+          1
+        ],
+        [
+          3468,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Fish And Chips",
+        "revision": 90703
+      }
+    },
+    {
+      "itemID": 3588,
+      "name": "Climbing Picks",
+      "count": 1,
+      "ingredients": [
+        [
+          3246,
+          2
+        ],
+        [
+          3248,
+          2
+        ],
+        [
+          3614,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Climbing Picks",
+        "revision": 92816
+      }
+    },
+    {
+      "itemID": 3600,
+      "name": "Fish Taco",
+      "count": 1,
+      "ingredients": [
+        [
+          664,
+          1
+        ],
+        [
+          880,
+          2
+        ],
+        [
+          3468,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Fish Taco",
+        "revision": 93480
+      }
+    },
+    {
+      "itemID": 3630,
+      "name": "Silkworm Saddle",
+      "count": 1,
+      "ingredients": [
+        [
+          3628,
+          1
+        ],
+        [
+          3688,
+          4
+        ],
+        [
+          3692,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Silkworm Saddle",
+        "revision": 94323
+      }
+    },
+    {
+      "itemID": 3694,
+      "name": "Weather Machine - Heatwave",
+      "count": 1,
+      "ingredients": [
+        [
+          1354,
+          1
+        ],
+        [
+          1492,
+          1
+        ],
+        [
+          3764,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Weather Machine - Heatwave",
+        "revision": 94926
+      }
+    },
+    {
+      "itemID": 3772,
+      "name": "Steam Spikes",
+      "count": 1,
+      "ingredients": [
+        [
+          162,
+          1
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          3260,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Steam Spikes",
+        "revision": 95669
+      }
+    },
+    {
+      "itemID": 3806,
+      "name": "Challenge Start Flag",
+      "count": 1,
+      "ingredients": [
+        [
+          428,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          3804,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Challenge Start Flag",
+        "revision": 96474
+      }
+    },
+    {
+      "itemID": 3808,
+      "name": "Challenge End Flag",
+      "count": 1,
+      "ingredients": [
+        [
+          430,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          3804,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Challenge End Flag",
+        "revision": 96489
+      }
+    },
+    {
+      "itemID": 3816,
+      "name": "Tamago Sushi",
+      "count": 1,
+      "ingredients": [
+        [
+          846,
+          1
+        ],
+        [
+          874,
+          3
+        ],
+        [
+          3472,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Tamago Sushi",
+        "revision": 115553
+      }
+    },
+    {
+      "itemID": 3868,
+      "name": "Harvest Horn",
+      "count": 1,
+      "ingredients": [
+        [
+          1094,
+          6
+        ],
+        [
+          1828,
+          1
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Harvest Horn",
+        "revision": 97795
+      }
+    },
+    {
+      "itemID": 3884,
+      "name": "Sunflower Hair Pin",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          2
+        ],
+        [
+          1096,
+          2
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sunflower Hair Pin",
+        "revision": 97531
+      }
+    },
+    {
+      "itemID": 3886,
+      "name": "Lil' Sheepers",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          20
+        ],
+        [
+          1828,
+          20
+        ],
+        [
+          3870,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Lil' Sheepers",
+        "revision": 97682
+      }
+    },
+    {
+      "itemID": 3888,
+      "name": "Sheep",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          4
+        ],
+        [
+          1098,
+          4
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sheep",
+        "revision": 97465
+      }
+    },
+    {
+      "itemID": 3894,
+      "name": "Harvest Robinsons",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          1
+        ],
+        [
+          1096,
+          10
+        ],
+        [
+          3870,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Harvest Robinsons",
+        "revision": 97418
+      }
+    },
+    {
+      "itemID": 3896,
+      "name": "Silkworm Soul",
+      "count": 1,
+      "ingredients": [
+        [
+          1096,
+          5
+        ],
+        [
+          1828,
+          1
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Silkworm Soul",
+        "revision": 97499
+      }
+    },
+    {
+      "itemID": 3914,
+      "name": "Sheep Shears",
+      "count": 1,
+      "ingredients": [
+        [
+          1098,
+          7
+        ],
+        [
+          1828,
+          1
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sheep Shears",
+        "revision": 97550
+      }
+    },
+    {
+      "itemID": 4168,
+      "name": "Demon Chariot",
+      "count": 1,
+      "ingredients": [
+        [
+          1178,
+          2
+        ],
+        [
+          4170,
+          2
+        ],
+        [
+          4174,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Demon Chariot",
+        "revision": 101665
+      }
+    },
+    {
+      "itemID": 4170,
+      "name": "Logarithmic Wheel",
+      "count": 1,
+      "ingredients": [
+        [
+          100,
+          10
+        ],
+        [
+          3248,
+          1
+        ],
+        [
+          4180,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Logarithmic Wheel",
+        "revision": 101088
+      }
+    },
+    {
+      "itemID": 4332,
+      "name": "Living Dead Remote",
+      "count": 1,
+      "ingredients": [
+        [
+          910,
+          1
+        ],
+        [
+          4336,
+          1
+        ],
+        [
+          4338,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Living Dead Remote",
+        "revision": 107135
+      }
+    },
+    {
+      "itemID": 4410,
+      "name": "Gruel",
+      "count": 1,
+      "ingredients": [
+        [
+          822,
+          1
+        ],
+        [
+          880,
+          2
+        ],
+        [
+          3472,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Gruel",
+        "revision": 111356
+      }
+    },
+    {
+      "itemID": 4414,
+      "name": "Golden Pegasus",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          4412,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Pegasus",
+        "revision": 112344
+      }
+    },
+    {
+      "itemID": 4420,
+      "name": "Golden Heart Glasses",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          4416,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heart Glasses",
+        "revision": 112520
+      }
+    },
+    {
+      "itemID": 4508,
+      "name": "Unearthly Synthoid",
+      "count": 1,
+      "ingredients": [
+        [
+          924,
+          200
+        ],
+        [
+          2038,
+          200
+        ],
+        [
+          4444,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Unearthly Synthoid",
+        "revision": 115007
+      }
+    },
+    {
+      "itemID": 4510,
+      "name": "Radioactive Synthoid",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          200
+        ],
+        [
+          2206,
+          200
+        ],
+        [
+          4444,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Radioactive Synthoid",
+        "revision": 113586
+      }
+    },
+    {
+      "itemID": 4512,
+      "name": "Mysterious Synthoid",
+      "count": 1,
+      "ingredients": [
+        [
+          918,
+          200
+        ],
+        [
+          922,
+          200
+        ],
+        [
+          4444,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Mysterious Synthoid",
+        "revision": 113938
+      }
+    },
+    {
+      "itemID": 4514,
+      "name": "Haunted Synthoid",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          200
+        ],
+        [
+          1962,
+          200
+        ],
+        [
+          4444,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Haunted Synthoid",
+        "revision": 113563
+      }
+    },
+    {
+      "itemID": 4516,
+      "name": "Untrade-a-Box",
+      "count": 1,
+      "ingredients": [
+        [
+          922,
+          10
+        ],
+        [
+          2038,
+          10
+        ],
+        [
+          4444,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Untrade-a-Box",
+        "revision": 113818
+      }
+    },
+    {
+      "itemID": 4536,
+      "name": "Cosmic Sky Horse",
+      "count": 1,
+      "ingredients": [
+        [
+          4412,
+          1
+        ],
+        [
+          4444,
+          20
+        ],
+        [
+          4544,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Cosmic Sky Horse",
+        "revision": 114430
+      }
+    },
+    {
+      "itemID": 4552,
+      "name": "Synthetic Oculum",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          9
+        ],
+        [
+          924,
+          5
+        ],
+        [
+          4444,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Synthetic Oculum",
+        "revision": 113778
+      }
+    },
+    {
+      "itemID": 4554,
+      "name": "Cranial Lagomorph",
+      "count": 1,
+      "ingredients": [
+        [
+          2544,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Cranial Lagomorph",
+        "revision": 242212
+      }
+    },
+    {
+      "itemID": 4556,
+      "name": "Bunny Slippers",
+      "count": 1,
+      "ingredients": [
+        [
+          2546,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          2554,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bunny Slippers",
+        "revision": 242560
+      }
+    },
+    {
+      "itemID": 4582,
+      "name": "Food Grinder",
+      "count": 1,
+      "ingredients": [
+        [
+          914,
+          10
+        ],
+        [
+          922,
+          10
+        ],
+        [
+          4444,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Food Grinder",
+        "revision": 230692
+      }
+    },
+    {
+      "itemID": 4608,
+      "name": "Mini Mallard",
+      "count": 1,
+      "ingredients": [
+        [
+          2548,
+          10
+        ],
+        [
+          2552,
+          10
+        ],
+        [
+          2554,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Mini Mallard",
+        "revision": 116364
+      }
+    },
+    {
+      "itemID": 4626,
+      "name": "TXMom's Crown",
+      "count": 1,
+      "ingredients": [
+        [
+          2874,
+          1
+        ],
+        [
+          3086,
+          1
+        ],
+        [
+          3138,
+          1
+        ]
+      ],
+      "source": {
+        "page": "TXMom's Crown",
+        "revision": 117216
+      }
+    },
+    {
+      "itemID": 4644,
+      "name": "Saxamaphone",
+      "count": 1,
+      "ingredients": [
+        [
+          1710,
+          1
+        ],
+        [
+          1712,
+          1
+        ],
+        [
+          1714,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Saxamaphone",
+        "revision": 117191
+      }
+    },
+    {
+      "itemID": 4662,
+      "name": "Riding Fiesta Burrito",
+      "count": 1,
+      "ingredients": [
+        [
+          710,
+          1
+        ],
+        [
+          1578,
+          200
+        ],
+        [
+          1586,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Riding Fiesta Burrito",
+        "revision": 117133
+      }
+    },
+    {
+      "itemID": 4742,
+      "name": "Tomb Robber",
+      "count": 1,
+      "ingredients": [
+        [
+          2038,
+          10
+        ],
+        [
+          2206,
+          10
+        ],
+        [
+          4444,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Tomb Robber",
+        "revision": 118879
+      }
+    },
+    {
+      "itemID": 4754,
+      "name": "Super Exploding Pineapple",
+      "count": 1,
+      "ingredients": [
+        [
+          922,
+          1
+        ],
+        [
+          4658,
+          20
+        ],
+        [
+          4752,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Super Exploding Pineapple",
+        "revision": 119548
+      }
+    },
+    {
+      "itemID": 4824,
+      "name": "Surfboard - Flame",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          2856,
+          20
+        ],
+        [
+          4822,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Surfboard - Flame",
+        "revision": 120722
+      }
+    },
+    {
+      "itemID": 4826,
+      "name": "Surfboard - Wave",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1676,
+          20
+        ],
+        [
+          4822,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Surfboard - Wave",
+        "revision": 120686
+      }
+    },
+    {
+      "itemID": 4828,
+      "name": "Surfboard - Electric Green",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1678,
+          20
+        ],
+        [
+          4822,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Surfboard - Electric Green",
+        "revision": 120705
+      }
+    },
+    {
+      "itemID": 4956,
+      "name": "Emerald Pickaxe",
+      "count": 1,
+      "ingredients": [
+        [
+          2410,
+          100
+        ],
+        [
+          3246,
+          1
+        ],
+        [
+          3248,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Emerald Pickaxe",
+        "revision": 124237
+      }
+    },
+    {
+      "itemID": 4986,
+      "name": "Inside-Out Devil Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1110,
+          20
+        ],
+        [
+          1206,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Inside-Out Devil Wings",
+        "revision": 123921
+      }
+    },
+    {
+      "itemID": 4996,
+      "name": "Burning Hands",
+      "count": 1,
+      "ingredients": [
+        [
+          922,
+          200
+        ],
+        [
+          2206,
+          200
+        ],
+        [
+          4444,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Burning Hands",
+        "revision": 123445
+      }
+    },
+    {
+      "itemID": 5012,
+      "name": "Flaming Horsie",
+      "count": 1,
+      "ingredients": [
+        [
+          4180,
+          1
+        ],
+        [
+          4338,
+          20
+        ],
+        [
+          5014,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Flaming Horsie",
+        "revision": 124429
+      }
+    },
+    {
+      "itemID": 5022,
+      "name": "Chicken Plow",
+      "count": 1,
+      "ingredients": [
+        [
+          898,
+          2
+        ],
+        [
+          4538,
+          1
+        ],
+        [
+          5018,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Chicken Plow",
+        "revision": 125426
+      }
+    },
+    {
+      "itemID": 5046,
+      "name": "Fire Asteroid",
+      "count": 1,
+      "ingredients": [
+        [
+          2492,
+          1
+        ],
+        [
+          5024,
+          20
+        ],
+        [
+          5028,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Fire Asteroid",
+        "revision": 126008
+      }
+    },
+    {
+      "itemID": 5048,
+      "name": "Water Asteroid",
+      "count": 1,
+      "ingredients": [
+        [
+          2492,
+          1
+        ],
+        [
+          5026,
+          20
+        ],
+        [
+          5030,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Water Asteroid",
+        "revision": 126037
+      }
+    },
+    {
+      "itemID": 5050,
+      "name": "Earth Asteroid",
+      "count": 1,
+      "ingredients": [
+        [
+          2492,
+          1
+        ],
+        [
+          5026,
+          5
+        ],
+        [
+          5028,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Earth Asteroid",
+        "revision": 125827
+      }
+    },
+    {
+      "itemID": 5052,
+      "name": "Wind Asteroid",
+      "count": 1,
+      "ingredients": [
+        [
+          2492,
+          1
+        ],
+        [
+          5024,
+          5
+        ],
+        [
+          5030,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Wind Asteroid",
+        "revision": 126022
+      }
+    },
+    {
+      "itemID": 5054,
+      "name": "Inferno Gate",
+      "count": 1,
+      "ingredients": [
+        [
+          2274,
+          1
+        ],
+        [
+          5024,
+          20
+        ],
+        [
+          5028,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Inferno Gate",
+        "revision": 125566
+      }
+    },
+    {
+      "itemID": 5056,
+      "name": "Tidal Gate",
+      "count": 1,
+      "ingredients": [
+        [
+          2274,
+          1
+        ],
+        [
+          5026,
+          20
+        ],
+        [
+          5030,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Tidal Gate",
+        "revision": 125659
+      }
+    },
+    {
+      "itemID": 5058,
+      "name": "Typhoon Gate",
+      "count": 1,
+      "ingredients": [
+        [
+          2274,
+          1
+        ],
+        [
+          5024,
+          5
+        ],
+        [
+          5030,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Typhoon Gate",
+        "revision": 125641
+      }
+    },
+    {
+      "itemID": 5062,
+      "name": "Ancient Hinge",
+      "count": 1,
+      "ingredients": [
+        [
+          5024,
+          5
+        ],
+        [
+          5046,
+          2
+        ],
+        [
+          5052,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Ancient Hinge",
+        "revision": 126090
+      }
+    },
+    {
+      "itemID": 5064,
+      "name": "Ancient Pin",
+      "count": 1,
+      "ingredients": [
+        [
+          5026,
+          5
+        ],
+        [
+          5046,
+          2
+        ],
+        [
+          5048,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Ancient Pin",
+        "revision": 126048
+      }
+    },
+    {
+      "itemID": 5066,
+      "name": "Ancient Bracket",
+      "count": 1,
+      "ingredients": [
+        [
+          5028,
+          5
+        ],
+        [
+          5048,
+          2
+        ],
+        [
+          5050,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Ancient Bracket",
+        "revision": 126104
+      }
+    },
+    {
+      "itemID": 5068,
+      "name": "Ancient Lens",
+      "count": 1,
+      "ingredients": [
+        [
+          5030,
+          5
+        ],
+        [
+          5050,
+          2
+        ],
+        [
+          5052,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Ancient Lens",
+        "revision": 126070
+      }
+    },
+    {
+      "itemID": 5070,
+      "name": "Crystallized Reality",
+      "count": 1,
+      "ingredients": [
+        [
+          3946,
+          100
+        ],
+        [
+          5028,
+          5
+        ],
+        [
+          5060,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Crystallized Reality",
+        "revision": 125523
+      }
+    },
+    {
+      "itemID": 5072,
+      "name": "Crystallized Wealth",
+      "count": 1,
+      "ingredients": [
+        [
+          3838,
+          200
+        ],
+        [
+          5024,
+          5
+        ],
+        [
+          5054,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Crystallized Wealth",
+        "revision": 125547
+      }
+    },
+    {
+      "itemID": 5074,
+      "name": "Crystallized Brilliance",
+      "count": 1,
+      "ingredients": [
+        [
+          340,
+          200
+        ],
+        [
+          5030,
+          5
+        ],
+        [
+          5058,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Crystallized Brilliance",
+        "revision": 126149
+      }
+    },
+    {
+      "itemID": 5076,
+      "name": "Crystallized Nature",
+      "count": 1,
+      "ingredients": [
+        [
+          2272,
+          30
+        ],
+        [
+          5026,
+          5
+        ],
+        [
+          5056,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Crystallized Nature",
+        "revision": 126122
+      }
+    },
+    {
+      "itemID": 5078,
+      "name": "Ancestral Totem of Wisdom",
+      "count": 1,
+      "ingredients": [
+        [
+          5062,
+          2
+        ],
+        [
+          5068,
+          5
+        ],
+        [
+          5074,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancestral Totem of Wisdom",
+        "revision": 240491
+      }
+    },
+    {
+      "itemID": 5080,
+      "name": "Ancestral Tesseract of Dimensions",
+      "count": 1,
+      "ingredients": [
+        [
+          5064,
+          5
+        ],
+        [
+          5066,
+          2
+        ],
+        [
+          5070,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancestral Tesseract of Dimensions",
+        "revision": 240487
+      }
+    },
+    {
+      "itemID": 5082,
+      "name": "Ancestral Seed of Life",
+      "count": 1,
+      "ingredients": [
+        [
+          5066,
+          5
+        ],
+        [
+          5068,
+          2
+        ],
+        [
+          5076,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancestral Seed of Life",
+        "revision": 240488
+      }
+    },
+    {
+      "itemID": 5084,
+      "name": "Ancestral Lens of Riches",
+      "count": 1,
+      "ingredients": [
+        [
+          5062,
+          5
+        ],
+        [
+          5064,
+          2
+        ],
+        [
+          5072,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancestral Lens of Riches",
+        "revision": 240490
+      }
+    },
+    {
+      "itemID": 5086,
+      "name": "Ancient Altar",
+      "count": 1,
+      "ingredients": [
+        [
+          970,
+          50
+        ],
+        [
+          3722,
+          75
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancient Altar",
+        "revision": 128758
+      }
+    },
+    {
+      "itemID": 5098,
+      "name": "Dragon Scales",
+      "count": 3,
+      "ingredients": [
+        [
+          1094,
+          4
+        ],
+        [
+          1098,
+          6
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Scales",
+        "revision": 128058
+      }
+    },
+    {
+      "itemID": 5102,
+      "name": "Leaves",
+      "count": 3,
+      "ingredients": [
+        [
+          1094,
+          4
+        ],
+        [
+          1096,
+          4
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Leaves",
+        "revision": 128037
+      }
+    },
+    {
+      "itemID": 5112,
+      "name": "Weather Machine - Autumn",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          10
+        ],
+        [
+          1058,
+          20
+        ],
+        [
+          3870,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Weather Machine - Autumn",
+        "revision": 128221
+      }
+    },
+    {
+      "itemID": 5118,
+      "name": "Scarecrow Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          1096,
+          3
+        ],
+        [
+          1098,
+          10
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Scarecrow Mask",
+        "revision": 128261
+      }
+    },
+    {
+      "itemID": 5198,
+      "name": "Zen Garden",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          10
+        ],
+        [
+          1828,
+          2
+        ],
+        [
+          3870,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Zen Garden",
+        "revision": 128180
+      }
+    },
+    {
+      "itemID": 5200,
+      "name": "Harvest Scarf",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          5
+        ],
+        [
+          1094,
+          20
+        ],
+        [
+          3870,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Harvest Scarf",
+        "revision": 128209
+      }
+    },
+    {
+      "itemID": 5212,
+      "name": "Doom Plow",
+      "count": 1,
+      "ingredients": [
+        [
+          4168,
+          1
+        ],
+        [
+          4538,
+          1
+        ],
+        [
+          5210,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Doom Plow",
+        "revision": 129482
+      }
+    },
+    {
+      "itemID": 5226,
+      "name": "Neon Voodoo Mask - Electric Blue",
+      "count": 1,
+      "ingredients": [
+        [
+          3486,
+          10
+        ],
+        [
+          3826,
+          20
+        ],
+        [
+          5224,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Neon Voodoo Mask - Electric Blue",
+        "revision": 242230
+      }
+    },
+    {
+      "itemID": 5228,
+      "name": "Neon Voodoo Mask - Shocking Pink",
+      "count": 1,
+      "ingredients": [
+        [
+          3488,
+          10
+        ],
+        [
+          3822,
+          20
+        ],
+        [
+          5224,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Neon Voodoo Mask - Shocking Pink",
+        "revision": 242229
+      }
+    },
+    {
+      "itemID": 5230,
+      "name": "Neon Voodoo Mask - Plasma Green",
+      "count": 1,
+      "ingredients": [
+        [
+          3482,
+          10
+        ],
+        [
+          3824,
+          20
+        ],
+        [
+          5224,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Neon Voodoo Mask - Plasma Green",
+        "revision": 129557
+      }
+    },
+    {
+      "itemID": 5242,
+      "name": "Death Metal Radio",
+      "count": 1,
+      "ingredients": [
+        [
+          786,
+          1
+        ],
+        [
+          4174,
+          1
+        ],
+        [
+          4192,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Death Metal Radio",
+        "revision": 129758
+      }
+    },
+    {
+      "itemID": 5246,
+      "name": "Totally Harmless Doll",
+      "count": 1,
+      "ingredients": [
+        [
+          5250,
+          2
+        ],
+        [
+          5252,
+          2
+        ],
+        [
+          5254,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Totally Harmless Doll",
+        "revision": 131392
+      }
+    },
+    {
+      "itemID": 5276,
+      "name": "Celestial Lance",
+      "count": 1,
+      "ingredients": [
+        [
+          3246,
+          2
+        ],
+        [
+          3248,
+          1
+        ],
+        [
+          5284,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Celestial Lance",
+        "revision": 130708
+      }
+    },
+    {
+      "itemID": 5376,
+      "name": "Chocolate Sprinkles Block",
+      "count": 5,
+      "ingredients": [
+        [
+          954,
+          25
+        ],
+        [
+          1358,
+          10
+        ],
+        [
+          5374,
+          10
+        ]
+      ],
+      "machineID": 1472,
+      "requires": {
+        "belowID": 2564
+      },
+      "source": {
+        "page": "Chocolate Sprinkles Block",
+        "revision": 134004
+      }
+    },
+    {
+      "itemID": 5382,
+      "name": "S'mores Block",
+      "count": 5,
+      "ingredients": [
+        [
+          2564,
+          10
+        ],
+        [
+          4624,
+          5
+        ],
+        [
+          5348,
+          10
+        ]
+      ],
+      "machineID": 952,
+      "requires": {
+        "aboveID": 1048
+      },
+      "source": {
+        "page": "S'mores Block",
+        "revision": 134085
+      }
+    },
+    {
+      "itemID": 5388,
+      "name": "Blueberry Jelly Block",
+      "count": 1,
+      "ingredients": [
+        [
+          196,
+          20
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          5384,
+          1
+        ]
+      ],
+      "machineID": 912,
+      "requires": {
+        "wet": true
+      },
+      "source": {
+        "page": "Blueberry Jelly Block",
+        "revision": 133727
+      }
+    },
+    {
+      "itemID": 5390,
+      "name": "Orange Jelly Block",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          4982,
+          20
+        ],
+        [
+          5386,
+          1
+        ]
+      ],
+      "machineID": 912,
+      "requires": {
+        "wet": true
+      },
+      "source": {
+        "page": "Orange Jelly Block",
+        "revision": 134042
+      }
+    },
+    {
+      "itemID": 5392,
+      "name": "Lemon Jelly Block",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          4666,
+          20
+        ],
+        [
+          5384,
+          1
+        ]
+      ],
+      "machineID": 912,
+      "requires": {
+        "wet": true
+      },
+      "source": {
+        "page": "Lemon Jelly Block",
+        "revision": 134062
+      }
+    },
+    {
+      "itemID": 5418,
+      "name": "Ice Skates of Winter",
+      "count": 1,
+      "ingredients": [
+        [
+          3244,
+          2
+        ],
+        [
+          3248,
+          1
+        ],
+        [
+          5440,
+          2
+        ]
+      ],
+      "requires": {
+        "event": "winterfest"
+      },
+      "source": {
+        "page": "Ice Skates of Winter",
+        "revision": 134024
+      }
+    },
+    {
+      "itemID": 5492,
+      "name": "Ultra Equalizer Tee",
+      "count": 1,
+      "ingredients": [
+        [
+          2290,
+          10
+        ],
+        [
+          3302,
+          5
+        ],
+        [
+          5490,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultra Equalizer Tee",
+        "revision": 135154
+      }
+    },
+    {
+      "itemID": 5502,
+      "name": "Ultra Party Light Wave Vest",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1410,
+          1
+        ],
+        [
+          5500,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultra Party Light Wave Vest",
+        "revision": 135167
+      }
+    },
+    {
+      "itemID": 5506,
+      "name": "Ultra Party Glow Top Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          1412,
+          1
+        ],
+        [
+          3792,
+          1
+        ],
+        [
+          5504,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultra Party Glow Top Hat",
+        "revision": 135181
+      }
+    },
+    {
+      "itemID": 5510,
+      "name": "Ultra Party Glow Shades",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          1418,
+          1
+        ],
+        [
+          5508,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultra Party Glow Shades",
+        "revision": 135145
+      }
+    },
+    {
+      "itemID": 5516,
+      "name": "Ultra Party Glow Scarf",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          4372,
+          1
+        ],
+        [
+          5514,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultra Party Glow Scarf",
+        "revision": 134974
+      }
+    },
+    {
+      "itemID": 5518,
+      "name": "Megawatt Bass Speaker",
+      "count": 1,
+      "ingredients": [
+        [
+          1730,
+          3
+        ],
+        [
+          2290,
+          10
+        ],
+        [
+          3302,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Megawatt Bass Speaker",
+        "revision": 135194
+      }
+    },
+    {
+      "itemID": 5522,
+      "name": "Hand Drill",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          10
+        ],
+        [
+          920,
+          2
+        ],
+        [
+          2206,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Hand Drill",
+        "revision": 135598
+      }
+    },
+    {
+      "itemID": 5524,
+      "name": "Nuclear Detonator",
+      "count": 1,
+      "ingredients": [
+        [
+          916,
+          10
+        ],
+        [
+          924,
+          2
+        ],
+        [
+          2206,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Nuclear Detonator",
+        "revision": 135518
+      }
+    },
+    {
+      "itemID": 5646,
+      "name": "Golden Heart Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          5644,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heart Shirt",
+        "revision": 137196
+      }
+    },
+    {
+      "itemID": 5650,
+      "name": "Golden Talaria",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          5648,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Talaria",
+        "revision": 137215
+      }
+    },
+    {
+      "itemID": 5666,
+      "name": "Laser Grid",
+      "count": 1,
+      "ingredients": [
+        [
+          60,
+          1
+        ],
+        [
+          138,
+          10
+        ],
+        [
+          410,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Laser Grid",
+        "revision": 138332
+      }
+    },
+    {
+      "itemID": 5780,
+      "name": "ShooterBot - Level 2",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          2
+        ],
+        [
+          594,
+          20
+        ],
+        [
+          5708,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShooterBot (disambiguation)",
+        "revision": 240476
+      }
+    },
+    {
+      "itemID": 5782,
+      "name": "ShooterBot - Level 3",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          4
+        ],
+        [
+          594,
+          20
+        ],
+        [
+          5780,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShooterBot (disambiguation)",
+        "revision": 240476
+      }
+    },
+    {
+      "itemID": 5784,
+      "name": "ShooterBot - Level 4",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          8
+        ],
+        [
+          594,
+          20
+        ],
+        [
+          5782,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShooterBot (disambiguation)",
+        "revision": 240476
+      }
+    },
+    {
+      "itemID": 5786,
+      "name": "FlameBot - Level 2",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          2
+        ],
+        [
+          5024,
+          100
+        ],
+        [
+          5710,
+          1
+        ]
+      ],
+      "source": {
+        "page": "FlameBot (disambiguation)",
+        "revision": 240427
+      }
+    },
+    {
+      "itemID": 5788,
+      "name": "FlameBot - Level 3",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          4
+        ],
+        [
+          5024,
+          100
+        ],
+        [
+          5786,
+          1
+        ]
+      ],
+      "source": {
+        "page": "FlameBot (disambiguation)",
+        "revision": 240427
+      }
+    },
+    {
+      "itemID": 5790,
+      "name": "FlameBot - Level 4",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          8
+        ],
+        [
+          5024,
+          100
+        ],
+        [
+          5788,
+          1
+        ]
+      ],
+      "source": {
+        "page": "FlameBot (disambiguation)",
+        "revision": 240427
+      }
+    },
+    {
+      "itemID": 5792,
+      "name": "ShockBot - Level 2",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          1
+        ],
+        [
+          902,
+          20
+        ],
+        [
+          5668,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShockBot (disambiguation)",
+        "revision": 240477
+      }
+    },
+    {
+      "itemID": 5794,
+      "name": "ShockBot - Level 3",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          1
+        ],
+        [
+          902,
+          20
+        ],
+        [
+          5792,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShockBot (disambiguation)",
+        "revision": 240477
+      }
+    },
+    {
+      "itemID": 5796,
+      "name": "ShockBot - Level 4",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          2
+        ],
+        [
+          902,
+          20
+        ],
+        [
+          5794,
+          1
+        ]
+      ],
+      "source": {
+        "page": "ShockBot (disambiguation)",
+        "revision": 240477
+      }
+    },
+    {
+      "itemID": 5798,
+      "name": "SpikeBot - Level 2",
+      "count": 1,
+      "ingredients": [
+        [
+          162,
+          100
+        ],
+        [
+          242,
+          2
+        ],
+        [
+          5670,
+          1
+        ]
+      ],
+      "source": {
+        "page": "SpikeBot (disambiguation)",
+        "revision": 240474
+      }
+    },
+    {
+      "itemID": 5800,
+      "name": "SpikeBot - Level 3",
+      "count": 1,
+      "ingredients": [
+        [
+          162,
+          100
+        ],
+        [
+          242,
+          4
+        ],
+        [
+          5798,
+          1
+        ]
+      ],
+      "source": {
+        "page": "SpikeBot (disambiguation)",
+        "revision": 240474
+      }
+    },
+    {
+      "itemID": 5802,
+      "name": "SpikeBot - Level 4",
+      "count": 1,
+      "ingredients": [
+        [
+          162,
+          100
+        ],
+        [
+          242,
+          8
+        ],
+        [
+          5800,
+          1
+        ]
+      ],
+      "source": {
+        "page": "SpikeBot (disambiguation)",
+        "revision": 240474
+      }
+    },
+    {
+      "itemID": 5934,
+      "name": "Guild Potion - Geiger",
+      "count": 1,
+      "ingredients": [
+        [
+          1962,
+          200
+        ],
+        [
+          5944,
+          10
+        ],
+        [
+          5946,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Guild Potion - Geiger",
+        "revision": 247300
+      }
+    },
+    {
+      "itemID": 5936,
+      "name": "Guild Potion - Grow",
+      "count": 1,
+      "ingredients": [
+        [
+          2038,
+          1
+        ],
+        [
+          5944,
+          15
+        ],
+        [
+          5946,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Guild Potion - Grow",
+        "revision": 140441
+      }
+    },
+    {
+      "itemID": 5938,
+      "name": "Guild Potion - Gems",
+      "count": 1,
+      "ingredients": [
+        [
+          922,
+          50
+        ],
+        [
+          5944,
+          20
+        ],
+        [
+          5946,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Guild Potion - Gems",
+        "revision": 140896
+      }
+    },
+    {
+      "itemID": 5940,
+      "name": "Guild Potion - Big Fish",
+      "count": 1,
+      "ingredients": [
+        [
+          2206,
+          150
+        ],
+        [
+          5944,
+          10
+        ],
+        [
+          5946,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Guild Potion - Big Fish",
+        "revision": 141606
+      }
+    },
+    {
+      "itemID": 5942,
+      "name": "Guild Potion - Blocks",
+      "count": 1,
+      "ingredients": [
+        [
+          4444,
+          30
+        ],
+        [
+          5944,
+          15
+        ],
+        [
+          5946,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Guild Potion - Blocks",
+        "revision": 141233
+      }
+    },
+    {
+      "itemID": 6040,
+      "name": "Riding Fiesta Axolotl",
+      "count": 1,
+      "ingredients": [
+        [
+          710,
+          1
+        ],
+        [
+          1578,
+          200
+        ],
+        [
+          6038,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Riding Fiesta Axolotl",
+        "revision": 142821
+      }
+    },
+    {
+      "itemID": 6084,
+      "name": "Containment Field Power Node",
+      "count": 1,
+      "ingredients": [
+        [
+          922,
+          1
+        ],
+        [
+          1962,
+          50
+        ],
+        [
+          2206,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Containment Field Power Node",
+        "revision": 142109
+      }
+    },
+    {
+      "itemID": 6112,
+      "name": "Pine-ch Buggy",
+      "count": 1,
+      "ingredients": [
+        [
+          6114,
+          2
+        ],
+        [
+          6116,
+          4
+        ],
+        [
+          6118,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Pine-ch Buggy",
+        "revision": 240155
+      }
+    },
+    {
+      "itemID": 6152,
+      "name": "SearBot - Level 4",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          4
+        ],
+        [
+          286,
+          100
+        ],
+        [
+          6150,
+          1
+        ]
+      ],
+      "source": {
+        "page": "SearBot (disambiguation)",
+        "revision": 240479
+      }
+    },
+    {
+      "itemID": 6236,
+      "name": "Anomalizing Reliable Hammer",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          7
+        ],
+        [
+          888,
+          20
+        ],
+        [
+          3932,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Hammer",
+        "revision": 239753
+      }
+    },
+    {
+      "itemID": 6238,
+      "name": "Anomalizing Pristine Hammer",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6240,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Hammer",
+        "revision": 239755
+      }
+    },
+    {
+      "itemID": 6240,
+      "name": "Exquisite Hammer",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6238,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Hammer",
+        "revision": 239705
+      }
+    },
+    {
+      "itemID": 6242,
+      "name": "Anomalizing Reliable Scythe",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          7
+        ],
+        [
+          888,
+          20
+        ],
+        [
+          894,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Scythe",
+        "revision": 145208
+      }
+    },
+    {
+      "itemID": 6244,
+      "name": "Anomalizing Pristine Scythe",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6246,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Scythe",
+        "revision": 145845
+      }
+    },
+    {
+      "itemID": 6246,
+      "name": "Exquisite Scythe",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6244,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Scythe",
+        "revision": 145823
+      }
+    },
+    {
+      "itemID": 6248,
+      "name": "Anomalizing Reliable Bone Saw",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          20
+        ],
+        [
+          888,
+          40
+        ],
+        [
+          1260,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Bone Saw",
+        "revision": 145030
+      }
+    },
+    {
+      "itemID": 6250,
+      "name": "Anomalizing Pristine Bone Saw",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6252,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Bone Saw",
+        "revision": 145949
+      }
+    },
+    {
+      "itemID": 6252,
+      "name": "Exquisite Bone Saw",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6250,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Bone Saw",
+        "revision": 145980
+      }
+    },
+    {
+      "itemID": 6254,
+      "name": "Reliable Anomarod",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          20
+        ],
+        [
+          888,
+          40
+        ],
+        [
+          2912,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Reliable Anomarod",
+        "revision": 145437
+      }
+    },
+    {
+      "itemID": 6256,
+      "name": "Pristine Anomarod",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6258,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pristine Anomarod",
+        "revision": 145406
+      }
+    },
+    {
+      "itemID": 6258,
+      "name": "Exquisite Anomarod",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6256,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Anomarod",
+        "revision": 145380
+      }
+    },
+    {
+      "itemID": 6334,
+      "name": "Danieldd's Chimera Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          900,
+          2
+        ],
+        [
+          3422,
+          1
+        ],
+        [
+          6332,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Danieldd's Chimera Wings",
+        "revision": 147647
+      }
+    },
+    {
+      "itemID": 6798,
+      "name": "Growmoji Face Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          5772,
+          1
+        ],
+        [
+          5808,
+          1
+        ],
+        [
+          6370,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Growmoji Face Mask",
+        "revision": 152030
+      }
+    },
+    {
+      "itemID": 6826,
+      "name": "Anomalizing Reliable Trowel",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          7
+        ],
+        [
+          888,
+          20
+        ],
+        [
+          1708,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Trowel",
+        "revision": 150200
+      }
+    },
+    {
+      "itemID": 6830,
+      "name": "Exquisite Trowel",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6828,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Trowel",
+        "revision": 150535
+      }
+    },
+    {
+      "itemID": 6832,
+      "name": "Anomalizing Reliable Cultivator",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          7
+        ],
+        [
+          888,
+          20
+        ],
+        [
+          3934,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Cultivator",
+        "revision": 151747
+      }
+    },
+    {
+      "itemID": 6834,
+      "name": "Anomalizing Pristine Cultivator",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6836,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Cultivator",
+        "revision": 151778
+      }
+    },
+    {
+      "itemID": 6836,
+      "name": "Exquisite Cultivator",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          5
+        ],
+        [
+          6834,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Cultivator",
+        "revision": 151816
+      }
+    },
+    {
+      "itemID": 6938,
+      "name": "Anomalizing Reliable Scanner",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          7
+        ],
+        [
+          888,
+          20
+        ],
+        [
+          904,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Reliable Scanner",
+        "revision": 160289
+      }
+    },
+    {
+      "itemID": 6940,
+      "name": "Anomalizing Pristine Scanner",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          10
+        ],
+        [
+          6942,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Scanner",
+        "revision": 159476
+      }
+    },
+    {
+      "itemID": 6942,
+      "name": "Exquisite Scanner",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          10
+        ],
+        [
+          6940,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Scanner",
+        "revision": 159497
+      }
+    },
+    {
+      "itemID": 7144,
+      "name": "Magic Carpet",
+      "count": 1,
+      "ingredients": [
+        [
+          2038,
+          200
+        ],
+        [
+          2484,
+          1
+        ],
+        [
+          4388,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Magic Carpet",
+        "revision": 156526
+      }
+    },
+    {
+      "itemID": 7166,
+      "name": "Ancestral Orb of Time",
+      "count": 1,
+      "ingredients": [
+        [
+          5064,
+          5
+        ],
+        [
+          5068,
+          2
+        ],
+        [
+          7186,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ancestral Orb of Time",
+        "revision": 240489
+      }
+    },
+    {
+      "itemID": 7184,
+      "name": "Atomic Gate",
+      "count": 1,
+      "ingredients": [
+        [
+          2274,
+          1
+        ],
+        [
+          5028,
+          20
+        ],
+        [
+          5030,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Atomic Gate",
+        "revision": 156204
+      }
+    },
+    {
+      "itemID": 7186,
+      "name": "Crystallized Time",
+      "count": 1,
+      "ingredients": [
+        [
+          5028,
+          5
+        ],
+        [
+          7162,
+          200
+        ],
+        [
+          7184,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Crystallized Time",
+        "revision": 156124
+      }
+    },
+    {
+      "itemID": 7308,
+      "name": "Anomalizing Pristine Rolling Pin",
+      "count": 10,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          10
+        ],
+        [
+          7310,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Anomalizing Pristine Rolling Pin",
+        "revision": 158069
+      }
+    },
+    {
+      "itemID": 7310,
+      "name": "Exquisite Rolling Pin",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          5
+        ],
+        [
+          260,
+          10
+        ],
+        [
+          7308,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Exquisite Rolling Pin",
+        "revision": 158109
+      }
+    },
+    {
+      "itemID": 7402,
+      "name": "Snowflake Eyes with Rugged Winter Beard",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          7396,
+          1
+        ],
+        [
+          7398,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Snowflake Eyes with Rugged Winter Beard",
+        "revision": 161847
+      }
+    },
+    {
+      "itemID": 7404,
+      "name": "Snowflake Eyes with Ice Queen Winter Makeup",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          7396,
+          1
+        ],
+        [
+          7400,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Snowflake Eyes with Ice Queen Winter Makeup",
+        "revision": 161854
+      }
+    },
+    {
+      "itemID": 7726,
+      "name": "Dragon Knight's Helm",
+      "count": 1,
+      "ingredients": [
+        [
+          1736,
+          10
+        ],
+        [
+          7624,
+          200
+        ],
+        [
+          7780,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Knight's Helm",
+        "revision": 167792
+      }
+    },
+    {
+      "itemID": 7728,
+      "name": "Dragon Knight's Chestplate",
+      "count": 1,
+      "ingredients": [
+        [
+          452,
+          10
+        ],
+        [
+          7624,
+          200
+        ],
+        [
+          7780,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Knight's Chestplate",
+        "revision": 167770
+      }
+    },
+    {
+      "itemID": 7730,
+      "name": "Dragon Knight's Greaves",
+      "count": 1,
+      "ingredients": [
+        [
+          5010,
+          10
+        ],
+        [
+          7624,
+          200
+        ],
+        [
+          7780,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Knight's Greaves",
+        "revision": 167778
+      }
+    },
+    {
+      "itemID": 7732,
+      "name": "Dragon Knight's Sabatons",
+      "count": 1,
+      "ingredients": [
+        [
+          788,
+          10
+        ],
+        [
+          7624,
+          200
+        ],
+        [
+          7780,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dragon Knight's Sabatons",
+        "revision": 167825
+      }
+    },
+    {
+      "itemID": 7736,
+      "name": "Dragon Knight's Spear",
+      "count": 1,
+      "ingredients": [
+        [
+          4126,
+          50
+        ],
+        [
+          7624,
+          200
+        ],
+        [
+          7780,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Dragon Knight's Spear",
+        "revision": 167535
+      }
+    },
+    {
+      "itemID": 7738,
+      "name": "Dragon Throne",
+      "count": 1,
+      "ingredients": [
+        [
+          1604,
+          10
+        ],
+        [
+          7624,
+          20
+        ],
+        [
+          7702,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Dragon Throne",
+        "revision": 167554
+      }
+    },
+    {
+      "itemID": 7740,
+      "name": "Dragon Mirror",
+      "count": 1,
+      "ingredients": [
+        [
+          5468,
+          1
+        ],
+        [
+          7624,
+          20
+        ],
+        [
+          7702,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Dragon Mirror",
+        "revision": 248397
+      }
+    },
+    {
+      "itemID": 7742,
+      "name": "Dragon Lamp",
+      "count": 1,
+      "ingredients": [
+        [
+          460,
+          1
+        ],
+        [
+          7624,
+          20
+        ],
+        [
+          7702,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Dragon Lamp",
+        "revision": 167563
+      }
+    },
+    {
+      "itemID": 7768,
+      "name": "Ghost Egg",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          200
+        ],
+        [
+          6078,
+          1
+        ],
+        [
+          7764,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ghost Egg",
+        "revision": 167404
+      }
+    },
+    {
+      "itemID": 7772,
+      "name": "Water Egg",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          200
+        ],
+        [
+          4380,
+          1
+        ],
+        [
+          7764,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Water Egg",
+        "revision": 167415
+      }
+    },
+    {
+      "itemID": 7776,
+      "name": "Void Egg",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          200
+        ],
+        [
+          7140,
+          1
+        ],
+        [
+          7764,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Void Egg",
+        "revision": 167258
+      }
+    },
+    {
+      "itemID": 7828,
+      "name": "Golden Heartstaff",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          7826,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heartstaff",
+        "revision": 167964
+      }
+    },
+    {
+      "itemID": 7832,
+      "name": "Golden Heartsword",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          7830,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heartsword",
+        "revision": 167977
+      }
+    },
+    {
+      "itemID": 7834,
+      "name": "Stained Glass Heartwings",
+      "count": 1,
+      "ingredients": [
+        [
+          1458,
+          1
+        ],
+        [
+          7826,
+          1
+        ],
+        [
+          7830,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Stained Glass Heartwings",
+        "revision": 168086
+      }
+    },
+    {
+      "itemID": 8048,
+      "name": "Easter Egg",
+      "count": 1,
+      "ingredients": [
+        [
+          4,
+          200
+        ],
+        [
+          5960,
+          1
+        ],
+        [
+          7764,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Easter Egg",
+        "revision": 172279
+      }
+    },
+    {
+      "itemID": 8190,
+      "name": "Holy Jeans",
+      "count": 1,
+      "ingredients": [
+        [
+          2934,
+          20
+        ],
+        [
+          5278,
+          5
+        ],
+        [
+          8260,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Holy Jeans",
+        "revision": 171859
+      }
+    },
+    {
+      "itemID": 8192,
+      "name": "Buddy's Block Head",
+      "count": 1,
+      "ingredients": [
+        [
+          44,
+          10
+        ],
+        [
+          5070,
+          1
+        ],
+        [
+          8224,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Buddy's Block Head",
+        "revision": 171101
+      }
+    },
+    {
+      "itemID": 8194,
+      "name": "Glowy Cape",
+      "count": 1,
+      "ingredients": [
+        [
+          2010,
+          200
+        ],
+        [
+          2160,
+          20
+        ],
+        [
+          8202,
+          100
+        ]
+      ],
+      "source": {
+        "page": "Glowy Cape",
+        "revision": 171547
+      }
+    },
+    {
+      "itemID": 8286,
+      "name": "Da Vinci Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          1970,
+          4
+        ],
+        [
+          3312,
+          8
+        ],
+        [
+          3314,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Da Vinci Wings",
+        "revision": 87797
+      }
+    },
+    {
+      "itemID": 8718,
+      "name": "Porcelain Doll's Head",
+      "count": 1,
+      "ingredients": [
+        [
+          8750,
+          4
+        ],
+        [
+          8764,
+          5
+        ],
+        [
+          8768,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Porcelain Doll's Head",
+        "revision": 176494
+      }
+    },
+    {
+      "itemID": 8720,
+      "name": "Bamboo Pipe",
+      "count": 1,
+      "ingredients": [
+        [
+          8740,
+          5
+        ],
+        [
+          8758,
+          4
+        ],
+        [
+          8762,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Bamboo Pipe",
+        "revision": 176499
+      }
+    },
+    {
+      "itemID": 8722,
+      "name": "Flower Headband",
+      "count": 1,
+      "ingredients": [
+        [
+          8744,
+          3
+        ],
+        [
+          8756,
+          5
+        ],
+        [
+          8766,
+          4
+        ]
+      ],
+      "source": {
+        "page": "Flower Headband",
+        "revision": 176489
+      }
+    },
+    {
+      "itemID": 8724,
+      "name": "Lattice Dress",
+      "count": 1,
+      "ingredients": [
+        [
+          8740,
+          5
+        ],
+        [
+          8742,
+          4
+        ],
+        [
+          8746,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Lattice Dress",
+        "revision": 176511
+      }
+    },
+    {
+      "itemID": 8726,
+      "name": "Serpent Headdress",
+      "count": 1,
+      "ingredients": [
+        [
+          8748,
+          5
+        ],
+        [
+          8754,
+          2
+        ],
+        [
+          8770,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Serpent Headdress",
+        "revision": 176519
+      }
+    },
+    {
+      "itemID": 8728,
+      "name": "Monk's Hood",
+      "count": 1,
+      "ingredients": [
+        [
+          8750,
+          4
+        ],
+        [
+          8766,
+          4
+        ],
+        [
+          8770,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Monk's Hood",
+        "revision": 176484
+      }
+    },
+    {
+      "itemID": 8730,
+      "name": "Bamboo Armor",
+      "count": 1,
+      "ingredients": [
+        [
+          8752,
+          3
+        ],
+        [
+          8758,
+          4
+        ],
+        [
+          8760,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Bamboo Armor",
+        "revision": 176504
+      }
+    },
+    {
+      "itemID": 8732,
+      "name": "Bamboo Sword",
+      "count": 1,
+      "ingredients": [
+        [
+          8746,
+          2
+        ],
+        [
+          8760,
+          3
+        ],
+        [
+          8762,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Bamboo Sword",
+        "revision": 176749
+      }
+    },
+    {
+      "itemID": 8734,
+      "name": "Temple Robes",
+      "count": 1,
+      "ingredients": [
+        [
+          8748,
+          5
+        ],
+        [
+          8754,
+          2
+        ],
+        [
+          8768,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Temple Robes",
+        "revision": 242301
+      }
+    },
+    {
+      "itemID": 8736,
+      "name": "Obsidian Axe",
+      "count": 1,
+      "ingredients": [
+        [
+          8752,
+          3
+        ],
+        [
+          8762,
+          2
+        ],
+        [
+          8770,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Obsidian Axe",
+        "revision": 176441
+      }
+    },
+    {
+      "itemID": 8830,
+      "name": "Black Shoes",
+      "count": 1,
+      "ingredients": [
+        [
+          496,
+          5
+        ],
+        [
+          2130,
+          2
+        ],
+        [
+          4964,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Black Shoes",
+        "revision": 178774
+      }
+    },
+    {
+      "itemID": 8852,
+      "name": "Samurai's Do Armor",
+      "count": 1,
+      "ingredients": [
+        [
+          8752,
+          25
+        ],
+        [
+          8754,
+          20
+        ],
+        [
+          8760,
+          25
+        ]
+      ],
+      "source": {
+        "page": "Samurai's Do Armor",
+        "revision": 179065
+      }
+    },
+    {
+      "itemID": 8854,
+      "name": "Samurai's Kabuto",
+      "count": 1,
+      "ingredients": [
+        [
+          8746,
+          20
+        ],
+        [
+          8762,
+          20
+        ],
+        [
+          8770,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Samurai's Kabuto",
+        "revision": 179076
+      }
+    },
+    {
+      "itemID": 8856,
+      "name": "Samurai's Waraji",
+      "count": 1,
+      "ingredients": [
+        [
+          8742,
+          30
+        ],
+        [
+          8756,
+          30
+        ],
+        [
+          8760,
+          25
+        ]
+      ],
+      "source": {
+        "page": "Samurai's Waraji",
+        "revision": 179041
+      }
+    },
+    {
+      "itemID": 8858,
+      "name": "Samurai's Suneate & Leggings",
+      "count": 1,
+      "ingredients": [
+        [
+          8746,
+          20
+        ],
+        [
+          8754,
+          20
+        ],
+        [
+          8758,
+          30
+        ]
+      ],
+      "source": {
+        "page": "Samurai's Suneate & Leggings",
+        "revision": 179054
+      }
+    },
+    {
+      "itemID": 9300,
+      "name": "Euphoric Dragon Egg",
+      "count": 1,
+      "ingredients": [
+        [
+          7764,
+          1
+        ],
+        [
+          9248,
+          20
+        ],
+        [
+          9258,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Euphoric Dragon Egg",
+        "revision": 183616
+      }
+    },
+    {
+      "itemID": 9304,
+      "name": "Brutal Hand Fans",
+      "count": 1,
+      "ingredients": [
+        [
+          3314,
+          1
+        ],
+        [
+          5744,
+          100
+        ],
+        [
+          8770,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Brutal Hand Fans",
+        "revision": 184336
+      }
+    },
+    {
+      "itemID": 9316,
+      "name": "Beefy Biceps",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          200
+        ],
+        [
+          1800,
+          1
+        ],
+        [
+          9314,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Beefy Biceps",
+        "revision": 185322
+      }
+    },
+    {
+      "itemID": 9318,
+      "name": "Snuggly Kitty Scarf",
+      "count": 1,
+      "ingredients": [
+        [
+          1506,
+          1
+        ],
+        [
+          4406,
+          1
+        ],
+        [
+          8794,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Snuggly Kitty Scarf",
+        "revision": 185053
+      }
+    },
+    {
+      "itemID": 9322,
+      "name": "Golden Sunset Cape",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          9320,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Sunset Cape",
+        "revision": 185155
+      }
+    },
+    {
+      "itemID": 9326,
+      "name": "Golden Heartthrob Helm",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          9324,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heartthrob Helm",
+        "revision": 185376
+      }
+    },
+    {
+      "itemID": 9328,
+      "name": "Lovely Dinner Light",
+      "count": 1,
+      "ingredients": [
+        [
+          260,
+          1
+        ],
+        [
+          460,
+          1
+        ],
+        [
+          9308,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Lovely Dinner Light",
+        "revision": 185175
+      }
+    },
+    {
+      "itemID": 9344,
+      "name": "Datemaster's Heart Locket",
+      "count": 1,
+      "ingredients": [
+        [
+          1458,
+          1
+        ],
+        [
+          9340,
+          1
+        ],
+        [
+          9342,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Datemaster's Heart Locket",
+        "revision": 185299
+      }
+    },
+    {
+      "itemID": 9422,
+      "name": "Shamrock Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          528,
+          15
+        ],
+        [
+          2410,
+          10
+        ],
+        [
+          9182,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Shamrock Wings",
+        "revision": 186404
+      }
+    },
+    {
+      "itemID": 9432,
+      "name": "King Cobra Chair",
+      "count": 1,
+      "ingredients": [
+        [
+          826,
+          2
+        ],
+        [
+          1706,
+          10
+        ],
+        [
+          3426,
+          2
+        ]
+      ],
+      "source": {
+        "page": "King Cobra Chair",
+        "revision": 186432
+      }
+    },
+    {
+      "itemID": 9440,
+      "name": "Basket Chair",
+      "count": 1,
+      "ingredients": [
+        [
+          2550,
+          1
+        ],
+        [
+          8064,
+          1
+        ],
+        [
+          9460,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Basket Chair",
+        "revision": 187273
+      }
+    },
+    {
+      "itemID": 9444,
+      "name": "Nest Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          2548,
+          10
+        ],
+        [
+          2554,
+          1
+        ],
+        [
+          9460,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Nest Hat",
+        "revision": 187326
+      }
+    },
+    {
+      "itemID": 9448,
+      "name": "Egg Ammo Belt",
+      "count": 1,
+      "ingredients": [
+        [
+          2546,
+          10
+        ],
+        [
+          8068,
+          10
+        ],
+        [
+          9460,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Egg Ammo Belt",
+        "revision": 187257
+      }
+    },
+    {
+      "itemID": 9458,
+      "name": "Egg Wreath",
+      "count": 1,
+      "ingredients": [
+        [
+          8064,
+          1
+        ],
+        [
+          8066,
+          1
+        ],
+        [
+          9460,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Egg Wreath",
+        "revision": 187253
+      }
+    },
+    {
+      "itemID": 9680,
+      "name": "Pineapple Gift Box",
+      "count": 1,
+      "ingredients": [
+        [
+          9682,
+          70
+        ],
+        [
+          9684,
+          1
+        ],
+        [
+          9686,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pineapple Gift Box",
+        "revision": 203531
+      }
+    },
+    {
+      "itemID": 9742,
+      "name": "Flamingo Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          510,
+          200
+        ],
+        [
+          2856,
+          50
+        ],
+        [
+          7808,
+          150
+        ]
+      ],
+      "source": {
+        "page": "Flamingo Wings",
+        "revision": 192195
+      }
+    },
+    {
+      "itemID": 10052,
+      "name": "Eldritch Crossbow",
+      "count": 1,
+      "ingredients": [
+        [
+          162,
+          100
+        ],
+        [
+          2720,
+          1
+        ],
+        [
+          3102,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Eldritch Crossbow",
+        "revision": 194708
+      }
+    },
+    {
+      "itemID": 10130,
+      "name": "Sun Shooter Bow",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          5
+        ],
+        [
+          1828,
+          25
+        ],
+        [
+          10140,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sun Shooter Bow",
+        "revision": 196655
+      }
+    },
+    {
+      "itemID": 10140,
+      "name": "Balance Mooncake Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          10240,
+          1
+        ],
+        [
+          10242,
+          1
+        ],
+        [
+          10244,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Balance Mooncake Hat",
+        "revision": 247720
+      }
+    },
+    {
+      "itemID": 10142,
+      "name": "Mooncake Shoes",
+      "count": 1,
+      "ingredients": [
+        [
+          1096,
+          10
+        ],
+        [
+          3870,
+          2
+        ],
+        [
+          7058,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Mooncake Shoes",
+        "revision": 196717
+      }
+    },
+    {
+      "itemID": 10144,
+      "name": "Moon Watcher Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          1
+        ],
+        [
+          1098,
+          2
+        ],
+        [
+          7058,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Moon Watcher Mask",
+        "revision": 196671
+      }
+    },
+    {
+      "itemID": 10148,
+      "name": "Harvest Shawl",
+      "count": 1,
+      "ingredients": [
+        [
+          728,
+          100
+        ],
+        [
+          1056,
+          5
+        ],
+        [
+          10140,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Harvest Shawl",
+        "revision": 196639
+      }
+    },
+    {
+      "itemID": 10152,
+      "name": "Mystic Record Player",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          5
+        ],
+        [
+          1828,
+          5
+        ],
+        [
+          7058,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Mystic Record Player",
+        "revision": 196533
+      }
+    },
+    {
+      "itemID": 10154,
+      "name": "Lotus Lamp",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          10
+        ],
+        [
+          3870,
+          10
+        ],
+        [
+          7058,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Lotus Lamp",
+        "revision": 196522
+      }
+    },
+    {
+      "itemID": 10160,
+      "name": "Owl Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          2
+        ],
+        [
+          1058,
+          2
+        ],
+        [
+          7058,
+          15
+        ]
+      ],
+      "source": {
+        "page": "Owl Mask",
+        "revision": 196664
+      }
+    },
+    {
+      "itemID": 10162,
+      "name": "Owl Suit",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          2
+        ],
+        [
+          1096,
+          2
+        ],
+        [
+          7058,
+          15
+        ]
+      ],
+      "source": {
+        "page": "Owl Suit",
+        "revision": 196596
+      }
+    },
+    {
+      "itemID": 10240,
+      "name": "Fluff",
+      "count": 1,
+      "ingredients": [
+        [
+          10136,
+          1
+        ],
+        [
+          10138,
+          1
+        ],
+        [
+          10164,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Fluff",
+        "revision": 196579
+      }
+    },
+    {
+      "itemID": 10242,
+      "name": "Brim",
+      "count": 1,
+      "ingredients": [
+        [
+          10136,
+          1
+        ],
+        [
+          10146,
+          1
+        ],
+        [
+          10150,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Brim",
+        "revision": 196585
+      }
+    },
+    {
+      "itemID": 10244,
+      "name": "Frosting",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          15
+        ],
+        [
+          10134,
+          1
+        ],
+        [
+          10138,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Frosting",
+        "revision": 196590
+      }
+    },
+    {
+      "itemID": 10248,
+      "name": "Riding RV",
+      "count": 1,
+      "ingredients": [
+        [
+          7362,
+          200
+        ],
+        [
+          7364,
+          200
+        ],
+        [
+          7366,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Riding RV",
+        "revision": 198313
+      }
+    },
+    {
+      "itemID": 10262,
+      "name": "Thanksgiving Dinner Fishing Rod",
+      "count": 1,
+      "ingredients": [
+        [
+          3040,
+          1
+        ],
+        [
+          10318,
+          50
+        ],
+        [
+          10320,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Thanksgiving Dinner Fishing Rod",
+        "revision": 198282
+      }
+    },
+    {
+      "itemID": 10328,
+      "name": "Dark King's Offering",
+      "count": 1,
+      "ingredients": [
+        [
+          10322,
+          1
+        ],
+        [
+          10324,
+          1
+        ],
+        [
+          10326,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Dark King's Offering",
+        "revision": 197686
+      }
+    },
+    {
+      "itemID": 10418,
+      "name": "Growch's Nose",
+      "count": 1,
+      "ingredients": [
+        [
+          1122,
+          1
+        ],
+        [
+          1384,
+          1
+        ],
+        [
+          5488,
+          1
+        ]
+      ],
+      "requires": {
+        "event": "winterfest"
+      },
+      "source": {
+        "page": "Growch's Nose",
+        "revision": 199531
+      }
+    },
+    {
+      "itemID": 10598,
+      "name": "Terracotta Growtopian",
+      "count": 1,
+      "ingredients": [
+        [
+          1306,
+          100
+        ],
+        [
+          4784,
+          50
+        ],
+        [
+          9290,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Terracotta Growtopian",
+        "revision": 200667
+      }
+    },
+    {
+      "itemID": 10634,
+      "name": "Golden Silk Scarf",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          10632,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Silk Scarf",
+        "revision": 201072
+      }
+    },
+    {
+      "itemID": 10640,
+      "name": "Heart Antennae Headband",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          10
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          11702,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Heart Antennae Headband",
+        "revision": 200952
+      }
+    },
+    {
+      "itemID": 10644,
+      "name": "Golden Heart Aura",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          8486,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heart Aura",
+        "revision": 201039
+      }
+    },
+    {
+      "itemID": 10648,
+      "name": "Pink Teddy Suit",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          390,
+          50
+        ],
+        [
+          7386,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pink Teddy Suit",
+        "revision": 200990
+      }
+    },
+    {
+      "itemID": 10650,
+      "name": "Pink Teddy Mask",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          390,
+          50
+        ],
+        [
+          7388,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Pink Teddy Mask",
+        "revision": 200986
+      }
+    },
+    {
+      "itemID": 10682,
+      "name": "Green Fountain",
+      "count": 1,
+      "ingredients": [
+        [
+          528,
+          1
+        ],
+        [
+          540,
+          10
+        ],
+        [
+          2964,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Green Fountain",
+        "revision": 201325
+      }
+    },
+    {
+      "itemID": 10696,
+      "name": "Shamrock Bouncing Buddy",
+      "count": 1,
+      "ingredients": [
+        [
+          2412,
+          1
+        ],
+        [
+          4878,
+          10
+        ],
+        [
+          7988,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Shamrock Bouncing Buddy",
+        "revision": 201283
+      }
+    },
+    {
+      "itemID": 10700,
+      "name": "Green Curtains",
+      "count": 1,
+      "ingredients": [
+        [
+          1480,
+          50
+        ],
+        [
+          1514,
+          10
+        ],
+        [
+          6668,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Green Curtains",
+        "revision": 201412
+      }
+    },
+    {
+      "itemID": 10722,
+      "name": "Bunny Ear Magnifying Glass",
+      "count": 1,
+      "ingredients": [
+        [
+          2554,
+          1
+        ],
+        [
+          9460,
+          10
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bunny Ear Magnifying Glass",
+        "revision": 202151
+      }
+    },
+    {
+      "itemID": 10724,
+      "name": "Lil Growpeep's Baaaa Blaster",
+      "count": 1,
+      "ingredients": [
+        [
+          3888,
+          10
+        ],
+        [
+          10760,
+          200
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Lil Growpeep's Baaaa Blaster",
+        "revision": 202163
+      }
+    },
+    {
+      "itemID": 10726,
+      "name": "Bloom Aura",
+      "count": 1,
+      "ingredients": [
+        [
+          8066,
+          5
+        ],
+        [
+          8068,
+          5
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bloom Aura",
+        "revision": 201885
+      }
+    },
+    {
+      "itemID": 10728,
+      "name": "Home Made Butter Lamb",
+      "count": 1,
+      "ingredients": [
+        [
+          8064,
+          1
+        ],
+        [
+          10760,
+          1
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Home Made Butter Lamb",
+        "revision": 201897
+      }
+    },
+    {
+      "itemID": 10738,
+      "name": "Sheep Hood",
+      "count": 1,
+      "ingredients": [
+        [
+          504,
+          10
+        ],
+        [
+          506,
+          10
+        ],
+        [
+          10760,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Sheep Hood",
+        "revision": 202171
+      }
+    },
+    {
+      "itemID": 10740,
+      "name": "Sheep Onesie",
+      "count": 1,
+      "ingredients": [
+        [
+          500,
+          10
+        ],
+        [
+          502,
+          10
+        ],
+        [
+          10760,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Sheep Onesie",
+        "revision": 202177
+      }
+    },
+    {
+      "itemID": 10762,
+      "name": "Easter Egg - Golden",
+      "count": 1,
+      "ingredients": [
+        [
+          10764,
+          1
+        ],
+        [
+          10766,
+          20
+        ],
+        [
+          10768,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Easter Egg - Golden",
+        "revision": 247061
+      }
+    },
+    {
+      "itemID": 10820,
+      "name": "Taco Truck Oven",
+      "count": 1,
+      "ingredients": [
+        [
+          3598,
+          25
+        ],
+        [
+          4498,
+          1
+        ],
+        [
+          4672,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Taco Truck Oven",
+        "revision": 203222
+      }
+    },
+    {
+      "itemID": 10826,
+      "name": "Lava Pinata",
+      "count": 1,
+      "ingredients": [
+        [
+          2,
+          1
+        ],
+        [
+          4,
+          1
+        ],
+        [
+          722,
+          12
+        ]
+      ],
+      "source": {
+        "page": "Lava Pinata",
+        "revision": 247606
+      }
+    },
+    {
+      "itemID": 10888,
+      "name": "Giant Pineapple Pizza Paddle",
+      "count": 1,
+      "ingredients": [
+        [
+          6110,
+          1
+        ],
+        [
+          9682,
+          200
+        ],
+        [
+          10988,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Giant Pineapple Pizza Paddle",
+        "revision": 203651
+      }
+    },
+    {
+      "itemID": 10924,
+      "name": "Pineapple Guzzler",
+      "count": 1,
+      "ingredients": [
+        [
+          2734,
+          100
+        ],
+        [
+          4752,
+          3
+        ],
+        [
+          8520,
+          3
+        ]
+      ],
+      "source": {
+        "page": "Pineapple Guzzler",
+        "revision": 203595
+      }
+    },
+    {
+      "itemID": 11002,
+      "name": "Super Pineapple Time Warp Device",
+      "count": 1,
+      "ingredients": [
+        [
+          324,
+          5
+        ],
+        [
+          2734,
+          5
+        ],
+        [
+          8520,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Super Pineapple Time Warp Device",
+        "revision": 203507
+      }
+    },
+    {
+      "itemID": 11050,
+      "name": "Ultraviolet Aura",
+      "count": 1,
+      "ingredients": [
+        [
+          11040,
+          30
+        ],
+        [
+          11042,
+          30
+        ],
+        [
+          11044,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultraviolet Aura",
+        "revision": 204291
+      }
+    },
+    {
+      "itemID": 11118,
+      "name": "Sonic Buster Katana",
+      "count": 1,
+      "ingredients": [
+        [
+          3248,
+          1
+        ],
+        [
+          3300,
+          1
+        ],
+        [
+          11236,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sonic Buster Katana",
+        "revision": 205546
+      }
+    },
+    {
+      "itemID": 11138,
+      "name": "Friends Entrance",
+      "count": 1,
+      "ingredients": [
+        [
+          3798,
+          1
+        ],
+        [
+          7322,
+          25
+        ],
+        [
+          8850,
+          25
+        ]
+      ],
+      "source": {
+        "page": "Friends Entrance",
+        "revision": 205151
+      }
+    },
+    {
+      "itemID": 11196,
+      "name": "Posh Portrait",
+      "count": 1,
+      "ingredients": [
+        [
+          260,
+          100
+        ],
+        [
+          2708,
+          2
+        ],
+        [
+          3818,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Posh Portrait",
+        "revision": 249109
+      }
+    },
+    {
+      "itemID": 11208,
+      "name": "Green Leaf Crown",
+      "count": 1,
+      "ingredients": [
+        [
+          1308,
+          200
+        ],
+        [
+          2790,
+          200
+        ],
+        [
+          3086,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Green Leaf Crown",
+        "revision": 205890
+      }
+    },
+    {
+      "itemID": 11216,
+      "name": "Indonesian Headdress",
+      "count": 1,
+      "ingredients": [
+        [
+          826,
+          1
+        ],
+        [
+          9656,
+          1
+        ],
+        [
+          10318,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Indonesian Headdress",
+        "revision": 205911
+      }
+    },
+    {
+      "itemID": 11238,
+      "name": "Fall Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          20
+        ],
+        [
+          10140,
+          2
+        ],
+        [
+          11286,
+          75
+        ]
+      ],
+      "source": {
+        "page": "Fall Wings",
+        "revision": 206193
+      }
+    },
+    {
+      "itemID": 11242,
+      "name": "Harvest Hood-ini",
+      "count": 1,
+      "ingredients": [
+        [
+          1098,
+          10
+        ],
+        [
+          10240,
+          1
+        ],
+        [
+          11286,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Harvest Hood-ini",
+        "revision": 206132
+      }
+    },
+    {
+      "itemID": 11246,
+      "name": "Poppin' Corn Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          1828,
+          1
+        ],
+        [
+          10146,
+          5
+        ],
+        [
+          11286,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Poppin' Corn Hat",
+        "revision": 206223
+      }
+    },
+    {
+      "itemID": 11250,
+      "name": "Harvest Jade Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          1828,
+          50
+        ],
+        [
+          10140,
+          2
+        ],
+        [
+          11286,
+          75
+        ]
+      ],
+      "source": {
+        "page": "Harvest Jade Hat",
+        "revision": 206209
+      }
+    },
+    {
+      "itemID": 11252,
+      "name": "Firewood Cradle",
+      "count": 1,
+      "ingredients": [
+        [
+          218,
+          50
+        ],
+        [
+          3062,
+          200
+        ],
+        [
+          11286,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Firewood Cradle",
+        "revision": 206183
+      }
+    },
+    {
+      "itemID": 11258,
+      "name": "Masculine Sunflower Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          1094,
+          50
+        ],
+        [
+          1098,
+          50
+        ],
+        [
+          11286,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Masculine Sunflower Shirt",
+        "revision": 206105
+      }
+    },
+    {
+      "itemID": 11260,
+      "name": "Feminine Sunflower Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          50
+        ],
+        [
+          1098,
+          50
+        ],
+        [
+          11286,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Feminine Sunflower Shirt",
+        "revision": 206122
+      }
+    },
+    {
+      "itemID": 11266,
+      "name": "Sunflower Ladder",
+      "count": 1,
+      "ingredients": [
+        [
+          1094,
+          10
+        ],
+        [
+          1096,
+          10
+        ],
+        [
+          11286,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sunflower Ladder",
+        "revision": 206034
+      }
+    },
+    {
+      "itemID": 11268,
+      "name": "Whoopie Pie Block",
+      "count": 1,
+      "ingredients": [
+        [
+          1828,
+          1
+        ],
+        [
+          3870,
+          2
+        ],
+        [
+          11286,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Whoopie Pie Block",
+        "revision": 206090
+      }
+    },
+    {
+      "itemID": 11270,
+      "name": "Sunflower Pinwheel",
+      "count": 1,
+      "ingredients": [
+        [
+          1828,
+          1
+        ],
+        [
+          7058,
+          1
+        ],
+        [
+          11286,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Sunflower Pinwheel",
+        "revision": 206083
+      }
+    },
+    {
+      "itemID": 11272,
+      "name": "Sleepy Bear Suit",
+      "count": 1,
+      "ingredients": [
+        [
+          1058,
+          50
+        ],
+        [
+          3870,
+          20
+        ],
+        [
+          11286,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Sleepy Bear Suit",
+        "revision": 206165
+      }
+    },
+    {
+      "itemID": 11274,
+      "name": "Sleepy Bear Hood",
+      "count": 1,
+      "ingredients": [
+        [
+          1056,
+          1
+        ],
+        [
+          1096,
+          200
+        ],
+        [
+          11286,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Sleepy Bear Hood",
+        "revision": 206151
+      }
+    },
+    {
+      "itemID": 11456,
+      "name": "Diamond Dog Sledge",
+      "count": 1,
+      "ingredients": [
+        [
+          10454,
+          4
+        ],
+        [
+          11516,
+          10
+        ],
+        [
+          11520,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Diamond Dog Sledge",
+        "revision": 208105
+      }
+    },
+    {
+      "itemID": 11464,
+      "name": "Ice Dragon Scythe",
+      "count": 1,
+      "ingredients": [
+        [
+          2572,
+          1
+        ],
+        [
+          3244,
+          1
+        ],
+        [
+          7780,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Ice Dragon Scythe",
+        "revision": 208181
+      }
+    },
+    {
+      "itemID": 11630,
+      "name": "Monkey Warrior's Staff",
+      "count": 1,
+      "ingredients": [
+        [
+          3248,
+          1
+        ],
+        [
+          7686,
+          200
+        ],
+        [
+          11658,
+          2
+        ]
+      ],
+      "source": {
+        "page": "Monkey Warrior's Staff",
+        "revision": 209577
+      }
+    },
+    {
+      "itemID": 11642,
+      "name": "Bamboo Boba Block",
+      "count": 1,
+      "ingredients": [
+        [
+          284,
+          10
+        ],
+        [
+          868,
+          1
+        ],
+        [
+          4526,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bamboo Boba Block",
+        "revision": 209580
+      }
+    },
+    {
+      "itemID": 11666,
+      "name": "Golden Heartbreak Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          11664,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Heartbreak Wings",
+        "revision": 209950
+      }
+    },
+    {
+      "itemID": 11688,
+      "name": "Strawbeanie",
+      "count": 1,
+      "ingredients": [
+        [
+          282,
+          50
+        ],
+        [
+          6964,
+          1
+        ],
+        [
+          11696,
+          50
+        ]
+      ],
+      "source": {
+        "page": "Strawbeanie",
+        "revision": 209923
+      }
+    },
+    {
+      "itemID": 11694,
+      "name": "Tunnel of Love",
+      "count": 5,
+      "ingredients": [
+        [
+          386,
+          10
+        ],
+        [
+          5662,
+          10
+        ],
+        [
+          11696,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Tunnel of Love",
+        "revision": 209926
+      }
+    },
+    {
+      "itemID": 11702,
+      "name": "Heart Antennae Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          10
+        ],
+        [
+          1052,
+          1
+        ],
+        [
+          10640,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Heart Antennae Hat",
+        "revision": 209892
+      }
+    },
+    {
+      "itemID": 11714,
+      "name": "Shamrock Shields",
+      "count": 1,
+      "ingredients": [
+        [
+          528,
+          20
+        ],
+        [
+          538,
+          100
+        ],
+        [
+          7634,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Shamrock Shields",
+        "revision": 210183
+      }
+    },
+    {
+      "itemID": 11744,
+      "name": "Ye Olde Tavern Roof",
+      "count": 5,
+      "ingredients": [
+        [
+          336,
+          50
+        ],
+        [
+          540,
+          5
+        ],
+        [
+          5352,
+          25
+        ]
+      ],
+      "source": {
+        "page": "Ye Olde Tavern Roof",
+        "revision": 210265
+      }
+    },
+    {
+      "itemID": 11786,
+      "name": "Soft-boiled Scepter",
+      "count": 1,
+      "ingredients": [
+        [
+          822,
+          50
+        ],
+        [
+          874,
+          50
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Soft-boiled Scepter",
+        "revision": 211206
+      }
+    },
+    {
+      "itemID": 11790,
+      "name": "Mechanical Dove Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          5658,
+          100
+        ],
+        [
+          10742,
+          50
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Mechanical Dove Wings",
+        "revision": 211198
+      }
+    },
+    {
+      "itemID": 11792,
+      "name": "Easter Kite Aura",
+      "count": 1,
+      "ingredients": [
+        [
+          2554,
+          1
+        ],
+        [
+          2856,
+          10
+        ],
+        [
+          4476,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Easter Kite Aura",
+        "revision": 211178
+      }
+    },
+    {
+      "itemID": 11802,
+      "name": "Easter Egg Arch",
+      "count": 1,
+      "ingredients": [
+        [
+          874,
+          10
+        ],
+        [
+          3408,
+          1
+        ],
+        [
+          8064,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Easter Egg Arch",
+        "revision": 211191
+      }
+    },
+    {
+      "itemID": 11804,
+      "name": "Bunny Boba Block",
+      "count": 1,
+      "ingredients": [
+        [
+          506,
+          5
+        ],
+        [
+          868,
+          10
+        ],
+        [
+          8064,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bunny Boba Block",
+        "revision": 211164
+      }
+    },
+    {
+      "itemID": 11996,
+      "name": "Pineapple Pyramid Hat",
+      "count": 1,
+      "ingredients": [
+        [
+          9634,
+          1
+        ],
+        [
+          9682,
+          200
+        ],
+        [
+          9684,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Pineapple Pyramid Hat",
+        "revision": 212924
+      }
+    },
+    {
+      "itemID": 11998,
+      "name": "Pineapple Pyramid Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          9632,
+          1
+        ],
+        [
+          9684,
+          200
+        ],
+        [
+          9686,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Pineapple Pyramid Shirt",
+        "revision": 212920
+      }
+    },
+    {
+      "itemID": 12042,
+      "name": "The Runaway",
+      "count": 1,
+      "ingredients": [
+        [
+          1310,
+          200
+        ],
+        [
+          12060,
+          10
+        ],
+        [
+          12146,
+          200
+        ]
+      ],
+      "machineID": 12148,
+      "source": {
+        "page": "The Runaway",
+        "revision": 214179
+      }
+    },
+    {
+      "itemID": 12050,
+      "name": "Class D Loader",
+      "count": 1,
+      "ingredients": [
+        [
+          3732,
+          200
+        ],
+        [
+          12146,
+          200
+        ],
+        [
+          12150,
+          10
+        ]
+      ],
+      "machineID": 12148,
+      "source": {
+        "page": "Class D Loader",
+        "revision": 214176
+      }
+    },
+    {
+      "itemID": 12148,
+      "name": "Vehicle Replicator",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          200
+        ],
+        [
+          12058,
+          10
+        ],
+        [
+          12322,
+          200
+        ]
+      ],
+      "source": {
+        "page": "Vehicle Replicator",
+        "revision": 214146
+      }
+    },
+    {
+      "itemID": 12152,
+      "name": "Janeway's Coffee",
+      "count": 1,
+      "ingredients": [
+        [
+          186,
+          1
+        ],
+        [
+          1128,
+          1
+        ],
+        [
+          1634,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Janeway's Coffee",
+        "revision": 214028
+      }
+    },
+    {
+      "itemID": 12190,
+      "name": "Ultraviolet Charm",
+      "count": 1,
+      "ingredients": [
+        [
+          11040,
+          30
+        ],
+        [
+          11042,
+          30
+        ],
+        [
+          12352,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultraviolet Charm",
+        "revision": 214725
+      }
+    },
+    {
+      "itemID": 12204,
+      "name": "Buddy's Sign",
+      "count": 1,
+      "ingredients": [
+        [
+          20,
+          1
+        ],
+        [
+          2856,
+          5
+        ],
+        [
+          3542,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Buddy's Sign",
+        "revision": 214749
+      }
+    },
+    {
+      "itemID": 12242,
+      "name": "bllade's Celestius",
+      "count": 1,
+      "ingredients": [
+        [
+          3190,
+          2
+        ],
+        [
+          4762,
+          30
+        ],
+        [
+          6078,
+          100
+        ]
+      ],
+      "source": {
+        "page": "Bllade's Celestius",
+        "revision": 240394
+      }
+    },
+    {
+      "itemID": 12282,
+      "name": "German Shepherd",
+      "count": 1,
+      "ingredients": [
+        [
+          1052,
+          1
+        ],
+        [
+          10094,
+          1
+        ],
+        [
+          11732,
+          10
+        ]
+      ],
+      "source": {
+        "page": "German Shepherd",
+        "revision": 249081
+      }
+    },
+    {
+      "itemID": 12300,
+      "name": "Arm Blades",
+      "count": 1,
+      "ingredients": [
+        [
+          94,
+          200
+        ],
+        [
+          262,
+          10
+        ],
+        [
+          2266,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Arm Blades",
+        "revision": 249087
+      }
+    },
+    {
+      "itemID": 12488,
+      "name": "Blue Star Shirt",
+      "count": 1,
+      "ingredients": [
+        [
+          68,
+          2
+        ],
+        [
+          1628,
+          1
+        ],
+        [
+          2076,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Blue Star Shirt",
+        "revision": 249144
+      }
+    },
+    {
+      "itemID": 12508,
+      "name": "Donut Hair",
+      "count": 1,
+      "ingredients": [
+        [
+          3524,
+          1
+        ],
+        [
+          10784,
+          1
+        ],
+        [
+          12510,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Donut Hair",
+        "revision": 249102
+      }
+    },
+    {
+      "itemID": 12526,
+      "name": "Big Old Diagonal Up Arrow",
+      "count": 1,
+      "ingredients": [
+        [
+          24,
+          1
+        ],
+        [
+          482,
+          1
+        ],
+        [
+          484,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Big Old Diagonal Up Arrow",
+        "revision": 215350
+      }
+    },
+    {
+      "itemID": 12528,
+      "name": "Big Old Diagonal Down Arrow",
+      "count": 1,
+      "ingredients": [
+        [
+          24,
+          1
+        ],
+        [
+          482,
+          1
+        ],
+        [
+          486,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Big Old Diagonal Down Arrow",
+        "revision": 215349
+      }
+    },
+    {
+      "itemID": 12612,
+      "name": "Jade Warrior Pauldrons",
+      "count": 1,
+      "ingredients": [
+        [
+          10146,
+          1
+        ],
+        [
+          10156,
+          10
+        ],
+        [
+          10164,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Jade Warrior Pauldrons",
+        "revision": 216302
+      }
+    },
+    {
+      "itemID": 12614,
+      "name": "Jade Warrior Armor",
+      "count": 1,
+      "ingredients": [
+        [
+          10136,
+          1
+        ],
+        [
+          10156,
+          10
+        ],
+        [
+          10164,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Jade Warrior Armor",
+        "revision": 216291
+      }
+    },
+    {
+      "itemID": 12616,
+      "name": "Jade Warrior Pants",
+      "count": 1,
+      "ingredients": [
+        [
+          10134,
+          1
+        ],
+        [
+          10150,
+          1
+        ],
+        [
+          10156,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Jade Warrior Pants",
+        "revision": 216300
+      }
+    },
+    {
+      "itemID": 12618,
+      "name": "Jade Warrior Boots",
+      "count": 1,
+      "ingredients": [
+        [
+          10138,
+          1
+        ],
+        [
+          10150,
+          1
+        ],
+        [
+          10156,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Jade Warrior Boots",
+        "revision": 216296
+      }
+    },
+    {
+      "itemID": 12850,
+      "name": "Growtronic Food Replicator",
+      "count": 1,
+      "ingredients": [
+        [
+          1472,
+          200
+        ],
+        [
+          10318,
+          50
+        ],
+        [
+          10320,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Growtronic Food Replicator",
+        "revision": 230550
+      }
+    },
+    {
+      "itemID": 12866,
+      "name": "Street Dog",
+      "count": 1,
+      "ingredients": [
+        [
+          1154,
+          200
+        ],
+        [
+          10956,
+          2
+        ],
+        [
+          11426,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Street Dog",
+        "revision": 218487
+      }
+    },
+    {
+      "itemID": 12868,
+      "name": "Street Rabbit",
+      "count": 1,
+      "ingredients": [
+        [
+          1154,
+          200
+        ],
+        [
+          10960,
+          2
+        ],
+        [
+          11426,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Street Rabbit",
+        "revision": 218478
+      }
+    },
+    {
+      "itemID": 13038,
+      "name": "Buddy Balloons",
+      "count": 1,
+      "ingredients": [
+        [
+          338,
+          5
+        ],
+        [
+          442,
+          1
+        ],
+        [
+          3542,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Buddy Balloons",
+        "revision": 218159
+      }
+    },
+    {
+      "itemID": 13080,
+      "name": "Zodiac Rabbit Ears",
+      "count": 1,
+      "ingredients": [
+        [
+          506,
+          5
+        ],
+        [
+          5742,
+          20
+        ],
+        [
+          13100,
+          6
+        ]
+      ],
+      "source": {
+        "page": "Zodiac Rabbit Ears",
+        "revision": 218309
+      }
+    },
+    {
+      "itemID": 13136,
+      "name": "Golden Stained Glass Scepter",
+      "count": 1,
+      "ingredients": [
+        [
+          386,
+          200
+        ],
+        [
+          1458,
+          1
+        ],
+        [
+          13114,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Golden Stained Glass Scepter",
+        "revision": 218657
+      }
+    },
+    {
+      "itemID": 13366,
+      "name": "Carrot Lance",
+      "count": 1,
+      "ingredients": [
+        [
+          512,
+          200
+        ],
+        [
+          10762,
+          1
+        ],
+        [
+          13340,
+          25
+        ]
+      ],
+      "source": {
+        "page": "Carrot Lance",
+        "revision": 219585
+      }
+    },
+    {
+      "itemID": 13368,
+      "name": "Wholly Egg Grenades",
+      "count": 1,
+      "ingredients": [
+        [
+          874,
+          6
+        ],
+        [
+          2554,
+          1
+        ],
+        [
+          4558,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Wholly Egg Grenades",
+        "revision": 219591
+      }
+    },
+    {
+      "itemID": 13370,
+      "name": "Big Fluffin' Giga-Ears",
+      "count": 1,
+      "ingredients": [
+        [
+          10762,
+          1
+        ],
+        [
+          11804,
+          20
+        ],
+        [
+          13150,
+          20
+        ]
+      ],
+      "source": {
+        "page": "Big Fluffin' Giga-Ears",
+        "revision": 219573
+      }
+    },
+    {
+      "itemID": 13378,
+      "name": "Bunny Onesie",
+      "count": 1,
+      "ingredients": [
+        [
+          506,
+          1
+        ],
+        [
+          2550,
+          1
+        ],
+        [
+          11806,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Bunny Onesie",
+        "revision": 219582
+      }
+    },
+    {
+      "itemID": 13606,
+      "name": "Ultraviolet Sword",
+      "count": 1,
+      "ingredients": [
+        [
+          11040,
+          120
+        ],
+        [
+          11044,
+          1
+        ],
+        [
+          12352,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultraviolet Sword",
+        "revision": 220238
+      }
+    },
+    {
+      "itemID": 13622,
+      "name": "Bouncy Wall",
+      "count": 3,
+      "ingredients": [
+        [
+          822,
+          5
+        ],
+        [
+          830,
+          1
+        ],
+        [
+          848,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Bouncy Wall",
+        "revision": 220265
+      }
+    },
+    {
+      "itemID": 13624,
+      "name": "Bouncy Turret",
+      "count": 3,
+      "ingredients": [
+        [
+          822,
+          5
+        ],
+        [
+          830,
+          1
+        ],
+        [
+          6324,
+          5
+        ]
+      ],
+      "source": {
+        "page": "Bouncy Turret",
+        "revision": 220310
+      }
+    },
+    {
+      "itemID": 13802,
+      "name": "World Lock Neon Sign",
+      "count": 1,
+      "ingredients": [
+        [
+          242,
+          1
+        ],
+        [
+          740,
+          5
+        ],
+        [
+          1906,
+          1
+        ]
+      ],
+      "source": {
+        "page": "World Lock Neon Sign",
+        "revision": 220936
+      }
+    },
+    {
+      "itemID": 14102,
+      "name": "Ghost of WinterFest Present Robe",
+      "count": 1,
+      "ingredients": [
+        [
+          600,
+          1
+        ],
+        [
+          1360,
+          20
+        ],
+        [
+          3722,
+          1
+        ]
+      ],
+      "requires": {
+        "event": "winterfest"
+      },
+      "source": {
+        "page": "Ghost of WinterFest Present Robe",
+        "revision": 222266
+      }
+    },
+    {
+      "itemID": 14210,
+      "name": "Ta Couch",
+      "count": 1,
+      "ingredients": [
+        [
+          5742,
+          1
+        ],
+        [
+          5764,
+          1
+        ],
+        [
+          13092,
+          1
+        ]
+      ],
+      "requires": {
+        "event": "lunarnewyear"
+      },
+      "source": {
+        "page": "Ta Couch",
+        "revision": 222726
+      }
+    },
+    {
+      "itemID": 14344,
+      "name": "Parade Float",
+      "count": 1,
+      "ingredients": [
+        [
+          2554,
+          1
+        ],
+        [
+          4558,
+          20
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Parade Float",
+        "revision": 223354
+      }
+    },
+    {
+      "itemID": 14604,
+      "name": "Ultraviolet Wings",
+      "count": 1,
+      "ingredients": [
+        [
+          11042,
+          120
+        ],
+        [
+          11044,
+          1
+        ],
+        [
+          12352,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Ultraviolet Wings",
+        "revision": 224366
+      }
+    },
+    {
+      "itemID": 15392,
+      "name": "Crepe Cape",
+      "count": 1,
+      "ingredients": [
+        [
+          2554,
+          1
+        ],
+        [
+          10760,
+          1
+        ],
+        [
+          10762,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Crepe Cape",
+        "revision": 247313
+      }
+    },
+    {
+      "itemID": 15518,
+      "name": "Lantern's ChronoReaper",
+      "count": 1,
+      "ingredients": [
+        [
+          2572,
+          10
+        ],
+        [
+          11044,
+          1
+        ],
+        [
+          12352,
+          10
+        ]
+      ],
+      "source": {
+        "page": "Lantern's ChronoReaper",
+        "revision": 228907
+      }
+    },
+    {
+      "itemID": 15594,
+      "name": "chat's Moeru Blade",
+      "count": 1,
+      "ingredients": [
+        [
+          6078,
+          50
+        ],
+        [
+          11236,
+          1
+        ],
+        [
+          15626,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Chat's Moeru Blade",
+        "revision": 249139
+      }
+    },
+    {
+      "itemID": 15622,
+      "name": "Snow Machine",
+      "count": 1,
+      "ingredients": [
+        [
+          1368,
+          10
+        ],
+        [
+          1396,
+          1
+        ],
+        [
+          15624,
+          1
+        ]
+      ],
+      "source": {
+        "page": "Snow Machine",
+        "revision": 229383
+      }
+    }
+  ],
+  "deferred": [
+    {
+      "name": "Anomalizing Elegant Scythe",
+      "page": "Anomalizing Elegant Scythe",
+      "revision": 154957,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Trowel",
+      "page": "Anomalizing Elegant Trowel",
+      "revision": 155022,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Hammer",
+      "page": "Anomalizing Elegant Hammer",
+      "revision": 239699,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Cultivator",
+      "page": "Anomalizing Elegant Cultivator",
+      "revision": 155321,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Bone Saw",
+      "page": "Anomalizing Elegant Bone Saw",
+      "revision": 155334,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Rolling Pin",
+      "page": "Anomalizing Elegant Rolling Pin",
+      "revision": 159535,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Anomalizing Elegant Scanner",
+      "page": "Anomalizing Elegant Scanner",
+      "revision": 159614,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Abominable Snowman Mask",
+      "page": "Abominable Snowman Mask",
+      "revision": 161774,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Abominable Snowman Suit",
+      "page": "Abominable Snowman Suit",
+      "revision": 161798,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "American Eagle Wings",
+      "page": "American Eagle Wings",
+      "revision": 207392,
+      "reason": "unsupported-requirement:RequireThanksgiving"
+    },
+    {
+      "name": "Armored WinterBot - Feet",
+      "page": "Armored WinterBot - Feet",
+      "revision": 183148,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Bouncy Castle Block",
+      "page": "Bouncy Castle Block",
+      "revision": 211488,
+      "reason": "unsupported-requirement:RequireG4G"
+    },
+    {
+      "name": "Cryptic Scroll",
+      "page": "Cryptic Scroll",
+      "revision": 78562,
+      "reason": "recipe-options-need-review"
+    },
+    {
+      "name": "Dancing Snow Globe",
+      "page": "Dancing Snow Globe",
+      "revision": 208212,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Elf Hat",
+      "page": "Elf Hat",
+      "revision": 43088,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Exceedingly Cryptic Scroll",
+      "page": "Exceedingly Cryptic Scroll",
+      "revision": 129186,
+      "reason": "recipe-options-need-review"
+    },
+    {
+      "name": "Elegant Anomarod",
+      "page": "Elegant Anomarod",
+      "revision": 155052,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Glowing Nose",
+      "page": "Glowing Nose",
+      "revision": 43249,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Gaia's Beacon",
+      "page": "Gaia's Beacon",
+      "revision": 153975,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Gingerbread Man Mask",
+      "page": "Gingerbread Man Mask",
+      "revision": 199307,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Golden Leprechaun Suit",
+      "page": "Golden Leprechaun Suit",
+      "revision": 201291,
+      "reason": "unsupported-requirement:RequirePaddy"
+    },
+    {
+      "name": "Golden Leprechaun Hat",
+      "page": "Golden Leprechaun Hat",
+      "revision": 201301,
+      "reason": "unsupported-requirement:RequirePaddy"
+    },
+    {
+      "name": "Ice Dragon Hand",
+      "page": "Ice Dragon Hand",
+      "revision": 43405,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Holiday Cheer Bomb",
+      "page": "Holiday Cheer Bomb",
+      "revision": 68022,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Heart of Gaia",
+      "page": "Heart of Gaia",
+      "revision": 154973,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Kitty Headphones",
+      "page": "Kitty Headphones",
+      "revision": 247714,
+      "reason": "custom-recipe-needs-review"
+    },
+    {
+      "name": "Magic Reindeer Bell",
+      "page": "Magic Reindeer Bell",
+      "revision": 67992,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Needlessly Cryptic Scroll",
+      "page": "Needlessly Cryptic Scroll",
+      "revision": 129199,
+      "reason": "recipe-options-need-review"
+    },
+    {
+      "name": "Neon Voodoo Mask - Pure White",
+      "page": "Neon Voodoo Mask - Pure White",
+      "revision": 129431,
+      "reason": "custom-recipe-needs-review"
+    },
+    {
+      "name": "Parka Hood - Blue",
+      "page": "Parka Hood - Blue",
+      "revision": 133835,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Parka Hood - Orange",
+      "page": "Parka Hood - Orange",
+      "revision": 240758,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Reindeer Bell",
+      "page": "Reindeer Bell",
+      "revision": 67260,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Purse Dog",
+      "page": "Purse Dog",
+      "revision": 77369,
+      "reason": "custom-recipe-needs-review"
+    },
+    {
+      "name": "Really Cryptic Scroll",
+      "page": "Really Cryptic Scroll",
+      "revision": 119108,
+      "reason": "recipe-options-need-review"
+    },
+    {
+      "name": "Puffy Blue Jacket",
+      "page": "Puffy Blue Jacket",
+      "revision": 131682,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Plasma Hair",
+      "page": "Plasma Hair",
+      "revision": 156389,
+      "reason": "unsupported-requirement:RequireChef"
+    },
+    {
+      "name": "SearBot - Level 2",
+      "page": "SearBot (disambiguation)",
+      "revision": 240479,
+      "reason": "unsupported-requirement:RequireUnavailable"
+    },
+    {
+      "name": "SearBot - Level 3",
+      "page": "SearBot (disambiguation)",
+      "revision": 240479,
+      "reason": "unsupported-requirement:RequireUnavailable"
+    },
+    {
+      "name": "Sgt. Stuffins' Wings",
+      "page": "Sgt. Stuffins' Wings",
+      "revision": 231172,
+      "reason": "catalogue-name-unresolved"
+    },
+    {
+      "name": "Snowflake Eyes",
+      "page": "Snowflake Eyes",
+      "revision": 161824,
+      "reason": "custom-recipe-needs-review"
+    },
+    {
+      "name": "Snow Husky Sledge",
+      "page": "Snow Husky Sledge",
+      "revision": 162186,
+      "reason": "unsupported-requirement:RequireGrowch"
+    },
+    {
+      "name": "Surfboard",
+      "page": "Surfboard",
+      "revision": 120665,
+      "reason": "custom-recipe-needs-review"
+    },
+    {
+      "name": "Star Tool Nanoforge",
+      "page": "Star Tool Nanoforge",
+      "revision": 155498,
+      "reason": "unsupported-requirement:RequireStarCaptain"
+    },
+    {
+      "name": "Stone Gargoyle Wings",
+      "page": "Stone Gargoyle Wings",
+      "revision": 155876,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Summer Artifact Chest",
+      "page": "Summer Artifact Chest",
+      "revision": 204196,
+      "reason": "unsupported-requirement:RequireSummerFest"
+    },
+    {
+      "name": "Techno-Organic Engine",
+      "page": "Techno-Organic Engine",
+      "revision": 154352,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Tesseract Manipulator",
+      "page": "Tesseract Manipulator",
+      "revision": 154427,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Verdant Gate",
+      "page": "Verdant Gate",
+      "revision": 125389,
+      "reason": "recipe-options-need-review"
+    },
+    {
+      "name": "Unstable Tesseract",
+      "page": "Unstable Tesseract",
+      "revision": 154506,
+      "reason": "unsupported-requirement:RequireBuilder"
+    },
+    {
+      "name": "Zamgrowni",
+      "page": "Zamgrowni",
+      "revision": 199520,
+      "reason": "unsupported-requirement:RequireGrowch"
+    }
+  ]
+}

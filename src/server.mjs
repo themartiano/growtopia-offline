@@ -100,6 +100,8 @@ import { isTileFinishItem } from "./tile-finishes.mjs";
 import { isDoorMoverItem, stageOwnedDoorMove } from "./door-mover.mjs";
 import { isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
+import { isChemicalCombinerItem } from './chemical-combiner-items.mjs';
+import { stageChemicalCombination, chemicalCombinationMessage } from './chemical-combining.mjs';
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
 import { encodePhoneBoothSmokePacket, encodeParticleEffectPacket, LOVE_POTION_PARTICLE_EFFECT_ID, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID } from "./particle-effects.mjs";
@@ -3650,15 +3652,29 @@ function handleTileChange(session, tank) {
     mechanicalBreaks = hit.breaks;
     if (!mechanicalBreaks) {
       const afterWorld = cloneWorldAfterImage(world);
+      const combination = isChemicalCombinerItem(tileItem)
+        ? stageChemicalCombination(world, x, y, {itemLookup, activeEvents: localEventSnapshot(localEvents).filter(event => event.active).map(event => event.id)}) : null;
+      if (combination?.accepted) {
+        afterWorld.droppedObjects = combination.droppedObjects;
+        afterWorld.lastDroppedObjectUID = combination.lastDroppedObjectUID;
+      }
       afterWorld.tileAt(x, y).flags = hit.flags;
       session.world = session.store.saveWorld(afterWorld);
       if (hit.progress) worldBreakProgress.set(key, hit.progress);
       // Type 8 lets the original client toggle its own audio/animation and
       // accumulate cracks. Replacing the tile on each damaging hit resets them.
-      if (hit.damage > 0) sendPacketToWorld(world.name, TankPacket.from({
+      if (hit.damage > 0 || isChemicalCombinerItem(tileItem)) sendPacketToWorld(world.name, TankPacket.from({
         type: 8, netID: session.avatarNetID, info: hit.damage, xPunch: x, yPunch: y,
       }));
       else sendTileUpdate(session, x, y);
+      if (combination?.accepted) {
+        for (const object of combination.removedObjects) sendPacketToWorld(world.name, buildDroppedObjectDeletePacket(object.uid));
+        sendPacketToWorld(world.name, buildDroppedObjectSpawnPacket(combination.object));
+        sendPacketToWorld(world.name, Variant.from({netID: session.avatarNetID}, 'OnTalkBubble', session.avatarNetID, 'SCIENCE!', 0, 0));
+      } else if (combination) {
+        const message = chemicalCombinationMessage(combination.reason);
+        if (message) sendConsole(session, message);
+      }
       return;
     }
   }

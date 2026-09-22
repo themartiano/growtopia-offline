@@ -1,3 +1,4 @@
+import { isChemicalCombinerItem } from './chemical-combiner-items.mjs';
 import { SUNGATE_ID } from './sungates.mjs';
 import { isPortraitItem, sanitizePortraitExtra } from './portrait-extra.mjs';
 import { isSteamConductorItem, STEAM_CRANK_ID } from './steam-system.mjs';
@@ -321,7 +322,7 @@ export function clearLocalBreakProgressAt(progress, worldName, x, y) {
 
 export function isPlainForegroundItem(item) {
   return (
-    isSteamConductorItem(item) || isPlainStrongItem(item) || isAdventureGorilla(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
+    isChemicalCombinerItem(item) || isSteamConductorItem(item) || isPlainStrongItem(item) || isAdventureGorilla(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
     (PLAIN_FOREGROUND_ITEM_TYPES.has(item?.type) &&
       !TYPE_17_WITH_EXTRA_DATA.has(item.id))
   );
@@ -1391,6 +1392,7 @@ export function sanitizeBasicWorld(
     } else if (isToggleableAnimated || isAudiovisualAction || isGuardianPineapple(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;
     } else if (
+      isChemicalCombinerItem(item) ||
       isClassicChest ||
       isWeatherMachine ||
       isCheckpoint

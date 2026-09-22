@@ -30,6 +30,7 @@ import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction, isClientInventorySafeItem } from "../src/sandbox-protocol.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
+import { COMBINING_RECIPES } from '../src/chemical-combining.mjs';
 import { MAX_DROPPED_OBJECT_UID, droppedObjectPickupToken, serializeDroppedObjectFooter, stageCreativeDroppedObject } from "../src/dropped-objects.mjs";
 import { stageOrdinaryFistBreak } from "../src/loot-transactions.mjs";
 import { PUMPKIN_CANDY_REQUIREMENTS, HAZMAT_CRAFTING_OUTFIT, RADIOACTIVE_BIT_RECIPES, INVENTORY_CRAFT_RECIPES, TOKEN_CURRENCY_PAIRS, WAR_BALLOON_BUCKET_PAIRS } from "../src/inventory-conversions.mjs";
@@ -1811,7 +1812,7 @@ async function runMechanicalInteractionChecks() {
     return mark;
   };
   const family = items.filter(isPunchToggleItem);
-  assert.equal(family.length, 127);
+  assert.equal(family.length, 132);
   await setup({ ids: family.map(item => item.id) });
   for (let i = 0; i < family.length; i++) {
     const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
@@ -1905,7 +1906,7 @@ async function runMechanicalInteractionChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
   }
   await stopServer();
-  checks.push("all 127 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+  checks.push("all 132 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
 async function runWeatherPunchChecks() {
@@ -2950,6 +2951,73 @@ async function runConsumableXPChecks() {
   await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
+}
+
+async function runCombiningChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const originalEvents=fresh().loadLocalEvents();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});
+  const setupRecipe=(w,name,id,x,y=2)=>{
+    const r=COMBINING_RECIPES.find(r=>r.name===name);
+    applyBasicTileAction(w.tileAt(x,y),itemLookup.byID.get(id),{world:w});w.tileAt(x,y).flags|=64;
+    for(const [itemID,count] of r.ingredients){const drop=stageCreativeDroppedObject(w,itemLookup.byID.get(itemID),count,{x:x*32+8,y:y*32+8});assert.equal(drop.accepted,true);w.droppedObjects=drop.droppedObjects;w.lastDroppedObjectUID=drop.lastDroppedObjectUID;}
+    return r;
+  };
+  for(const [name,id,x] of [['Bread',952,5],['Block Glue',1472,8],['Bread',1664,11],['The Runaway',12148,14],['Lemon Jelly Block',912,17],["S'mores Block",952,20],['Chocolate Sprinkles Block',1472,23],["Growch's Nose",912,26]])setupRecipe(world,name,id,x);
+  world.tileAt(5,2).bg=334;fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[912,2],[952,1],[1472,1],[1664,1],[12148,1],[868,1],[874,1],[956,4],[822,1],[1048,1],[2564,1]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y=2)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32+10,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const hitPacket=(p,x,y=2)=>p.readUInt32LE(0)===4&&p[4]===8&&p.readInt32LE(48)===x&&p.readInt32LE(52)===y;
+  const punch=async(c,x,{y=2,damage=6}={})=>{move(c,x-1,y);const mark=c.received.length;c.tile(18,x,y);const p=await c.waitPacket(p=>hitPacket(p,x,y),'combiner toggle/damage',mark);assert.equal(p.readInt32LE(24),damage);return mark;};
+  const combine=async(c,x,expected,{damage=6}={})=>{const mark=await punch(c,x,{damage});await c.waitVariant('OnTalkBubble',mark,v=>v[2]==='SCIENCE!');
+    const drops=fresh().loadWorld('HEADLESS').droppedObjects.filter(o=>Math.floor((o.x+8)/32)===x&&Math.floor((o.y+8)/32)===2);assert.equal(drops.length,1);assert.equal(drops[0].itemID,expected.itemID);assert.equal(drops[0].count,expected.count);assert.equal(fresh().loadWorld('HEADLESS').tileAt(x,2).flags&64,0);
+    assert.equal(c.received.slice(mark).filter(p=>p.readUInt32LE(0)===4&&p[4]===14&&p.readInt32LE(8)===0).length,3);return drops[0];};
+  const recipe=name=>COMBINING_RECIPES.find(r=>r.name===name);
+  // Actual owned placement for each machine, including native facing.
+  for(const [i,id] of [912,952,1472,1664,12148].entries()){
+    const x=2+i*3;move(owner,x-1,6);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:id,xPunch:x,yPunch:6}));await owner.waitInventory(mark);const tile=await owner.waitTile(mark,x,6);
+    assert.equal(tile.length,68);assert.equal(tile.readUInt16LE(60),id);assert.equal(tile.readUInt16LE(66),itemLookup.byID.get(id).flags&1?32:0);await punch(owner,x,{y:6});
+  }
+  move(owner,1);let mark=owner.received.length;owner.tile(912,2,2);await owner.waitInventory(mark);await owner.waitTile(mark,2,2);await punch(owner,2);
+  // Three real inventory-menu drops, debit, combine, closed-pickup denial, open collection.
+  for(const [id,count] of [[868,1],[874,1],[956,4]]){
+    move(owner,1);mark=owner.received.length;owner.send(TextPacket.from(2,`action|drop\nitemID|${id}`));await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('local_inventory_drop'));
+    mark=owner.received.length;owner.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|${count}`));await owner.waitInventory(mark);
+    await owner.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===14&&p.readInt32LE(8)===-1&&p.readInt32LE(24)===id,'dropped ingredient',mark);
+  }
+  for(const id of [868,874,956])assert.equal(fresh().loadPlayerState().inventory.has(id),false);
+  const bread=await combine(owner,2,recipe('Bread'));
+  const collect=async(accepted)=>{move(owner,1);const m=owner.received.length;owner.send(TankPacket.from({type:11,state:0,info:bread.uid,xPos:42,yPos:64,xPunch:droppedObjectPickupToken(42,64)}));await fence(owner);
+    assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===bread.uid),!accepted);if(accepted)await owner.waitInventory(m);};
+  await collect(false);await punch(owner,2);await collect(true);assert.equal(fresh().loadPlayerState().inventory.get(950),1);
+  let visitor=await connect({serverPorts:owner.ports,localName:'combining-visitor'});await visitor.waitInventory(0);
+  const before=fresh().loadWorld('HEADLESS').toJSON();move(visitor,7);mark=visitor.received.length;visitor.tile(18,8,2);await visitor.waitTile(mark,8,2);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),before);
+  // Public Art Wall is usable but cannot damage the locked oven.
+  const ownerMark=owner.received.length;await combine(visitor,5,recipe('Bread'),{damage:0});await fence(owner);assert.ok(owner.received.slice(ownerMark).some(p=>hitPacket(p,5)&&p.readInt32LE(24)===0));
+  for(let i=0;i<12;i++)await punch(visitor,5,{damage:0});assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).fg,952);
+  move(owner,35,8);mark=owner.received.length;owner.tile(18,8,2);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('out of reach'));
+  for(const [name,x] of [['Block Glue',8],['Bread',11],['The Runaway',14]])await combine(owner,x,recipe(name));
+  // Environmental failures retain every ingredient; adding the required tile/water enables crafting.
+  for(const [name,x,id,tx,ty,needle] of [['Lemon Jelly Block',17,822,17,2,'water on'],["S'mores Block",20,1048,20,1,'Campfire'],['Chocolate Sprinkles Block',23,2564,23,3,'Chocolate Block']]){
+    const drops=fresh().loadWorld('HEADLESS').droppedObjects;mark=await punch(owner,x);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes(needle));assert.deepEqual(fresh().loadWorld('HEADLESS').droppedObjects,drops);
+    move(owner,tx-1,ty);mark=owner.received.length;owner.tile(id,tx,ty);await owner.waitInventory(mark);await owner.waitTile(mark,tx,ty);await punch(owner,x);await combine(owner,x,recipe(name));
+  }
+  // Force the local event off before checking the season-specific recipe.
+  mark=owner.received.length;owner.chat('/event winterfest stop');await owner.waitVariant('OnConsoleMessage',mark,v=>/WinterFest/.test(v[1]));
+  const eventDrops=fresh().loadWorld('HEADLESS').droppedObjects;mark=await punch(owner,26);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('seasonal event'));assert.deepEqual(fresh().loadWorld('HEADLESS').droppedObjects,eventDrops);
+  mark=owner.received.length;owner.chat('/event winterfest start');await owner.waitVariant('OnConsoleMessage',mark,v=>/WinterFest/.test(v[1]));await punch(owner,26);await combine(owner,26,recipe("Growch's Nose"));
+  const saved=fresh().loadWorld('HEADLESS').toJSON(),player=fresh().loadPlayerState();await stopServer();owner=await connect();await owner.waitInventory(0);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);assert.deepEqual(fresh().loadPlayerState().inventory,player.inventory);
+  // A failed disk write must publish neither toggles nor item deletion/spawn.
+  await stopServer();const failure=fresh().loadWorld('HEADLESS');setupRecipe(failure,'Bread',912,29);fresh().saveWorld(failure);owner=await connect();await owner.waitInventory(0);
+  const failureBefore=fresh().loadWorld('HEADLESS').toJSON(),blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);move(owner,28);mark=owner.received.length;owner.tile(18,29,2);await until(()=>child?.exitCode!==null,'combining save failure');assert.equal(child.exitCode,1);
+  assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),failureBefore);assert.equal(owner.received.slice(mark).some(p=>hitPacket(p,29)||p.readUInt32LE(0)===4&&p[4]===14),false);
+  await stopServer();rmSync(blocked,{recursive:true});owner=await connect();await owner.waitInventory(0);await combine(owner,29,recipe('Bread'));
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  fresh().saveLocalEvents(originalEvents);
+  checks.push('Chemical combiners: all five owned placements/native framing, actual inventory drops to recipe output, exact ingredient debit, closed/open pickup, public Art Wall without damage, private/reach rejection, all machine/environment conditions, seasonal gate, shared packets, restart and failed-save atomicity');
 }
 
 async function runSungateChecks() {
@@ -5689,6 +5757,10 @@ async function main() {
   }
   if (process.argv.includes("--sungates-only")) {
     await runSungateChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--combining-only")) {
+    await runCombiningChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--portrait-only")) {
@@ -8479,6 +8551,7 @@ async function main() {
   await runTreasureChecks();
   await runAdventureChecks();
   await runSungateChecks();
+  await runCombiningChecks();
   await runPortraitChecks();
   await runSteamChecks();
   await runHeartMonitorChecks();
