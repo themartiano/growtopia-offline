@@ -6971,9 +6971,12 @@ async function main() {
     await c.waitVariant("OnPlayPositioned", lockMark, (values) => values[1] === "audio/use_lock.wav");
   }
   checks.push("all four staged lock conversions through native activation and Diamond Lock dialog responses");
+  // The preceding pickup checks leave the avatar across the world.
+  // Exercise finishes from normal reach, not the obsolete unlimited range.
+  c.send(TankPacket.from({ type: 0, xPos: 6 * 32, yPos: 2 * 32 }));
   let finishMark = c.received.length;
   c.tile(2, 6, 2);
-  await c.waitTile(finishMark, 6, 2);
+  assert.equal((await c.waitTile(finishMark, 6, 2)).readUInt16LE(60), 2);
   for (const id of [1866, 3494, 3478, 3480, 3482, 3484, 3486, 3488, 3490, 3492]) {
     finishMark = c.received.length;
     c.chat(`/item ${id} ${id === 1866 ? 3 : id === 3492 ? 7 : id === 3494 ? 1 : 2}`);
@@ -7027,6 +7030,7 @@ async function main() {
   assert.equal(clearedWater.readUInt16LE(60), 0);
   assert.equal(clearedWater.readUInt16LE(66), 0x400);
   assert.equal(freshStore().loadPlayerState().inventory.get(822), waterInventoryCount);
+  c.send(TankPacket.from({ type: 0, xPos: 10 * 32, yPos: 10 * 32 }));
   waterMark = c.received.length;
   c.tile(822, 10, 10);
   assert.equal((await c.waitTile(waterMark, 10, 10)).readUInt16LE(66), 0x400);
@@ -7044,6 +7048,7 @@ async function main() {
   doorMark = c.received.length;
   c.chat("/item 242 1");
   await c.waitInventory(doorMark);
+  c.send(TankPacket.from({ type: 0, xPos: 7 * 32, yPos: 2 * 32 }));
   doorMark = c.received.length;
   c.tile(242, 7, 2);
   await c.waitTile(doorMark, 7, 2);
@@ -7051,6 +7056,7 @@ async function main() {
   c.tile(1404, 6, 1); // Painted block below the otherwise empty target.
   await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("two empty foreground"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(6, 2).flags, 0xe800);
+  c.send(TankPacket.from({ type: 0, xPos: 10 * 32, yPos: 10 * 32 }));
   doorMark = c.received.length;
   c.tile(1404, 10, 10);
   const movedMap = await c.waitPacket((packet) => packet.readUInt32LE(0) === 4 && packet[4] === 4, "relocated world map", doorMark);
@@ -7081,6 +7087,7 @@ async function main() {
   await c.waitVariant("OnConsoleMessage", doorMark, (values) => values[1].includes("Door Mover in your backpack"));
   assert.deepEqual(findDoorArrival(freshStore().loadWorld("HEADLESS")), { x: 10, y: 10, source: "main-door" });
   checks.push("Door Mover ownership/space rejection, relocated door and footing, complete native map reload and entry position");
+  c.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 2 * 32 }));
   let mark = c.received.length;
   c.chat("/item 3200 1");
   assert.equal(inventoryEntries(await c.waitInventory(mark)).get(3200), 1);

@@ -105,3 +105,21 @@ The full suite includes it after the gameplay regressions.
 These are headless transport and gameplay checks. They do not verify client
 rendering or audible playback, and they do not establish general transport
 correctness outside the tested cases.
+
+## Full regression follow-up after world-control commands
+
+The full runner was restarted at `6e68ddf`. Its older combined scenario retained
+avatar positions from distant pickup and Door Mover checks while attempting
+unrelated tile interactions. The server correctly rejected those actions under
+normal reach limits. The runner now explicitly moves the avatar into range for
+paint, distant Water Bucket use, World Lock/entrance relocation and the following
+seasonal tree scenario. Dirt placement is checked for the actual foreground ID,
+so a denial resynchronization cannot masquerade as successful setup.
+
+The latest rerun passed 21 native groups, including those corrected scenarios,
+then stopped at the older spray fixture's distant tile interaction (item 3400,
+tile 12,2). This is an incomplete full regression, not a green-suite claim.
+The failed isolated fixture and log remain available for continued diagnosis:
+`/tmp/growtopia-full-controls-regression-4.log` and
+`/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-DWhDhs`.
+No production reach limits were relaxed. Dedicated reach tests remain separate.
