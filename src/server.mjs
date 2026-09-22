@@ -101,6 +101,8 @@ import { isDoorMoverItem, stageOwnedDoorMove } from "./door-mover.mjs";
 import { isWaterBucketItem, TILE_FLAG_ON_FIRE } from "./tile-water.mjs";
 import { COMBUSTION_SMOKE_EFFECT_ID } from "./combustible-box.mjs";
 import { isChemicalCombinerItem } from './chemical-combiner-items.mjs';
+import { VIP_ENTRANCE_ID, vipEntranceSnapshot } from './vip-entrance-extra.mjs';
+import { buildVIPEntranceDialog, applyVIPEntranceSettings, vipEntranceMessage } from './vip-entrance.mjs';
 import { stageChemicalCombination, chemicalCombinationMessage } from './chemical-combining.mjs';
 import { stageFireExtinguish } from "./firefighting.mjs";
 import { isTargetedTileConsumable, stageTargetedTileConsumable } from "./targeted-consumables.mjs";
@@ -413,6 +415,7 @@ const LOGIN_PATHS = new Set([
   "/player/login/dashboard",
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
+  'vip_edit',
   ...MECHANICAL_DIALOG_NAMES,
   "silkworm_edit",
   "howler_edit",
@@ -1005,6 +1008,8 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === 'vip_edit' ? {vipSnapshot: vipEntranceSnapshot(session.world?.tileAt(x,y)),
+      vipSubjects: new Map([...sessions.values()].filter(p=>p.inWorld&&p.worldName===session.worldName).map(p=>[p.avatarNetID,p.connectionID]))} : {}),
     ...(['portrait_edit','portrait_expression'].includes(match[1]) ? { portraitSnapshot: portraitSnapshot(session.world?.tileAt(x,y)),
       portraitSubjects: new Map([...sessions.values()].filter(p => p.inWorld && p.worldName === session.worldName).map(p => [p.avatarNetID, p.connectionID])) } : {}),
     ...(match[1] === 'howler_edit' ? { howlerSnapshot: howlerSnapshot(session.world?.tileAt(x,y)) } : {}),
@@ -3182,6 +3187,11 @@ function handleTileChange(session, tank) {
   let guardianBreaks = false;
   let weatherBreaks = false;
 
+  if (item?.id === 32 && tile.fg === VIP_ENTRANCE_ID) {
+    sendLocalInteractiveDialog(session,buildVIPEntranceDialog(world,x,y,{playerUserID:session.userID,nameForUser:localPlayerDisplayName}),x,y);
+    return;
+  }
+
   if (isDisplayBlockTile(tile) && item && ![18, 32].includes(item.id)) {
     const result = stageInteractiveDialogReturn(world, {
       dialog_name: "displayblock_put", tilex: String(x), tiley: String(y), put: String(item.id),
@@ -4369,6 +4379,7 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "item-not-owned"
         ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
+        : result.reason.startsWith('vip-') ? vipEntranceMessage(result.reason)
         : ["tile-access-required", "lock-owner-required", "other-lock-owner", "builder-admin-limited", "builder-break-only"].includes(result.reason)
           ? "You do not have permission to build here."
         : result.reason === "seed-needs-support"
@@ -4752,6 +4763,22 @@ function handleInteractiveDialog(session, fields) {
     return;
   }
   let portraitSubject = null;
+  if (fields.dialog_name === 'vip_edit') {
+    if (['Cancel','Close'].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if (!canReachTile(session,context.x,context.y) || context.vipSnapshot !== vipEntranceSnapshot(session.world.tileAt(context.x,context.y))) {
+      sendConsole(session,'That VIP Entrance changed or is out of reach. Open it again.');return;
+    }
+    const targetNetID=parseWrenchNetID(fields.playerNetID);
+    const target=targetNetID ? [...sessions.values()].find(p=>p.inWorld&&p.worldName===session.worldName&&p.avatarNetID===targetNetID&&context.vipSubjects?.get(targetNetID)===p.connectionID) : null;
+    const accountName=String(fields.vip_name??'').replace(/\|+$/,'').trim().toLowerCase();
+    const identity=cleanDialogButton(fields.buttonClicked)==='vip_add' ? localIdentities.load().identities.find(p=>p.key===accountName) : null;
+    const afterWorld=cloneWorldAfterImage(session.world);
+    const result=applyVIPEntranceSettings(afterWorld,context.x,context.y,fields,{playerUserID:session.userID,targetUserID:target?.userID??identity?.userID??null});
+    if(result.changed)session.world=session.store.saveWorld(afterWorld);
+    sendConsole(session,vipEntranceMessage(result.reason));
+    if(result.accepted){sendTileUpdate(session,context.x,context.y);sendLocalInteractiveDialog(session,buildVIPEntranceDialog(session.world,context.x,context.y,{playerUserID:session.userID,nameForUser:localPlayerDisplayName}),context.x,context.y);}
+    return;
+  }
   if (['portrait_edit','portrait_expression'].includes(fields.dialog_name)) {
     const button = cleanDialogButton(fields.buttonClicked);
     if (['Cancel','Close'].includes(button)) return;

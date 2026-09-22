@@ -1,4 +1,5 @@
 import { LOCK_ITEM_IDS, TILE_FLAG_OPEN_TO_PUBLIC } from "./tile-extra.mjs";
+import { VIP_ENTRANCE_ID } from './vip-entrance-extra.mjs';
 import { isAreaLockItemID, isWorldLockItemID, worldLockTile, LOCAL_OWNER_USER_ID } from "./lock-behavior.mjs";
 
 export function governingLock(world, tile) {
@@ -36,6 +37,11 @@ export function tileBuildPermission(world, tile, {
 } = {}) {
   const deny = reason => ({ accepted: false, reason });
   if (!tile || !Number.isInteger(playerUserID) || playerUserID <= 0 || !["place","break"].includes(operation)) return deny("invalid-permission-context");
+  if ((operation === 'place' && item?.id === VIP_ENTRANCE_ID) || (operation === 'break' && tile.fg === VIP_ENTRANCE_ID)) {
+    const worldLock = worldLockTile(world)?.tile;
+    if (!worldLock) return deny('vip-world-lock-required');
+    if (!ownsLock(worldLock,playerUserID)) return deny('vip-owner-required');
+  }
   const lock = governingLock(world, tile);
   if (operation === "place" && isWorldLockItemID(item?.id) && world.tiles.some(candidate => LOCK_ITEM_IDS.has(candidate.fg) && !ownsLock(candidate,playerUserID))) return deny("other-lock-owner");
   if (!lock) return { accepted: true, reason: "unlocked" };

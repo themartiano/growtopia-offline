@@ -56,7 +56,9 @@ the finite graph instead of copying its arbitrary 350-iteration cutoff.
 
 The current base on/off state of Adventure Barrier, Adventure Idol Gate and
 Adventure Tomb Gate is respected. Their per-player reversals and key/quest state
-remain unfinished. VIP, guild, faction, friends, Storm Cloud and other special
+remain unfinished. VIP Entrances now use their native owner/list/public predicate
+for destinations and routes; see [VIP evidence](vip-entrance-evidence.md).
+Guild, faction, friends, Storm Cloud and other special
 passage rules need their own complete player-state integration; unimplemented
 special collision types currently preserve the object by rejecting that passage.
 This does not claim those families are complete. Original-client presentation,

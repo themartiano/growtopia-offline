@@ -98,3 +98,8 @@ owner/listed/public access and preserve cancellation; see [text editor access](t
 Closed source Door/Portal activation now checks owner/listed/public/unlocked
 access before destination handling and releases freeze/camera state on denial;
 see [door traversal access](door-traversal-access.md).
+
+VIP Entrance placement, removal and editing require the World Lock owner in
+addition to ordinary covering-lock permission. Its list grants passage only;
+public building and world administrator access do not bypass a private entrance.
+See [VIP Entrance evidence and tests](vip-entrance-evidence.md).

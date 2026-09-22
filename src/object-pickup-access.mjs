@@ -1,4 +1,5 @@
 import { GORILLA_ID, adventureTileFlags } from './adventure-items.mjs';
+import { mayPassVIPEntrance } from './vip-entrance-extra.mjs';
 import { governingLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 
 export const PROTECTED_GROUND_DISPLAY_IDS = new Set([1422, 2488]);
@@ -41,6 +42,7 @@ export function pickupTilePassage(world, tile, itemLookup, {
       }
       break;
     case 4: passable = on; break;
+    case 6: passable = mayPassVIPEntrance(tile,playerUserID); break;
     case 9: passable = !on; break;
     // These three adventure gates use the on bit as their base open state.
     // Per-player reversal/key state and other special entrances are separate

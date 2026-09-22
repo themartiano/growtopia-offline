@@ -303,13 +303,33 @@ The exact comparison found only the 13 recorded foreground substitutions changed
 all other tile fields and the other 26 saved worlds, including START, were
 unchanged. Repeat restoration makes zero changes or skips.
 
-The current total is **1,140 / 1,173 original tiles restored (97%)**, leaving
+At that checkpoint, **1,140 / 1,173 original tiles were restored (97%)**, leaving
 **33 placeholders across nine families**. This is layout coverage, not full
 gameplay parity. The unit suite, silent native combining and 132-item mechanical
 checks, and all 16 imported-world entry/restart checks pass. GUI and audio
 playback remain untested.
 
-## Remaining replacements (33 tiles)
+## VIP Entrances restored
+
+The original VIP Entrances are restored at PARKOUR (43,15) and BRETZRAEI
+(20,28) and (79,28). Each has the import owner's ID and an empty access list;
+source layouts contain no membership history. Wrench an entrance to manage its
+list or public setting. [Evidence and limits](vip-entrance-evidence.md) cover
+native framing, passage, permissions and persistence.
+
+Backup: `data/planner-restoration-backups/1790080786346-5beeb6d5-dfba-4111-81f8-6a0683029f01`.
+Exact comparison verified only the three foreground IDs, default VIP extras and
+House Entrance public-default bits changed. Facing, all other fields and all
+26 other saved worlds (including START) stayed unchanged. Repeat restoration
+makes zero changes/skips and preserves subsequent access-list edits.
+
+The current total is **1,143 / 1,173 original tiles restored (97.4%)**, leaving
+**30 placeholders across eight families**. This measures layout restoration,
+not complete gameplay parity. Headless unit, two-player VIP protocol, existing
+mechanical and all 16 imported-world entry/restart checks cover this checkpoint.
+GUI and audio playback remain untested.
+
+## Remaining replacements (30 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
@@ -319,7 +339,6 @@ playback remain untested.
 | Challenge End Flag | 4 | Race End Flag |
 | Challenge Start Flag | 4 | Race Start Flag |
 | Challenge Timer | 4 | Wall Clock |
-| VIP Entrance | 3 | House Entrance |
 | Scoreboard | 1 | Sign |
 | Game Generator | 1 | High Tech Block |
 

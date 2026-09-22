@@ -1,4 +1,5 @@
 import { isChemicalCombinerItem } from './chemical-combiner-items.mjs';
+import { isVIPEntranceItem, sanitizeVIPEntranceExtra } from './vip-entrance-extra.mjs';
 import { SUNGATE_ID } from './sungates.mjs';
 import { isPortraitItem, sanitizePortraitExtra } from './portrait-extra.mjs';
 import { isSteamConductorItem, STEAM_CRANK_ID } from './steam-system.mjs';
@@ -1097,6 +1098,7 @@ export function applyBasicTileAction(
     return replaceForeground(item.id, sanitizeHeartMonitorExtra({ ownerUserID: playerUserID, displayName: playerDisplayName }), 'heart-monitor');
   }
   if (isPortraitItem(item)) return replaceForeground(item.id, sanitizePortraitExtra(), 'portrait');
+  if (isVIPEntranceItem(item)) return replaceForeground(item.id, sanitizeVIPEntranceExtra({ownerUserID: playerUserID}), 'vip-entrance');
   if (isHowlerItem(item)) return replaceForeground(item.id, sanitizeHowlerExtra(), 'howler');
   if (isSilkwormItem(item)) {
     if (world?.tiles?.filter(candidate=>candidate.fg===3316).length >= 40) return {changed:false,supported:false,reason:'silkworm-world-full'};
@@ -1257,6 +1259,7 @@ export function sanitizeBasicWorld(
     const isForge = isForgeItem(item);
     const isHeartMonitor = isHeartMonitorItem(item);
     const isPortrait = isPortraitItem(item);
+    const isVIPEntrance = isVIPEntranceItem(item);
     const isHowler = isHowlerItem(item);
     const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
@@ -1299,6 +1302,7 @@ export function sanitizeBasicWorld(
       !isForge &&
       !isHeartMonitor &&
       !isPortrait &&
+      !isVIPEntrance &&
       !isHowler &&
       !isSilkworm &&
       !isStormCloud &&
@@ -1333,6 +1337,7 @@ export function sanitizeBasicWorld(
       isForge ||
       isHeartMonitor ||
       isPortrait ||
+      isVIPEntrance ||
       isHowler ||
       isSilkworm ||
       isStormCloud ||
@@ -1398,7 +1403,7 @@ export function sanitizeBasicWorld(
       isCheckpoint
     ) {
       allowedFlagMask |= TILE_FLAG_IS_ON;
-    } else if (isDoor || isLock || isGateway || isRandomBlock) {
+    } else if (isVIPEntrance || isDoor || isLock || isGateway || isRandomBlock) {
       allowedFlagMask |= TILE_FLAG_OPEN_TO_PUBLIC;
     }
     if (hadSeedExtra && tile.extra?.kind === "seed") {

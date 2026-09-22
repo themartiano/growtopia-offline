@@ -2953,6 +2953,63 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runVIPEntranceChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});
+  // Two objects inside the entrance let us test private/list/public pickup separately.
+  for(const itemID of [4,6]){const drop=stageCreativeDroppedObject(world,itemLookup.byID.get(itemID),1,{x:104,y:72});world.droppedObjects=drop.droppedObjects;world.lastDroppedObjectUID=drop.lastDroppedObjectUID;}
+  fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[3798,2]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x=2,y=2)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const open=async(c,editable=true)=>{move(c);const m=c.received.length;c.tile(32,3,2);await c.waitVariant('OnDialogRequest',m,v=>v[1].includes(editable?'vip_edit':'vip_view'));};
+  const submit=(c,fields)=>c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|vip_edit\ntilex|3\ntiley|2\n${fields}`));
+  const save=async fields=>{const m=owner.received.length;submit(owner,fields);await owner.waitTile(m);await owner.waitVariant('OnDialogRequest',m,v=>v[1].includes('vip_edit'));};
+  const extra=()=>fresh().loadWorld('HEADLESS').tileAt(3,2).extra;
+  move(owner);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:3798,xPunch:3,yPunch:2}));
+  assert.equal(inventoryEntries(await owner.waitInventory(mark)).get(3798),1);
+  const placed=await owner.waitTile(mark);assert.equal(placed.subarray(60).toString('hex'),'d60e0000000021002c000100000000000000');
+  let visitor=await connect({serverPorts:owner.ports,localName:'vip-visitor'});await visitor.waitInventory(0);
+  const visitorID=new LocalIdentityRegistry(dataDirectory).resolve('vip-visitor').identity.userID;
+  const spawn=variantValues(visitor.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1];
+  const visitorNetID=Number(/netID\|(\d+)/.exec(spawn)[1]);
+  const collect=async(itemID,accepted)=>{move(visitor);const object=fresh().loadWorld('HEADLESS').droppedObjects.find(o=>o.itemID===itemID);assert.ok(object);
+    const m=visitor.received.length;visitor.send(TankPacket.from({type:11,state:0,info:object.uid,xPos:64,yPos:64,xPunch:droppedObjectPickupToken(64,64)}));await fence(visitor);
+    assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.some(o=>o.uid===object.uid),!accepted);if(accepted)await visitor.waitInventory(m);};
+  await collect(4,false);await open(visitor,false);
+  mark=visitor.received.length;submit(visitor,'buttonClicked|Save\ncheckbox_public|1');await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));assert.deepEqual(extra().accessIDs,[]);
+  move(visitor);mark=visitor.received.length;visitor.tile(18);await visitor.waitTile(mark);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,3798);
+  await open(owner);const broadcastMark=visitor.received.length;await save(`playerNetID|${visitorNetID}`);
+  const updated=await visitor.waitTile(broadcastMark);assert.equal(updated.readUInt32LE(74),1);assert.equal(updated.readUInt32LE(78),visitorID);
+  assert.deepEqual(extra().accessIDs,[visitorID]);await collect(4,true);
+  // Being listed does not permit editing or building in the world.
+  await open(visitor,false);move(visitor);mark=visitor.received.length;visitor.tile(2,2,2);await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('permission'));assert.equal(fresh().loadWorld('HEADLESS').tileAt(2,2).fg,0);
+  await open(owner);await save(`buttonClicked|Save\ncheckbox_public|0\nplayerNetID|-1\nvip_${visitorID}|0`);await collect(6,false);
+  // Unknown names cannot silently create new local accounts.
+  const identitiesBefore=new LocalIdentityRegistry(dataDirectory).load();mark=owner.received.length;submit(owner,'buttonClicked|vip_add\nvip_name|missing-vip-account');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('existing local account'));assert.deepEqual(new LocalIdentityRegistry(dataDirectory).load(),identitiesBefore);
+  await open(owner);await save('buttonClicked|vip_add\nvip_name|VIP-VISITOR');assert.deepEqual(extra().accessIDs,[visitorID]);
+  await save(`buttonClicked|Save\ncheckbox_public|1\nvip_${visitorID}|0`);assert.deepEqual(extra().accessIDs,[]);await collect(6,true);
+  // Cancel consumes the editor; a replay cannot change public state.
+  mark=owner.received.length;submit(owner,'buttonClicked|Cancel\ncheckbox_public|0');await fence(owner);submit(owner,'buttonClicked|Save\ncheckbox_public|0');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags&128,128);
+  await open(owner);move(owner,35,10);mark=owner.received.length;submit(owner,'buttonClicked|Save\ncheckbox_public|0');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('out of reach'));assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags&128,128);
+  await open(owner);await save('buttonClicked|vip_add\nvip_name|vip-visitor');await save(`buttonClicked|Save\ncheckbox_public|0\nvip_${visitorID}|1`);
+  const saved=fresh().loadWorld('HEADLESS').toJSON();await stopServer();owner=await connect();await owner.waitInventory(0);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  visitor=await connect({serverPorts:owner.ports,localName:'vip-visitor'});await visitor.waitInventory(0);
+  const map=visitor.received.find(p=>p.readUInt32LE(0)===4&&p[4]===4);assert.ok(map.includes(fresh().loadWorld('HEADLESS').serializeTile(3,2)));
+  // Saving is published only after disk persistence succeeds.
+  await open(owner);const blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;submit(owner,`buttonClicked|Save\ncheckbox_public|1\nvip_${visitorID}|0`);
+  await until(()=>child?.exitCode!==null,'VIP save failure');assert.equal(child.exitCode,1);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  assert.equal(owner.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===5),false);
+  await stopServer();rmSync(blocked,{recursive:true});owner=await connect();await owner.waitInventory(0);assert.deepEqual(extra().accessIDs,[visitorID]);
+  // Six ordinary hits, native damage levels, then automatic recovery.
+  move(owner);for(let i=0;i<5;i++){mark=owner.received.length;owner.tile(18);const p=await waitPunchDamage(owner,mark,3,2);assert.equal(p.readInt32LE(24),6);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,3798);}
+  mark=owner.received.length;owner.tile(18);await owner.waitTile(mark);assert.equal(inventoryEntries(await owner.waitInventory(mark)).get(3798),2);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,0);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('VIP Entrance: native owned placement/facing/extra44, owner-only editing/removal, immediate player picker and existing-name access, removal/public passage and pickup, no building rights, unknown account/replay/reach rejection, shared packets, late join/restart persistence, failed-save atomicity, six-hit automatic item recovery');
+}
+
 async function runCombiningChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
   const originalEvents=fresh().loadLocalEvents();
@@ -5759,6 +5816,10 @@ async function main() {
     await runSungateChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
+  if (process.argv.includes("--vip-entrance-only")) {
+    await runVIPEntranceChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
   if (process.argv.includes("--combining-only")) {
     await runCombiningChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
@@ -8552,6 +8613,7 @@ async function main() {
   await runAdventureChecks();
   await runSungateChecks();
   await runCombiningChecks();
+  await runVIPEntranceChecks();
   await runPortraitChecks();
   await runSteamChecks();
   await runHeartMonitorChecks();
