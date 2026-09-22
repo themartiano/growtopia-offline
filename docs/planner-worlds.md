@@ -68,13 +68,17 @@ not complete working copies of the online activities.
 
 Every name in this collection matches the local item catalogue. Objects without
 an audited placement codec use explicit substitutes from `PLANNER_SUBSTITUTIONS`;
-for example Acid becomes Toxic Waste and Pot O' Gold becomes Golden Block. Reports
+for example Pot O' Gold becomes Golden Block. Reports
 retain each original name/ID and coordinate for future restoration. New support
 for an original item takes precedence over its substitute on future conversions.
 Unknown items or unsupported items without a reviewed substitute abort conversion.
 
 Old START requires zero block substitutions. On this checkpoint, the collection
-uses 1,173 substitutions across 96,000 tiles. The native protocol has one paint/
+originally used 1,173 substitutions across 96,000 tiles. Acid support now removes
+700 of those substitutions, leaving 473. Its original tiles have also been
+restored in the nine affected saved worlds, with exact backups and unrelated
+save state verified unchanged; see [restoration progress](planner-restoration.md).
+The native protocol has one paint/
 facing set per tile; the planner has independent sets per layer. Foreground wins
 at 31 conflicts (19 in START, 10 in MONEYCHANGER, 2 in PARKOUR), with both source
 values recorded. Nonflippable item overrides are also reported. MONEYCHANGER's

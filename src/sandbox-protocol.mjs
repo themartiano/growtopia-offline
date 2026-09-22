@@ -182,6 +182,7 @@ const TYPE_17_WITH_EXTRA_DATA = new Set([
 ]);
 const PLAIN_FOREGROUND_ITEM_TYPES = new Set([
   6, 7, 11, 12, 14, 16, 17, 21, 24, 25, 29,
+  136, // Acid: native constructor takes the no-extra path, like lava/pain.
 ]);
 const PLAIN_BACKGROUND_ITEM_TYPES = new Set([18, 22, 23, 28]);
 export const NORMAL_FIST_BLOCK_DAMAGE = 6;

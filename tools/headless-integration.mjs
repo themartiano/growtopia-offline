@@ -2945,6 +2945,42 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runAcidChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  fresh().savePlayerState(new Map([[18,1],[32,1],[726,3],[98,1],[250,1]]),{},
+    {instantBreak:false,feedbackSounds:false},null,{level:125},0,0,null);
+  let c=await connect();await c.waitInventory(0);
+  const place=async()=>{c.send(TankPacket.from({type:0,xPos:64,yPos:64}));const mark=c.received.length;c.tile(726,3,2);await c.waitInventory(mark);
+    const packet=await c.waitTile(mark,3,2);assert.equal(packet.subarray(60).toString('hex'),'d602000000000000');};
+  await place();
+  await stopServer();c=await connect();await c.waitInventory(0);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,726);
+  c.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  for(const [tool,hits] of [[0,4],[98,3]]) {
+    if(tool) {const mark=c.received.length;c.send(TankPacket.from({type:10,info:tool}));await c.waitInventory(mark);await place();}
+    for(let n=1;n<=hits;n++) {
+      const mark=c.received.length;c.tile(18,3,2);
+      if(n<hits) {await waitPunchDamage(c,mark,3,2);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,726);}
+      else {await c.waitTile(mark,3,2);await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===3&&p.readInt32LE(24)===18,'Acid destruction event',mark);}
+    }
+  }
+  await place();
+  for(const shoes of [0,250]) {
+    if(shoes) {const mark=c.received.length;c.send(TankPacket.from({type:10,info:shoes}));await c.waitInventory(mark);}
+    const start=c.received.length;
+    for(let hit=1;hit<=5;hit++) {
+      const mark=c.received.length;c.send(TankPacket.from({type:0,state:0x10000000,xPos:80,yPos:64}));
+      if(hit<5) await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes(`acid contact: ${10-hit*2}/10`));
+      else await c.waitVariant('OnKilled',mark);
+    }
+    assert.equal(c.received.slice(start).filter(p=>variantValues(p)[0]==='OnKilled').length,1);
+  }
+  await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Acid: owned placement uses literal no-extra wire format, restart retains item 726, four fist/three Pickaxe hits and native destruction event, separate acid contact bit causes fifth-hit death with or without fireproof boots');
+}
+
 async function runFarmingXPChecks() {
   const fresh = () => new LocalSandboxStore(dataDirectory, {itemLookup});
   const original = fresh().loadPlayerState();
@@ -5121,6 +5157,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--acid-only")) {
+    await runAcidChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--experience-potion-only")) {
@@ -7863,6 +7903,7 @@ async function main() {
   await runFireXPChecks();
   await runProviderXPChecks();
   await runFarmingXPChecks();
+  await runAcidChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

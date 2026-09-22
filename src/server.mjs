@@ -5848,11 +5848,7 @@ server.on("raw", (netID, channelID, data) => {
       );
       if (contact.accepted) {
         session.contactHealth = contact.health;
-        const contactName = contact.contact.heat && contact.contact.pain
-          ? "heat and pain"
-          : contact.contact.heat
-            ? "heat"
-            : "pain";
+        const contactName = ['heat', 'pain', 'acid'].filter(kind=>contact.contact[kind]).join(' and ');
         if (contact.died) {
           respawnSession(session, { cause: `${contactName} damage` });
           return;

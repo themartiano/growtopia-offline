@@ -18,6 +18,7 @@ test("decodes each one-shot native contact bit and preserves simultaneous contac
     accepted: true,
     heat: true,
     pain: false,
+    acid: false,
     contactCount: 1,
     reason: "contact",
   });
@@ -25,6 +26,7 @@ test("decodes each one-shot native contact bit and preserves simultaneous contac
     accepted: true,
     heat: false,
     pain: true,
+    acid: false,
     contactCount: 1,
     reason: "contact",
   });
@@ -36,6 +38,7 @@ test("decodes each one-shot native contact bit and preserves simultaneous contac
       accepted: true,
       heat: true,
       pain: true,
+      acid: false,
       contactCount: 2,
       reason: "contact",
     },
@@ -49,6 +52,7 @@ test("rejects malformed Tank state values without manufacturing contacts", () =>
       accepted: false,
       heat: false,
       pain: false,
+      acid: false,
       contactCount: 0,
       reason: "invalid-state",
     });

@@ -1,5 +1,5 @@
 /**
- * Pure heat/pain contact damage for the local sandbox.
+ * Pure heat/pain/acid contact damage for the local sandbox.
  *
  * The v5.55 client emits one-shot movement-state bits for native collision
  * contacts, but it does not expose ordinary-world health. The 10-unit pool,
@@ -10,6 +10,8 @@
 
 export const LOCAL_HEAT_CONTACT_STATE_FLAG = 0x00000040;
 export const LOCAL_PAIN_CONTACT_STATE_FLAG = 0x00010000;
+// v5.55 type-136 collision -> 0x1009beacc -> movement state bit 28.
+export const LOCAL_ACID_CONTACT_STATE_FLAG = 0x10000000;
 export const LOCAL_CONTACT_MAX_HEALTH = 10;
 export const LOCAL_CONTACT_DAMAGE = 2;
 export const LOCAL_HEAT_RESIST_MULTIPLIER = 0.5;
@@ -48,6 +50,7 @@ export function decodeLocalContactState(tankState) {
       accepted: false,
       heat: false,
       pain: false,
+      acid: false,
       contactCount: 0,
       reason: "invalid-state",
     };
@@ -55,12 +58,14 @@ export function decodeLocalContactState(tankState) {
 
   const heat = (tankState & LOCAL_HEAT_CONTACT_STATE_FLAG) !== 0;
   const pain = (tankState & LOCAL_PAIN_CONTACT_STATE_FLAG) !== 0;
+  const acid = (tankState & LOCAL_ACID_CONTACT_STATE_FLAG) !== 0;
   return {
-    accepted: heat || pain,
+    accepted: heat || pain || acid,
     heat,
     pain,
-    contactCount: Number(heat) + Number(pain),
-    reason: heat || pain ? "contact" : "no-contact",
+    acid,
+    contactCount: Number(heat) + Number(pain) + Number(acid),
+    reason: heat || pain || acid ? "contact" : "no-contact",
   };
 }
 
@@ -82,12 +87,14 @@ export function localContactDamageForState(tankState, profile = {}) {
     ? LOCAL_CONTACT_DAMAGE * multiplier
     : 0;
   const painDamage = contact.pain ? LOCAL_CONTACT_DAMAGE : 0;
+  const acidDamage = contact.acid ? LOCAL_CONTACT_DAMAGE : 0;
   return {
     ...contact,
     heatMultiplier: multiplier,
     heatDamage,
     painDamage,
-    totalDamage: heatDamage + painDamage,
+    acidDamage,
+    totalDamage: heatDamage + painDamage + acidDamage,
   };
 }
 
@@ -109,7 +116,7 @@ function rejectedResult(reason, previous, contact = null) {
 
 /**
  * Apply one movement packet's native contact bits to ephemeral local health.
- * Both contact bits contribute once when present in the same packet.
+ * Each contact family contributes once when present in the same packet.
  */
 export function applyLocalContactDamage(
   previous,
