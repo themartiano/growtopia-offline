@@ -7,7 +7,7 @@ function text(value) {
 
 // Only the server's title formatter supplies formattedName; user text still
 // passes through text() before entering native dialog markup.
-export function buildOtherPlayerDialog(target, { formattedName = `\`w${text(target.displayName)}\`\``, sharing = target.profileSharing?.load(), home = target.homeWorld?.load().world, nowMs = Date.now(), canPull = false, canKick = false } = {}) {
+export function buildOtherPlayerDialog(target, { formattedName = `\`w${text(target.displayName)}\`\``, sharing = target.profileSharing?.load(), home = target.homeWorld?.load().world, nowMs = Date.now(), canPull = false, canKick = false, canBan = false } = {}) {
   return [
     "set_default_color|`o",
     `embed_data|netID|${target.avatarNetID}`,
@@ -20,6 +20,7 @@ export function buildOtherPlayerDialog(target, { formattedName = `\`w${text(targ
     "add_button|trade|`wTrade``|noflags|0|0|",
     ...(canPull ? ["add_button|Pull|`5Pull``|noflags|0|0|"] : []),
     ...(canKick ? ["add_button|Kick|`4Kick``|noflags|0|0|"] : []),
+    ...(canBan ? ["add_button|Ban|`4Ban``|noflags|0|0|"] : []),
     "add_button|sendpm|`wSend Message``|noflags|0|0|",
     "add_button|show_clothes|`wView worn clothes``|noflags|0|0|",
     "add_quick_exit|",

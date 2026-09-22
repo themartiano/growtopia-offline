@@ -2810,6 +2810,47 @@ buttonClicked|Pull`));
   checks.push('Pull command and Wrench: owner movement, native position/broadcast/overlay, stale menu rejection, trade cancellation, unchanged saves, area-target movement and access revocation checked at submission, other-world exclusion');
 }
 
+async function runWorldBanChecks() {
+  const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','BanGuest'];
+  const ids=names.map(name=>registry.resolve(name).identity.userID);
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup});
+  for(const name of ['HEADLESS','BANOTHER']) {
+    const world=LocalWorld.create(name,40,24,{itemLookup});
+    Object.assign(world.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0]})});store.saveWorld(world);
+  }
+  let owner=await connect();await owner.waitInventory(0);
+  let guest=await connect({serverPorts:owner.ports,localName:names[1]});await guest.waitInventory(0);
+  const playerStore=new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:ids[1]});
+  const before=playerStore.loadPlayerState();
+  let mark=guest.received.length;guest.chat('/ban offline-headless');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('World Lock access'));
+  mark=owner.received.length;owner.chat('/trade BanGuest');await owner.waitVariant('OnStartTrade',mark);
+  mark=guest.received.length;guest.chat('/trade offline-headless');await guest.waitVariant('OnStartTrade',mark);
+  mark=guest.received.length;owner.chat('/ban BanGuest');await guest.waitVariant('OnForceTradeEnd',mark);
+  await guest.waitVariant('OnRequestWorldSelectMenu',mark);
+  assert.deepEqual(playerStore.loadPlayerState(),before);
+  mark=guest.received.length;guest.chat('/world HEADLESS');await guest.waitVariant('OnFailedToEnterWorld',mark);
+  assert.equal(guest.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===4),false);
+  mark=guest.received.length;guest.chat('/world BANOTHER');await guest.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'other-world entry',mark);
+  await stopServer();
+  owner=await connect();await owner.waitInventory(0);
+  guest=await connect({serverPorts:owner.ports,localName:names[1],worldName:'BANOTHER'});await guest.waitInventory(0);
+  mark=guest.received.length;guest.chat('/world HEADLESS');await guest.waitVariant('OnFailedToEnterWorld',mark);
+  mark=owner.received.length;owner.chat('/uban');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Removed 1 world ban'));
+  mark=guest.received.length;guest.chat('/world HEADLESS');await guest.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'entry after unban',mark);
+  const guestAvatar=Number(/netID\|(\d+)/.exec(variantValues(guest.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1])[1]);
+  mark=owner.received.length;owner.send(TextPacket.from(2,`action|wrench\nnetid|${guestAvatar}`));
+  const dialog=variantValues(await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('end_dialog|popup')))[1];
+  assert.match(dialog,/add_button\|Ban\|/);
+  const click=()=>owner.send(TextPacket.from(2,`action|dialog_return\ndialog_name|popup\nnetID|${guestAvatar}\nbuttonClicked|Ban`));
+  mark=guest.received.length;click();await guest.waitVariant('OnRequestWorldSelectMenu',mark);
+  mark=owner.received.length;click();await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));
+  mark=owner.received.length;owner.chat('/uba');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Removed 1 world ban'));
+
+  assert.deepEqual(playerStore.loadPlayerState(),before);
+  await stopServer();
+  checks.push('World bans: command/Wrench, stale-menu rejection, authority checks, trade cancellation before ejection, blocked entry without map, other-world access, account/restart persistence, unban aliases and unchanged player assets');
+}
+
 async function runPlayerKickChecks() {
   const registry=new LocalIdentityRegistry(dataDirectory),names=['offline-headless','KickGuest','KickElsewhere'];
   const ids=names.map(name=>registry.resolve(name).identity.userID);
@@ -6037,6 +6078,11 @@ async function main() {
     await runPlayerTradingChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
+  if (process.argv.includes("--world-bans-only")) {
+    await runWorldBanChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--player-kick-only")) {
     await runPlayerKickChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -8796,6 +8842,7 @@ async function main() {
   await runOrdinaryFoodChecks();
   await runPlayerPullChecks();
   await runPlayerKickChecks();
+  await runWorldBanChecks();
   await runPlayerActivityChecks();
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();

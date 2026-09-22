@@ -1,3 +1,4 @@
+import { WorldBanStore, mayManageWorldBans, mayBanWorldPlayer } from './world-bans.mjs';
 import { SECURITY_CAMERA_IDS, cameraSettingsSnapshot } from './security-camera-extra.mjs';
 import { buildCameraDialog, applyCameraSettings, mayReadCamera, recordCameraEvent, CAMERA_PAGE_SIZE } from './security-camera.mjs';
 import { OBELISK_ID, activateObelisk, expireObelisks, obeliskAnimationPacket } from './sungates.mjs';
@@ -379,6 +380,7 @@ const transmutableClothingItems = itemCatalog.items.filter(
   isTransmutableClothingItem,
 );
 const sandboxStore = new LocalSandboxStore(serverOptions.dataDirectory, { itemLookup });
+const worldBans = new WorldBanStore(serverOptions.dataDirectory);
 const localIdentities = new LocalIdentityRegistry(serverOptions.dataDirectory);
 let localEvents = sandboxStore.loadLocalEvents();
 let localEventTimer = null;
@@ -1898,6 +1900,17 @@ function pullPlayer(session, target) {
   }
 }
 
+function banPlayer(session, target) {
+  if (session.peer.native?.connected !== true || target.peer.native?.connected !== true) return;
+  if (!mayBanWorldPlayer(session.world, session, target)) {
+    sendConsole(session, "World Lock access is required, and the world owner cannot be banned."); return;
+  }
+  worldBans.ban(session.worldName, target.userID, session.userID);
+  sendConsole(target, "You have been banned from this world for one hour.");
+  leaveWorld(target);
+  sendConsole(session, `${target.displayName} is banned from this world for one hour.`);
+}
+
 function kickPlayer(session, target) {
   if (session.peer.native?.connected !== true || target.peer.native?.connected !== true) return;
   const plan = planPlayerPull(session.world, session, target);
@@ -1926,7 +1939,7 @@ function showSandboxPlayerDashboard(session, rawNetID) {
       avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted, canBan: mayBanWorldPlayer(session.world,session,target) })));
     return;
   }
   const favorites = reconcileFavoriteItems(session);
@@ -1977,6 +1990,9 @@ function handlePlayerInspection(session, fields) {
   } else if (fields.dialog_name === "popup" && button === "Pull") {
     session.playerInspectionContext = null;
     pullPlayer(session, target);
+  } else if (fields.dialog_name === "popup" && button === "Ban") {
+    session.playerInspectionContext = null;
+    banPlayer(session, target);
   } else if (fields.dialog_name === "popup" && button === "Kick") {
     session.playerInspectionContext = null;
     kickPlayer(session, target);
@@ -1991,7 +2007,7 @@ function handlePlayerInspection(session, fields) {
     context.dialogName = "popup";
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted, canBan: mayBanWorldPlayer(session.world,session,target) })));
   } else {
     session.playerInspectionContext = null;
   }
@@ -2376,6 +2392,22 @@ function handleChatInput(session, text) {
     return;
   }
 
+  if (command === "ban") {
+    if (argumentsText.trim().toLowerCase() === session.identityName?.toLowerCase()) {
+      sendConsole(session, "You cannot ban yourself."); return;
+    }
+    const result = resolvePullTarget(session, sessions.values(), argumentsText, "ban");
+    if (!result.target) { sendConsole(session, result.reason); return; }
+    banPlayer(session, result.target);
+    return;
+  }
+  if (command === "uba" || command === "uban") {
+    if (!mayManageWorldBans(session.world, session)) { sendConsole(session, "World Lock access is required to unban players."); return; }
+    const count = worldBans.clear(session.worldName);
+    sendConsole(session, `Removed ${count} world ban(s).`);
+    return;
+  }
+
   if (command === "pull" || command === "kick") {
     const result = resolvePullTarget(session, sessions.values(), argumentsText, command);
     if (result.target) (command === "kick" ? kickPlayer : pullPlayer)(session, result.target);
@@ -2653,7 +2685,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /kick, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /kick, /ban, /uba, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;
@@ -2734,6 +2766,11 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
       ),
     );
     showWorldMenu(peer);
+    return;
+  }
+  if (worldBans.active(name, session.userID)) {
+    peer.send(Variant.from("OnFailedToEnterWorld"), Variant.from("OnConsoleMessage", "You are temporarily banned from this world."));
+    leaveWorld(session);
     return;
   }
   removeAvatarFromWorld(session);
@@ -5952,6 +5989,7 @@ let persistenceReady = false;
 
 function announceReady() {
   if (!enetReady || !loginReady || startupAnnounced) return;
+  worldBans.load();
   const recovery = sandboxStore.recoverPendingTransaction();
   const gameRecovery = PROBE_ONLY ? { recoveredWorldNames: [] } : sandboxStore.recoverInterruptedGames();
   const checkpointRecovery = PROBE_ONLY ? { recoveredUserIDs: [] }
