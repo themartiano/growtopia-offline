@@ -65,3 +65,6 @@ families and their stacking limits, weaker-damage tools such as Cyclopean Visor,
 Digger's Spade's slower behavior on other materials, fuel-consuming tools,
 charged/area attacks, and individual audiovisual effects. Full offline parity
 and GUI certification remain incomplete.
+
+The subsequent [Punch Range checkpoint](punch-range-equipment.md) maps 307
+ordinary range wearables and enforces the two-extra-tile equipment cap.

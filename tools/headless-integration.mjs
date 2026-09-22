@@ -4730,6 +4730,45 @@ async function runGemFeedbackChecks() {
   checks.push("gem pickup denomination credits precede one collector-only chime; failed saves, replay, ordinary items, overflow and mute produce no gem cue; exact balance survives restart");
 }
 
+async function runPunchRangeEquipmentChecks() {
+  const store=new LocalSandboxStore(dataDirectory,{itemLookup}),original=store.loadPlayerState();
+  store.savePlayerState(new Map([[18,1],[32,1],[2,20],[242,1],[2072,1],...[4464,138,10330,12576,11094].map(id=>[id,1])]),{},
+    {instantBreak:false,feedbackSounds:false},null,{},0,undefined,null);
+  const world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
+  for(const x of [7,8,9,10])world.tileAt(x,2).fg=10;
+  store.saveWorld(world);
+  let c=await connect();await c.waitInventory(0);
+  const fence=async()=>{const m=c.received.length;c.chat("/account");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Account:"));};
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();
+  const latestRange=()=>c.received.findLast(p=>p.readUInt32LE(0)===4&&p[4]===20).readUInt8(7);
+  const equip=async(id,range)=>{const m=c.received.length;c.send(TankPacket.from({type:10,info:id}));await c.waitVariant("OnSetClothing",m);await fence();assert.equal(latestRange(),128+range);};
+  const deny=async(x,id=18)=>{const m=c.received.length;
+    c.send(TankPacket.from({type:3,info:id,xPunch:x,yPunch:2,xPos:x*32,yPos:64}));
+    await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("out of reach"));await fence();
+    assert.equal(c.received.slice(m).some(p=>p.readUInt32LE(0)===4&&[3,8].includes(p[4])),false);
+  };
+  const hit=async x=>{const m=c.received.length;c.tile(18,x,2);await waitPunchDamage(c,m,x,2);};
+  await deny(7); // carrying range gear does not activate it
+  for(const id of [4464,10330,12576]) {await equip(id,1);await hit(7);await deny(8);await deny(7,2);await equip(id,0);}
+  await equip(4464,1);await equip(138,2);await equip(10330,2);await equip(12576,2);
+  await hit(8);await deny(9);await deny(7,2);
+  await equip(138,2);await equip(10330,2);await equip(12576,1);await deny(8);
+  // Ring contributes one ordinary increment outside owned worlds, capped at two.
+  await equip(11094,1);await equip(10330,2);await equip(12576,2);await hit(8);await deny(9);
+  let m=c.received.length;c.tile(242,6,3);await c.waitInventory(m);await fence();assert.equal(latestRange(),131);
+  await hit(9);await deny(10);
+  m=c.received.length;c.tile(2072,4,3);await c.waitInventory(m);await fence();
+  const xeno=async(fields,range)=>{let m=c.received.length;c.tile(32,4,3);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("xenonite_edit"));
+    m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|xenonite_edit\ntilex|4\ntiley|3\nbuttonClicked|Update\n${fields}`));
+    await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===20,"Xenonite range",m);await fence();assert.equal(latestRange(),128+range);};
+  await xeno("checkbox_block_lng|1",0);await deny(7);
+  await xeno("checkbox_force_lng|1",3);await hit(9);await deny(10);
+  await stopServer();c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();assert.equal(latestRange(),131);await deny(10);
+  await stopServer();store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push("Punch Range equipment: carried/equipped/removed gear, 1-4 sources capped at two extra tiles, packet and admission agreement, forged request rejection, independent build reach, owned/unowned ring limits, live Xenonite and restart");
+}
+
 async function runPunchDamageEquipmentChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup});
   const original=store.loadPlayerState(), originalEffects=store.loadTemporaryEffects();
@@ -4891,6 +4930,7 @@ async function runGameplayFeedbackChecks() {
 
 async function main() {
   if(requestedFilter === "--gem-feedback-only") { await runGemFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
+  if(requestedFilter === "--punch-range-only") { await runPunchRangeEquipmentChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if(requestedFilter === "--punch-damage-only") { await runPunchDamageEquipmentChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if(requestedFilter === "--gameplay-feedback-only") { await runGameplayFeedbackChecks(); console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return; }
   if (requestedFilter === "--recycling-only") {
@@ -7706,6 +7746,7 @@ async function main() {
   await runLaunchProfileChecks();
   await runRecyclingChecks();
   await runGemFeedbackChecks();
+  await runPunchRangeEquipmentChecks();
   await runPunchDamageEquipmentChecks();
   await runGameplayFeedbackChecks();
   await runProbeLoggingChecks();

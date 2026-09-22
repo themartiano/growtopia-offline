@@ -255,6 +255,7 @@ test("rejects cross-version false positives and applies audited cosmetic combat 
   assert.deepEqual(result.powers, [
     "blockDamage",
     "enhancedDigging",
+    "longPunch",
     "ninjaSkin",
     "renderEyesOnly",
     "strongPunch",
@@ -289,7 +290,7 @@ test("maps cross-validated legacy punch visuals", () => {
   ]) {
     const result = resolveWearableEffects({ equipped: [itemID] });
     assert.equal(result.punchID, punchID);
-    assert.deepEqual(result.powers, itemID === 138 ? ["longPunch", "punchVisual"] : itemID === 930 ? ["enhancedDigging", "punchVisual"] : ["punchVisual"]);
+    assert.deepEqual(result.powers, [138,7504].includes(itemID) ? ["longPunch", "punchVisual"] : itemID === 930 ? ["enhancedDigging", "punchVisual"] : ["punchVisual"]);
   }
 });
 

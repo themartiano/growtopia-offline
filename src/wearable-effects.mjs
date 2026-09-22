@@ -24,6 +24,10 @@ export const PUNCH_DAMAGE_ITEMS = Object.freeze(JSON.parse(readFileSync(
   new URL("./punch-damage-items.json", import.meta.url), "utf8",
 )).items.map(entry => Object.freeze(entry)));
 export const ENHANCED_DIGGING_BONUS = 2;
+export const PUNCH_RANGE_ITEMS = Object.freeze(JSON.parse(readFileSync(
+  new URL("./punch-range-items.json", import.meta.url), "utf8",
+)).items.map(entry => Object.freeze(entry)));
+export const MAX_ORDINARY_PUNCH_RANGE_BONUS = 2;
 
 export const CLOTHING_ITEM_TYPE = 20;
 export const DIGGERS_SPADE_POWER = "diggersSpade";
@@ -186,7 +190,6 @@ const DIAMOND_DEVIL_HORNS_EFFECT = gameplayEffect({
 
 const FIRE_HOSE_EFFECT = gameplayEffect({
   punchID: 57,
-  punchRangeDelta: 1,
   punchPowerDelta: 300,
   powers: ["strongPunch", "longPunch", FIRE_HOSE_POWER],
 });
@@ -311,8 +314,8 @@ export const KNOWN_WEARABLE_EFFECTS = Object.freeze(
     [290, NINJA_MASK_EFFECT],
     [1782, DRAGON_OF_LEGEND_EFFECT],
     [1904, ONE_RING_EFFECT],
-    // Wiki Punching: these equipped effects add one tile each and stack.
-    ...[138, 1542].map(id => [id, gameplayEffect({ punchRangeDelta: 1, powers: ["longPunch"] })]),
+    ...PUNCH_RANGE_ITEMS.map(({ itemID }) => [itemID,
+      gameplayEffect({ punchRangeDelta: 1, powers: ["longPunch"] })]),
     [FIRE_HOSE_ITEM_ID, FIRE_HOSE_EFFECT],
     [1204, FOCUSED_EYES_EFFECT],
     [3716, GHOST_HUNTER_EFFECT],
@@ -589,6 +592,7 @@ export function resolveWearableEffects({
   const powers = new Set();
   const recognizedItemIDs = [];
   const cosmeticItemIDs = [];
+  let punchRangeBonus = 0;
 
   for (const itemID of itemIDsFrom(equipped)) {
     const effect = wearableEffectForItem(itemID, effectTable);
@@ -610,7 +614,7 @@ export function resolveWearableEffects({
       finite(effect.fireDamageMultiplier, 1),
     );
     profile.buildRange = byte(profile.buildRange + finite(effect.buildRangeDelta, 0));
-    profile.punchRange = byte(profile.punchRange + finite(effect.punchRangeDelta, 0));
+    punchRangeBonus += finite(effect.punchRangeDelta, 0);
     if (Number.isInteger(effect.punchID)) profile.punchID = byte(effect.punchID);
     if (Number.isInteger(effect.skinColor)) {
       profile.skinColor = uint32(effect.skinColor);
@@ -627,10 +631,19 @@ export function resolveWearableEffects({
       ? RING_OF_RANGE_OWNED_DELTA
       : RING_OF_RANGE_UNOWNED_DELTA;
     profile.buildRange = byte(profile.buildRange + rangeDelta);
-    profile.punchRange = byte(profile.punchRange + rangeDelta);
+    // In owned worlds the ring supplies the documented larger radius. It is
+    // not another ordinary +1 modifier on top of that radius. Elsewhere it
+    // contributes one of the two permitted ordinary range increments.
+    punchRangeBonus = ownsWorld
+      ? RING_OF_RANGE_OWNED_DELTA
+      : punchRangeBonus + RING_OF_RANGE_UNOWNED_DELTA;
     powers.add("longBuild");
     powers.add("longPunch");
   }
+
+  const rangeCap = powers.has("ringOfRange") && ownsWorld
+    ? RING_OF_RANGE_OWNED_DELTA : MAX_ORDINARY_PUNCH_RANGE_BONUS;
+  profile.punchRange = byte(baseProfile.punchRange + Math.min(rangeCap, punchRangeBonus));
 
   const policy = decodeXenonitePolicy(xenonite);
   const requestedTemporaryPowers = new Set(
