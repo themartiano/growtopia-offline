@@ -1,10 +1,11 @@
 # Silkworm implementation evidence
 
-Status: native extra-data codec, save normalization, timer projection and harvest
-eligibility are implemented and tested. Placement, care interactions, inventory
-transactions, Wrench naming, rewards and imported-world restoration are still
-pending. This is groundwork for the full pet lifecycle, not a claim of playable
-Silkworm support. All 75 recorded Silkworm substitutions remain unchanged.
+Status: native data/timers and playable core care are implemented. Placement,
+feeding, watering, rename, Antidote/Soul, harvesting, supercharging and
+Leash/Saddle conversion use permission checks and durable transactions. The 75
+recorded UGLYCOMP placements are restored. Exact nutrition/color/revival rules
+remain explicit local approximations; Toy/decorations and rendered/audio effects
+are pending. This is not a claim of full Silkworm parity.
 
 ## Native framing
 
@@ -37,7 +38,7 @@ The write branch and mirrored read branch (`0x100aa2168`) establish this record:
 The extra is 33 bytes plus the UTF-8 name. The normal eight-byte tile header
 sets HAS_EXTRA_DATA (bit 0), and retains ordinary background/paint/parent framing.
 `tile-extra.mjs` routes normalization and serialization through this codec;
-ordinary placement remains disabled until care and reward handlers are ready.
+ordinary owned placement is enabled with the documented 40-pet world cap.
 The independent public [Growtopia-Things parser](https://github.com/badewen/Growtopia-Things/blob/main/parsers/world_parser.ksy)
 agrees on field widths/order and food, water, age, color and illness meanings.
 It labels the activity byte `can_be_fed`; exact values and their corresponding
@@ -60,7 +61,8 @@ crosses from supplied to deprived, it credits the healthy portion directly to
 the silk counter, even on a young worm and without the normal cap. This is
 client presentation behavior, not sufficient evidence for a server reward.
 `silkwormHarvestReady` separately requires 48-hour maturity, no illness, a living
-pet and a full production counter. No items are currently awarded by it.
+pet and a full production counter. The care handler awards matching-color threads
+only after this check, then resets production and consumes any supercharge.
 
 Constructor `0x100aa40bc` initializes both supplies to 21,600 seconds (six hours).
 The constructor generates random color channels; actual newly placed server
@@ -105,16 +107,54 @@ ages, colors or care history; their initial state needs an explicit import
 policy. Restoration must compare against the original Daisy baseline, not a
 Silkworm tile with its extra data merely relabeled as Daisy.
 
-Next implementation work: owned placement and its cap; permission-checked
-feeding/watering before player-consumable and water-tile routing; Wrench naming
-with stale-dialog checks; atomic harvest/debit/XP and full-inventory rollback;
-Antidote, Soul, Toy, Leash/Saddle and special food effects; headless protocol and
-failure/restart tests; then guarded restoration of the 75 recorded tiles.
+## Implemented care and explicit approximation policy
+
+`silkworm-foods.json` records all 56 food/color rows in the pinned guide, with
+canonical catalog IDs and names. Gruel retains color; Water Bucket changes only
+water supply. Care is routed before ordinary player food, Experience Potion and
+water-tile actions, so the intended pet receives the use. Feeding and watering
+award the wiki's ten XP. Rotten Egg/Green Beer cause illness; Antidote cures it;
+Soul revives a dead pet. Leash/Saddle remove the placed pet and return its
+matching-color wearable. These actions require ownership or explicit access to
+the covering lock; public build permission alone does not grant pet care.
+
+The guide does **not** establish numerical nutrition, color blending, ordinary
+harvest probabilities or revival state. `SILKWORM_CARE_POLICY` currently uses
+six hours of supply per use, a three-day supply ceiling, and a 32/255 step toward
+the listed RGB endpoint. Nearest RGB palette color selects the reward. Ordinary
+harvests draw uniformly from 1–10; supercharged harvests give ten. Revival keeps
+name/color and resets to newborn/default-supply state. These are local gameplay
+approximations, not verified original formulas. The supercharge boolean persists
+in the save but has no invented native visual flag. Replace these policies when
+better evidence becomes available.
+
+Inventory debit/rewards, XP and pet state commit in one world/player journal.
+Full stacks/backpacks reject without consuming the tool or resetting production.
+Wrench renaming binds the reply to the opened tile and snapshot; cancellation,
+replays, stale state, malformed names and unauthorized edits cannot rename it.
+Toy, Devil Horns, Golden Halo and Devilfruit effects reject without consumption
+until their native activity/decoration mapping is established. Their animations
+and sounds, a native-looking care dialog, and exact illness/old-age reward
+side effects are remaining work. Timer projection is currently evaluated at
+serialization and care actions; it is not a periodic persistent lifecycle job.
 GUI and audio fidelity remain unverified while GUI testing is paused.
 
-Verification: 1,067 unit tests pass, including ten Silkworm checks. They cover
-independently pinned constructor/codec/timer bytes, a literal multibyte-name
-payload, every wire field, maturity and illness boundaries, long intervals,
-death-age preservation, activity expiry, fractional time, clock rollback,
-malformed state, full tile framing and JSON restart. This checkpoint has no
-playable care handler, so it does not claim ENet gameplay or GUI verification.
+Restoration adds a newborn grey pet at each unchanged recorded Daisy coordinate,
+with six hours of initial food/water. Planner layouts supply no historical pet
+state. The guarded restorer strips extra data when constructing the old Daisy
+baseline and leaves already-restored pets untouched, including their subsequent
+names, ages and care. UGLYCOMP's original 75-pet layout is grandfathered; the
+40-pet cap applies to new ordinary placements. Exact original save files are
+backed up under ignored `data/planner-restoration-backups/`.
+
+Verification: 1,075 unit tests pass. Silkworm tests cover pinned native bytes and
+timers, all 56 food rows, owned placement/cap, illness/revival, permissions,
+color/supply policy, 1–10 and charged rewards, inventory rollback, wearable
+conversion, staged naming and idempotent restoration. Native `--silkworm-only`
+passes real ENet placement, shared care updates, XP, potion routing, rename
+replay/stale protection, charged harvest, repeated punches, wearable conversion,
+public visitor rejection and restart. A forced player-file write failure proves
+harvest reward and production reset recover together exactly once without an
+early success packet. All 16 planner worlds pass native map entry and restart.
+The actual restoration changed exactly 75 foreground IDs and their new pet
+records; all other save fields, worlds and START remained unchanged.

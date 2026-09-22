@@ -1,3 +1,4 @@
+import { applySilkwormDialogReturn } from './silkworm-care.mjs';
 import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { MAX_LOCK_ACCESS_PLAYERS } from "./lock-invitations.mjs";
 import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
@@ -1354,6 +1355,7 @@ export function applyXenoniteDialogReturn(world, fields, options = {}) {
 }
 
 export function applyInteractiveDialogReturn(world, fields, options = {}) {
+  if (fields?.dialog_name === 'silkworm_edit') return applySilkwormDialogReturn(world, fields, options);
   if (MECHANICAL_DIALOG_NAMES.has(fields?.dialog_name)) return applyMechanicalDialogReturn(world, fields, options);
   if (fields?.dialog_name === "door_edit") {
     return applyDoorDialogReturn(world, fields, options);

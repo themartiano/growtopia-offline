@@ -113,14 +113,13 @@ test('pinned original client independently establishes Silkworm constructor, wir
   bytes(0xaa395c,'0b308a522b00a072'); // 86400 silk cap
 });
 
-test('Silkworm extra is wired into tile framing and JSON persistence without admitting incomplete placement',async()=>{
+test('Silkworm extra is wired into tile framing and JSON persistence with owned-placement support',async()=>{
   const {LocalWorld}=await import('../src/local-sandbox.mjs');
   const {applyBasicTileAction}=await import('../src/sandbox-protocol.mjs');
   const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
   const world=LocalWorld.create('WORMS',10,10,{itemLookup:lookup});
   const tile=world.tileAt(2,2);
-  // Codec coverage is not permission to place a living pet without its care UI.
-  assert.equal(applyBasicTileAction(tile,lookup.byID.get(3316),{world}).supported,false);
+  assert.equal(applyBasicTileAction(tile,lookup.byID.get(3316),{world}).supported,true);
   Object.assign(tile,{fg:3316,bg:14,parent:0,flags:0x2000,extra:state({name:'Worm',updatedAtMs:1000})});
   const packet=world.serializeTile(2,2,{nowMs:2000});
   assert.equal(packet.subarray(0,8).toString('hex'),'f40c0e0000000120');

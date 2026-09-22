@@ -95,16 +95,36 @@ regression also passes for all 133 toggle items and their applicable editors;
 its older fixtures now move into valid range before punches and after reconnect.
 No client GUI or audio was launched.
 
-## Remaining replacements (309 tiles)
+## Silkworm: core care enabled and restored (2026-09-22)
 
-Silkworm work is in progress: its native extra-data format, persistence and timer
-projection are implemented, with maturity/health checks for future harvesting.
-Care interactions and placement are still pending, so none of its 75 Daisy
-placeholders have been restored. See [Silkworm evidence](silkworm-evidence.md).
+Silkworm (3316, type 72) now has its native extra record and timer projection,
+owned placement with the 40-pet cap, lock-protected feeding/watering, Wrench
+rename, illness/Antidote, Soul revival, maturity-checked silk harvesting,
+supercharging, and Leash/Saddle wearable conversion. Food colors come from all
+56 rows of the pinned wiki guide. Exact supply increments, color blending,
+ordinary random payouts and revival state are documented local approximations;
+Toy/decorations and final native animation/audio parity remain pending. See
+[Silkworm evidence and limitations](silkworm-evidence.md).
+
+Restored all **75 UGLYCOMP Silkworms** from unchanged Daisy placeholders. Their
+original layout is retained despite exceeding the ordinary placement cap.
+Planner files have no pet history, so they begin newborn and grey with the native
+six-hour initial supplies. Rerunning restoration leaves existing pet care state
+unchanged. Exact backups and tile-by-tile comparison confirmed no other save
+fields changed; START remains untouched.
+
+The collection now has **939 / 1,173 original tiles restored (80%)**, with
+**234 replacements across 19 families** remaining. Restored appearance/core
+behavior does not imply complete parity for every event or special interaction.
+
+Verification: 1,075 unit tests, native Silkworm care/harvest/rename/access/restart
+and interrupted-save recovery, and native entry/restart for all 16 planner worlds
+pass. No client window or audio playback was launched.
+
+## Remaining replacements (234 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Silkworm | 75 | Daisy |
 | Pot O' Gold | 50 | Golden Block |
 | Angry Adventure Gorilla | 35 | Olmec Head |
 | Howler | 31 | Olmec Head |

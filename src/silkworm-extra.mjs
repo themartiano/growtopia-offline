@@ -20,7 +20,7 @@ export function sanitizeSilkwormExtra(value, { nowMs = Date.now() } = {}) {
     name += char;
   }
   return {
-    kind: 'silkworm', name: name.trim() || 'Silkworm', flags: byte(source.flags),
+    kind: 'silkworm', supercharged: source.supercharged === true, name: name.trim() || 'Silkworm', flags: byte(source.flags),
     ageSeconds: u32(source.ageSeconds), silkSeconds: u32(source.silkSeconds),
     activitySeconds: u32(source.activitySeconds), activity: byte(source.activity),
     foodSeconds: u32(source.foodSeconds, SILKWORM_INITIAL_SUPPLY_SECONDS),

@@ -1,3 +1,4 @@
+import { isSilkwormItem, sanitizeSilkwormExtra } from './silkworm-extra.mjs';
 import { encodeInventoryData, MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { phoneBoothHasContents } from "./phone-booth-inventory.mjs";
 import { displayShelfHasContents } from "./display-shelf-inventory.mjs";
@@ -1079,6 +1080,10 @@ export function applyBasicTileAction(
     );
   }
 
+  if (isSilkwormItem(item)) {
+    if (world?.tiles?.filter(candidate=>candidate.fg===3316).length >= 40) return {changed:false,supported:false,reason:'silkworm-world-full'};
+    return replaceForeground(item.id, sanitizeSilkwormExtra(), 'silkworm');
+  }
   if (isForgeItem(item)) return replaceForeground(item.id, sanitizeForgeExtra(), "forge");
   if (isStormCloudItem(item)) {
     return replaceForeground(
@@ -1230,6 +1235,7 @@ export function sanitizeBasicWorld(
     const isSpotlight = isSpotlightItem(item);
     const isCountryFlag = isCountryFlagItem(item);
     const isForge = isForgeItem(item);
+    const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
     const isGivingTree = isGivingTreeItem(item);
     const isBunnyEgg = isBunnyEggItem(item);
@@ -1268,6 +1274,7 @@ export function sanitizeBasicWorld(
       !isSpotlight &&
       !isCountryFlag &&
       !isForge &&
+      !isSilkworm &&
       !isStormCloud &&
       !isGivingTree &&
       !isBunnyEgg
@@ -1298,6 +1305,7 @@ export function sanitizeBasicWorld(
       isSpotlight ||
       isCountryFlag ||
       isForge ||
+      isSilkworm ||
       isStormCloud ||
       isGivingTree ||
       isBunnyEgg

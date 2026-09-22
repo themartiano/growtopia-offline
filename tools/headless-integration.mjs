@@ -1,3 +1,4 @@
+import { sanitizeSilkwormExtra } from '../src/silkworm-extra.mjs';
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
 import { OFFLINE_REFRESH_TOKEN } from "../src/offline-identity.mjs";
 import { HEADLESS_FILTERS, validateHeadlessArguments } from "./headless-filters.mjs";
@@ -2950,6 +2951,57 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runSilkwormChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const potion=items.find(i=>i.name==='Experience Potion').id;
+  fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
+  fresh().savePlayerState(new Map([[18,1],[32,1],[3316,2],[196,5],[822,5],[potion,2],[3628,1]]),{},
+    {instantBreak:false,feedbackSounds:false},null,{level:3},0,0,{level:3,xp:0});
+  let c=await connect();await c.waitInventory(0);
+  const move=client=>client.send(TankPacket.from({type:0,xPos:64,yPos:64}));
+  const pet=()=>fresh().loadWorld('HEADLESS').tileAt(3,2);
+  const use=async id=>{move(c);const mark=c.received.length;c.tile(id,3,2);await c.waitInventory(mark);await c.waitTile(mark,3,2);return mark;};
+  await use(3316);assert.equal(pet().fg,3316);assert.equal(fresh().loadPlayerState().inventory.get(3316),1);
+  const observer=await connect({serverPorts:c.ports,localName:'PetObserver'});await observer.waitInventory(0);move(observer);
+  let mark=observer.received.length;await use(196);await observer.waitTile(mark,3,2);
+  assert.ok(pet().extra.foodSeconds>40000);assert.equal(fresh().loadPlayerState().progression.xp,10);
+  await use(822);assert.ok(pet().extra.waterSeconds>40000);assert.equal(fresh().loadPlayerState().progression.xp,20);
+  await use(potion);assert.equal(pet().extra.supercharged,true);assert.equal(fresh().loadPlayerState().progression.xp,30);
+  const open=async client=>{move(client);const m=client.received.length;client.tile(32,3,2);return client.waitVariant('OnDialogRequest',m,v=>v[1].includes('silkworm_edit'));};
+  const reply=name=>TextPacket.from(2,`action|dialog_return\ndialog_name|silkworm_edit\ntilex|3\ntiley|2\npet_name|${name}\nbuttonClicked|OK`);
+  await open(c);mark=c.received.length;c.send(reply('Mochi'));await c.waitTile(mark,3,2);assert.equal(pet().extra.name,'Mochi');
+  mark=c.received.length;c.send(reply('Replay'));await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('editor expired'));assert.equal(pet().extra.name,'Mochi');
+  await open(c);await open(observer);mark=observer.received.length;observer.send(reply('Shared'));await observer.waitTile(mark,3,2);
+  mark=c.received.length;c.send(reply('Stale'));await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('pet changed'));assert.equal(pet().extra.name,'Shared');
+  await stopServer();
+  let world=fresh().loadWorld('HEADLESS');Object.assign(world.tileAt(3,2).extra,{ageSeconds:172800,silkSeconds:86400,foodSeconds:86400,waterSeconds:86400,color:0x808080ff,updatedAtMs:Date.now()});fresh().saveWorld(world);
+  c=await connect();await c.waitInventory(0);await use(18);assert.equal(fresh().loadPlayerState().inventory.get(3328),10);assert.equal(pet().extra.supercharged,false);
+  // A repeated punch after harvest may damage the pet, but cannot issue more silk.
+  move(c);mark=c.received.length;c.tile(18,3,2);await waitPunchDamage(c,mark,3,2);assert.equal(fresh().loadPlayerState().inventory.get(3328),10);
+  // Interrupt after journal publication: reward and production reset recover once.
+  await stopServer();world=fresh().loadWorld('HEADLESS');Object.assign(world.tileAt(3,2).extra,{silkSeconds:86400,supercharged:true,updatedAtMs:Date.now()});fresh().saveWorld(world);
+  c=await connect();await c.waitInventory(0);move(c);
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);
+  mark=c.received.length;c.tile(18,3,2);await until(()=>child?.exitCode!==null,'Silkworm harvest save failure');assert.equal(child.exitCode,1);
+  assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[5,9].includes(p[4])),false);
+  await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);
+  assert.equal(fresh().loadPlayerState().inventory.get(3328),20);assert.equal(pet().extra.supercharged,false);assert.ok(pet().extra.silkSeconds<10);
+  await stopServer();c=await connect();await c.waitInventory(0);assert.equal(fresh().loadPlayerState().inventory.get(3328),20);
+  await use(3628);assert.equal(pet().fg,0);assert.equal(fresh().loadPlayerState().inventory.get(items.find(i=>i.name==='Leashed Silkworm - Grey').id),1);
+  // Public lock visitors cannot feed, harvest or rename a pet.
+  await stopServer();world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:2});world.tileAt(30,0).flags|=0x80;
+  Object.assign(world.tileAt(3,2),{fg:3316,extra:sanitizeSilkwormExtra({ageSeconds:172800,silkSeconds:86400,foodSeconds:86400,waterSeconds:86400})});fresh().saveWorld(world);
+  c=await connect();await c.waitInventory(0);move(c);const before=fresh().loadPlayerState();
+  for(const id of [196,822,18]){mark=c.received.length;c.tile(id,3,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('lock access'));}
+  const dialog=variantValues(await open(c))[1];assert.equal(dialog.includes('add_text_input'),false);
+  mark=c.received.length;c.send(reply('Forbidden'));await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('lock access'));assert.equal(pet().extra.name,'Silkworm');
+  assert.deepEqual(fresh().loadPlayerState(),before);
+  await stopServer();
+  fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Silkworm: owned placement, shared feed/water updates and XP, potion pet routing, rename/replay/stale guards, mature charged harvest, no duplicate rewards, interrupted paired-save recovery, wearable conversion, public visitor care denial and restart');
+}
+
 async function runEvilEyeChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
   fresh().saveWorld(LocalWorld.create('HEADLESS',40,24,{itemLookup}));
@@ -5210,6 +5262,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--silkworm-only")) {
+    await runSilkwormChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--evil-eye-only")) {
@@ -7962,6 +8018,7 @@ async function main() {
   await runFarmingXPChecks();
   await runAcidChecks();
   await runEvilEyeChecks();
+  await runSilkwormChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

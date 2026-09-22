@@ -1,3 +1,4 @@
+import { stageSilkwormCare, buildSilkwormDialog, silkwormSnapshot } from './silkworm-care.mjs';
 import { buildInitialWorldMenu } from "./planner-world-menu.mjs";
 import { canRecycle, recycleRewardPolicy, rollRecycleGems } from "./recycling.mjs";
 import { canReachTile } from "./interaction-reach.mjs";
@@ -402,6 +403,7 @@ const LOGIN_PATHS = new Set([
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   ...MECHANICAL_DIALOG_NAMES,
+  "silkworm_edit",
   "door_edit",
   "password_reply",
   "lock_edit",
@@ -865,6 +867,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === 'silkworm_edit' ? { silkwormSnapshot: silkwormSnapshot(session.world?.tileAt(x,y)) } : {}),
     ...(MECHANICAL_DIALOG_NAMES.has(match[1]) ? { mechanicalSnapshot: mechanicalSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["vending_buy", "vending_purchase"].includes(match[1]) ? { offerSnapshot: vendingOfferSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(["phone_booth_edit", "phone_booth_swap"].includes(match[1]) ? { boothSnapshot: phoneBoothSnapshot(session.world?.tileAt(x, y)) } : {}),
@@ -2960,6 +2963,36 @@ function handleTileChange(session, tank) {
     sendConsole(session, "That tile is out of reach.");
     return;
   }
+  if (tile.fg === 3316) {
+    if (item?.id === 32) {
+      sendLocalInteractiveDialog(session, buildSilkwormDialog(world, x, y, {playerUserID:session.userID}), x, y);
+      return;
+    }
+    const care=stageSilkwormCare(world, session.inventory, item, x, y, {itemLookup,playerUserID:session.userID});
+    if(care.handled) {
+      if(care.accepted) {
+        const xp=planBasePlayerXPAward(session.profile,session.store.loadPlayerState().progression,care.xp);
+        const committed=session.store.saveWorldAndPlayerState(care.world, {
+          inventory:care.inventory,clothing:session.clothing,controls:session.controls,
+          respawn:session.respawn,profile:xp.profile,progression:xp.progression,gems:session.gems,
+        });
+        session.world=committed.world;session.inventory=care.inventory;
+        sendInventory(session.peer,session);publishPlayerXPAward(session,xp);
+      }
+      sendTileUpdate(session,x,y);
+      sendConsole(session,care.reward&&care.accepted?`Collected ${care.reward.count} ${itemLookup.byID.get(care.reward.itemID).name}.`:{
+        'silkworm-fed':'Your Silkworm has eaten.', 'silkworm-watered':'Your Silkworm has had a drink.',
+        'silkworm-cured':'Your Silkworm is healthy again.', 'silkworm-revived':'Your Silkworm is alive again.',
+        'silkworm-access-required':'You need lock access to care for this pet.',
+        'silkworm-backpack-full':'Make room in your backpack first.',
+        'silkworm-dead':'Use a Silkworm Soul to revive this pet.',
+        'silkworm-food-full':'Your Silkworm is full.', 'silkworm-water-full':'Your Silkworm has enough water.',
+        'silkworm-effect-pending':'This pet effect is not implemented yet; your item was kept.',
+        'not-silkworm-food':'Your Silkworm cannot eat that.',
+      }[care.reason]??`Silkworm: ${care.reason}.`);
+      return;
+    }
+  }
   if (item?.id === EXPERIENCE_POTION_ID) {
     if (overlappingAvatarTiles(world, session.x, session.y).some(target => target.x === x && target.y === y)) {
       consumeExperiencePotion(session);
@@ -4558,6 +4591,12 @@ function handleInteractiveDialog(session, fields) {
     if (["teleport", "exit"].includes(result.kind)) session.peer.send(Variant.from({ netID: session.avatarNetID }, "OnTalkBubble", session.avatarNetID, "The door opens!", 0, 0));
     applyDoorActivationResult(session, result);
     return;
+  }
+  if (fields.dialog_name === 'silkworm_edit') {
+    if (!['','OK'].includes(cleanDialogButton(fields.buttonClicked))) return;
+    if(context.silkwormSnapshot!==silkwormSnapshot(session.world.tileAt(context.x,context.y))) {
+      sendConsole(session,'That pet changed. Open its editor again.');return;
+    }
   }
   if (MECHANICAL_DIALOG_NAMES.has(fields.dialog_name)) {
     if (!["", "OK"].includes(cleanDialogButton(fields.buttonClicked))) return;

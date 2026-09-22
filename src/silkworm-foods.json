@@ -1,0 +1,285 @@
+{
+  "source": "https://growtopiawiki.com/index.php?title=Guide:Silkworm_Care&oldid=240618",
+  "foods": [
+    {
+      "id": 386,
+      "name": "Candy Heart",
+      "color": "Red"
+    },
+    {
+      "id": 676,
+      "name": "Apple",
+      "color": "Red"
+    },
+    {
+      "id": 712,
+      "name": "Habanero Pepper",
+      "color": "Red"
+    },
+    {
+      "id": 962,
+      "name": "Tomato",
+      "color": "Red"
+    },
+    {
+      "id": 964,
+      "name": "Pizza",
+      "color": "Red"
+    },
+    {
+      "id": 1096,
+      "name": "Longevity Mooncake",
+      "color": "Red"
+    },
+    {
+      "id": 1964,
+      "name": "Devilfruit",
+      "color": "Red"
+    },
+    {
+      "id": 614,
+      "name": "Rotten Egg",
+      "color": "White"
+    },
+    {
+      "id": 868,
+      "name": "Milk",
+      "color": "White"
+    },
+    {
+      "id": 874,
+      "name": "Egg",
+      "color": "White"
+    },
+    {
+      "id": 1374,
+      "name": "Tangyuan",
+      "color": "White"
+    },
+    {
+      "id": 1474,
+      "name": "Eggs Benedict",
+      "color": "White"
+    },
+    {
+      "id": 1602,
+      "name": "Mint Julep",
+      "color": "White"
+    },
+    {
+      "id": 1634,
+      "name": "Coffee",
+      "color": "White"
+    },
+    {
+      "id": 950,
+      "name": "Bread",
+      "color": "Grey"
+    },
+    {
+      "id": 960,
+      "name": "Habanero Cheese Bread",
+      "color": "Grey"
+    },
+    {
+      "id": 1368,
+      "name": "Snowball",
+      "color": "Grey"
+    },
+    {
+      "id": 3420,
+      "name": "Roasted Cobra",
+      "color": "Grey"
+    },
+    {
+      "id": 3428,
+      "name": "Potato",
+      "color": "Grey"
+    },
+    {
+      "id": 3600,
+      "name": "Fish Taco",
+      "color": "Grey"
+    },
+    {
+      "id": 3816,
+      "name": "Tamago Sushi",
+      "color": "Grey"
+    },
+    {
+      "id": 4422,
+      "name": "Chocolate Heart",
+      "color": "Grey"
+    },
+    {
+      "id": 3536,
+      "name": "Homeopathic Medicine",
+      "color": "Grey"
+    },
+    {
+      "id": 968,
+      "name": "Cheeseburger",
+      "color": "Black"
+    },
+    {
+      "id": 1580,
+      "name": "Burrito",
+      "color": "Black"
+    },
+    {
+      "id": 3474,
+      "name": "Maki Roll",
+      "color": "Black"
+    },
+    {
+      "id": 196,
+      "name": "Blueberry",
+      "color": "Blue"
+    },
+    {
+      "id": 4230,
+      "name": "Ramune",
+      "color": "Blue"
+    },
+    {
+      "id": 1488,
+      "name": "Experience Potion",
+      "color": "Aqua"
+    },
+    {
+      "id": 1094,
+      "name": "Peace Mooncake",
+      "color": "Aqua"
+    },
+    {
+      "id": 3228,
+      "name": "Snowcone",
+      "color": "Aqua"
+    },
+    {
+      "id": 3240,
+      "name": "Hot Chocolate",
+      "color": "Aqua"
+    },
+    {
+      "id": 3404,
+      "name": "Sour Lollipop",
+      "color": "Aqua"
+    },
+    {
+      "id": 3870,
+      "name": "Ancestor Mooncake",
+      "color": "Aqua"
+    },
+    {
+      "id": 128,
+      "name": "Golden Halo",
+      "color": "Yellow"
+    },
+    {
+      "id": 958,
+      "name": "Blueberry Muffin",
+      "color": "Yellow"
+    },
+    {
+      "id": 966,
+      "name": "Apple Pie",
+      "color": "Yellow"
+    },
+    {
+      "id": 1662,
+      "name": "Spike Juice",
+      "color": "Yellow"
+    },
+    {
+      "id": 1058,
+      "name": "Harmony Mooncake",
+      "color": "Yellow"
+    },
+    {
+      "id": 1208,
+      "name": "Candy Corn",
+      "color": "Yellow"
+    },
+    {
+      "id": 1828,
+      "name": "Balance Mooncake",
+      "color": "Yellow"
+    },
+    {
+      "id": 2002,
+      "name": "Golden Apple",
+      "color": "Yellow"
+    },
+    {
+      "id": 2734,
+      "name": "Pineapple",
+      "color": "Yellow"
+    },
+    {
+      "id": 3546,
+      "name": "Fish And Chips",
+      "color": "Yellow"
+    },
+    {
+      "id": 3622,
+      "name": "Pineapple Daiquiri",
+      "color": "Yellow"
+    },
+    {
+      "id": 3836,
+      "name": "Honey",
+      "color": "Yellow"
+    },
+    {
+      "id": 4256,
+      "name": "Popcorn",
+      "color": "Yellow"
+    },
+    {
+      "id": 540,
+      "name": "Green Beer",
+      "color": "Green"
+    },
+    {
+      "id": 1098,
+      "name": "Prosperity Mooncake",
+      "color": "Green"
+    },
+    {
+      "id": 3406,
+      "name": "Sweet Lollipop",
+      "color": "Green"
+    },
+    {
+      "id": 4232,
+      "name": "Pow Stones",
+      "color": "Green"
+    },
+    {
+      "id": 4258,
+      "name": "Wasabi Peas",
+      "color": "Green"
+    },
+    {
+      "id": 406,
+      "name": "Blueberry Pie",
+      "color": "Purple"
+    },
+    {
+      "id": 1056,
+      "name": "Songpyeon",
+      "color": "Purple"
+    },
+    {
+      "id": 1772,
+      "name": "Bubble Gum",
+      "color": "Purple"
+    },
+    {
+      "id": 4378,
+      "name": "Party Cake",
+      "color": "Purple"
+    }
+  ]
+}
