@@ -7160,6 +7160,7 @@ async function main() {
   c.send(TankPacket.from({ type: 0, state: 0, xPos: 320, yPos: 320 }));
   checks.push("full reward stack permits provider harvest; ground reward remains collectible after freeing capacity");
 
+  c.send(TankPacket.from({ type: 0, xPos: 12 * 32, yPos: 32 }));
   let targetedMark = c.received.length;
   for (const [id, amount] of [[3400, 2], [2966, 3], [218, 1], [1872, 1], [2,20], [10,20], [14,20]]) {
     targetedMark = c.received.length;
@@ -7221,6 +7222,8 @@ async function main() {
 
   const isParticle = (packet) => packet.readUInt32LE(0) === 4 && packet[4] === 17;
   async function fireAction(id, x, expectedFlags, effectID, message) {
+    // Stay within ordinary reach without standing in the burning target tile.
+    c.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: 32 }));
     const start = c.received.length;
     c.tile(id, x, 2);
     assert.equal((await c.waitTile(start, x, 2)).readUInt16LE(66), expectedFlags);
@@ -7241,6 +7244,7 @@ async function main() {
     c.chat(`/place ${id} ${x} ${y}`);
     await c.waitTile(fireMark, x, y);
   }
+  c.send(TankPacket.from({ type: 0, xPos: 38 * 32, yPos: 0 }));
   for (const [y, message] of [[1, "cannot catch fire"], [2, "beneath a checkpoint"]]) {
     const before = freshStore().loadWorld("HEADLESS").toJSON();
     fireMark = c.received.length;
@@ -7253,6 +7257,7 @@ async function main() {
   fireMark = c.received.length;
   c.chat("/clear 38 1 38 2");
   await c.waitTile(fireMark, 38, 2);
+  c.send(TankPacket.from({ type: 0, xPos: 14 * 32, yPos: 32 }));
   for (const [x, message] of [[14, "nothing here to burn"], [12, "Water prevents"]]) {
     fireMark = c.received.length;
     c.tile(3062, x, 2);
@@ -7283,6 +7288,7 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().inventory.has(3062), false);
   checks.push("Pocket Lighter rejects empty/wet/burning targets, consumes once, ignites background and combusts an empty box; Water Bucket extinguishes without adding water; exact native effects 150/149");
 
+  c.send(TankPacket.from({ type: 0, xPos: 9 * 32, yPos: 32 }));
   let hoseMark = c.received.length;
   c.chat("/item 3066 1");
   await c.waitInventory(hoseMark);
@@ -7325,6 +7331,7 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().firesExtinguished, 100);
   assert.equal(freshStore().loadPlayerState().inventory.get(3090), boxesBeforeFireReward + 1);
   checks.push("100 real extinguishing requests accumulate one durable Highly Combustible Box milestone; repeated punches cannot duplicate count or reward");
+  c.send(TankPacket.from({ type: 0, xPos: 9 * 32, yPos: 32 }));
   const beforeHose = structuredClone(freshStore().loadWorld("HEADLESS").toJSON());
   for (const instantBreak of [false, true]) {
     if (instantBreak) {
@@ -7349,6 +7356,7 @@ async function main() {
   }
   checks.push("Fire Hose keeps blocks, backgrounds, water, and loot unchanged under repeated punches with normal and instant break");
 
+  c.send(TankPacket.from({ type: 0, xPos: 17 * 32, yPos: 32 }));
   let combustionMark = c.received.length;
   c.chat("/item 3062 1");
   await c.waitInventory(combustionMark);
@@ -7477,6 +7485,7 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(3, 2).extra.decorations, 1);
   assert.equal(readFileSync(join(dataDirectory, "temporary-effects.json"), "utf8"), temporaryJSON);
   assert.ok(variantValues(await c.waitVariant("OnSetClothing")).includes(0x0000ffff));
+  c.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 32 }));
   mark = c.received.length;
   c.tile(3204);
   assert.equal((await c.waitTile(mark))[74], 2);
@@ -7494,6 +7503,7 @@ async function main() {
   checks.push("Fire Hose extinguishes without block damage or duplicate effects, and saved background fire/combusted boxes survive restart without ignition replay");
   assert.equal(freshStore().loadPlayerState().clothing.hand, 3066);
   assert.equal(freshStore().loadPlayerState().controls.instantBreak, true);
+  c.send(TankPacket.from({ type: 0, xPos: 9 * 32, yPos: 32 }));
   hoseMark = c.received.length;
   c.tile(18, 9, 2);
   assert.equal((await c.waitTile(hoseMark, 9, 2)).readUInt16LE(60), 2);
@@ -7669,6 +7679,7 @@ async function main() {
   const randomModule = join(root, "gem-entropy.mjs");
   writeFileSync(randomModule, "Math.random = () => 0.99;\n");
   c = await connect({ randomModule });
+  c.send(TankPacket.from({ type: 0, xPos: 37 * 32, yPos: 32 }));
   let gemLootMark = c.received.length;
   c.tile(18, 36, 2);
   await c.waitTile(gemLootMark, 36, 2);
@@ -7798,6 +7809,7 @@ async function main() {
   await syncActions();
   assert.deepEqual(freshStore().loadTemporaryEffects().get("doubleBlockGems"), juiceEffect, "an exhausted stack cannot refresh the effect");
   const juiceGemsAt = (x) => freshStore().loadWorld("HEADLESS").droppedObjects.filter((object) => object.itemID === 112 && Math.floor((object.x + 8) / 32) === x && Math.floor((object.y + 8) / 32) === 0);
+  c.send(TankPacket.from({ type: 0, xPos: 30 * 32, yPos: 0 }));
   for (const [x, expected] of [[30, 40], [31, 20]]) {
     juiceMark = c.received.length;
     c.tile(18, x, 0);
@@ -7813,6 +7825,7 @@ async function main() {
   c = await connect({ randomModule: juiceEntropyModule });
   await until(() => Date.now() > juiceExpiresAt + 50, "shortened test-only juice deadline", 10_000);
   assert.doesNotMatch(await playerInfo(), /Gemmin' Juice/);
+  c.send(TankPacket.from({ type: 0, xPos: 32 * 32, yPos: 0 }));
   juiceMark = c.received.length;
   c.tile(18, 32, 0);
   await c.waitTile(juiceMark, 32, 0);

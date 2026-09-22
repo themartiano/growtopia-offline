@@ -123,3 +123,17 @@ The failed isolated fixture and log remain available for continued diagnosis:
 `/tmp/growtopia-full-controls-regression-4.log` and
 `/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-DWhDhs`.
 No production reach limits were relaxed. Dedicated reach tests remain separate.
+
+A subsequent fixture-position pass reached **43 completed groups**. Targeted
+consumables now approach their targets; fire checks stand above burning tiles;
+Fire Hose, combustion, seasonal decorations after reconnect, and both gem-loot
+and Gemmin' Juice restart cases explicitly restore normal interaction range.
+This preserves all existing effect, consumption, reward, expiry and persistence
+assertions without relaxing production range checks.
+
+The latest full run stopped at the storage-owner rejection scenario's distant
+Wrench request (tile 38,3 after login at the relocated Main Door). It has not
+passed the complete suite. Continue from the failure recorded in
+`/tmp/growtopia-full-controls-regression-8.log`; the preserved isolated fixture is
+`/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-cSd6Z7`.
+All servers launched for these runs have exited. No GUI or audio playback was used.
