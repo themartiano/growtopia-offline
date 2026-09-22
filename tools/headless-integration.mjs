@@ -216,6 +216,7 @@ async function runItemRecoveryChecks() {
   });
   c=await connect();await c.waitInventory(0);
   for(const [x,id] of [[37,242],[38,202],[10,6286]]) {
+    c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
     const before=freshStore().loadWorld("HEADLESS"),objects=structuredClone(before.droppedObjects);
     const mark=c.received.length;c.tile(18,x,0);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),200);
@@ -239,6 +240,7 @@ async function runItemRecoveryChecks() {
   Object.assign(fullRecoveryWorld.tileAt(10,0),{fg:6286,bg:0,parent:0,flags:0,extra:createStorageExtra()});
   fullRecoveryStore.saveWorld(fullRecoveryWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:10*32,yPos:0}));
   const fullRecoveryMark=c.received.length;c.tile(18,10,0);
   await c.waitVariant("OnConsoleMessage",fullRecoveryMark,v=>v[1].includes("no room to pick it up"));
   assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),fullRecoveryWorld.toJSON());
@@ -7927,6 +7929,7 @@ async function main() {
   storagePlayer.inventory.set(736, 1);
   storageFixture.saveWorldAndPlayerState(storageWorld, storagePlayer);
   c = await connect();
+  c.send(TankPacket.from({ type: 0, xPos: 38 * 32, yPos: 2 * 32 }));
   let storageMark = c.received.length;
   c.tile(32, 38, 3);
   await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Only the World Lock owner"));
@@ -7936,6 +7939,7 @@ async function main() {
   ownerStore.saveWorld(ownerWorld);
   c = await connect();
   async function openStorage(x) {
+    c.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: 2 * 32 }));
     const start = c.received.length;
     c.tile(32, x, 3);
     return variantValues(await c.waitVariant("OnDialogRequest", start, (values) => values[1].includes("end_dialog|storage_edit")))[1];
@@ -8017,6 +8021,7 @@ async function main() {
   const protectedLock = worldLockTile(freshStore().loadWorld("HEADLESS"));
   assert.ok(protectedLock);
   const beforeProtectedWorld = freshStore().loadWorld("HEADLESS").toJSON();
+  c.send(TankPacket.from({ type: 0, xPos: protectedLock.x * 32, yPos: Math.max(0, protectedLock.y - 1) * 32 }));
   storageMark = c.received.length;
   c.tile(18, protectedLock.x, protectedLock.y);
   await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Remove every Untrade-a-Box"));
@@ -8051,13 +8056,16 @@ async function main() {
   assert.equal(freshStore().loadPlayerState().inventory.get(2), 20);
   await stopServer();
   c = await connect();
+  c.send(TankPacket.from({ type: 0, xPos: protectedLock.x * 32, yPos: Math.max(0, protectedLock.y - 1) * 32 }));
   storageMark = c.received.length;
   c.tile(18, protectedLock.x, protectedLock.y);
   await c.waitVariant("OnConsoleMessage", storageMark, (values) => values[1].includes("Remove every Untrade-a-Box"));
+  c.send(TankPacket.from({ type: 0, xPos: 39 * 32, yPos: 2 * 32 }));
   storageMark = c.received.length;
   c.tile(18, 39, 3);
   await c.waitTile(storageMark, 39, 3);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(39, 3).fg, 0);
+  c.send(TankPacket.from({ type: 0, xPos: protectedLock.x * 32, yPos: Math.max(0, protectedLock.y - 1) * 32 }));
   storageMark = c.received.length;
   c.tile(18, protectedLock.x, protectedLock.y);
   await c.waitTile(storageMark, protectedLock.x, protectedLock.y);
@@ -8285,6 +8293,7 @@ async function main() {
   for (const x of [35,36]) {Object.assign(smithWorld.tileAt(x,4),{fg:0,bg:0,flags:0});delete smithWorld.tileAt(x,4).extra;}
   smithStore.saveWorldAndPlayerState(smithWorld,smithPlayer);
   c=await connect();
+  c.send(TankPacket.from({type:0,xPos:35*32,yPos:3*32}));
   let smithMark=c.received.length;
   c.tile(3194,36,4);
   const coldForge=await c.waitTile(smithMark,36,4);
@@ -8374,6 +8383,7 @@ async function main() {
   await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("Lunar New Year (off): inactive"));
   smithMark=c.received.length;c.chat("/item 11656 100");await c.waitInventory(smithMark);
   const stoppedSeasonPlayer=freshStore().loadPlayerState();
+  c.send(TankPacket.from({type:0,xPos:35*32,yPos:3*32}));
   smithMark=c.received.length;c.tile(11656,35,4);
   await c.waitVariant("OnConsoleMessage",smithMark,values=>values[1].includes("only be forged during Lunar New Year"));
   assert.deepEqual(freshStore().loadPlayerState(),stoppedSeasonPlayer);
@@ -8490,6 +8500,7 @@ async function main() {
   lootMergeStore.saveWorld(lootMergeWorld);
   const lootMergeEntropy=join(root,"loot-merge-entropy.mjs");writeFileSync(lootMergeEntropy,"Math.random = () => 0;\n");
   c=await connect({randomModule:lootMergeEntropy});await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:12*32,yPos:0}));
   let lootMergeMark=c.received.length;c.tile(18,12,0);await c.waitTile(lootMergeMark,12,0);
   for(const [index,count] of [[0,198],[3,200]]) {
     const modified=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-3 && p.readInt32LE(12)===lootMergeInputs[index].uid,"merged harvest object",lootMergeMark);
@@ -8516,6 +8527,7 @@ async function main() {
   Object.assign(eggWorld.tileAt(14,1),{fg:2,bg:0,flags:0});delete eggWorld.tileAt(14,1).extra;
   eggStore.saveWorld(eggWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:14*32,yPos:0}));
   let eggMark=c.received.length;c.chat("/item 611 2");await c.waitInventory(eggMark);
   for(const [count,held] of [[0,1],[1,undefined]]) {
     eggMark=c.received.length;c.tile(611,14,0);
@@ -8533,6 +8545,7 @@ async function main() {
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
   await stopServer();c=await connect();await c.waitInventory(0);
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).extra.eggCount,1);
+  c.send(TankPacket.from({type:0,xPos:14*32,yPos:0}));
   eggMark=c.received.length;c.tile(18,14,0);
   await c.waitVariant("OnConsoleMessage",eggMark,v=>v[1].includes("egg and its size are preserved"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(14,0).fg,610);
@@ -8540,6 +8553,7 @@ async function main() {
   const fullEggStore=freshStore(), fullEggWorld=fullEggStore.loadWorld("HEADLESS");
   fullEggWorld.tileAt(14,0).extra.eggCount=1999;fullEggStore.saveWorld(fullEggWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:14*32,yPos:0}));
   eggMark=c.received.length;c.chat("/item 611 2");await c.waitInventory(eggMark);
   eggMark=c.received.length;c.tile(611,14,0);assert.equal(inventoryEntries(await c.waitInventory(eggMark)).get(611),1);
   const fullEggUpdate=await c.waitTile(eggMark,14,0);assert.equal(fullEggUpdate.readUInt32LE(69),2000);
@@ -8557,7 +8571,9 @@ async function main() {
   const eggRewardInventory=eggRewardStore.loadPlayerState().inventory;
   c=await connect();await c.waitInventory(0);
   for(const [index,row] of BUNNY_EGG_FIXED_REWARDS.entries()) {
-    const x=15+index,mark=c.received.length;c.tile(18,x,0);
+    const x=15+index;
+    c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
+    const mark=c.received.length;c.tile(18,x,0);
     const changed=await c.waitTile(mark,x,0);assert.equal(changed.readUInt16LE(60),0);
     const rewardPacket=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-1 && p.readInt32LE(24)===row.itemID,"Bunny Egg fixed reward",mark);
     assert.equal(rewardPacket.readFloatLE(20),row.amount);
@@ -8584,6 +8600,7 @@ async function main() {
   pastelWorld.droppedObjects=pastelBase.droppedObjects;pastelWorld.lastDroppedObjectUID=pastelBase.lastDroppedObjectUID;pastelStore.saveWorld(pastelWorld);
   const pastelEntropy=join(root,"pastel-egg-entropy.mjs");writeFileSync(pastelEntropy,"Math.random = () => 0.5;\n");
   c=await connect({randomModule:pastelEntropy});await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:27*32,yPos:0}));
   const pastelMark=c.received.length;c.tile(18,27,0);await c.waitTile(pastelMark,27,0);
   const pastelModified=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-3 && p.readInt32LE(12)===pastelBase.object.uid,"pastel reward fills existing stack",pastelMark);
   assert.equal(pastelModified.readFloatLE(20),200);
@@ -8604,6 +8621,7 @@ async function main() {
   for(const [x,itemID,sample] of [[28,8044,0],[29,1548,0.5]]) {
     const hatEntropy=join(root,`egg-hat-${itemID}.mjs`);writeFileSync(hatEntropy,`Math.random = () => ${sample};\n`);
     c=await connect({randomModule:hatEntropy});await c.waitInventory(0);
+    c.send(TankPacket.from({type:0,xPos:x*32,yPos:0}));
     const mark=c.received.length;c.tile(18,x,0);await c.waitTile(mark,x,0);
     const packet=await c.waitPacket(p=>p.readUInt32LE(0)===4 && p[4]===14 && p.readInt32LE(8)===-1 && p.readInt32LE(24)===itemID,"Bunny Egg hat reward",mark);
     assert.equal(packet.readFloatLE(20),1);
@@ -8634,6 +8652,7 @@ async function main() {
   Object.assign(eggSpliceWorld.tileAt(31,1),{fg:0,bg:0,flags:0});delete eggSpliceWorld.tileAt(31,1).extra;
   eggSpliceStore.saveWorld(eggSpliceWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:30*32,yPos:0}));
   let eggSpliceMark=c.received.length;c.chat("/item 611 1");await c.waitInventory(eggSpliceMark);
   eggSpliceMark=c.received.length;c.tile(611,31,0);
   await c.waitVariant("OnConsoleMessage",eggSpliceMark,v=>v[1].includes("solid supporting tile"));
@@ -8699,6 +8718,7 @@ async function main() {
   Object.assign(guardianWorld.tileAt(35,0),{fg:10,bg:0,flags:0});delete guardianWorld.tileAt(35,0).extra;
   guardianStore.saveWorld(guardianWorld);
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:34*32,yPos:0}));
   let guardianMark=c.received.length;c.tile(18,34,0);
   await waitPunchDamage(c,guardianMark,34,0);
   for (const id of [196,3400]) {guardianMark=c.received.length;c.chat(`/item ${id} 2`);await c.waitInventory(guardianMark);}
@@ -8723,6 +8743,7 @@ async function main() {
   checks.push("Guardian Pineapple blocks inventory and tile consumable actions without changing items, effects or world, while deactivation restores Blueberry and Love Potion use");
   await stopServer();
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:35*32,yPos:0}));
   const uniqueGuardianWorld=freshStore().loadWorld("HEADLESS").toJSON();
   let uniqueMark=c.received.length;c.chat("/item 3616 2");await c.waitInventory(uniqueMark);
   const uniqueGuardianPlayer=freshStore().loadPlayerState();
@@ -8736,6 +8757,7 @@ async function main() {
   checks.push("a second Guardian Pineapple is rejected before changing its target or inventory, and the original world survives restart");
   await stopServer();
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:36*32,yPos:0}));
   let guardianUndoMark=c.received.length;c.chat("/clear 34 0 34 0");
   await c.waitVariant("OnConsoleMessage",guardianUndoMark,v=>v[1].includes("Cleared 1 changed tiles"));
   guardianUndoMark=c.received.length;c.tile(3616,36,0);await c.waitTile(guardianUndoMark,36,0);
@@ -8756,6 +8778,7 @@ async function main() {
   const ownedLockInventory=new Map(ownedLockStore.loadPlayerState().inventory);ownedLockInventory.delete(242);ownedLockInventory.delete(202);
   ownedLockStore.saveWorldAndPlayerState(ownedLockWorld,{inventory:ownedLockInventory});
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:37*32,yPos:0}));
   let ownedLockMark=c.received.length;c.tile(242,37,0);
   await c.waitVariant("OnConsoleMessage",ownedLockMark,v=>v[1].includes("lock in your backpack"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(37,0).fg,0);
@@ -8786,6 +8809,7 @@ async function main() {
   Object.assign(placementWorld.tileAt(4,2),{fg:2,bg:0,flags:0,parent:0});delete placementWorld.tileAt(4,2).extra;
   placementStore.saveWorldAndPlayerState(placementWorld,{inventory:placementInventory});
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:3*32,yPos:0}));
   let placementMark=c.received.length;c.tile(2,2,1);
   await c.waitVariant("OnConsoleMessage",placementMark,v=>v[1].includes("item in your backpack"));
   assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,1).fg,0);
@@ -8813,6 +8837,7 @@ async function main() {
   }
   seedStore.saveWorldAndPlayerState(seedWorld,{inventory:seedInventory});
   c=await connect();await c.waitInventory(0);
+  c.send(TankPacket.from({type:0,xPos:7*32,yPos:0}));
   for(const [x,id] of [[6,15],[7,3]]) {
     const mark=c.received.length;c.tile(id,x,0);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);

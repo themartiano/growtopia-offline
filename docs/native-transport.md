@@ -137,3 +137,21 @@ passed the complete suite. Continue from the failure recorded in
 `/tmp/growtopia-full-controls-regression-8.log`; the preserved isolated fixture is
 `/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-cSd6Z7`.
 All servers launched for these runs have exited. No GUI or audio playback was used.
+
+The next complete attempt reached **70 completed groups**. Storage access and
+recovery protection, forging recipes and seasonal rejection, merged loot, Bunny
+Egg growth/rewards, Guardian restrictions, owned locks, ordinary placement and
+seed splicing now position the avatar within normal reach. Their original
+inventory, packet, effect and restart assertions remain intact.
+
+This attempt stopped in `runItemRecoveryChecks` on a distant punch after login.
+Its log is `/tmp/growtopia-full-controls-regression-11.log`; the preserved fixture
+is `/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-nEuoTd`.
+The recovery fixture now approaches each lock/storage target, including the
+full-backpack rejection after reconnect. The focused `--recovery-only` native
+run passes, covering exact backpack credit, return effects, no ground loot,
+repeat/full-stack rejection and persistence. All seven interaction-reach unit
+tests pass as well. The full suite has not yet been rerun beyond that correction;
+70 groups plus the focused recovery result is not a complete-suite pass.
+Both test servers have exited. No production reach rule changed and no GUI or
+audio playback was used.
