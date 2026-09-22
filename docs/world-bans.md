@@ -36,3 +36,12 @@ trade cancellation, ejection, entry rejection without a map, other-world access,
 restart persistence, both unban aliases and unchanged player assets. The full
 unit suite passes 1,208 tests. GUI rendering, audible feedback and exact official
 menu layout remain unverified; no game window or audio playback was used.
+
+
+The entry gate is also tested through `/home` and an open cross-world Door.
+Previously a rejected destination still emitted the door-opening sound instruction,
+and the rejection path did not explicitly release the door activation freeze.
+World entry now reports success to the door handler. A rejected entry releases
+freeze/camera state without a success sound; the player returns to world selection
+and receives no destination map. Existing native `--door-access-only` tests cover
+successful travel and ordinary door permission denials after this change.

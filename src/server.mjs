@@ -2766,12 +2766,12 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
       ),
     );
     showWorldMenu(peer);
-    return;
+    return false;
   }
   if (worldBans.active(name, session.userID)) {
     peer.send(Variant.from("OnFailedToEnterWorld"), Variant.from("OnConsoleMessage", "You are temporarily banned from this world."));
     leaveWorld(session);
-    return;
+    return false;
   }
   removeAvatarFromWorld(session);
   const world = session.store.loadWorld(name);
@@ -2882,6 +2882,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   for (const event of localEventSnapshot(localEvents).filter((event) => event.active)) {
     sendConsole(session, `\`2Offline ${event.name} is active until ${new Date(event.endMs).toISOString()}. Use /events.\`\``);
   }
+  return true;
 }
 
 function clearCheckpointSelections(worldName, tile = null) {
@@ -5696,9 +5697,16 @@ function applyDoorActivationResult(session, result) {
   const destinationX = result.x * 32;
   const destinationY = result.y * 32;
   if (!result.sameWorld) {
-    enterWorld(session.peer, result.worldName, {
+    const entered = enterWorld(session.peer, result.worldName, {
       arrival: { x: result.x, y: result.y },
     });
+    if (!entered) {
+      session.peer.send(
+        Variant.from({ netID: session.avatarNetID }, "OnSetFreezeState", 0),
+        Variant.from("OnZoomCamera", [session.controls.cameraZoom], 600),
+      );
+      return;
+    }
     session.peer.send(
       Variant.from({ netID: session.avatarNetID }, "OnPlayPositioned", "audio/door_open.wav"),
     );

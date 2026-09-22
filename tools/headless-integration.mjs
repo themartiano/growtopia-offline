@@ -2816,13 +2816,16 @@ async function runWorldBanChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup});
   for(const name of ['HEADLESS','BANOTHER']) {
     const world=LocalWorld.create(name,40,24,{itemLookup});
-    Object.assign(world.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0]})});store.saveWorld(world);
+    Object.assign(world.tileAt(3,0),{fg:242,extra:createWorldLockExtra({ownerUserID:ids[0]})});
+    if(name==='BANOTHER'){applyBasicTileAction(world.tileAt(2,0),itemLookup.byID.get(12),{world});Object.assign(world.tileAt(2,0).extra,{destination:'HEADLESS',flags:0});}
+    store.saveWorld(world);
   }
   let owner=await connect();await owner.waitInventory(0);
   let guest=await connect({serverPorts:owner.ports,localName:names[1]});await guest.waitInventory(0);
   const playerStore=new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:ids[1]});
   const before=playerStore.loadPlayerState();
-  let mark=guest.received.length;guest.chat('/ban offline-headless');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('World Lock access'));
+  let mark=guest.received.length;guest.chat('/sethome');await guest.waitVariant('OnTalkBubble',mark,v=>v[2].includes('set as'));
+  mark=guest.received.length;guest.chat('/ban offline-headless');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('World Lock access'));
   mark=owner.received.length;owner.chat('/trade BanGuest');await owner.waitVariant('OnStartTrade',mark);
   mark=guest.received.length;guest.chat('/trade offline-headless');await guest.waitVariant('OnStartTrade',mark);
   mark=guest.received.length;owner.chat('/ban BanGuest');await guest.waitVariant('OnForceTradeEnd',mark);
@@ -2831,6 +2834,17 @@ async function runWorldBanChecks() {
   mark=guest.received.length;guest.chat('/world HEADLESS');await guest.waitVariant('OnFailedToEnterWorld',mark);
   assert.equal(guest.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===4),false);
   mark=guest.received.length;guest.chat('/world BANOTHER');await guest.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'other-world entry',mark);
+  mark=guest.received.length;guest.chat('/home');await guest.waitVariant('OnFailedToEnterWorld',mark);
+  mark=guest.received.length;guest.chat('/world BANOTHER');await guest.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'return for banned door',mark);
+  mark=guest.received.length;guest.send(TankPacket.from({type:0,xPos:64,yPos:0}));guest.chat('/events');
+  await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));
+  mark=guest.received.length;guest.send(TankPacket.from({type:7,xPunch:2,yPunch:0}));
+  await guest.waitVariant('OnFailedToEnterWorld',mark);
+  await guest.waitVariant('OnSetFreezeState',mark,v=>v[1]===0);
+  await guest.waitVariant('OnRequestWorldSelectMenu',mark);
+  guest.chat('/events');await guest.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));
+  assert.equal(guest.received.slice(mark).some(p=>variantValues(p)[0]==='OnPlayPositioned'),false);
+  assert.equal(guest.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===4),false);
   await stopServer();
   owner=await connect();await owner.waitInventory(0);
   guest=await connect({serverPorts:owner.ports,localName:names[1],worldName:'BANOTHER'});await guest.waitInventory(0);
@@ -2848,7 +2862,7 @@ async function runWorldBanChecks() {
 
   assert.deepEqual(playerStore.loadPlayerState(),before);
   await stopServer();
-  checks.push('World bans: command/Wrench, stale-menu rejection, authority checks, trade cancellation before ejection, blocked entry without map, other-world access, account/restart persistence, unban aliases and unchanged player assets');
+  checks.push('World bans: command/Wrench, stale-menu rejection, authority checks, trade cancellation before ejection, blocked command/home/door entry without map or opening cue, door unfreeze, other-world access, account/restart persistence, unban aliases and unchanged player assets');
 }
 
 async function runPlayerKickChecks() {
