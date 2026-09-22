@@ -1,3 +1,4 @@
+import { HEART_MONITOR_ID } from './heart-monitor-extra.mjs';
 import { HOWLER_ID } from './howler-extra.mjs';
 import { buildHowlerDialog, applyHowlerSettings, howlerSnapshot, createHowlerRuntime, advanceHowlers, howlerSnapshotPacket } from './howlers.mjs';
 import { createAdventureState, isAdventureItem, GORILLA_ID, collectAdventureItem, feedAdventureGorilla, projectAdventureTile, invalidateAdventureTile, expireAdventureGorillas, breakAdventureGoblet } from './adventure-items.mjs';
@@ -601,6 +602,41 @@ const playerTrading = createPlayerTrading({ itemLookup,
   },
 });
 const howlerWorlds = new Map();
+const publishedHeartMonitors = new Map();
+const heartMonitorNames = new Map();
+if (!PROBE_ONLY) setInterval(refreshHeartMonitors, 1000).unref();
+
+function heartMonitorPresence(worlds = []) {
+  const presence = new Map([...sessions.values()].filter(player => player.loggedIn)
+    .map(player => [player.userID, { online: true, displayName: player.displayName }]));
+  for (const [userID, player] of presence) heartMonitorNames.set(userID, player.displayName);
+  for (const world of worlds) for (const tile of world?.tiles ?? []) {
+    const userID = tile.extra?.ownerUserID;
+    if (tile.fg !== HEART_MONITOR_ID || !userID || presence.has(userID)) continue;
+    if (!heartMonitorNames.has(userID)) heartMonitorNames.set(userID, localPlayerDisplayName(userID));
+    presence.set(userID, { online: false, displayName: heartMonitorNames.get(userID) });
+  }
+  return presence;
+}
+
+function refreshHeartMonitors() {
+  const occupied = new Map();
+  for (const player of sessions.values()) if (player.inWorld && player.world) occupied.set(player.worldName, player.world);
+  const presence = heartMonitorPresence(occupied.values());
+  for (const name of publishedHeartMonitors.keys()) if (!occupied.has(name)) publishedHeartMonitors.delete(name);
+  for (const [name, world] of occupied) {
+    const previous = publishedHeartMonitors.get(name) ?? new Map(), current = new Map();
+    for (let i = 0; i < world.tiles.length; i++) {
+      if (world.tiles[i].fg !== HEART_MONITOR_ID) continue;
+      const x = i % world.width, y = Math.floor(i / world.width);
+      const data = world.serializeTile(x, y, { heartMonitorPresence: presence });
+      current.set(i, data);
+      if (!previous.get(i)?.equals(data)) sendPacketToWorld(name, TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y, data: () => data }));
+    }
+    publishedHeartMonitors.set(name, current);
+  }
+}
+
 if (!PROBE_ONLY) setInterval(() => {
   advanceOccupiedHowlers();
   for (const session of sessions.values()) {
@@ -634,7 +670,7 @@ function advanceOccupiedHowlers() {
 }
 
 function sendAdventureTile(session, x, y) {
-  const data = session.world?.serializeTile(x, y);
+  const data = session.world?.serializeTile(x, y, { heartMonitorPresence: heartMonitorPresence([session.world]) });
   if (data) session.peer.send(TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y,
     data: () => projectAdventureTile(data, session.adventure, session.world, x, y) }));
 }
@@ -1255,6 +1291,7 @@ function placeAuditedWorldItem(session, argumentsText) {
     : applyBasicTileAction(tile, item, { playerUserID: session.userID,
         world: session.world,
         placementCountry: session.countryCode,
+        playerDisplayName: session.displayName,
       });
   if (!result.supported) {
     sendTileUpdate(session, x, y);
@@ -1341,6 +1378,7 @@ function editWorldRectangle(session, command, argumentsText) {
       return decision.accepted ? decision.willSpawnSeed : null;
     },
     placementCountry: session.countryCode,
+    playerDisplayName: session.displayName,
   });
   if (result.changedTileIndices.length > 0) {
     session.worldUndo = result.snapshot;
@@ -2633,7 +2671,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const spawnTile = arrival ?? resolvedRespawn;
   const spawnX = Math.max(0, Math.min(world.width - 1, spawnTile.x)) * 32;
   const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
-  const map = world.serialize();
+  const map = world.serialize({ heartMonitorPresence: heartMonitorPresence([world]) });
   if (!publishedWorldTiles.has(world.name)) publishedWorldTiles.set(world.name, new Map(world.tiles.map((tile, index) => [index, JSON.stringify(tile)])));
   const favorites = reconcileFavoriteItems(session);
   const titleState = playerTitlePresentation(session, { world });
@@ -2736,7 +2774,7 @@ function clearCheckpointSelections(worldName, tile = null) {
 
 function sendTileUpdate(session, x, y) {
   const world = session.world;
-  const data = world?.serializeTile(x, y);
+  const data = world?.serializeTile(x, y, { heartMonitorPresence: heartMonitorPresence([world]) });
   if (!data) return;
   const states = publishedWorldTiles.get(world.name);
   const previous = states?.get(x + y * world.width);
@@ -4179,9 +4217,10 @@ function handleTileChange(session, tank) {
         world: stagedWorld,
         tankState: tank.state,
         placementCountry: session.countryCode,
+        playerDisplayName: session.displayName,
       }),
     })
-    : applyBasicTileAction(tile, item, { playerUserID: session.userID, world, tankState: tank.state });
+    : applyBasicTileAction(tile, item, { playerUserID: session.userID, playerDisplayName: session.displayName, world, tankState: tank.state });
   if (result.changed) {
     if (ownedPlacement) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {
@@ -4244,6 +4283,8 @@ function handleTileChange(session, tank) {
           ? "Can't plant here! The seed needs a supporting tile below it."
         : result.reason === "placement-needs-empty-foreground"
           ? "Break the existing foreground block before placing another one here."
+        : result.reason === "heart-monitor-world-full"
+          ? "Due to wiring concerns, only 32 Heart Monitors can be placed in a world."
         : result.reason === "guardian-pineapple-exists"
         ? "This world already has a Guardian Pineapple somewhere on it, installing two would be dangerous!"
         : result.reason === "world-lock-exists"

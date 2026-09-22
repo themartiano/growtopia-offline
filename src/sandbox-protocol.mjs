@@ -1,3 +1,4 @@
+import { HEART_MONITOR_ID, HEART_MONITOR_WORLD_LIMIT, isHeartMonitorItem, sanitizeHeartMonitorExtra } from './heart-monitor-extra.mjs';
 import { isHowlerItem, sanitizeHowlerExtra } from './howler-extra.mjs';
 import { isAdventureItem, isAdventureGorilla } from './adventure-items.mjs';
 import { isSupportedTreasure } from './treasure-rewards.mjs';
@@ -752,6 +753,7 @@ export function applyBasicTileAction(
     seedWillSpawnSeed = false,
     equippedHandItem = null,
     placementCountry = null,
+    playerDisplayName = null,
     playerUserID = 1,
   } = {},
 ) {
@@ -1083,6 +1085,12 @@ export function applyBasicTileAction(
     );
   }
 
+  if (isHeartMonitorItem(item)) {
+    if (world?.tiles?.filter(candidate => candidate !== tile && candidate.fg === HEART_MONITOR_ID).length >= HEART_MONITOR_WORLD_LIMIT) {
+      return { changed: false, supported: false, reason: 'heart-monitor-world-full' };
+    }
+    return replaceForeground(item.id, sanitizeHeartMonitorExtra({ ownerUserID: playerUserID, displayName: playerDisplayName }), 'heart-monitor');
+  }
   if (isHowlerItem(item)) return replaceForeground(item.id, sanitizeHowlerExtra(), 'howler');
   if (isSilkwormItem(item)) {
     if (world?.tiles?.filter(candidate=>candidate.fg===3316).length >= 40) return {changed:false,supported:false,reason:'silkworm-world-full'};
@@ -1240,6 +1248,7 @@ export function sanitizeBasicWorld(
     const isSpotlight = isSpotlightItem(item);
     const isCountryFlag = isCountryFlagItem(item);
     const isForge = isForgeItem(item);
+    const isHeartMonitor = isHeartMonitorItem(item);
     const isHowler = isHowlerItem(item);
     const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
@@ -1280,6 +1289,7 @@ export function sanitizeBasicWorld(
       !isSpotlight &&
       !isCountryFlag &&
       !isForge &&
+      !isHeartMonitor &&
       !isHowler &&
       !isSilkworm &&
       !isStormCloud &&
@@ -1312,6 +1322,7 @@ export function sanitizeBasicWorld(
       isSpotlight ||
       isCountryFlag ||
       isForge ||
+      isHeartMonitor ||
       isHowler ||
       isSilkworm ||
       isStormCloud ||

@@ -2951,6 +2951,66 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runHeartMonitorChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[1240,2],[98,1]]),{},{instantBreak:false},null,{level:3,displayName:'Monitor Owner'},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const status=(p,online,x=6,y=2)=>p.readUInt32LE(0)===4&&p[4]===5&&p.readInt32LE(48)===x&&p.readInt32LE(52)===y&&p.readUInt16LE(60)===1240&&Boolean(p.readUInt16LE(66)&0x40)===online;
+  move(owner,5,2);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:1240,xPunch:6,yPunch:2}));await owner.waitInventory(mark);
+  let p=await owner.waitPacket(p=>status(p,true),'placed online monitor',mark);
+  assert.equal(p.readUInt16LE(66),0x61);assert.equal(p[68],11);assert.equal(p.readUInt32LE(69),1);assert.equal(p.subarray(75).toString(),'Monitor Owner');
+  const saved=fresh().loadWorld('HEADLESS').toJSON();assert.equal(saved.tiles[86].flags&0x40,0);assert.equal(saved.tiles[86].extra.ownerUserID,1);
+  let visitor=await connect({serverPorts:owner.ports,localName:'monitor-visitor'});await visitor.waitInventory(0);
+  let map=await visitor.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'visitor map');assert.ok(map.includes(p.subarray(60)));
+  move(visitor,5,2);mark=visitor.received.length;visitor.tile(18,6,2);await fence(visitor);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  // Native client displays the stored name/status on contact; the server supplies no invented editor.
+  mark=owner.received.length;owner.chat('/profile');await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('sandbox_profile'));
+  mark=visitor.received.length;owner.send(TextPacket.from(2,'action|dialog_return\ndialog_name|sandbox_profile\nbuttonClicked|Save\nprofile_name|Monitor Renamed\nprofile_level|3\nprofile_skin|0xff224466'));
+  await visitor.waitPacket(p=>status(p,true)&&p.subarray(75).toString()==='Monitor Renamed','renamed monitor',mark);
+  // Leaving a world is still online, including when the owner is in another world.
+  mark=owner.received.length;owner.send(TextPacket.from(3,'action|quit_to_exit'));await owner.waitVariant('OnRequestWorldSelectMenu',mark);
+  await delay(1100);mark=visitor.received.length;visitor.tile(32,6,2);await visitor.waitPacket(p=>status(p,true),'lobby owner remains online',mark);
+  mark=owner.received.length;owner.send(TextPacket.from(3,'action|join_request\nname|MONITOROTHER'));await owner.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'owner other world',mark);
+  mark=visitor.received.length;owner.disconnect();p=await visitor.waitPacket(p=>status(p,false),'disconnected owner becomes offline',mark);owner.close();
+  assert.equal(p.subarray(75).toString(),'Monitor Renamed');assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  mark=visitor.received.length;owner=await connect({serverPorts:visitor.ports});await owner.waitInventory(0);await visitor.waitPacket(p=>status(p,true),'reconnected owner becomes online',mark);
+  await stopServer();
+  // Restart with only the visitor cannot inherit the owner's old online state.
+  visitor=await connect({localName:'monitor-visitor'});await visitor.waitInventory(0);
+  map=await visitor.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'offline monitor after restart');
+  const offline=fresh().loadWorld('HEADLESS').serializeTile(6,2,{heartMonitorPresence:new Map([[1,{online:false,displayName:'Monitor Renamed'}]])});assert.ok(map.includes(offline));
+  owner=await connect({serverPorts:visitor.ports});await owner.waitInventory(0);move(owner,5,2);
+  for(let hit=1;hit<=8;hit++){mark=owner.received.length;owner.tile(18,6,2);if(hit===8){await owner.waitInventory(mark);await owner.waitTile(mark,6,2);}else await waitPunchDamage(owner,mark,6,2);}
+  assert.equal(fresh().loadPlayerState().inventory.get(1240),2);assert.deepEqual(fresh().loadWorld('HEADLESS').droppedObjects,[]);
+  mark=owner.received.length;owner.tile(1240,6,2);await owner.waitInventory(mark);await owner.waitTile(mark,6,2);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).extra.displayName,'Monitor Renamed');
+  mark=owner.received.length;owner.send(TankPacket.from({type:10,info:98}));await owner.waitInventory(mark);
+  for(let hit=1;hit<=6;hit++){mark=owner.received.length;owner.tile(18,6,2);if(hit===6){await owner.waitInventory(mark);await owner.waitTile(mark,6,2);}else await waitPunchDamage(owner,mark,6,2);}
+  assert.equal(fresh().loadPlayerState().inventory.get(1240),2);
+  await stopServer();
+  const crowded=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  for(let x=1;x<=32;x++)applyBasicTileAction(crowded.tileAt(x,4),itemLookup.byID.get(1240),{world:crowded,playerUserID:2});fresh().saveWorld(crowded);
+  owner=await connect();await owner.waitInventory(0);move(owner,5,2);mark=owner.received.length;owner.tile(1240,6,2);
+  await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('wiring concerns'));await fence(owner);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).fg,0);assert.equal(fresh().loadPlayerState().inventory.get(1240),2);
+  await stopServer();
+  const empty=LocalWorld.create('HEADLESS',40,24,{itemLookup});fresh().saveWorld(empty);
+  owner=await connect();await owner.waitInventory(0);move(owner,5,2);await fence(owner);
+  const blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;owner.tile(1240,6,2);
+  await until(()=>child?.exitCode!==null,'Heart Monitor placement save failure');assert.equal(child.exitCode,1);
+  assert.equal(owner.received.slice(mark).some(p=>status(p,true)),false);
+  await stopServer();rmSync(blocked,{recursive:true});
+  owner=await connect();await owner.waitInventory(0);
+  // The owned-placement journal recovers the complete world+inventory pair.
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).fg,1240);assert.equal(fresh().loadPlayerState().inventory.get(1240),1);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Heart Monitor: native owner/name/facing, shared online and renamed status, lobby/cross-world presence, disconnect/reconnect/restart, no saved online flags, private visitor protection, eight/six-hit permanent return, 32-monitor cap without debit, failed-save publication ordering and atomic recovery');
+}
+
 async function runHowlerChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5474,6 +5534,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--heart-monitor-only")) {
+    await runHeartMonitorChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--howler-only")) {
@@ -8250,6 +8314,7 @@ async function main() {
   await runLuckyCloverChecks();
   await runTreasureChecks();
   await runAdventureChecks();
+  await runHeartMonitorChecks();
   await runHowlerChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();

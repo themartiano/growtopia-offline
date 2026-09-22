@@ -308,6 +308,7 @@ export function applyRectangleEdit(
     seedWillSpawnSeedFor = null,
     equippedHandItem = null,
     placementCountry = null,
+    playerDisplayName = null,
     playerUserID = 1,
   } = {},
 ) {
@@ -343,6 +344,7 @@ export function applyRectangleEdit(
           seedWillSpawnSeed,
           equippedHandItem,
           placementCountry,
+          playerDisplayName,
           playerUserID,
         });
         if (result.changed && result.growthModifierItemID) {

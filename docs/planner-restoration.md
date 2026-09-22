@@ -192,17 +192,41 @@ START stayed byte-identical. Repeat restoration changes zero tiles and preserves
 future settings edits. Scheduling and boundary-removal choices remain explicit
 local approximations; see [Howler evidence](howler-evidence.md).
 
-The latest total is **1,055 / 1,173 original tiles restored (90%)**, leaving
+At that checkpoint, **1,055 / 1,173 original tiles were restored (90%)**, leaving
 **118 placeholders across 16 families**. This measures imported layout restoration,
 not overall game completion. Verification: 1,102 unit tests, native multiplayer
 Howler/settings/death/snapshot/limit/failed-save/restart tests and all 16 imported
 world entry/restart checks pass. No GUI or audio playback was used.
 
-## Remaining replacements (118 tiles)
+## Heart Monitor: core presence enabled and restored (2026-09-22)
+
+Added native owner/name TileExtra, account-linked online status, facing, persistent
+ownership, the 32-per-world placement cap and 8 Fist / 6 Pickaxe permanent pickup.
+Online state is projected into network bytes, not written to world saves. It
+follows the account across worlds and the lobby, updates on disconnect/reconnect
+and rename, and starts offline after a server restart without that account.
+The native client reads the supplied name and ON bit for its status label and
+animation. The exact heartbeat sound trigger remains unresolved and is **not**
+claimed implemented. The one-second presence refresh is an explicit local timing
+choice. See [Heart Monitor evidence](heart-monitor-evidence.md).
+
+Restored **18 Heart Monitors**: PARKOUR 4, BRETZRAEI 12 and MONEYCHANGER 2.
+Planner layouts omit the original placer; restored monitors link to the same
+local account selected for import ownership (user 1 in this collection).
+Backup comparison proved only those foreground IDs and owner/name extras changed.
+START and every other saved world stayed byte-identical. Repeating restoration
+makes zero changes and preserves later ownership edits.
+
+The current total is **1,073 / 1,173 original tiles restored (91%)**, leaving
+**100 placeholders across 15 families**. This is layout restoration, not complete
+item behavior or game parity. Verification: 1,107 unit tests, silent native
+multiplayer presence/cap/pickup/save-failure/recovery checks, and all 16 imported
+world entry/restart checks pass. No client GUI or audio playback was used.
+
+## Remaining replacements (100 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Heart Monitor | 18 | Television |
 | Steam Gear | 15 | High Tech Block |
 | Portrait | 14 | Painting Easel |
 | Sungate | 13 | Dragon Gate |

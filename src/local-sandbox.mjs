@@ -1,3 +1,4 @@
+import { projectHeartMonitorTile } from './heart-monitor-extra.mjs';
 import { MAX_LOCAL_USER_ID } from "./local-identities.mjs";
 import { isCheckpointItem } from "./mechanical-tiles.mjs";
 import {
@@ -312,8 +313,8 @@ export class LocalWorld {
     return this.tiles[y * this.width + x];
   }
 
-  serializeTile(x, y, { nowMs = Date.now() } = {}) {
-    const tile = this.tileAt(x, y);
+  serializeTile(x, y, { nowMs = Date.now(), heartMonitorPresence } = {}) {
+    const tile = projectHeartMonitorTile(this.tileAt(x, y), heartMonitorPresence);
     if (!tile) return null;
     const extra =
       serializeTileExtra(tile.extra, tile.fg, {
@@ -338,7 +339,7 @@ export class LocalWorld {
     return extra.length > 0 ? Buffer.concat([data, extra]) : data;
   }
 
-  serialize() {
+  serialize({ heartMonitorPresence } = {}) {
     const nowMs = Date.now();
     const name = Buffer.from(this.name, "utf8");
     const header = Buffer.alloc(20 + name.length);
@@ -361,7 +362,7 @@ export class LocalWorld {
     for (let index = 0; index < this.tiles.length; index += 1) {
       const x = index % this.width;
       const y = Math.floor(index / this.width);
-      tileData.push(this.serializeTile(x, y, { nowMs }));
+      tileData.push(this.serializeTile(x, y, { nowMs, heartMonitorPresence }));
     }
 
     // Five reserved header bytes precede the exact v27 object-list footer.

@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 
 // Silkworms add their native record to the otherwise ordinary Daisy baseline.
 // Import layouts have no pet history: restored pets begin newly placed.
-const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714]]);
+const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714], [1240, 1448]]);
 
 // Compare against the pinned import layout before changing a saved tile.
 // User edits elsewhere are retained; edits to this tile prevent restoration.
-export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344]) {
+export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240]) {
   if (saved.name !== imported.name || saved.width !== imported.width || saved.height !== imported.height ||
       saved.tiles?.length !== imported.tiles?.length) throw Error('Planner restoration world mismatch');
   const after = structuredClone(saved), restored = [], skipped = [];
@@ -21,11 +21,11 @@ export function planPlannerRestoration(saved, imported, substitutions, originalI
     if(seen.has(index))continue;seen.add(index);
     const desired=imported.tiles[index];
     if(desired.fg!==row.originalID)throw Error('Recorded original differs from pinned source');
-    // Preserve care history and edited Howler settings on repeat restoration.
-    if([3316,4344].includes(row.originalID)&&saved.tiles[index].fg===row.originalID)continue;
+    // Preserve pet history, edited settings and monitor ownership on repeat restoration.
+    if([3316,4344,1240].includes(row.originalID)&&saved.tiles[index].fg===row.originalID)continue;
     if(isDeepStrictEqual(saved.tiles[index],desired))continue;
     const previous={...desired,fg:replacementID};
-    if([3316,4344].includes(row.originalID))delete previous.extra;
+    if([3316,4344,1240].includes(row.originalID))delete previous.extra;
     // Golden Block could not retain the original pot's horizontal facing.
     if(row.originalID===542)previous.flags &= ~0x20;
     if(row.originalID===4712)previous.flags &= ~0x40;
