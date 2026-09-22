@@ -1,3 +1,5 @@
+import { SECURITY_CAMERA_IDS, cameraSettingsSnapshot } from './security-camera-extra.mjs';
+import { buildCameraDialog, applyCameraSettings, mayReadCamera, recordCameraEvent, CAMERA_PAGE_SIZE } from './security-camera.mjs';
 import { OBELISK_ID, activateObelisk, expireObelisks, obeliskAnimationPacket } from './sungates.mjs';
 import { PORTRAIT_IDS } from './portrait-extra.mjs';
 import { buildPortraitDialog, buildPortraitExpressionDialog, portraitSnapshot } from './portraits.mjs';
@@ -416,6 +418,7 @@ const LOGIN_PATHS = new Set([
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   'vip_edit',
+  'camera_edit',
   ...MECHANICAL_DIALOG_NAMES,
   "silkworm_edit",
   "howler_edit",
@@ -959,6 +962,12 @@ function showWorldMenu(peer) {
   );
 }
 
+function recordCameraPresence(session, world, event) {
+  if (!world?.tiles.some(tile => SECURITY_CAMERA_IDS.has(tile.fg))) return;
+  const after = cloneWorldAfterImage(world);
+  if (recordCameraEvent(after, event, session)) session.store.saveWorld(after);
+}
+
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
   myWorldsMenu.cancel(session);
   profileSharingMenu.cancel(session);
@@ -976,6 +985,10 @@ function removeAvatarFromWorld(session, { disconnected = false } = {}) {
     }
   }
   if (session.inWorld) {
+    if (session.cameraWorldName === session.worldName) {
+      recordCameraPresence(session, session.world, 'exit');
+      session.cameraWorldName = null;
+    }
     sendPacketToWorld(session.worldName, Variant.from("OnRemove", `netID|${session.avatarNetID}\n`), session);
   }
 }
@@ -1008,6 +1021,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(match[1] === 'camera_edit' ? {cameraSnapshot: cameraSettingsSnapshot(session.world?.tileAt(x,y)), cameraPage: 0} : {}),
     ...(match[1] === 'vip_edit' ? {vipSnapshot: vipEntranceSnapshot(session.world?.tileAt(x,y)),
       vipSubjects: new Map([...sessions.values()].filter(p=>p.inWorld&&p.worldName===session.worldName).map(p=>[p.avatarNetID,p.connectionID]))} : {}),
     ...(['portrait_edit','portrait_expression'].includes(match[1]) ? { portraitSnapshot: portraitSnapshot(session.world?.tileAt(x,y)),
@@ -1714,6 +1728,7 @@ function spawnCreativeDroppedObject(session, argumentsText) {
 
   const afterWorld = cloneWorldAfterImage(session.world);
   adoptDroppedObjectState(afterWorld, staged);
+  recordCameraEvent(afterWorld, 'drop', session, {itemID: parsed.item.id, count: staged.object.count});
   // Publish the durable world after-image before the official client is told
   // to instantiate the object. A failed save therefore cannot create a ghost.
   session.store.saveWorld(afterWorld);
@@ -1764,6 +1779,7 @@ function handleDroppedObjectPickup(session, request) {
 
   const afterWorld = cloneWorldAfterImage(world);
   adoptDroppedObjectState(afterWorld, staged);
+  recordCameraEvent(afterWorld, 'pickup', session, {itemID: staged.object.itemID, count: staged.collected});
   // Journal both after-images, then world, then player. Roll-forward recovery
   // makes every crash point conserve the stack between world and backpack.
   session.store.saveWorldAndPlayerState(afterWorld, {
@@ -2198,6 +2214,7 @@ function handleLocalInventoryDialog(session, fields) {
 
     const afterWorld = cloneWorldAfterImage(session.world);
     adoptDroppedObjectState(afterWorld, staged);
+    recordCameraEvent(afterWorld, 'drop', session, {itemID: item.id, count: staged.removed});
     // Native Drop is a conserved transfer, unlike the creative `/drop`
     // command. Journal both after-images before either client-visible update.
     session.store.saveWorldAndPlayerState(afterWorld, {
@@ -2731,6 +2748,8 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
   const spawnTile = arrival ?? resolvedRespawn;
   const spawnX = Math.max(0, Math.min(world.width - 1, spawnTile.x)) * 32;
   const spawnY = Math.max(0, Math.min(world.height - 1, spawnTile.y)) * 32;
+  recordCameraPresence(session, world, 'enter');
+  session.cameraWorldName = world.name;
   const map = world.serialize({ heartMonitorPresence: heartMonitorPresence([world]) });
   if (!publishedWorldTiles.has(world.name)) publishedWorldTiles.set(world.name, new Map(world.tiles.map((tile, index) => [index, JSON.stringify(tile)])));
   const favorites = reconcileFavoriteItems(session);
@@ -3186,6 +3205,11 @@ function handleTileChange(session, tank) {
   let randomBreaks = false;
   let guardianBreaks = false;
   let weatherBreaks = false;
+
+  if (item?.id === 32 && SECURITY_CAMERA_IDS.has(tile.fg)) {
+    sendLocalInteractiveDialog(session,buildCameraDialog(world,x,y,{playerUserID:session.userID,itemLookup}),x,y);
+    return;
+  }
 
   if (item?.id === 32 && tile.fg === VIP_ENTRANCE_ID) {
     sendLocalInteractiveDialog(session,buildVIPEntranceDialog(world,x,y,{playerUserID:session.userID,nameForUser:localPlayerDisplayName}),x,y);
@@ -4379,6 +4403,7 @@ function handleTileChange(session, tank) {
     const explanation =
       result.reason === "item-not-owned"
         ? (item.type === 3 ? "You need that lock in your backpack before placing it." : "You need that item in your backpack before placing it.")
+        : result.reason === 'camera-world-full' ? 'You can place up to eight security cameras in a world.'
         : result.reason.startsWith('vip-') ? vipEntranceMessage(result.reason)
         : ["tile-access-required", "lock-owner-required", "other-lock-owner", "builder-admin-limited", "builder-break-only"].includes(result.reason)
           ? "You do not have permission to build here."
@@ -4763,6 +4788,29 @@ function handleInteractiveDialog(session, fields) {
     return;
   }
   let portraitSubject = null;
+  if (fields.dialog_name === 'camera_edit') {
+    const button = cleanDialogButton(fields.buttonClicked);
+    if (['Cancel','Close'].includes(button)) return;
+    const tile = session.world.tileAt(context.x,context.y);
+    if (!canReachTile(session,context.x,context.y) || !mayReadCamera(session.world,tile,session.userID) ||
+        context.cameraSnapshot !== cameraSettingsSnapshot(tile)) {
+      sendConsole(session,'That camera changed, is out of reach, or needs lock access. Open it again.'); return;
+    }
+    let page = context.cameraPage;
+    if (['camera_refresh','camera_newer','camera_older'].includes(button)) {
+      page = button === 'camera_refresh' ? 0 : Math.max(0,page + (button === 'camera_older' ? 1 : -1));
+    } else {
+      const afterWorld = cloneWorldAfterImage(session.world);
+      const result = applyCameraSettings(afterWorld,context.x,context.y,fields,{playerUserID:session.userID});
+      if (!result.accepted) { sendConsole(session,'Invalid camera settings. Open the camera again.'); return; }
+      if (result.changed) session.world = session.store.saveWorld(afterWorld);
+      sendConsole(session,'Camera settings saved.');
+    }
+    page = Math.min(page, Math.max(0, Math.ceil(session.world.tileAt(context.x,context.y).extra.entries.length / CAMERA_PAGE_SIZE) - 1));
+    sendLocalInteractiveDialog(session,buildCameraDialog(session.world,context.x,context.y,{playerUserID:session.userID,itemLookup,page}),context.x,context.y);
+    if (session.interactiveDialogContext) session.interactiveDialogContext.cameraPage = page;
+    return;
+  }
   if (fields.dialog_name === 'vip_edit') {
     if (['Cancel','Close'].includes(cleanDialogButton(fields.buttonClicked))) return;
     if (!canReachTile(session,context.x,context.y) || context.vipSnapshot !== vipEntranceSnapshot(session.world.tileAt(context.x,context.y))) {
@@ -4987,6 +5035,7 @@ function handleInteractiveDialog(session, fields) {
     );
     return;
   }
+  if (fields.dialog_name === 'vending_purchase' && result.changed) recordCameraEvent(result.world, 'purchase', session, {itemID:result.itemID,count:result.quantity,cost:result.cost});
   const inventoryOrClothingChanged = result.inventoryChanged || result.clothingChanged;
   const playerChanged = inventoryOrClothingChanged || result.gemsChanged;
   const gems = result.gemsChanged ? result.gems : session.gems;

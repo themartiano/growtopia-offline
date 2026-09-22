@@ -1,3 +1,4 @@
+import { SECURITY_CAMERA_IDS, sanitizeCameraExtra, serializeCameraExtra } from './security-camera-extra.mjs';
 import { SUNGATE_ID } from './sungates.mjs';
 import { PORTRAIT_IDS, sanitizePortraitExtra, serializePortraitExtra } from './portrait-extra.mjs';
 import { VIP_ENTRANCE_ID, sanitizeVIPEntranceExtra, serializeVIPEntranceExtra } from './vip-entrance-extra.mjs';
@@ -763,6 +764,7 @@ function itemTypeFrom(options, itemID) {
 }
 
 export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
+  if (SECURITY_CAMERA_IDS.has(itemID)) return serializeCameraExtra();
   if (itemID === VIP_ENTRANCE_ID) return serializeVIPEntranceExtra(value?.extra ?? value);
   if (MAIN_DOOR_ITEM_IDS.has(itemID)) {
     return serializeDoorExtra(value?.door ?? value?.extra ?? value, {
@@ -858,6 +860,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
 
 /** Normalize persisted extra data according to the foreground item family. */
 export function normalizeTileExtra(extra, foregroundID, options = {}) {
+  if (SECURITY_CAMERA_IDS.has(foregroundID)) return sanitizeCameraExtra(extra);
   if (foregroundID === VIP_ENTRANCE_ID) return sanitizeVIPEntranceExtra(extra);
   if (MAIN_DOOR_ITEM_IDS.has(foregroundID)) {
     return sanitizeDoorExtra(extra, { mainDoor: true });
@@ -936,6 +939,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
 
 /** Serialize only the TileExtra bytes, without the eight-byte tile prefix. */
 export function serializeTileExtra(extra, foregroundID, options = {}) {
+  if (SECURITY_CAMERA_IDS.has(foregroundID)) return serializeCameraExtra();
   if (foregroundID === VIP_ENTRANCE_ID) return serializeVIPEntranceExtra(extra);
   if (MAIN_DOOR_ITEM_IDS.has(foregroundID)) {
     return serializeDoorExtra(extra, { mainDoor: true });
@@ -1012,6 +1016,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
 
 /** Derive the framing flags owned by the TileExtra payload itself. */
 export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
+  if (SECURITY_CAMERA_IDS.has(foregroundID)) return TILE_FLAG_HAS_EXTRA_DATA;
   if (foregroundID === VIP_ENTRANCE_ID) return TILE_FLAG_HAS_EXTRA_DATA;
   if (
     foregroundID === SUNGATE_ID ||

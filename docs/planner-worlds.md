@@ -70,7 +70,7 @@ not complete working copies of the online activities.
 
 Every name in this collection matches the local item catalogue. Objects without
 an audited placement codec use explicit substitutes from `PLANNER_SUBSTITUTIONS`;
-for example Security Camera becomes Television. Reports
+for example Crime In Progress becomes Sign. Reports
 retain each original name/ID and coordinate for future restoration. New support
 for an original item takes precedence over its substitute on future conversions.
 Unknown items or unsupported items without a reviewed substitute abort conversion.
@@ -78,7 +78,7 @@ Unknown items or unsupported items without a reviewed substitute abort conversio
 Old START requires zero block substitutions. On this checkpoint, the collection
 originally used 1,173 substitutions across 96,000 tiles. Acid, Evil Eye, core Silkworm, Pot O' Gold, Angry Adventure Gorilla, Howler,
 core Heart Monitor, core steam, core Portrait, Sungates, Western Banners and
-chemical combiners and VIP Entrances now remove 1,143 of those substitutions, leaving 30. Their original tiles have also been
+chemical combiners, VIP Entrances and security cameras now remove 1,148 of those substitutions, leaving 25. Their original tiles have also been
 restored in the affected saved worlds, with exact backups and unrelated
 save state verified unchanged; see [restoration progress](planner-restoration.md).
 The native protocol has one paint/

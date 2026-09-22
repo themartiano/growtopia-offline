@@ -1,3 +1,4 @@
+import { CAMERA_SETTING_KEYS } from '../src/security-camera-extra.mjs';
 import { sanitizeSilkwormExtra } from '../src/silkworm-extra.mjs';
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
 import { OFFLINE_REFRESH_TOKEN } from "../src/offline-identity.mjs";
@@ -2953,6 +2954,75 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runSecurityCameraChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world});world.tileAt(30,0).flags|=128;
+  applyBasicTileAction(world.tileAt(8,2),itemLookup.byID.get(2978),{world});Object.assign(world.tileAt(8,2).extra,{itemID:6,stock:10,price:2,worldLockCount:0});
+  fresh().saveWorld(world);fresh().savePlayerState(new Map([[18,1],[32,1],[1436,10],[8246,10],[10258,10],[4,198],[6,10]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x=2,y=2)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const extra=(x=3,y=2)=>fresh().loadWorld('HEADLESS').tileAt(x,y).extra;
+  const open=async(c,x=3,editable=true)=>{move(c,x-1);const m=c.received.length;c.tile(32,x,2);return variantValues(await c.waitVariant('OnDialogRequest',m,v=>v[1].includes(editable?'camera_edit':'camera_view')))[1];};
+  const fields=overrides=>Object.entries({buttonClicked:'Save',camera_clear:'0',...Object.fromEntries(CAMERA_SETTING_KEYS.map(key=>['camera_'+key,key.startsWith('hide')?'0':'1'])),...overrides}).map(([k,v])=>`${k}|${v}`).join('\n');
+  const submit=(c,values,x=3)=>c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|camera_edit\ntilex|${x}\ntiley|2\n${values}`));
+  const save=async(overrides,x=3,c=owner)=>{const m=c.received.length;submit(c,fields(overrides),x);await c.waitVariant('OnDialogRequest',m,v=>v[1].includes('camera_edit'));};
+  const drop=async(c,itemID,count)=>{move(c,6);let m=c.received.length;c.send(TextPacket.from(2,`action|drop\nitemID|${itemID}`));await c.waitVariant('OnDialogRequest',m,v=>v[1].includes('local_inventory_drop'));m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|${count}`));await c.waitInventory(m);};
+  for(const [i,id] of [1436,8246,10258].entries()){move(owner,2+i);const m=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:id,xPunch:3+i,yPunch:2}));await owner.waitInventory(m);const p=await owner.waitTile(m,3+i,2);assert.equal(p.length,76);assert.equal(p.readUInt16LE(60),id);assert.equal(p.subarray(66).toString('hex'),'21000700000000000008');}
+  for(let x=2;x<7;x++){move(owner,x-1,4);const m=owner.received.length;owner.tile(1436,x,4);await owner.waitInventory(m);}
+  move(owner,9);let mark=owner.received.length;owner.tile(1436,10,2);await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('eight security'));assert.equal(fresh().loadPlayerState().inventory.get(1436),4);
+  const visitorID=new LocalIdentityRegistry(dataDirectory).resolve('camera-visitor').identity.userID;
+  const visitorStore=()=>new LocalSandboxStore(dataDirectory,{itemLookup,playerUserID:visitorID});visitorStore().savePlayerState(new Map([[18,1],[32,1],[4,10],[242,20]]),{},{},null,{displayName:'camera-visitor'});
+  let visitor=await connect({serverPorts:owner.ports,localName:'camera-visitor'});await visitor.waitInventory(0);
+  assert.equal(extra().entries.filter(e=>e.event==='enter'&&e.userID===visitorID).length,1);
+  const privateDialog=await open(visitor,3,false);assert.doesNotMatch(privateDialog,/camera-visitor|camera_enter|13804/);
+  mark=visitor.received.length;submit(visitor,fields({camera_clear:'1'}));await visitor.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));assert.equal(extra().entries.length,1);
+  const map=visitor.received.find(p=>p.readUInt32LE(0)===4&&p[4]===4);assert.equal(map.includes(Buffer.from('camera-visitor')),false);
+  await open(owner);await save({camera_pickup:'0',camera_hideOwner:'1'});
+  await drop(visitor,4,4);assert.deepEqual(extra().entries.at(-1),{event:'drop',userID:visitorID,name:'camera-visitor',atMs:extra().entries.at(-1).atMs,role:'visitor',itemID:4,count:4});
+  const object=fresh().loadWorld('HEADLESS').droppedObjects.find(o=>o.itemID===4);
+  const pickup=async(c,o,accepted=true)=>{move(c,6);const m=c.received.length;c.send(TankPacket.from({type:11,state:0,info:o.uid,xPos:192,yPos:64,xPunch:droppedObjectPickupToken(192,64)}));if(accepted)await c.waitInventory(m);await fence(c);};
+  await pickup(owner,object);assert.equal(extra(4).entries.at(-1).event,'pickup');assert.equal(extra(4).entries.at(-1).count,2);assert.equal(extra().entries.some(e=>e.event==='pickup'),false);
+  const remainder=fresh().loadWorld('HEADLESS').droppedObjects.find(o=>o.itemID===4),beforeRejected=extra(4).entries;await pickup(owner,remainder,false);assert.deepEqual(extra(4).entries,beforeRejected);await pickup(visitor,remainder);
+  // Existing editor accepts new activity without discarding it.
+  await open(owner);const other=await connect({serverPorts:owner.ports,localName:'camera-late-visitor'});await other.waitInventory(0);await save({camera_pickup:'0',camera_hideOwner:'1'});assert.equal(extra().entries.at(-1).event,'enter');
+  mark=other.received.length;other.send(TextPacket.from(3,'action|quit_to_exit'));await other.waitVariant('OnRequestWorldSelectMenu',mark);assert.equal(extra().entries.at(-1).event,'exit');const exits=extra().entries.filter(e=>e.event==='exit').length;
+  other.disconnect();await fence(owner);assert.equal(extra().entries.filter(e=>e.event==='exit').length,exits);
+  const disconnectExits=extra().entries.filter(e=>e.event==='exit'&&e.userID===visitorID).length;
+  visitor.disconnect();await until(()=>extra().entries.filter(e=>e.event==='exit'&&e.userID===visitorID).length===disconnectExits+1,'camera disconnect recording');
+  visitor=await connect({serverPorts:owner.ports,localName:'camera-visitor'});await visitor.waitInventory(0);
+  // A real vending purchase stores quantity and actual charged World Locks.
+  move(visitor,8);mark=visitor.received.length;visitor.tile(32,8,2);await visitor.waitVariant('OnDialogRequest',mark,v=>v[1].includes('vending_buy'));
+  mark=visitor.received.length;visitor.send(TextPacket.from(2,'action|dialog_return\ndialog_name|vending_buy\ntilex|8\ntiley|2\nbuttonClicked|Buy\nbuycount|2'));await visitor.waitVariant('OnDialogRequest',mark,v=>v[1].includes('vending_purchase'));
+  mark=visitor.received.length;visitor.send(TextPacket.from(2,'action|dialog_return\ndialog_name|vending_purchase\ntilex|8\ntiley|2\nbuttonClicked|OK\nbuycount|2\nexpectitem|6\nexpectprice|2'));await visitor.waitInventory(mark);
+  assert.equal(extra().entries.at(-1).event,'purchase');assert.equal(extra().entries.at(-1).count,2);assert.equal(extra().entries.at(-1).cost,4);assert.equal(visitorStore().loadPlayerState().inventory.get(242),16);
+  await open(owner);const beforeCancel=extra();submit(owner,fields({buttonClicked:'Cancel',camera_clear:'1'}));await fence(owner);assert.deepEqual(extra(),beforeCancel);mark=owner.received.length;submit(owner,fields({camera_clear:'1'}));await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('expired'));
+  await open(owner);move(owner,35,10);mark=owner.received.length;submit(owner,fields({camera_clear:'1'}));await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('out of reach'));assert.deepEqual(extra(),beforeCancel);
+  // Settings save failure leaves private history and settings unchanged.
+  await open(owner);const blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;submit(owner,fields({camera_clear:'1'}));await until(()=>child?.exitCode!==null,'camera settings save failure');assert.equal(child.exitCode,1);assert.deepEqual(extra(),beforeCancel);
+  assert.equal(owner.received.slice(mark).some(p=>variantValues(p)[0]==='OnDialogRequest'),false);await stopServer();rmSync(blocked,{recursive:true});
+  const shared=fresh().loadWorld('HEADLESS');shared.tileAt(30,0).extra.accessIDs=[visitorID];fresh().saveWorld(shared);
+  owner=await connect();await owner.waitInventory(0);visitor=await connect({serverPorts:owner.ports,localName:'camera-visitor'});await visitor.waitInventory(0);assert.equal(extra().entries.at(-1).role,'admin');assert.match(await open(visitor),/camera_edit/);
+  await save({camera_hideAdmins:'1'},3,visitor);const beforeAdminDrop=extra().entries.length;await drop(visitor,4,1);assert.equal(extra().entries.length,beforeAdminDrop);assert.equal(extra(4).entries.at(-1).role,'admin');
+  await open(owner);await save({camera_clear:'1'});assert.equal(extra().entries.length,0);assert.ok(extra(4).entries.length>0);
+  // Creative drops are still activity; paging and refreshing never mutate settings.
+  for(let i=0;i<22;i++){move(owner,6);mark=owner.received.length;owner.chat('/drop 22 1');await owner.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('as local object'));}
+  assert.match(await open(owner),/page 1\/2/);mark=owner.received.length;submit(owner,'buttonClicked|camera_older');await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('page 2/2'));
+  mark=owner.received.length;submit(owner,'buttonClicked|camera_newer');await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('page 1/2'));
+  mark=owner.received.length;submit(owner,'buttonClicked|camera_refresh');await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('page 1/2'));await save({camera_clear:'1'});assert.equal(extra().entries.length,0);
+  // Failed item publication rolls forward the item and its log once on restart.
+  move(owner,6);mark=owner.received.length;owner.send(TextPacket.from(2,'action|drop\nitemID|6'));await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('local_inventory_drop'));
+  mkdirSync(blocked);const beforeFailure=JSON.parse(readFileSync(fresh().worldPath('HEADLESS')));mark=owner.received.length;owner.send(TextPacket.from(2,'action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|3'));
+  await until(()=>child?.exitCode!==null,'camera drop journal failure');assert.equal(child.exitCode,1);assert.deepEqual(JSON.parse(readFileSync(fresh().worldPath('HEADLESS'))),beforeFailure);
+  assert.equal(owner.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[9,14].includes(p[4])),false);await stopServer();rmSync(blocked,{recursive:true});
+  for(let restart=0;restart<2;restart++){owner=await connect();await owner.waitInventory(0);assert.equal(extra().entries.filter(e=>e.event==='drop'&&e.userID===1&&e.itemID===6&&e.count===3).length,1);assert.equal(fresh().loadPlayerState().inventory.get(6),7);await stopServer();}
+  owner=await connect();await owner.waitInventory(0);move(owner);for(let i=0;i<11;i++){mark=owner.received.length;owner.tile(18);const p=await waitPunchDamage(owner,mark,3,2);assert.equal(p.readInt32LE(24),6);}
+  mark=owner.received.length;owner.tile(18);await owner.waitTile(mark);assert.equal(inventoryEntries(await owner.waitInventory(mark)).get(1436),5);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,0);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Security cameras: all three native placements/subtype8/facing and shared eight limit, protected logs, entries/exits, conserved drop/partial pickup/rejection, vending quantity/cost, per-camera event/role filters, live editor activity, clear/cancel/replay/reach guards, admin access, restart and failed-save recovery without duplicate logs, twelve-hit automatic recovery');
+}
+
 async function runVIPEntranceChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5816,6 +5886,10 @@ async function main() {
     await runSungateChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
+  if (process.argv.includes("--security-cameras-only")) {
+    await runSecurityCameraChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
   if (process.argv.includes("--vip-entrance-only")) {
     await runVIPEntranceChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
@@ -8614,6 +8688,7 @@ async function main() {
   await runSungateChecks();
   await runCombiningChecks();
   await runVIPEntranceChecks();
+  await runSecurityCameraChecks();
   await runPortraitChecks();
   await runSteamChecks();
   await runHeartMonitorChecks();

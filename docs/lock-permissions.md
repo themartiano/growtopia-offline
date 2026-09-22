@@ -103,3 +103,7 @@ VIP Entrance placement, removal and editing require the World Lock owner in
 addition to ordinary covering-lock permission. Its list grants passage only;
 public building and world administrator access do not bypass a private entrance.
 See [VIP Entrance evidence and tests](vip-entrance-evidence.md).
+
+Security-camera logs and settings require direct covering-lock access; public
+build permission does not disclose logs. Their owner/admin/visitor recording
+filters use the World Lock roles. See [camera behavior](security-camera-evidence.md).

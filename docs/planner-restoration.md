@@ -323,19 +323,39 @@ House Entrance public-default bits changed. Facing, all other fields and all
 26 other saved worlds (including START) stayed unchanged. Repeat restoration
 makes zero changes/skips and preserves subsequent access-list edits.
 
-The current total is **1,143 / 1,173 original tiles restored (97.4%)**, leaving
+At that checkpoint, **1,143 / 1,173 original tiles were restored (97.4%)**, leaving
 **30 placeholders across eight families**. This measures layout restoration,
 not complete gameplay parity. Headless unit, two-player VIP protocol, existing
 mechanical and all 16 imported-world entry/restart checks cover this checkpoint.
 GUI and audio playback remain untested.
 
-## Remaining replacements (30 tiles)
+## Security Cameras restored
+
+Five original Security Cameras are restored in PARKOUR (47,32), MONEYCHANGER
+(44,38 and 54,38), and BRETZRAEI (44,25 and 55,25). They begin with empty logs;
+source layouts contain no activity history. The entire type 50 family, including
+Starship Security Camera and Pigeon, now records entries/exits, drops/pickups
+and vending purchases with protected wrench access. See
+[evidence and local policy limits](security-camera-evidence.md).
+
+Backup: `data/planner-restoration-backups/1790081710340-cb0d31ca-e4a8-492a-9bbd-d40cdb96963a`.
+Exact comparison verified only the five foreground IDs and default camera
+extras changed. All facing, other tile fields and the 25 other saved worlds,
+including START, remained unchanged. Repeat restoration makes zero changes or
+skips and preserves future recordings/settings.
+
+The current total is **1,148 / 1,173 original tiles restored (97.9%)**, leaving
+**25 placeholders across seven families**. This is layout coverage, not full
+gameplay parity. All 1,162 unit tests, native camera/pickup/vending checks and
+all 16 imported-world entry/restart checks pass. GUI/audio playback and exact
+online camera retention/default settings remain unverified.
+
+## Remaining replacements (25 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
 | Crime In Progress | 6 | Sign |
 | Game Block | 5 | High Tech Block |
-| Security Camera | 5 | Television |
 | Challenge End Flag | 4 | Race End Flag |
 | Challenge Start Flag | 4 | Race Start Flag |
 | Challenge Timer | 4 | Wall Clock |

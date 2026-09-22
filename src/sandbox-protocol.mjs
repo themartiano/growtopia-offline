@@ -1,3 +1,4 @@
+import { isSecurityCameraItem, SECURITY_CAMERA_IDS, SECURITY_CAMERA_WORLD_LIMIT, createCameraExtra } from './security-camera-extra.mjs';
 import { isChemicalCombinerItem } from './chemical-combiner-items.mjs';
 import { isVIPEntranceItem, sanitizeVIPEntranceExtra } from './vip-entrance-extra.mjs';
 import { SUNGATE_ID } from './sungates.mjs';
@@ -1098,6 +1099,10 @@ export function applyBasicTileAction(
     return replaceForeground(item.id, sanitizeHeartMonitorExtra({ ownerUserID: playerUserID, displayName: playerDisplayName }), 'heart-monitor');
   }
   if (isPortraitItem(item)) return replaceForeground(item.id, sanitizePortraitExtra(), 'portrait');
+  if (isSecurityCameraItem(item)) {
+    if (world?.tiles?.filter(candidate => SECURITY_CAMERA_IDS.has(candidate.fg)).length >= SECURITY_CAMERA_WORLD_LIMIT) return {changed:false,supported:false,reason:'camera-world-full'};
+    return replaceForeground(item.id, createCameraExtra(), 'security-camera');
+  }
   if (isVIPEntranceItem(item)) return replaceForeground(item.id, sanitizeVIPEntranceExtra({ownerUserID: playerUserID}), 'vip-entrance');
   if (isHowlerItem(item)) return replaceForeground(item.id, sanitizeHowlerExtra(), 'howler');
   if (isSilkwormItem(item)) {
@@ -1260,6 +1265,7 @@ export function sanitizeBasicWorld(
     const isHeartMonitor = isHeartMonitorItem(item);
     const isPortrait = isPortraitItem(item);
     const isVIPEntrance = isVIPEntranceItem(item);
+    const isCamera = isSecurityCameraItem(item);
     const isHowler = isHowlerItem(item);
     const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
@@ -1303,6 +1309,7 @@ export function sanitizeBasicWorld(
       !isHeartMonitor &&
       !isPortrait &&
       !isVIPEntrance &&
+      !isCamera &&
       !isHowler &&
       !isSilkworm &&
       !isStormCloud &&
@@ -1338,6 +1345,7 @@ export function sanitizeBasicWorld(
       isHeartMonitor ||
       isPortrait ||
       isVIPEntrance ||
+      isCamera ||
       isHowler ||
       isSilkworm ||
       isStormCloud ||
