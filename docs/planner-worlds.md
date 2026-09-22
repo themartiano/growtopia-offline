@@ -63,6 +63,7 @@ container/display contents, original ownership/access, switch state or event log
 The importer creates safe local default extra records. Imported locks are public,
 owned by the selected local user, and have no inferred area-lock coverage.
 Heart Monitors link to the selected import owner; the source does not retain the original placer.
+Portraits start blank because source layouts contain no captured faces or captions.
 Switches/jammers start off. Doors without source destinations remain unlinked;
 Blarney objectives and rewards are not reconstructed. These are explorable layouts,
 not complete working copies of the online activities.
@@ -75,8 +76,8 @@ for an original item takes precedence over its substitute on future conversions.
 Unknown items or unsupported items without a reviewed substitute abort conversion.
 
 Old START requires zero block substitutions. On this checkpoint, the collection
-originally used 1,173 substitutions across 96,000 tiles. Acid, Evil Eye, core Silkworm, Pot O' Gold, Angry Adventure Gorilla, Howler, core Heart Monitor and core steam support now remove
-1,088 of those substitutions, leaving 85. Their original tiles have also been
+originally used 1,173 substitutions across 96,000 tiles. Acid, Evil Eye, core Silkworm, Pot O' Gold, Angry Adventure Gorilla, Howler, core Heart Monitor, core steam and core Portrait support now remove
+1,102 of those substitutions, leaving 71. Their original tiles have also been
 restored in the affected saved worlds, with exact backups and unrelated
 save state verified unchanged; see [restoration progress](planner-restoration.md).
 The native protocol has one paint/

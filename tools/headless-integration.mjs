@@ -2951,6 +2951,63 @@ async function runConsumableXPChecks() {
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
 }
 
+async function runPortraitChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});fresh().saveWorld(world);
+  const colors=[3478,3480,3482,3484,3486,3488,3490];
+  fresh().savePlayerState(new Map([[18,1],[32,1],[3818,2],[11196,1],[34,1],[44,1],[46,1],[3492,8],...colors.map(id=>[id,4])]),{hat:46,face:34,hair:44},{instantBreak:false},null,{level:3,skinColor:0x123456ff,displayName:'Portrait Owner'},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const open=async(c,x=3,y=2)=>{move(c,x-1,y);const m=c.received.length;c.tile(32,x,y);await c.waitVariant('OnDialogRequest',m,v=>v[1].includes('end_dialog|portrait_edit'));};
+  const submit=(c,button,extra='',dialog='portrait_edit',x=3,y=2)=>c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|${dialog}\ntilex|${x}\ntiley|${y}\nbuttonClicked|${button}\n${extra}`));
+  move(owner,2,2);let mark=owner.received.length;owner.send(TankPacket.from({type:3,state:16,info:3818,xPunch:3,yPunch:2}));await owner.waitInventory(mark);
+  const placed=(await owner.waitTile(mark,3,2)).subarray(60);assert.equal(placed.readUInt16LE(6),0x21);assert.equal(placed[8],48);assert.equal(placed.length,37);
+  let visitor=await connect({serverPorts:owner.ports,localName:'portrait-visitor'});await visitor.waitInventory(0);
+  // Neither forged submissions nor a visitor's read-only dialog may paint.
+  await open(visitor);let saved=fresh().loadWorld('HEADLESS').toJSON();submit(visitor,'paint_self');await fence(visitor);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  await open(owner);submit(owner,'Cancel','playerNetID|1');await fence(owner);assert.equal(fresh().loadPlayerState().inventory.get(3478),4);
+  await open(owner);mark=owner.received.length;submit(owner,'paint_self');await owner.waitInventory(mark);let update=await owner.waitTile(mark,3,2);
+  let extra=fresh().loadWorld('HEADLESS').tileAt(3,2).extra;assert.equal(extra.expression,1);assert.equal(extra.hat,46);assert.equal(extra.face,34);assert.equal(extra.hair,44);assert.equal(extra.skinColor,0x123456ff);
+  assert.ok(visitor.received.some(p=>p.equals(update)));for(const id of colors)assert.equal(fresh().loadPlayerState().inventory.get(id),2);assert.equal(fresh().loadPlayerState().inventory.get(46),1);
+  // Replay cannot consume a second set of paint.
+  submit(owner,'paint_self');await fence(owner);assert.equal(fresh().loadPlayerState().inventory.get(3478),2);
+  await open(owner);mark=owner.received.length;submit(owner,'Save','portrait_title|Remember me');await owner.waitTile(mark,3,2);
+  await open(owner);mark=owner.received.length;submit(owner,'expressions','portrait_title|Pending title');await owner.waitVariant('OnDialogRequest',mark,v=>v[1].includes('end_dialog|portrait_expression')&&v[1].includes('Pending title'));
+  mark=owner.received.length;submit(owner,'emotion_15','portrait_title|Pending title','portrait_expression');await owner.waitTile(mark,3,2);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).extra.expression,16);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).extra.label,'Pending title');
+  // Reach is rechecked on submit, after opening the editor near the tile.
+  await open(owner);move(owner,25,10);submit(owner,'erase');await fence(owner);assert.equal(fresh().loadPlayerState().inventory.get(3492),8);
+  const late=await connect({serverPorts:owner.ports,localName:'portrait-late'});await late.waitInventory(0);const snapshot=fresh().loadWorld('HEADLESS').serializeTile(3,2);
+  const map=await late.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===4,'painted portrait late map');assert.ok(map.includes(snapshot));
+  await stopServer();owner=await connect();await owner.waitInventory(0);assert.deepEqual(fresh().loadWorld('HEADLESS').serializeTile(3,2),snapshot);
+  await open(owner);mark=owner.received.length;submit(owner,'erase');await owner.waitInventory(mark);await owner.waitTile(mark,3,2);assert.equal(fresh().loadPlayerState().inventory.get(3492),4);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).extra.expression,0);
+  // Painting Posh Portrait copies a second live player, then survives their departure.
+  visitor=await connect({serverPorts:owner.ports,localName:'portrait-visitor'});await visitor.waitInventory(0);
+  const spawn=variantValues(await visitor.waitVariant('OnSpawn',0,v=>v[1].includes('type|local')));const netID=Number(/netID\|(\d+)/.exec(spawn[1])[1]);
+  move(owner,4,2);mark=owner.received.length;owner.tile(11196,5,2);await owner.waitInventory(mark);await owner.waitTile(mark,5,2);
+  await open(owner,5,2);mark=visitor.received.length;visitor.send(TextPacket.from(3,'action|quit_to_exit'));await visitor.waitVariant('OnRequestWorldSelectMenu',mark);
+  submit(owner,'Paint',`playerNetID|${netID}`,'portrait_edit',5,2);await fence(owner);assert.equal(fresh().loadPlayerState().inventory.get(3478),2);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).extra.expression,0);
+  mark=visitor.received.length;visitor.send(TextPacket.from(3,'action|join_request\nname|HEADLESS'));await visitor.waitInventory(mark);
+  await open(owner,5,2);mark=owner.received.length;submit(owner,'Paint',`playerNetID|${netID}`,'portrait_edit',5,2);await owner.waitInventory(mark);await owner.waitTile(mark,5,2);
+  extra=fresh().loadWorld('HEADLESS').tileAt(5,2).extra;assert.equal(extra.expression,1);assert.equal(extra.hat,0);for(const id of colors)assert.equal(fresh().loadPlayerState().inventory.has(id),false);
+  await stopServer();owner=await connect();await owner.waitInventory(0);assert.deepEqual(fresh().loadWorld('HEADLESS').tileAt(5,2).extra,extra);
+  // Insufficient paint cannot partially debit or publish a painted face.
+  await open(owner);saved=fresh().loadWorld('HEADLESS').toJSON();submit(owner,'paint_self');await fence(owner);assert.deepEqual(fresh().loadWorld('HEADLESS').toJSON(),saved);
+  // Fail the world part of the atomic erase; no inventory/tile success is published.
+  await open(owner,5,2);
+  const blocked=fresh().worldPath('HEADLESS')+'.tmp';mkdirSync(blocked);mark=owner.received.length;submit(owner,'erase','','portrait_edit',5,2);
+  await until(()=>child?.exitCode!==null,'portrait atomic save failure');assert.equal(child.exitCode,1);assert.equal(owner.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&[5,9].includes(p[4])),false);
+  // The durable journal recovers both world and inventory together on restart.
+  await stopServer();rmSync(blocked,{recursive:true});owner=await connect();await owner.waitInventory(0);
+  const recovered=fresh().loadWorld('HEADLESS').tileAt(5,2).extra;const balance=fresh().loadPlayerState().inventory.get(3492)??0;
+  assert.equal(recovered.expression,0);assert.equal(balance,0);
+  // Seedless portraits still need six Fist hits, with the final tile event.
+  move(owner,2,2);for(let hit=1;hit<=6;hit++){mark=owner.received.length;owner.tile(18,3,2);if(hit===6)await owner.waitTile(mark,3,2);else await waitPunchDamage(owner,mark,3,2);}assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,0);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Portrait/Posh Portrait: native extra/facing, paid self and other-player snapshots, inventory conservation, captions/expressions, varnish erasing, visitor/replay/reach/cancel protection, late join/restart, insufficient paint, atomic failure recovery and six-hit breaking');
+}
+
 async function runSteamChecks() {
   const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}),original=fresh().loadPlayerState();
   const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
@@ -5580,6 +5637,11 @@ async function main() {
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--portrait-only")) {
+    await runPortraitChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
   }
   if (process.argv.includes("--steam-only")) {
     await runSteamChecks();
@@ -8363,6 +8425,7 @@ async function main() {
   await runLuckyCloverChecks();
   await runTreasureChecks();
   await runAdventureChecks();
+  await runPortraitChecks();
   await runSteamChecks();
   await runHeartMonitorChecks();
   await runHowlerChecks();

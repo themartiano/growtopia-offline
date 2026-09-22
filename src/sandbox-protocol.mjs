@@ -1,3 +1,4 @@
+import { isPortraitItem, sanitizePortraitExtra } from './portrait-extra.mjs';
 import { isSteamConductorItem, STEAM_CRANK_ID } from './steam-system.mjs';
 import { HEART_MONITOR_ID, HEART_MONITOR_WORLD_LIMIT, isHeartMonitorItem, sanitizeHeartMonitorExtra } from './heart-monitor-extra.mjs';
 import { isHowlerItem, sanitizeHowlerExtra } from './howler-extra.mjs';
@@ -1092,6 +1093,7 @@ export function applyBasicTileAction(
     }
     return replaceForeground(item.id, sanitizeHeartMonitorExtra({ ownerUserID: playerUserID, displayName: playerDisplayName }), 'heart-monitor');
   }
+  if (isPortraitItem(item)) return replaceForeground(item.id, sanitizePortraitExtra(), 'portrait');
   if (isHowlerItem(item)) return replaceForeground(item.id, sanitizeHowlerExtra(), 'howler');
   if (isSilkwormItem(item)) {
     if (world?.tiles?.filter(candidate=>candidate.fg===3316).length >= 40) return {changed:false,supported:false,reason:'silkworm-world-full'};
@@ -1250,6 +1252,7 @@ export function sanitizeBasicWorld(
     const isCountryFlag = isCountryFlagItem(item);
     const isForge = isForgeItem(item);
     const isHeartMonitor = isHeartMonitorItem(item);
+    const isPortrait = isPortraitItem(item);
     const isHowler = isHowlerItem(item);
     const isSilkworm = isSilkwormItem(item);
     const isStormCloud = isStormCloudItem(item);
@@ -1291,6 +1294,7 @@ export function sanitizeBasicWorld(
       !isCountryFlag &&
       !isForge &&
       !isHeartMonitor &&
+      !isPortrait &&
       !isHowler &&
       !isSilkworm &&
       !isStormCloud &&
@@ -1324,6 +1328,7 @@ export function sanitizeBasicWorld(
       isCountryFlag ||
       isForge ||
       isHeartMonitor ||
+      isPortrait ||
       isHowler ||
       isSilkworm ||
       isStormCloud ||

@@ -1,3 +1,5 @@
+import { PORTRAIT_IDS } from './portrait-extra.mjs';
+import { buildPortraitDialog, buildPortraitExpressionDialog, portraitSnapshot } from './portraits.mjs';
 import { STEAM_SOURCE_IDS, createSteamRuntime, activateSteamSource, advanceSteam } from './steam-system.mjs';
 import { HEART_MONITOR_ID } from './heart-monitor-extra.mjs';
 import { HOWLER_ID } from './howler-extra.mjs';
@@ -25,7 +27,7 @@ import { requestVendingUpgrade, vendingUpgradeMessage } from "./vending-upgrade.
 import { quoteVendingPurchase, vendingOfferSnapshot, vendingPurchaseMessage } from "./vending-purchases.mjs";
 import { vendingMessage, vendingSnapshot, vendingStanding } from "./vending-inventory.mjs";
 import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorReply } from "./password-doors.mjs";
-import { governingLock, ownsLock, tileBuildPermission } from "./lock-permissions.mjs";
+import { governingLock, ownsLock, tileBuildPermission, tileEditPermission } from "./lock-permissions.mjs";
 import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
@@ -411,6 +413,8 @@ const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   ...MECHANICAL_DIALOG_NAMES,
   "silkworm_edit",
   "howler_edit",
+  "portrait_edit",
+  "portrait_expression",
   "door_edit",
   "password_reply",
   "lock_edit",
@@ -980,6 +984,8 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(['portrait_edit','portrait_expression'].includes(match[1]) ? { portraitSnapshot: portraitSnapshot(session.world?.tileAt(x,y)),
+      portraitSubjects: new Map([...sessions.values()].filter(p => p.inWorld && p.worldName === session.worldName).map(p => [p.avatarNetID, p.connectionID])) } : {}),
     ...(match[1] === 'howler_edit' ? { howlerSnapshot: howlerSnapshot(session.world?.tileAt(x,y)) } : {}),
     ...(match[1] === 'silkworm_edit' ? { silkwormSnapshot: silkwormSnapshot(session.world?.tileAt(x,y)) } : {}),
     ...(MECHANICAL_DIALOG_NAMES.has(match[1]) ? { mechanicalSnapshot: mechanicalSnapshot(session.world?.tileAt(x, y)) } : {}),
@@ -4093,6 +4099,8 @@ function handleTileChange(session, tank) {
         itemLookup.byID.get(tile.extra?.displayedItemID)?.name ?? "nothing",
         { playerUserID: session.userID, world },
       );
+    } else if (PORTRAIT_IDS.has(tile.fg)) {
+      dialog = buildPortraitDialog(world, x, y, session.userID);
     } else if (isPaintingEaselTile(tile)) {
       const paintingItemID = tile.extra?.displayedItemID ?? 0;
       dialog = buildPaintingEaselDialog(
@@ -4686,6 +4694,23 @@ function handleInteractiveDialog(session, fields) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
     return;
   }
+  let portraitSubject = null;
+  if (['portrait_edit','portrait_expression'].includes(fields.dialog_name)) {
+    const button = cleanDialogButton(fields.buttonClicked);
+    if (['Cancel','Close'].includes(button)) return;
+    if (!canReachTile(session,context.x,context.y) || context.portraitSnapshot !== portraitSnapshot(session.world.tileAt(context.x,context.y))) {
+      sendConsole(session,'That portrait changed or is out of reach. Open it again.');return;
+    }
+    if (fields.dialog_name === 'portrait_edit' && button === 'expressions') {
+      const tile = session.world.tileAt(context.x,context.y);
+      if (tile.extra?.expression && tileEditPermission(session.world,tile,{playerUserID:session.userID}).accepted) {
+        sendLocalInteractiveDialog(session,buildPortraitExpressionDialog(session.world,context.x,context.y,fields.portrait_title),context.x,context.y);
+      }
+      return;
+    }
+    const netID = button === 'paint_self' ? session.avatarNetID : parseWrenchNetID(fields.playerNetID);
+    portraitSubject = [...sessions.values()].find(p => p.inWorld && p.worldName === session.worldName && p.avatarNetID === netID && context.portraitSubjects?.get(netID) === p.connectionID);
+  }
   if (fields.dialog_name === "xenonite_edit" && cleanDialogButton(fields.buttonClicked) !== "Update") return;
   if (["phone_booth_edit", "phone_booth_swap"].includes(fields.dialog_name)) {
     if (!["phone_booth_clear", "phone_booth_confirm_swap"].includes(cleanDialogButton(fields.buttonClicked))) return;
@@ -4826,6 +4851,7 @@ function handleInteractiveDialog(session, fields) {
     playerX: session.x,
     playerY: session.y,
     requireStanding: ["phone_booth_swap", "vending_edit"].includes(fields.dialog_name),
+    portraitSubject,
     vendingQuote: context.vendingQuote,
     vendingUpgradeContext: context,
     playerGems: session.gems,
@@ -4857,6 +4883,9 @@ function handleInteractiveDialog(session, fields) {
     if (result.reason === "tile-edit-access-required") {
       sendConsole(session, "You need lock access to edit this tile.");
       return;
+    }
+    if (['portrait_edit','portrait_expression'].includes(fields.dialog_name)) {
+      sendConsole(session,result.reason === 'not-enough-portrait-paint' ? 'Not enough paint. Painting costs 2 of every color; erasing costs 4 Varnish.' : `Portrait unchanged: ${result.reason}.`);return;
     }
     if (fields.dialog_name === "displayblock_edit") {
       sendConsole(session, displayBlockMessage(result.reason));
@@ -4910,6 +4939,8 @@ function handleInteractiveDialog(session, fields) {
     refreshPlayerTitles(session);
     sendConsole(session, "Removed your access from this lock.");
   }
+  if (['portrait_edit','portrait_expression'].includes(fields.dialog_name)) sendConsole(session,
+    result.reason === 'portrait-painted' ? 'Portrait painted. Two buckets of each color were used.' : result.reason === 'portrait-erased' ? 'Portrait erased. Four buckets of Varnish were used.' : 'Portrait updated.');
   if (fields.dialog_name === "xenonite_edit" && result.changed) {
     sendPacketToWorld(session.worldName, Variant.from("OnConsoleMessage", "The Xenonite Crystal has shifted..."));
   }

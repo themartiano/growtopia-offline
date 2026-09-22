@@ -238,17 +238,39 @@ proved exactly those foreground IDs changed; every other tile, save field and
 world, including START, stayed unchanged. Repeating restoration changes zero
 tiles and preserves player edits. Original facing is retained when present.
 
-The current total is **1,088 / 1,173 original tiles restored (93%)**, leaving
+At that checkpoint, **1,088 / 1,173 original tiles were restored (93%)**, leaving
 **85 placeholders across 14 families**. This measures layout restoration, not
 full behavior or game parity. Verification: 1,116 unit tests, native steam tests,
 the complete 127-item mechanical regression and all 16 imported-world checks
 pass. No GUI or audio playback was used.
 
-## Remaining replacements (85 tiles)
+## Portraits: core painting enabled and restored (2026-09-22)
+
+Portrait and Posh Portrait now use the native appearance snapshot codec, paid
+player/self painting, free caption/expression edits and four-Varnish erasing.
+Paint is debited atomically with the world change; clothing is copied visually.
+Permission, reach, stale/replayed dialogs and departed subjects are checked.
+Snapshots persist independently of the pictured player. Special headwear tails
+are framed correctly; complete transformed-avatar/customization and audiovisual
+parity remain unverified. See [Portrait evidence and limits](portrait-evidence.md).
+
+Restored **14 Portraits**: BRETZRAEI 12 and MONEYCHANGER 2. Planner data has no
+original faces or captions, so these start blank. Backup comparison proved only
+the recorded tiles' foreground IDs, default extras and any original facing
+changed. START, every other world and all unrelated fields stayed unchanged.
+Repeating restoration makes zero changes; later paintings/edited easels are
+protected.
+
+The current total is **1,102 / 1,173 original tiles restored (94%)**, leaving
+**71 placeholders across 13 families**. This is imported-layout restoration,
+not overall gameplay completion. Verification: **1,123 unit tests**, native
+multiplayer Portrait checks including atomic failure recovery, and all 16
+imported-world entry/restart checks pass. No GUI or audio playback was used.
+
+## Remaining replacements (71 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Portrait | 14 | Painting Easel |
 | Sungate | 13 | Dragon Gate |
 | Laboratory | 12 | Stove |
 | Western Banner | 12 | Sign |

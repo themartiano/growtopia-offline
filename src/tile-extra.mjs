@@ -1,3 +1,4 @@
+import { PORTRAIT_IDS, sanitizePortraitExtra, serializePortraitExtra } from './portrait-extra.mjs';
 import { HEART_MONITOR_ID, sanitizeHeartMonitorExtra, serializeHeartMonitorExtra } from './heart-monitor-extra.mjs';
 import { HOWLER_ID, sanitizeHowlerExtra, serializeHowlerExtra } from './howler-extra.mjs';
 import { SILKWORM_ITEM_ID, sanitizeSilkwormExtra, serializeSilkwormExtra } from './silkworm-extra.mjs';
@@ -828,6 +829,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
       value?.countryFlag ?? value?.extra ?? value,
     );
   }
+  if (PORTRAIT_IDS.has(itemID)) return serializePortraitExtra(value?.extra ?? value, options);
   if (itemID === HEART_MONITOR_ID) return serializeHeartMonitorExtra(value?.extra ?? value);
   if (itemID === HOWLER_ID) return serializeHowlerExtra();
   if (itemID === SILKWORM_ITEM_ID) return serializeSilkwormExtra(value?.extra ?? value, options);
@@ -909,6 +911,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return sanitizeStormCloudExtra(extra);
   }
+  if (PORTRAIT_IDS.has(foregroundID)) return sanitizePortraitExtra(extra, options);
   if (foregroundID === HEART_MONITOR_ID) return sanitizeHeartMonitorExtra(extra);
   if (foregroundID === HOWLER_ID) return sanitizeHowlerExtra(extra);
   if (foregroundID === SILKWORM_ITEM_ID) return sanitizeSilkwormExtra(extra, options);
@@ -983,6 +986,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
   if (foregroundID === STORM_CLOUD_ITEM_ID) {
     return serializeStormCloudExtra();
   }
+  if (PORTRAIT_IDS.has(foregroundID)) return serializePortraitExtra(extra, options);
   if (foregroundID === HEART_MONITOR_ID) return serializeHeartMonitorExtra(extra);
   if (foregroundID === HOWLER_ID) return serializeHowlerExtra();
   if (foregroundID === SILKWORM_ITEM_ID) return serializeSilkwormExtra(extra, options);
@@ -1024,6 +1028,7 @@ export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
     foregroundID === PAINTING_EASEL_ITEM_ID ||
     foregroundID === SPOTLIGHT_ITEM_ID ||
     foregroundID === COUNTRY_FLAG_ITEM_ID ||
+    PORTRAIT_IDS.has(foregroundID) ||
     foregroundID === HEART_MONITOR_ID ||
     foregroundID === HOWLER_ID ||
     foregroundID === SILKWORM_ITEM_ID ||
