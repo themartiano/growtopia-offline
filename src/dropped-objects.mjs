@@ -393,6 +393,7 @@ export function stageDroppedObjectPickup(
     gems = 0,
     playerUserID = 1,
     requireWorldGeometry = false,
+    adventure = null,
     sessionX,
     sessionY,
     maximumPositionDrift = 96,
@@ -415,7 +416,7 @@ export function stageDroppedObjectPickup(
   // requires it, and any supplied tile geometry is checked automatically.
   if (requireWorldGeometry || typeof world.tileAt === "function" || Array.isArray(world.tiles)) {
     const access = validateWorldObjectAccess(world, authorized.object, {
-      itemLookup, sessionX, sessionY, playerUserID,
+      itemLookup, sessionX, sessionY, playerUserID, adventure,
     });
     if (!access.accepted) return { ...access, changed: false, object: authorized.object };
   }

@@ -1,3 +1,4 @@
+import { isAdventureItem } from './adventure-items.mjs';
 // Pinned v5.33 catalogue families whose v27 map framing is fully accounted
 // for by the local protocol references.  Keeping these definitions separate
 // from the server makes placement/activation policy easy to test without an
@@ -332,7 +333,7 @@ export function serializeRandomBlockExtra(value = {}, itemID) {
 }
 
 export function toggleSwitcheroo(tile, item) {
-  if (!tile || tile.fg !== item?.id || !isSwitcherooItem(item)) {
+  if (!tile || tile.fg !== item?.id || (!isSwitcherooItem(item) || isAdventureItem(item))) {
     return { changed: false, supported: false, reason: "not-switcheroo" };
   }
   tile.flags = (tile.flags ^ TILE_FLAG_IS_ON) & 0xffff;

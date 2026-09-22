@@ -1,3 +1,4 @@
+import { isAdventureItem, isAdventureGorilla } from './adventure-items.mjs';
 import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { isSilkwormItem, sanitizeSilkwormExtra } from './silkworm-extra.mjs';
 import { encodeInventoryData, MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
@@ -315,7 +316,7 @@ export function clearLocalBreakProgressAt(progress, worldName, x, y) {
 
 export function isPlainForegroundItem(item) {
   return (
-    isPlainStrongItem(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
+    isPlainStrongItem(item) || isAdventureGorilla(item) || isPunchToggleDeadlyItem(item) || isSupportedTreasure(item) ||
     (PLAIN_FOREGROUND_ITEM_TYPES.has(item?.type) &&
       !TYPE_17_WITH_EXTRA_DATA.has(item.id))
   );
@@ -1161,6 +1162,7 @@ export function applyBasicTileAction(
   if (isPlainForegroundItem(item)) {
     return replaceForeground(item.id, undefined, "foreground", {
       keepParent: item.id !== BEDROCK_ITEM_ID,
+      flags: isAdventureGorilla(item) ? TILE_FLAG_IS_ON : 0,
     });
   }
 
@@ -1354,7 +1356,12 @@ export function sanitizeBasicWorld(
     let allowedFlagMask = TILE_FLAG_IS_WET | (tile.flags & TILE_FLAG_IS_WET ? 0 : TILE_FLAG_ON_FIRE);
     if (tile.fg !== 0 || tile.bg !== 0) allowedFlagMask |= TILE_PAINT_MASK;
     if (tile.fg % 2 === 0) allowedFlagMask |= TILE_FLAG_GLUED;
-    if (isSwitcheroo || isSignalJammerItem(item) || isPunchToggleDeadlyItem(item)) {
+    if (isAdventureGorilla(item)) {
+      if (!(tile.flags & TILE_FLAG_IS_ON)) { tile.flags |= TILE_FLAG_IS_ON; changed = true; }
+      allowedFlagMask |= TILE_FLAG_IS_ON;
+    } else if (isAdventureItem(item)) {
+      // A carried source is hidden only in that player's native map.
+    } else if (isSwitcheroo || isSignalJammerItem(item) || isPunchToggleDeadlyItem(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC;
     } else if (isToggleableAnimated || isAudiovisualAction || isGuardianPineapple(item)) {
       allowedFlagMask |= TILE_FLAG_IS_ON | TILE_FLAG_OPEN_TO_PUBLIC | TILE_FLAG_SILENCED;

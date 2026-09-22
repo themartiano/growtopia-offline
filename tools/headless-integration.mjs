@@ -1810,7 +1810,7 @@ async function runMechanicalInteractionChecks() {
     return mark;
   };
   const family = items.filter(isPunchToggleItem);
-  assert.equal(family.length, 133);
+  assert.equal(family.length, 126);
   await setup({ ids: family.map(item => item.id) });
   for (let i = 0; i < family.length; i++) {
     const item = family[i], x = 2 + i % 20, y = 2 + Math.floor(i / 20);
@@ -1904,7 +1904,7 @@ async function runMechanicalInteractionChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), privateBefore);
   }
   await stopServer();
-  checks.push("all 133 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
+  checks.push("all 126 toggle blocks accumulate native punch damage and break with conserved recovery/restart state; roles, public-only use, Pickaxe, Fire Hose, instant break and full auto-pickup capacity are checked; gateway/switch/audio Wrench settings persist public/silence flags and reject cancellation, invalid values, replay and visitor escalation");
 }
 
 async function runWeatherPunchChecks() {
@@ -2949,6 +2949,78 @@ async function runConsumableXPChecks() {
   await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);fresh().saveTemporaryEffects(originalEffects);
   checks.push('temporary consumable and Cuddly Bunny XP: activation/direct use, same-world recipient targeting with giver debit/XP, recipient reaction and muted eating cue, Guardian/air/exhaustion rejection, level-up, restart and interrupted-save recovery without replay');
+}
+
+async function runAdventureChecks() {
+  const fresh=()=>new LocalSandboxStore(dataDirectory,{itemLookup}), original=fresh().loadPlayerState();
+  const world=LocalWorld.create('HEADLESS',40,24,{itemLookup});
+  applyBasicTileAction(world.tileAt(30,0),itemLookup.byID.get(242),{world,playerUserID:1});
+  world.tileAt(3,2).fg=1700;world.tileAt(3,3).fg=4738;
+  world.lastDroppedObjectUID=1;world.droppedObjects=[{uid:1,itemID:112,count:5,x:5*32+8,y:2*32+8,flags:0}];
+  fresh().saveWorld(world);
+  fresh().savePlayerState(new Map([[18,1],[32,1],[14,1],[4712,1],[1700,20]]),{},{instantBreak:false},null,{level:3},0);
+  let owner=await connect();await owner.waitInventory(0);
+  const move=(c,x,y)=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:y*32}));
+  const fence=async c=>{const m=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',m,v=>v[1].includes('Use /event'));};
+  const adventure=(p,slot,x)=>p.readUInt32LE(0)===4&&p[4]===35&&p[7]===0&&p.readInt32LE(8)===slot&&p.readInt32LE(48)===x;
+  const feed=c=>c.send(TankPacket.from({type:7,state:0,xPunch:5,yPunch:2}));
+  move(owner,4,2);let mark=owner.received.length;owner.tile(4712,5,2);await owner.waitInventory(mark);
+  let packet=await owner.waitTile(mark,5,2);assert.equal(packet.subarray(60).toString('hex'),'6812000000004000');
+  // Backpack bananas are not carried adventure bananas.
+  mark=owner.received.length;feed(owner);await fence(owner);
+  assert.equal(owner.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===35),false);
+  let visitor=await connect({serverPorts:owner.ports,localName:'adventure-visitor'});await visitor.waitInventory(0);
+  move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,3,2);
+  await visitor.waitPacket(p=>adventure(p,0,3),'visitor adventure pickup',mark);
+  mark=visitor.received.length;visitor.tile(18,3,3);await visitor.waitPacket(p=>adventure(p,1,3),'goblet pickup',mark);
+  await fence(visitor);assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).flags&0x40,0);
+  const backpack=fresh().loadPlayerState().inventory.get(1700);assert.equal(backpack,20);
+  move(owner,2,2);mark=visitor.received.length;owner.tile(14,3,2);
+  packet=await visitor.waitTile(mark,3,2);assert.equal(packet.readUInt16LE(62),14);assert.equal(packet.readUInt16LE(66)&0x40,0x40);
+  // Goblet breaks on death; the banana stays in its original slot.
+  mark=visitor.received.length;move(visitor,5,2);await visitor.waitVariant('OnKilled',mark);
+  await visitor.waitPacket(p=>adventure(p,1,-1),'goblet broken on death',mark);
+  assert.equal(visitor.received.slice(mark).some(p=>adventure(p,0,-1)),false);
+  move(visitor,1,2);mark=visitor.received.length;feed(visitor);await fence(visitor);
+  assert.equal(visitor.received.slice(mark).some(p=>adventure(p,0,-1)),false);
+  move(visitor,4,2);mark=visitor.received.length;const ownerMark=owner.received.length;feed(visitor);
+  await visitor.waitPacket(p=>adventure(p,0,-1),'consumed carried banana',mark);
+  packet=await visitor.waitTile(mark,5,2);assert.equal(packet.readUInt16LE(66)&0x40,0);
+  const fedAt=Date.now();await fence(visitor);await fence(owner);
+  assert.equal(owner.received.slice(ownerMark).some(p=>p.readUInt32LE(0)===4&&p[4]===5&&p.readInt32LE(48)===5),false);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).flags&0x40,0x40);
+  mark=owner.received.length;move(owner,5,2);await owner.waitVariant('OnKilled',mark);
+  // A fed Gorilla is also passable for the collector's gem pickup geometry.
+  move(visitor,5,2);const object=fresh().loadWorld('HEADLESS').droppedObjects[0];mark=visitor.received.length;
+  visitor.send(TankPacket.from({type:11,state:0,info:object.uid,xPos:object.x,yPos:object.y,xPunch:droppedObjectPickupToken(object.x,object.y)}));
+  await visitor.waitVariant('OnSetBux',mark);assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,0);
+  const expireMark=visitor.received.length;
+  await until(()=>visitor.received.slice(expireMark).find(p=>p.readUInt32LE(0)===4&&p[4]===5&&p.readInt32LE(48)===5&&(p.readUInt16LE(66)&0x40)),'ten-second Gorilla rearming',12000);
+  assert.ok(Date.now()-fedAt>=9800);await visitor.waitVariant('OnKilled',expireMark);
+  // Global tile updates preserve private source flags; a removed source clears its slot.
+  move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,3,2);await visitor.waitPacket(p=>adventure(p,0,3),'banana replenished',mark);
+  move(owner,2,2);const removalMark=visitor.received.length;
+  for(let hit=1;hit<=5;hit++){mark=owner.received.length;owner.tile(18,3,2);if(hit===5)await owner.waitTile(mark,3,2);else await waitPunchDamage(owner,mark,3,2);}
+  await visitor.waitPacket(p=>adventure(p,0,-1),'removed source invalidation',removalMark);
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(3,2).fg,0);
+  // Gorilla takes five real Fist hits and is never a generic on/off switch.
+  move(owner,4,2);
+  for(let hit=1;hit<=5;hit++){mark=owner.received.length;owner.tile(18,5,2);if(hit===5)await owner.waitTile(mark,5,2);else await waitPunchDamage(owner,mark,5,2);}
+  assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).fg,0);
+  await stopServer();
+  const again=fresh().loadWorld('HEADLESS');again.tileAt(3,2).fg=1700;applyBasicTileAction(again.tileAt(5,2),itemLookup.byID.get(4712),{world:again});fresh().saveWorld(again);
+  owner=await connect();visitor=await connect({serverPorts:owner.ports,localName:'adventure-visitor'});
+  move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,3,2);await visitor.waitPacket(p=>adventure(p,0,3),'pre-exit banana',mark);
+  visitor.send(TextPacket.from(3,'action|quit_to_exit'));await visitor.waitVariant('OnRequestWorldSelectMenu',mark);
+  mark=visitor.received.length;visitor.send(TextPacket.from(3,'action|join_request\nname|HEADLESS'));await visitor.waitVariant('OnSetClothing',mark);
+  move(visitor,4,2);mark=visitor.received.length;feed(visitor);await fence(visitor);
+  assert.equal(visitor.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===35),false);
+  move(visitor,2,2);mark=visitor.received.length;visitor.tile(18,3,2);await visitor.waitPacket(p=>adventure(p,0,3),'pre-restart banana',mark);
+  await stopServer();owner=await connect();visitor=await connect({serverPorts:owner.ports,localName:'adventure-visitor'});
+  move(visitor,4,2);mark=visitor.received.length;feed(visitor);await fence(visitor);
+  assert.equal(visitor.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===35),false);
+  await stopServer();fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
+  checks.push('Adventure: native owned Gorilla placement, private visitor collection, separate carried/backpack bananas, goblet death, reach rejection, per-player ten-second feeding/expiry, stationary expiry death, gem passage, source removal, five-hit destruction and exit/restart clearing');
 }
 
 async function runTreasureChecks() {
@@ -5339,6 +5411,10 @@ async function main() {
   }
   if (process.argv.includes("--farming-xp-only")) {
     await runFarmingXPChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
+  }
+  if (process.argv.includes("--adventure-only")) {
+    await runAdventureChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));return;
   }
   if (process.argv.includes("--treasure-only")) {
@@ -8106,6 +8182,7 @@ async function main() {
   await runSilkwormChecks();
   await runLuckyCloverChecks();
   await runTreasureChecks();
+  await runAdventureChecks();
   await runConsumableXPChecks();
   await runExperiencePotionChecks();
   await runOrdinaryFoodChecks();

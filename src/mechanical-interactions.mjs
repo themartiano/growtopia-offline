@@ -1,3 +1,4 @@
+import { isAdventureItem } from './adventure-items.mjs';
 import { isGuardianPineapple } from "./player-consumables.mjs";
 import { governingLock, tileBuildPermission, tileEditPermission } from "./lock-permissions.mjs";
 import { isPunchToggleDeadlyItem, isSignalJammerItem, isAudiovisualActionItem, isGatewayItem, isRandomBlockItem, isSwitcherooItem, isToggleableAnimatedItem,
@@ -5,7 +6,7 @@ import { isPunchToggleDeadlyItem, isSignalJammerItem, isAudiovisualActionItem, i
 import { applyLocalBreakHit, localPunchBlockDamage } from "./sandbox-protocol.mjs";
 
 export const MECHANICAL_DIALOG_NAMES = new Set(["switcheroo_edit", "boombox_edit"]);
-export const isPunchToggleItem = item => isPunchToggleDeadlyItem(item) || isSignalJammerItem(item) || isSwitcherooItem(item) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
+export const isPunchToggleItem = item => isPunchToggleDeadlyItem(item) || isSignalJammerItem(item) || (isSwitcherooItem(item) && !isAdventureItem(item)) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
 const isAudio = item => isGuardianPineapple(item) || isToggleableAnimatedItem(item) || isAudiovisualActionItem(item);
 export const mechanicalDialogName = item => !isSignalJammerItem(item) && item?.flags & 2 && (isPunchToggleItem(item) || isGatewayItem(item) || isRandomBlockItem(item) || isGuardianPineapple(item))
   ? isAudio(item) ? "boombox_edit" : "switcheroo_edit" : null;

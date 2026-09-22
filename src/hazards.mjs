@@ -1,3 +1,4 @@
+import { isAdventureGorilla, adventureTileFlags } from './adventure-items.mjs';
 import { isPunchToggleDeadlyItem, TILE_FLAG_IS_ON } from './mechanical-tiles.mjs';
 
 export const DEADLY_BLOCK_ITEM_TYPE = 6;
@@ -63,7 +64,8 @@ export function findDeadlyHazard(world, x, y, itemLookup, options = {}) {
   for (const overlap of overlappingAvatarTiles(world, x, y, options)) {
     const item = itemForID(itemLookup, overlap.tile.fg);
     if (!isDeadlyBlockItem(item) &&
-        !(isPunchToggleDeadlyItem(item) && (overlap.tile.flags & TILE_FLAG_IS_ON))) continue;
+        !((isPunchToggleDeadlyItem(item) || isAdventureGorilla(item)) &&
+          (adventureTileFlags(options.adventure, overlap.tile, overlap.x, overlap.y, world.width, options.nowMs) & TILE_FLAG_IS_ON))) continue;
     return {
       accepted: true,
       hazard: {

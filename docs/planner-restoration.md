@@ -141,7 +141,7 @@ Three source-facing flips were recovered. Exact backups and comparison confirmed
 only those foreground IDs/facing flags changed. START and earlier restorations
 were untouched; repeating the restoration produces zero changes.
 
-The latest total is **989 / 1,173 original tiles restored (84%)**, leaving
+At the treasure checkpoint, **989 / 1,173 original tiles were restored (84%)**, leaving
 **184 placeholders across 18 families**. This measures the recorded layout
 substitutions, not overall gameplay parity.
 
@@ -149,11 +149,37 @@ Verification: 1,086 unit tests, native treasure placement/hit counts/gem and rar
 rewards/pickup/equip/restart/interrupted-save recovery, and all 16 imported world
 entry/restart checks pass. GUI and audible output remain unverified and paused.
 
-## Remaining replacements (184 tiles)
+## Angry Adventure Gorilla: enabled and restored (2026-09-22)
+
+Added native adventure inventory packets for all seven collectible sources and
+separated them from generic world switches. Feeding a Gorilla consumes a carried
+Adventure Banana, permits passage for ten seconds, then rearms its hazard.
+Backpack stacks are separate. Ground pickup respects the feeding player's
+passage; death breaks Crystal Goblets; world exit/reconnect clears temporary
+progress. Shared world updates retain private quest state, and destroyed source
+blocks invalidate carried items. Gorilla placement and 5 Fist / 4 Pickaxe
+hardness use the audited native no-extra format.
+
+The native five-slot format and wiki ten-second duration are verified. Per-player
+Gorilla feeding, one instance per kind and full-slot rejection are explicit
+local compatibility policies pending online edge-case comparison. Other
+adventure gates, triggers and timing objects remain unfinished; see
+[adventure evidence](adventure-evidence.md).
+
+Restored all **35 Gorillas in UGLYCOMP**. Backup comparison confirmed only their
+foreground IDs and initial ON flags changed. Existing save data, START and other
+worlds were untouched, and a repeat restoration changes zero tiles.
+
+The latest total is **1,024 / 1,173 original tiles restored (87%)**, leaving
+**149 placeholders across 17 families**. This is layout restoration coverage,
+not overall game parity. Verification passes: 1,093 unit tests, two-player native
+adventure gameplay, the existing 126 mechanical toggle regressions, and all 16
+imported world entry/restart checks. GUI and audible playback remain paused.
+
+## Remaining replacements (149 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
-| Angry Adventure Gorilla | 35 | Olmec Head |
 | Howler | 31 | Olmec Head |
 | Heart Monitor | 18 | Television |
 | Steam Gear | 15 | High Tech Block |

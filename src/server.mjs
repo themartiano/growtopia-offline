@@ -1,3 +1,4 @@
+import { createAdventureState, isAdventureItem, GORILLA_ID, collectAdventureItem, feedAdventureGorilla, projectAdventureTile, invalidateAdventureTile, expireAdventureGorillas, breakAdventureGoblet } from './adventure-items.mjs';
 import { isSupportedTreasure } from './treasure-rewards.mjs';
 import { stageSilkwormCare, buildSilkwormDialog, silkwormSnapshot } from './silkworm-care.mjs';
 import { buildInitialWorldMenu } from "./planner-world-menu.mjs";
@@ -597,13 +598,36 @@ const playerTrading = createPlayerTrading({ itemLookup,
   },
 });
 if (!PROBE_ONLY) setInterval(() => {
-  for (const session of sessions.values()) checkLoomingShadows(session);
+  for (const session of sessions.values()) {
+    checkLoomingShadows(session);
+    checkAdventureTimers(session);
+  }
 }, 25).unref();
 
 // Match saved-plus-session playtime while bounding loss on abrupt shutdown.
 if (!PROBE_ONLY) setInterval(() => {
   for (const player of sessions.values()) if (player.loggedIn) player.activity.checkpoint();
 }, 60000).unref();
+
+function sendAdventureTile(session, x, y) {
+  const data = session.world?.serializeTile(x, y);
+  if (data) session.peer.send(TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y,
+    data: () => projectAdventureTile(data, session.adventure, session.world, x, y) }));
+}
+
+function checkAdventureTimers(session) {
+  if (!session.inWorld || !session.world) return;
+  const nowMs = Date.now(), expired = expireAdventureGorillas(session.adventure, nowMs);
+  for (const tile of expired) sendAdventureTile(session, tile.x, tile.y);
+  if (!expired.length) return;
+  const hazard = findDeadlyHazard(session.world, session.x, session.y, itemLookup, { adventure: session.adventure, nowMs }).hazard;
+  if (hazard?.itemID !== GORILLA_ID) return;
+  const cooldown = tryStartDeathCooldown(session.deathCooldownUntil, { nowMs });
+  if (cooldown.accepted) {
+    session.deathCooldownUntil = cooldown.cooldownUntil;
+    respawnSession(session, { cause: hazard.itemName });
+  }
+}
 
 function checkLoomingShadows(session) {
   if (!session.inWorld || !session.world) return false;
@@ -842,6 +866,7 @@ function removeAvatarFromWorld(session, { disconnected = false } = {}) {
 }
 
 function leaveWorld(session) {
+  session.adventure = createAdventureState();
   removeAvatarFromWorld(session);
   session.loomingShadowTimers=new Map();
   session.spotlightTileIndex = null;
@@ -1412,6 +1437,8 @@ function respawnSession(session, { cause = null, announce = true } = {}) {
   if (!session.inWorld || !session.world) {
     return { accepted: false, reason: "not-in-world" };
   }
+  const goblet = breakAdventureGoblet(session.adventure);
+  if (goblet) session.peer.send(goblet);
   const respawnFallback = findDoorArrival(session.world);
   const resolved = resolveCheckpointRespawn(
     session.world,
@@ -1588,6 +1615,7 @@ function handleDroppedObjectPickup(session, request) {
     { playerUserID: session.userID,
       itemLookup,
       requireWorldGeometry: true,
+      adventure: session.adventure,
       creditStack: creditCreativeStack,
       gems: session.gems,
       sessionX: session.x,
@@ -2630,6 +2658,7 @@ function enterWorld(peer, requestedName, { arrival = null } = {}) {
         ]
       : []),
   );
+  session.adventure = createAdventureState();
   session.inWorld = true;
   friendNotifications.enter(session);
   session.worldUndo = null;
@@ -2693,11 +2722,12 @@ function sendTileUpdate(session, x, y) {
   const checkpointRemoved = changed && previousTile?.fg !== world.tileAt(x, y)?.fg &&
     isCheckpointItem(itemLookup.byID.get(previousTile?.fg));
   rememberPublishedTile(world, x, y);
-  const packet = TankPacket.from({ type: 5, state: 0x8, xPunch: x, yPunch: y, data: () => data });
   for (const observer of sessions.values()) {
     if (!observer.inWorld || observer.worldName !== world.name || (!changed && observer !== session)) continue;
     clearSessionSpotlightAt(observer, x, y);
-    observer.peer.send(packet);
+    const invalidated = invalidateAdventureTile(observer.adventure, world, x, y);
+    observer.peer.send(...invalidated, TankPacket.from({ type: 5, state: 8, xPunch: x, yPunch: y,
+      data: () => projectAdventureTile(data, observer.adventure, world, x, y) }));
     if (changed) refreshPlayerTitles(observer);
   }
   if (checkpointRemoved) clearCheckpointSelections(world.name, { x, y });
@@ -2963,6 +2993,15 @@ function handleTileChange(session, tank) {
     sendTileUpdate(session, x, y);
     sendConsole(session, "That tile is out of reach.");
     return;
+  }
+  if (item?.id === 18 && isAdventureItem(itemLookup.byID.get(tile.fg))) {
+    const collected = collectAdventureItem(session.adventure, world, x, y, itemLookup);
+    if (collected.accepted) session.peer.send(collected.packet);
+    // Visitors can collect the quest item, but only builders damage its source.
+    if (!tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup }).accepted) {
+      if (collected.reason === 'adventure-full') sendConsole(session, 'Your adventure inventory is full.');
+      return;
+    }
   }
   if (tile.fg === 3316) {
     if (item?.id === 32) {
@@ -5260,6 +5299,13 @@ function handleCreativeDialog(session, fields) {
 
 function handleDoorActivation(session, tank) {
   session.interactiveDialogContext = null;
+  const x = tank.xPunch, y = tank.yPunch;
+  if (session.world.tileAt(x, y)?.fg === GORILLA_ID) {
+    if (!canReachTile(session, x, y, { punch: true })) return;
+    const fed = feedAdventureGorilla(session.adventure, session.world, x, y);
+    if (fed.accepted) { session.peer.send(fed.packet); sendAdventureTile(session, x, y); }
+    return;
+  }
   if (activateLocalCheckpoint(session, tank.xPunch, tank.yPunch)) return;
   const result = resolveDoorActivation(
     session.world,
@@ -5869,6 +5915,7 @@ server.on("raw", (netID, channelID, data) => {
         session.x,
         session.y,
         itemLookup,
+        { adventure: session.adventure, nowMs: now },
       );
       const spikeJuiceImmune = session.characterProfile?.temporaryPowers?.includes(
         TEMPORARY_POWER.SPIKE_JUICE_IMMUNITY,

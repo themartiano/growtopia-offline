@@ -22,7 +22,7 @@ const itemLookup = buildItemLookup([
   { id: 100, name: "Wood Block", type: 17, flags: 1 },
   { id: 14, name: "Cave Background", type: 18, flags: 0 },
   { id: 542, name: "Pot O' Gold", type: 5, flags: 0 },
-  { id: 4344, name: "Howler", type: 94, flags: 0 },
+  { id: 4344, name: "Howler", type: 93, flags: 0 },
   { id: 714, name: "Olmec Head", type: 17, flags: 0 },
   { id: 260, name: "Golden Block", type: 17, flags: 0 },
   { id: 242, name: "World Lock", type: 3, flags: 0 },

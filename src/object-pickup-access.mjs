@@ -1,3 +1,4 @@
+import { GORILLA_ID, adventureTileFlags } from './adventure-items.mjs';
 import { governingLock, hasDirectLockAccess, tileEditPermission } from "./lock-permissions.mjs";
 
 export const PROTECTED_GROUND_DISPLAY_IDS = new Set([1422, 2488]);
@@ -13,14 +14,16 @@ function tileAt(world, x, y) {
 // route search cross platforms and one-way blocks, but requires a non-solid
 // destination. Keep this distinct from the stricter inventory-drop placement.
 export function pickupTilePassage(world, tile, itemLookup, {
-  playerUserID = 1, route = false, gatewayPermissionCache = null,
+  playerUserID = 1, route = false, gatewayPermissionCache = null, adventure = null, nowMs = Date.now(),
 } = {}) {
   if (!tile) return { passable: false, reason: "pickup-missing-tile" };
   const id = tile.fg || tile.bg || 0;
   if (id === 0) return { passable: true };
   const item = itemLookup?.byID?.get(id);
   if (!item) return { passable: false, reason: "pickup-unknown-tile" };
-  const on = (tile.flags & ON) !== 0;
+  const index = id === GORILLA_ID && adventure ? world.tiles.indexOf(tile) : -1;
+  const flags = index < 0 ? tile.flags : adventureTileFlags(adventure, tile, index % world.width, Math.floor(index / world.width), world.width, nowMs);
+  const on = (flags & ON) !== 0;
   let passable;
   switch (item.collisionType) {
     case 0: case 5: passable = true; break;
@@ -54,7 +57,7 @@ export function pickupTilePassage(world, tile, itemLookup, {
 
 /** Validate geometry and object ownership before any item or gem credit. */
 export function validateWorldObjectAccess(world, object, {
-  itemLookup, sessionX, sessionY, playerUserID = 1,
+  itemLookup, sessionX, sessionY, playerUserID = 1, adventure = null, nowMs = Date.now(),
 } = {}) {
   const reject = reason => ({ accepted: false, reason });
   if (!Number.isInteger(world?.width) || !Number.isInteger(world?.height) ||
@@ -71,7 +74,7 @@ export function validateWorldObjectAccess(world, object, {
   const destination = tileAt(world, tx, ty), start = tileAt(world, sx, sy);
   if (!destination || !start) return reject("invalid-pickup-geometry");
   const gatewayPermissionCache = new Map();
-  const passageOptions = { playerUserID, gatewayPermissionCache };
+  const passageOptions = { playerUserID, gatewayPermissionCache, adventure, nowMs };
   const passage = pickupTilePassage(world, destination, itemLookup, passageOptions);
   if (!passage.passable) return reject(passage.reason);
   if (PROTECTED_GROUND_DISPLAY_IDS.has(destination.fg)) {
