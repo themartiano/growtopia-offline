@@ -36,3 +36,10 @@ test('pull command resolves exact handles before unique prefixes and rejects amb
  assert.equal(resolvePullTarget(actor,[target],'owner').reason,'Ouch!');
  assert.match(resolvePullTarget(actor,[{...target,worldName:'OTHER'}],'Guest').reason,/not in/);
 });
+test('kick target resolution keeps action-specific usage and self-kick responses without selecting self',()=>{
+ const {actor,target}=fixture();
+ assert.match(resolvePullTarget(actor,[actor,target],'','kick').reason,/Usage: \/kick/);
+ assert.match(resolvePullTarget(actor,[actor,target],'Owner','kick').reason,/boot to the backside/);
+ assert.equal(resolvePullTarget(actor,[target],'guest','kick').target,target);
+ assert.match(resolvePullTarget({...actor,inWorld:false},[target],'guest','kick').reason,/Enter a world/);
+});

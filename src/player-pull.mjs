@@ -16,11 +16,11 @@ export function planPlayerPull(world, actor, target) {
   return { accepted: true, x: actor.x, y: actor.y };
 }
 
-export function resolvePullTarget(actor, candidates, text) {
+export function resolvePullTarget(actor, candidates, text, action = "pull") {
   const name = String(text ?? "").trim().toLowerCase();
-  if (!actor?.inWorld) return { reason: "Enter a world before pulling a player." };
-  if (!/^[a-z0-9_-]{1,32}$/.test(name)) return { reason: "Usage: /pull <local profile handle>." };
-  if (name === actor.identityName?.toLowerCase()) return { reason: "Ouch!" };
+  if (!actor?.inWorld) return { reason: `Enter a world before using /${action}.` };
+  if (!/^[a-z0-9_-]{1,32}$/.test(name)) return { reason: `Usage: /${action} <local profile handle>.` };
+  if (name === actor.identityName?.toLowerCase()) return { reason: action === "kick" ? "You give yourself a solid boot to the backside. But what did that really accomplish?" : "Ouch!" };
   const players = [...candidates].filter(p => p !== actor && p.loggedIn && p.inWorld &&
     p.worldName === actor.worldName && typeof p.identityName === "string");
   const exact = players.find(p => p.identityName.toLowerCase() === name);

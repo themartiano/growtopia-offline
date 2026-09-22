@@ -111,8 +111,7 @@ cover listed access, public denial, owner protection and command ambiguity.
 
 This implements the documented ordinary permission model; it does not establish
 official mixed-owner area precedence, Builder's Lock variants or avatar-boundary
-selection. Native sound/render fidelity also remains unverified. Kick is still
-unimplemented. The live full regression at `4c56ff7` predates this addition.
+selection. Native sound/render fidelity also remains unverified. Kick is implemented in the later checkpoint below. The live full regression at `4c56ff7` predates this addition.
 
 ## Verification
 
@@ -130,3 +129,37 @@ unimplemented. The live full regression at `4c56ff7` predates this addition.
 
 No GUI or audio testing was performed. The subsequent complete native suite
 passed all 111 groups at `4675c57`, including the expanded inspection checks.
+
+
+## Kick integration
+
+`/kick <local handle>` and eligible Wrench menus now kick the target to the
+Main Door using the existing death/respawn packet sequence. The saved Checkpoint
+is bypassed for this action and preserved for the next ordinary respawn. The
+[community command guide](https://growtopiawiki.com/index.php?title=Chat&oldid=249445)
+describes this White Door behavior. Worlds without an entrance use the existing
+local fallback spawn; this fallback is local behavior, not an online parity claim.
+
+Kick uses the same current target-area, direct-access and controlling-owner
+protection checks as Pull. Public editing does not grant Kick. Permission is
+rechecked when the button is submitted, and target movement or revoked access
+invalidates authorization. The earlier cross-lock/Builder's Lock and avatar
+boundary questions remain unresolved rather than being treated as verified.
+
+Before moving a target, the server cancels their trade and invalidates open
+inspection/interactive contexts. Inventory, gems, profile, XP and the saved
+checkpoint are unchanged. The existing respawn path handles adventure-goblet
+loss, contact-health reset, unfreezing and camera reset. No new guessed sound
+asset is sent; native `OnKilled` feedback uses the same path as existing hazards.
+Rendered death effects and audible feedback remain unverified while GUI testing
+is paused.
+
+The native `--player-kick-only` test covers command and Wrench activation,
+position/death/overlay packets, observer movement, other-world exclusion,
+checkpoint bypass followed by an ordinary checkpoint respawn, stale replies,
+trade cancellation, unchanged saves, moving out of an area and access removal
+while a menu is open. The existing `--player-pull-only` remains a regression
+check. Command-resolution tests cover self-kick, invalid input and local handles.
+The full unit suite passed 1,203 tests before the additional focused Kick
+resolution test, which also passes. Kickall and temporary world bans remain
+unimplemented.

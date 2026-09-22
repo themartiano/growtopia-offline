@@ -1569,7 +1569,7 @@ function repairMainDoor(session) {
   );
 }
 
-function respawnSession(session, { cause = null, announce = true } = {}) {
+function respawnSession(session, { cause = null, announce = true, ignoreCheckpoint = false } = {}) {
   if (!session.inWorld || !session.world) {
     return { accepted: false, reason: "not-in-world" };
   }
@@ -1578,7 +1578,7 @@ function respawnSession(session, { cause = null, announce = true } = {}) {
   const respawnFallback = findDoorArrival(session.world);
   const resolved = resolveCheckpointRespawn(
     session.world,
-    session.respawn,
+    ignoreCheckpoint ? null : session.respawn,
     itemLookup,
     { fallback: respawnFallback },
   );
@@ -1898,6 +1898,22 @@ function pullPlayer(session, target) {
   }
 }
 
+function kickPlayer(session, target) {
+  if (session.peer.native?.connected !== true || target.peer.native?.connected !== true) return;
+  const plan = planPlayerPull(session.world, session, target);
+  if (!plan.accepted) {
+    sendConsole(session, plan.reason === "lock-owner-protected" ? "You cannot kick the owner of that lock."
+      : "Can't kick, that player is not standing in an area you control!");
+    return;
+  }
+  playerTrading.cancel(target, "A player was kicked. Trade canceled.");
+  for (const candidate of sessions.values()) {
+    if (candidate === target || candidate.playerInspectionContext?.connectionID === target.connectionID) candidate.playerInspectionContext = null;
+  }
+  respawnSession(target, { cause: "Kick", announce: false, ignoreCheckpoint: true });
+  target.peer.send(Variant.from("OnTextOverlay", `You were kicked by ${session.displayName}`));
+}
+
 function showSandboxPlayerDashboard(session, rawNetID) {
   if (!session.inWorld || !session.world) return;
   session.playerInspectionContext = null;
@@ -1910,7 +1926,7 @@ function showSandboxPlayerDashboard(session, rawNetID) {
       avatarNetID: target.avatarNetID, connectionID: target.connectionID, dialogName: "popup" };
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted })));
     return;
   }
   const favorites = reconcileFavoriteItems(session);
@@ -1961,6 +1977,9 @@ function handlePlayerInspection(session, fields) {
   } else if (fields.dialog_name === "popup" && button === "Pull") {
     session.playerInspectionContext = null;
     pullPlayer(session, target);
+  } else if (fields.dialog_name === "popup" && button === "Kick") {
+    session.playerInspectionContext = null;
+    kickPlayer(session, target);
   } else if (fields.dialog_name === "popup" && button === "trade") {
     session.playerInspectionContext = null;
     playerTrading.request(session, target);
@@ -1972,7 +1991,7 @@ function handlePlayerInspection(session, fields) {
     context.dialogName = "popup";
     session.playerInspectionContext.sharedHome = target.profileSharing.load().showHome ? target.homeWorld.load().world : null;
     session.peer.send(Variant.from("OnDialogRequest", buildOtherPlayerDialog(target,
-      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted })));
+      { formattedName: playerTitlePresentation(target).name, canPull: planPlayerPull(session.world,session,target).accepted, canKick: planPlayerPull(session.world,session,target).accepted })));
   } else {
     session.playerInspectionContext = null;
   }
@@ -2357,9 +2376,9 @@ function handleChatInput(session, text) {
     return;
   }
 
-  if (command === "pull") {
-    const result = resolvePullTarget(session, sessions.values(), argumentsText);
-    if (result.target) pullPlayer(session, result.target);
+  if (command === "pull" || command === "kick") {
+    const result = resolvePullTarget(session, sessions.values(), argumentsText, command);
+    if (result.target) (command === "kick" ? kickPlayer : pullPlayer)(session, result.target);
     else sendConsole(session, result.reason);
     return;
   }
@@ -2634,7 +2653,7 @@ function handleChatInput(session, text) {
   if (command === "help" || command === "sandbox") {
     sendConsole(
       session,
-      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
+      "`wLocal commands: /stats, /status, /me, /who, /msg, /r, /trade, /pull, /kick, /item, /drop, /take, /items, /world, /worlds, /home, /sethome, /respawn, /place, /fill, /clear, /undo, /repairdoor, /profile, /account, /controls, /zoom, /weather, /resetworld.``",
     );
     showSandboxHelp(session);
     return;
