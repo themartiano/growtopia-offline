@@ -214,3 +214,22 @@ All eleven native processes exited successfully; GUI/audio playback remain
 unverified. Production rules were unchanged. These are focused results, not a
 new complete-suite pass: the last combined run still completed 82 groups before
 its recorded failure.
+
+Playable handoff (September 23): six focused groups pass for local identities,
+world chat, world powers, shared reset, shared checkpoints and player trading.
+Four friend groups also pass (requests, menus, notifications and batch actions).
+The shared-world fixtures explicitly move avatars near lock/crystal/checkpoint
+interactions and restore their intended positions for item transfers. The
+private-message focused run remains failing at a distant punch in its fixture
+(`/tmp/growtopia-private-messages-audit.log`); it was not changed or claimed green.
+
+At the user's request to round up a playable build, the combined run was
+intentionally interrupted by terminating only its identified temporary server.
+It had completed 84 groups and was entering the text-access fixture; its terminal
+startup timeout is a consequence of that interruption, not an observed startup
+regression. Log: `/tmp/growtopia-full-controls-regression-13.log`; preserved state:
+`/var/folders/9s/7psmwt5j7w7c0j7nkrql8gfw0000gn/T/growtopia-protocol-LRxkIZ`.
+The harness exited. The app/runtime overrides were rebuilt, signature and silent
+launcher self-tests passed, and the existing user Applications copy was updated.
+The focused `--launch-profile-only` native login test passes. The app and game
+were not opened. This handoff does not establish complete offline parity.

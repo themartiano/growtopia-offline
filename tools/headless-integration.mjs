@@ -4900,6 +4900,7 @@ async function runSharedCheckpointChecks() {
   const before = ids.map(id => fresh(id).loadPlayerState());
   const fence = async c => { const mark = c.received.length; c.chat("/events");
     await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Use /event")); };
+  owner.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 }));
   let mark = guest.received.length;
   owner.tile(18, 3, 2); await guest.waitTile(mark, 3, 2); await fence(guest);
   assert.equal(guest.received.slice(mark).some(p => variantValues(p)[0] === "SetRespawnPos"), false);
@@ -4983,6 +4984,7 @@ async function runSharedResetChecks() {
   const backup = JSON.parse(readFileSync(join(dataDirectory, "worlds", "HEADLESS.json.pre-reset.json"), "utf8"));
   assert.equal(backup.tiles[2 * backup.width + 5].fg, 2);
   mark = a.received.length;
+  b.send(TankPacket.from({ type: 0, xPos: 6 * 32, yPos: 32 }));
   b.tile(2, 6, 2); await a.waitTile(mark, 6, 2);
   assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(5, 2).fg, 0, "another player's save cannot restore old terrain");
   assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(6, 2).fg, 2);
@@ -5018,6 +5020,8 @@ async function runWorldPowerChecks() {
   const owner = await connect();
   const guest = await connect({ serverPorts: owner.ports, localName: names[1] });
   const elsewhere = await connect({ serverPorts: owner.ports, localName: names[2], worldName: "POWEROTHER" });
+  owner.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 32 }));
+  guest.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 32 }));
   const clients = [owner, guest, elsewhere];
   const ownID = c => Number(/netID\|(\d+)/u.exec(variantValues(c.received.find(p => {
     const v = variantValues(p); return v[0] === "OnSpawn" && v[1].includes("type|local");
@@ -5164,13 +5168,17 @@ async function runLocalIdentityChecks() {
   assert.equal(fresh(2).loadPlayerState().inventory.get(2), 40);
   assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(4, 2).fg, 0);
   assert.equal(a.received.slice(markA).some(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 4 && p.readInt32LE(52) === 2), false);
+  await move(b, a, 2, 30 * 32, 0);
   markB = b.received.length; b.tile(32, 30, 0);
   await b.waitVariant("OnDialogRequest", markB, v => v[1].includes("end_dialog|lock_view"));
+  await move(b, a, 2);
   const setPublic = async value => {
+    await move(a, b, 1, 30 * 32, 0);
     const mark = a.received.length; a.tile(32, 30, 0);
     await a.waitVariant("OnDialogRequest", mark, v => v[1].includes("end_dialog|lock_edit"));
     a.send(TextPacket.from(2, `action|dialog_return\ndialog_name|lock_edit\ntilex|30\ntiley|0\ncheckbox_public|${value}\nbuttonClicked|OK`));
     await a.waitTile(mark, 30, 0); await fence(a);
+    await move(a, b, 1);
   };
   await setPublic(1);
   markA = a.received.length; markB = b.received.length;
@@ -5279,6 +5287,7 @@ async function runLocalIdentityChecks() {
   await wrenchOther();
   await travel(b, "BOBHOME");
   await a.waitVariant("OnRemove", markA, v => v[1].includes("netID|2"));
+  b.send(TankPacket.from({ type: 0, xPos: 3 * 32, yPos: 0 }));
   markB = b.received.length; b.tile(242, 3, 0); await b.waitInventory(markB); await b.waitTile(markB, 3, 0);
   assert.equal(fresh(2).loadWorld("BOBHOME").tileAt(3, 0).extra.ownerUserID, 2);
   assert.equal(fresh(2).loadPlayerState().inventory.get(242), 3);
