@@ -149,7 +149,7 @@ export const WORLD_LOCK_STYLE_ITEM_IDS = new Set([
 // excludes Path Marker and online NPC/prop variants until their own behavior
 // is implemented.
 export const SIGN_ITEM_IDS = new Set([
-  20, 24, 26, 28, 608, 784, 986, 1426, 1428, 1430, 1432, 1906, 2396,
+  20, 24, 26, 28, 608, 784, 986, 1042, 1426, 1428, 1430, 1432, 1906, 2396,
   2414, 2586, 2948, 3522, 3758, 4470, 5622, 6102, 7456, 11186, 11426,
   13802,
 ]);

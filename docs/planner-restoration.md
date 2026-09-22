@@ -274,17 +274,28 @@ An exact comparison verified that only the 13 foreground IDs and their default
 Door extras changed. START and all unrelated fields/worlds remained identical.
 Repeating restoration produces zero changes or skips; later link edits are kept.
 
-The current total is **1,115 / 1,173 original tiles restored (95%)**, leaving
-**58 placeholders across 12 families**. This measures layout restoration, not
-complete gameplay parity. Unit, native Sungate multiplayer and all 16 imported
-world entry/restart tests pass. GUI and audio playback remain untested.
+## Western Banners restored
 
-## Remaining replacements (58 tiles)
+All 12 original Western Banners in MONEYCHANGER now use the ordinary protected
+sign editor and native text framing. [Evidence](western-banner-evidence.md)
+records the wiki/native checks and headless access/persistence verification.
+Messages begin blank because source layouts omit their text.
+
+Backup: `data/planner-restoration-backups/1790077814905-80542c6c-0c41-469c-a298-58af505a64d6`.
+An exact comparison verified that only 12 foreground IDs changed. START and all
+other fields/worlds were unchanged. Repeat restoration makes zero changes/skips.
+
+The current total is **1,127 / 1,173 original tiles restored (96%)**, leaving
+**46 placeholders across 11 families**. This measures layout restoration, not
+complete gameplay parity. **1,133 unit tests**, native text-editor checks across
+all lock roles, and all 16 imported-world entry/restart tests pass. GUI and audio
+playback remain untested.
+
+## Remaining replacements (46 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
 | Laboratory | 12 | Stove |
-| Western Banner | 12 | Sign |
 | Crime In Progress | 6 | Sign |
 | Game Block | 5 | High Tech Block |
 | Security Camera | 5 | Television |

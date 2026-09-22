@@ -71,7 +71,7 @@ function countsByType(items) {
 
 test("pins the universal facing catalogue census to already-supported paths", () => {
   // Magic Egg uses owned placement into Bunny Egg, never an ordinary seed tile.
-  assert.equal(supportedForegrounds.length, 10_295); // Includes Acid, Evil Eye, Silkworm Gorilla and the two audited treasures.
+  assert.equal(supportedForegrounds.length, 10_296); // Includes Acid, Evil Eye, Silkworm Gorilla and the two audited treasures.
   assert.equal(flippableForegrounds.length, 614);
   assert.equal(supportedBackgrounds.length, 326);
   assert.equal(flippableBackgrounds.length, 43);

@@ -965,6 +965,7 @@ async function runTextTileAccessChecks() {
   const families=[
     {id:12,x:2,name:"door",fields:"door_name|Saved Door\ndoor_target|:AWAY\ndoor_id|HOME\ncheckbox_locked|0",expected:{label:"Saved Door",destination:":AWAY",id:"HOME",flags:8}},
     {id:20,x:3,name:"sign",fields:"sign_text|Saved Sign",expected:{text:"Saved Sign"}},
+    {id:1042,x:5,name:"sign",fields:"sign_text|Welcome to the West 雪",expected:{text:"Welcome to the West 雪"}},
     {id:1684,x:4,name:"path_marker",fields:"marker_id|AWAY",expected:{kind:"path-marker",id:"AWAY"}},
   ];
   for(const role of ["owner","admin","public","unlocked","private","area-private","area-admin"]) {
@@ -984,7 +985,7 @@ async function runTextTileAccessChecks() {
     let c=await connect();await c.waitInventory(0);
     const beforePlayer=freshStore().loadPlayerState();
     const reply=(f,button="OK",x=f.x)=>TextPacket.from(2,`action|dialog_return\ndialog_name|${f.name}_edit\ntilex|${x}\ntiley|0\n${f.fields}\nbuttonClicked|${button}`);
-    const open=async(f,suffix="edit")=>{const m=c.received.length;c.tile(32,f.x,0);return variantValues(await c.waitVariant("OnDialogRequest",m,v=>v[1].includes(`${f.name}_${suffix}`)))[1];};
+    const open=async(f,suffix="edit")=>{c.send(TankPacket.from({type:0,state:0,xPos:(f.x-1)*32,yPos:0}));const m=c.received.length;c.tile(32,f.x,0);return variantValues(await c.waitVariant("OnDialogRequest",m,v=>v[1].includes(`${f.name}_${suffix}`)))[1];};
     const sync=async()=>{const m=c.received.length;c.chat("/events");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Use /event"));};
     const denied=role==="private"||role==="area-private";
     for(const f of families) {
@@ -1012,7 +1013,7 @@ async function runTextTileAccessChecks() {
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(),savedWorld);assert.deepEqual(freshStore().loadPlayerState(),beforePlayer);
     await stopServer();
   }
-  checks.push("Sign, Door and Path Marker editors enforce owner/listed/public/unlocked access with area precedence, show private visitors read-only views, ignore Cancel and forged/replayed/revoked replies, and persist complete text/destination edits across restart without changing inventory or gems");
+  checks.push("Sign, Western Banner, Door and Path Marker editors enforce owner/listed/public/unlocked access with area precedence, show private visitors read-only views, ignore Cancel and forged/replayed/revoked replies, and persist complete text/destination edits across restart without changing inventory or gems");
 }
 
 async function runDoorAccessChecks() {
