@@ -174,3 +174,20 @@ The subsequent focused mannequin and Display Block runs pass with the position
 corrections now included here. A complete-suite pass remains unverified; the
 next combined run must include those last two fixes. No GUI or audio playback
 was used, and all test servers from this checkpoint have exited.
+
+The following eight focused native groups also pass: text-tile access, ordinary
+door access, password/Haunted Doors, vending ownership, vending purchases,
+DigiVend upgrades, Display Shelves and Phone Booths. Shelf editors now explicitly
+approach their target, including private/public/listed visitors. Password-door
+configuration approaches the door again after cross-world travel. The vending
+owner fixture expects the general out-of-reach rejection on the initial distant
+Wrench request and verifies that no dialog opens and world/player saves remain
+unchanged; the later distant-confirmation check still exercises the vending
+handler's own distance rejection.
+
+These runs verify stock/currency conservation, confirmations and replay
+rejection, stored-item transfers, access rules, persistence and emitted feedback
+packets. They do not verify rendered UI or audible playback. All eight native
+processes exited successfully. No production gameplay rule changed in this
+checkpoint. The latest completed full-suite attempt remains at 82 groups;
+these focused passes must not be counted as a new complete-suite result.

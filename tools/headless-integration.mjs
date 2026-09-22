@@ -1127,7 +1127,7 @@ async function runPasswordDoorChecks() {
     const begin=async()=>{await move();const mark=c.received.length;activate();const dialog=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("password_reply")))[1];
       assert.ok(!dialog.includes(password));assert.ok(!dialog.includes(":LAND"));await c.waitVariant("OnSetFreezeState",mark,v=>v[1]===0);await c.waitVariant("OnZoomCamera",mark);
       assert.deepEqual(variantValues(await c.waitVariant("OnSetPos",mark))[1],[64,0]);return mark;};
-    const configure=async(destination=":LAND",open="1")=>{const mark=c.received.length;c.tile(32,2,0);
+    const configure=async(destination=":LAND",open="1")=>{await move();const mark=c.received.length;c.tile(32,2,0);
       const editor=variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("door_edit")))[1];assert.match(editor,/door_id\|Password\|/);
       c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|door_edit\ntilex|2\ntiley|0\ndoor_name|Guarded\ndoor_target|${destination}\ndoor_id|${password.toLowerCase()}\ncheckbox_locked|${open}\nbuttonClicked|OK`));
       await c.waitTile(mark,2,0);assert.equal(freshStore().loadWorld("HEADLESS").tileAt(2,0).extra.id,password);};
@@ -1170,7 +1170,11 @@ async function runVendingOwnerChecks() {
     const open = async () => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("vending_")))[1]; };
     const reply = (fields, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|vending_edit\ntilex|${x}\ntiley|0\n${fields}`));
     const extra = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra;
-    await move(5); let mark = c.received.length; c.tile(32, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("Get closer"));
+    const beforeDistantOpen = freshStore().loadWorld("HEADLESS").toJSON(), beforeDistantPlayer = freshStore().loadPlayerState();
+    await move(5); let mark = c.received.length; c.tile(32, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("That tile is out of reach"));
+    assert.equal(c.received.slice(mark).some(p => variantValues(p)[0] === "OnDialogRequest"), false);
+    assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeDistantOpen);
+    assert.deepEqual(freshStore().loadPlayerState(), beforeDistantPlayer);
     await move(); assert.match(await open(), /add_item_picker\|stockitem/);
     mark = c.received.length; reply(`stockitem|${hat}`); assert.equal(inventoryEntries(await c.waitInventory(mark)).has(hat), false);
     await c.waitVariant("OnSetClothing", mark); await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("pullstocks"));
@@ -1316,7 +1320,7 @@ async function runDisplayShelfChecks() {
     let c = await connect(); await c.waitInventory(0);
     const slots = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra.itemIDs;
     const sync = async () => { const m = c.received.length; c.chat("/events"); await c.waitVariant("OnConsoleMessage", m, v => v[1].includes("Use /event")); };
-    const open = async () => { const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("display_shelf_edit")))[1]; };
+    const open = async () => { c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 0 })); const m = c.received.length; c.tile(32, 2, 0); return variantValues(await c.waitVariant("OnDialogRequest", m, v => v[1].includes("display_shelf_edit")))[1]; };
     const send = (action, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|display_shelf_edit\ntilex|${x}\ntiley|0\n${action}`));
     const transfer = async action => { await open(); const m = c.received.length; send(action); await c.waitInventory(m); const packet = await c.waitTile(m, 2, 0); assert.equal(packet[68], 43); assert.deepEqual([0, 1, 2, 3].map(i => packet.readUInt32LE(69 + 4 * i)), slots()); return m; };
     const dialog = await open(); assert.deepEqual([...dialog.matchAll(/add_item_picker\|replace(\d)/g)].map(m => +m[1]), [2, 1, 3, 4]); assert.doesNotMatch(dialog, /add_text_input|Take All/);
@@ -1356,7 +1360,9 @@ async function runDisplayShelfChecks() {
     applyBasicTileAction(world.tileAt(30, 0), itemLookup.byID.get(242), { world });
     const lock = world.tileAt(30, 0); lock.extra.ownerUserID = 2; lock.extra.accessIDs = role === "admin" ? [1] : []; lock.flags = role === "public" ? 0x80 : 0;
     freshStore().saveWorldAndPlayerState(world, { inventory: new Map([[18, 1], [32, 1], [2, 1]]), gems: 321 });
-    const c = await connect(); await c.waitInventory(0); let mark = c.received.length; c.tile(32, 2, 0);
+    const c = await connect(); await c.waitInventory(0);
+    c.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 0 }));
+    let mark = c.received.length; c.tile(32, 2, 0);
     const dialog = variantValues(await c.waitVariant("OnDialogRequest", mark, v => v[1].includes("display_shelf_")))[1];
     if (role === "private") { assert.match(dialog, /display_shelf_view/); assert.doesNotMatch(dialog, /add_item_picker|Take All/); }
     else assert.match(dialog, /display_shelf_edit/);
