@@ -23,6 +23,7 @@ const itemLookup = buildItemLookup([
   { id: 14, name: "Cave Background", type: 18, flags: 0 },
   { id: 542, name: "Pot O' Gold", type: 5, flags: 0 },
   { id: 1618, name: "Game Block", type: 52, flags: 0 },
+  { id: 1660, name: "Game Generator", type: 53, flags: 0 },
   { id: 324, name: "High Tech Block", type: 17, flags: 0 },
   { id: 260, name: "Golden Block", type: 17, flags: 0 },
   { id: 242, name: "World Lock", type: 3, flags: 0 },
@@ -40,10 +41,11 @@ test("planner preserves coordinates, layers, wet/glue/paint/facing flags and Mai
   assert.equal(copy.tileAt(3, 2).fg, 6);
 });
 
-test("unsupported objects have explicit replacements and source coordinates; unknown input fails closed", () => {
-  const { world, report } = convertPlannerWorld(fixture({ fg: { 42: "Game Block" } }), { name: "CLONE", itemLookup });
-  assert.equal(world.tileAt(2, 4).fg, 324);
-  assert.deepEqual(report.substitutions[0], { x: 2, y: 4, layer: "fg", originalID: 1618, original: "Game Block", replacementID: 324, replacement: "High Tech Block" });
+test("supported game objects retain native IDs while unknown input fails closed", () => {
+  const { world, report } = convertPlannerWorld(fixture({ fg: { 42: "Game Block", 43: "Game Generator" } }), { name: "CLONE", itemLookup });
+  assert.equal(world.tileAt(2, 4).fg, 1618);
+  assert.equal(world.tileAt(3, 4).fg, 1660);
+  assert.deepEqual(report.substitutions, []);
   assert.throws(() => convertPlannerWorld(fixture({ fg: { 42: "Unknown" } }), { name: "CLONE", itemLookup }), /Unknown/);
   assert.throws(() => convertPlannerWorld(fixture(), { name: "../BAD", itemLookup }), /destination/);
   assert.throws(() => convertPlannerWorld(fixture({ fg: { 42: "Main Door" } }), { name: "CLONE", itemLookup }), /exactly one/);

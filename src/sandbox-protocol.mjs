@@ -140,6 +140,8 @@ import {
   MINING_MECH_POWER,
 } from "./wearable-effects.mjs";
 import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
+import { GAME_TILE_IDS, sanitizeGameTileExtra } from './game-tile-extra.mjs';
+import { GAME_GENERATOR_ID, createGameGeneratorExtra } from './game-generator-extra.mjs';
 
 export { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile };
 
@@ -1122,6 +1124,14 @@ export function applyBasicTileAction(
     return replaceForeground(item.id, sanitizeGivingTreeExtra({ placedAtMs: nowMs }, { nowMs }), "giving-tree");
   }
 
+  if (GAME_TILE_IDS.has(item.id)) {
+    return replaceForeground(item.id, sanitizeGameTileExtra(), "game-tile");
+  }
+
+  if (item.id === GAME_GENERATOR_ID) {
+    return replaceForeground(item.id, createGameGeneratorExtra(), "game-generator");
+  }
+
   if (
     isGatewayItem(item) ||
     isCheckpointItem(item) ||
@@ -1271,6 +1281,8 @@ export function sanitizeBasicWorld(
     const isStormCloud = isStormCloudItem(item);
     const isGivingTree = isGivingTreeItem(item);
     const isBunnyEgg = isBunnyEggItem(item);
+    const isGameTile = GAME_TILE_IDS.has(tile.fg);
+    const isGameGenerator = tile.fg === GAME_GENERATOR_ID;
     if (isWorldLockStyle && !isDuplicateWorldLock) foundWorldLock = true;
     if (isXenonite) foundXenonite = true;
 
@@ -1314,7 +1326,9 @@ export function sanitizeBasicWorld(
       !isSilkworm &&
       !isStormCloud &&
       !isGivingTree &&
-      !isBunnyEgg
+      !isBunnyEgg &&
+      !isGameTile &&
+      !isGameGenerator
     ) {
       tile.fg = 0;
       tile.flags &= ~(TILE_FLAG_GLUED | TILE_PAINT_MASK);
@@ -1350,7 +1364,9 @@ export function sanitizeBasicWorld(
       isSilkworm ||
       isStormCloud ||
       isGivingTree ||
-      isBunnyEgg
+      isBunnyEgg ||
+      isGameTile ||
+      isGameGenerator
     ) {
       let normalized = isSeed
         ? sanitizeSeedExtra(tile.extra, { nowMs })

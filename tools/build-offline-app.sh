@@ -37,13 +37,35 @@ with (pathlib.Path(app) / 'Contents' / 'Info.plist').open('wb') as output:
 PY
 
 readonly iconset="$build_dir/Offline.iconset"
+/bin/rm -rf "$iconset"
 /bin/mkdir -p "$iconset"
 "$build_dir/GrowtopiaOffline" --make-icon "$build_dir/icon.png"
 for size in 16 32 128 256 512; do
   /usr/bin/sips -z "$size" "$size" "$build_dir/icon.png" --out "$iconset/icon_${size}x${size}.png" >/dev/null
   /usr/bin/sips -z "$((size * 2))" "$((size * 2))" "$build_dir/icon.png" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
-/usr/bin/iconutil -c icns "$iconset" -o "$app_path/Contents/Resources/Offline.icns"
+if ! /usr/bin/iconutil -c icns "$iconset" -o "$app_path/Contents/Resources/Offline.icns" 2>/dev/null; then
+  /usr/bin/python3 - "$iconset" "$app_path/Contents/Resources/Offline.icns" <<'PY'
+import pathlib, struct, sys
+
+iconset, output = map(pathlib.Path, sys.argv[1:])
+entries = (
+    ('icp4', 'icon_16x16.png'),
+    ('icp5', 'icon_32x32.png'),
+    ('icp6', 'icon_32x32@2x.png'),
+    ('ic07', 'icon_128x128.png'),
+    ('ic08', 'icon_256x256.png'),
+    ('ic09', 'icon_512x512.png'),
+    ('ic10', 'icon_512x512@2x.png'),
+)
+chunks = []
+for kind, filename in entries:
+    payload = (iconset / filename).read_bytes()
+    chunks.append(kind.encode('ascii') + struct.pack('>I', len(payload) + 8) + payload)
+body = b''.join(chunks)
+output.write_bytes(b'icns' + struct.pack('>I', len(body) + 8) + body)
+PY
+fi
 "$project_root/tools/build-offline-override.sh" >/dev/null
 "$project_root/tools/build-offline-audio.sh" >/dev/null
 /usr/bin/codesign --force --sign - "$app_path"

@@ -1,10 +1,9 @@
 # Game Generator implementation progress
 
-This is a foundation checkpoint, not enabled gameplay. Game Generator and Game
-Block remain unsupported for placement/import; the recorded substitutes remain
-in saved worlds. No live server handler starts matches yet. The shared world
-codec now understands `game-tile-extra.mjs`, so staged game worlds can retain
-their team fields through serialization and reload.
+This document began as a foundation checkpoint. Game Generator and Game Block
+now support placement, import, exact tile framing, local configuration and the
+core live match loop. The shared world codec retains team fields and generator
+rules through serialization and reload.
 
 ## Evidence gathered
 
@@ -55,7 +54,7 @@ exact deadlines, positive/negative scoring effects, block permissions, death
 credit/elimination, last-standing awards, arithmetic conservation and pinned
 native instructions.
 
-## Unverified decisions and next integration work
+## Live adapter status and remaining work
 
 Stable team-color tie breaking, full staged-team overflow rejection, signed
 32-bit configuration bounds, automatic finish on the last remaining side, and
@@ -65,18 +64,19 @@ scoreboard representation still needs verification. These choices must be
 checked while implementing the server adapter, not described as proven online
 parity. Exact defaults are still unknown.
 
-Remaining work includes generator/tile editors and ownership, persistent
-configuration, staging selection from actual positions, late joins and exits,
-player punches, flag stealing/carrying/drops/delivery, goal contact debouncing,
-team grave respawns, game-block temporary replacement/restoration, native
-team/score/timer/effect/audio packets, and use of the durable transition saver.
-Then run multiplayer native protocol tests before restoring the six associated
-Game Block/Generator placeholders. Challenge timers/flags are a separate system
-with prize inventory and supporter eligibility; Scoreboard opens world rankings
-and is not the Game Generator's score display.
+The live adapter now has owner-only generator/tile editors, persistent
+configuration, staging selection from actual positions, flag carrying and
+delivery, goal contact debouncing, recoverable Game Block replacement, deadline
+handling and start/end feedback packets. The six imported Game Block/Generator
+placeholders have been restored to native IDs. Multiplayer headless protocol
+coverage exercises the editor, match start, Game Block hits, flag pickup, goal
+scoring, stop and restoration.
 
-GUI and audio playback remain paused. All 25 remaining placeholder tiles are
-unchanged by this checkpoint.
+Remaining work includes late joins and exits, player-punch combat, grave respawn
+presentation and the exact native scoreboard. Challenge timers/flags are a
+separate system with prize inventory and supporter eligibility; Scoreboard opens
+world rankings and is not the Game Generator's score display. GUI and audio
+playback remain paused. Nineteen unrelated preset placeholders remain.
 
 ## World transition checkpoint
 
@@ -105,14 +105,12 @@ Additional provisional decisions requiring live/reference validation are:
 one carried flag per player, additive goal and flag points on delivery,
 captured flags remaining missing until reset/end, ordinary-flag/egg goal-family
 matching, and rejecting friendly-team punches. These match the current reading
-of the catalogue/guide but are not proven by an online capture. Do not restore
-the imported Game Block/Generator substitutes based only on these tests.
+of the catalogue/guide but are not proven by an online capture.
 
-The engine produces requested effects; the adapter still must resolve player
-positions, enforce normal punch reach/death cooldown, choose team graves,
-complete score-caused respawns (including flag handling), send native packets,
-and commit transitions through the durable saver. Late joins/exits and the actual network UI
-remain unfinished. Existing imported worlds and all 25 placeholders are unchanged.
+The adapter resolves player positions, enforces ordinary reach for Game Block
+punches, publishes native tile and feedback packets, and commits transitions
+through the durable saver. Late joins/exits, player punches, grave presentation
+and the exact scoreboard remain unfinished.
 
 
 ## Interrupted-match recovery checkpoint
@@ -137,6 +135,11 @@ ordering, preservation and partial recovery. The native headless
 `--game-recovery-only` test confirms startup fails readiness on an unwritable
 recovery save, retries successfully, and restores blocks/flags before admission.
 The existing native checkpoint-recovery test also passes with this startup order.
-These tests do not enter a Game Generator world or verify its live gameplay/UI.
-The six Game Block/Generator substitutes and all 25 remaining placeholders stay
-in place pending the live adapter and native feedback contract.
+The local server now exposes owner-only generator and team editors and routes
+start/stop, staging, Game Block punches, flag contact, goal contact and deadline
+transitions through the recovery layer. Headless tests cover the codecs, rules,
+edit guards, transitions, persistence and server routing. Player-punch combat,
+late joins, grave respawn presentation and the exact native scoreboard remain
+open; GUI and audio playback have not been tested.
+The six Game Block/Generator substitutes are restored to native IDs. Nineteen
+Challenge/Scoreboard/Crime In Progress placeholders remain.

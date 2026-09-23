@@ -32,6 +32,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--builder-only',
   '--checkpoint-recovery-only',
   '--game-recovery-only',
+  '--game-live-only',
   '--checkpoints-only',
   '--chests-only',
   '--consumable-xp-only',

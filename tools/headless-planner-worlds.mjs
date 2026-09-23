@@ -34,7 +34,7 @@ function values(packet) { return packet.length >= 61 && packet.readUInt32LE(0) =
 function assertPlannerMapFraming(map, world) {
   const nameLength = map.readUInt16LE(6);
   let offset = 25 + nameLength;
-  const fixed = new Map([[7, 8], [9, 5], [18, 6], [19, 19], [23, 5], [24, 9],
+  const fixed = new Map([[7, 8], [9, 5], [16, 2], [17, 1], [18, 6], [19, 19], [23, 5], [24, 9],
     [40, 5], [43, 17], [49, 10], [52, 1]]);
   const text = new Map([[2, 7], [11, 7], [14, 26], [31, 33], [33, 3], [35, 7], [48, 29]]);
   for (let index = 0; index < world.tiles.length; index++) {

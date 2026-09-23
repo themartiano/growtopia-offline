@@ -22,12 +22,12 @@ test('exported layout CLI creates a world and provenance report without altering
   let result = run('--file', path, '--name', 'MyWorld', '--owner', '7');
   assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /MYWORLD: installed/);
   const worldPath = join(data, 'worlds', 'MYWORLD.json'), bytes = readFileSync(worldPath), world = JSON.parse(bytes);
-  assert.equal(world.tiles[42].extra.ownerUserID, 7); assert.equal(world.tiles[43].fg, 324);
+  assert.equal(world.tiles[42].extra.ownerUserID, 7); assert.equal(world.tiles[43].fg, 1618);
   const reportPath = join(data, 'planner-import-reports');
   const report = JSON.parse(readFileSync(join(reportPath, readdirSync(reportPath)[0])));
   assert.equal(report.results[0].source.sha256, createHash('sha256').update(source).digest('hex'));
   assert.equal(report.results[0].source.file, path);
-  assert.equal(report.results[0].substitutions[0].originalID, 1618);
+  assert.equal(report.results[0].substitutions.length, 0);
   assert.equal(readFileSync(path, 'utf8'), source);
   result = run('--file', path, '--name', 'MYWORLD', '--owner', '9');
   assert.equal(result.status, 0, result.stderr); assert.match(result.stdout, /MYWORLD: existing/);

@@ -1,4 +1,5 @@
 import { GAME_TILE_IDS, sanitizeGameTileExtra, serializeGameTileExtra } from './game-tile-extra.mjs';
+import { GAME_GENERATOR_ID, sanitizeGameGeneratorExtra, serializeGameGeneratorExtra } from './game-generator-extra.mjs';
 import { SECURITY_CAMERA_IDS, sanitizeCameraExtra, serializeCameraExtra } from './security-camera-extra.mjs';
 import { SUNGATE_ID } from './sungates.mjs';
 import { PORTRAIT_IDS, sanitizePortraitExtra, serializePortraitExtra } from './portrait-extra.mjs';
@@ -765,6 +766,7 @@ function itemTypeFrom(options, itemID) {
 }
 
 export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
+  if (itemID === GAME_GENERATOR_ID) return serializeGameGeneratorExtra();
   if (GAME_TILE_IDS.has(itemID)) return serializeGameTileExtra(value?.extra ?? value);
   if (SECURITY_CAMERA_IDS.has(itemID)) return serializeCameraExtra();
   if (itemID === VIP_ENTRANCE_ID) return serializeVIPEntranceExtra(value?.extra ?? value);
@@ -862,6 +864,7 @@ export function serializeKnownTileExtra(itemID, value = {}, options = {}) {
 
 /** Normalize persisted extra data according to the foreground item family. */
 export function normalizeTileExtra(extra, foregroundID, options = {}) {
+  if (foregroundID === GAME_GENERATOR_ID) return sanitizeGameGeneratorExtra(extra);
   if (GAME_TILE_IDS.has(foregroundID)) return sanitizeGameTileExtra(extra);
   if (SECURITY_CAMERA_IDS.has(foregroundID)) return sanitizeCameraExtra(extra);
   if (foregroundID === VIP_ENTRANCE_ID) return sanitizeVIPEntranceExtra(extra);
@@ -942,6 +945,7 @@ export function normalizeTileExtra(extra, foregroundID, options = {}) {
 
 /** Serialize only the TileExtra bytes, without the eight-byte tile prefix. */
 export function serializeTileExtra(extra, foregroundID, options = {}) {
+  if (foregroundID === GAME_GENERATOR_ID) return serializeGameGeneratorExtra(extra);
   if (GAME_TILE_IDS.has(foregroundID)) return serializeGameTileExtra(extra);
   if (SECURITY_CAMERA_IDS.has(foregroundID)) return serializeCameraExtra();
   if (foregroundID === VIP_ENTRANCE_ID) return serializeVIPEntranceExtra(extra);
@@ -1020,6 +1024,7 @@ export function serializeTileExtra(extra, foregroundID, options = {}) {
 
 /** Derive the framing flags owned by the TileExtra payload itself. */
 export function tileExtraStructuralFlags(extra, foregroundID, options = {}) {
+  if (foregroundID === GAME_GENERATOR_ID) return TILE_FLAG_HAS_EXTRA_DATA;
   if (GAME_TILE_IDS.has(foregroundID)) return TILE_FLAG_HAS_EXTRA_DATA;
   if (SECURITY_CAMERA_IDS.has(foregroundID)) return TILE_FLAG_HAS_EXTRA_DATA;
   if (foregroundID === VIP_ENTRANCE_ID) return TILE_FLAG_HAS_EXTRA_DATA;

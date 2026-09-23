@@ -1,4 +1,3 @@
-export const GAME_GENERATOR_ID = 1660;
 export const GAME_TILE_IDS = new Set([1616, 1618, 1620, 1622, 1624, 1626, 1656, 1658, 5992, 5994, 5996, 5998, 6000]);
 export const GAME_TEMPORARY_TILE_IDS = new Set([1620, 1624, 1626, 5994, 5996]);
 export const isGameTileItem = item => GAME_TILE_IDS.has(item?.id) && item.type === 52;

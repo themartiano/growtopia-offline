@@ -1,5 +1,6 @@
 import { startGameWorld, punchGameBlock, takeGameFlag } from '../src/game-world.mjs';
 import { sanitizeGameTileExtra } from '../src/game-tile-extra.mjs';
+import { createGameGeneratorExtra } from '../src/game-generator-extra.mjs';
 import { CAMERA_SETTING_KEYS } from '../src/security-camera-extra.mjs';
 import { sanitizeSilkwormExtra } from '../src/silkworm-extra.mjs';
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
@@ -3988,14 +3989,15 @@ async function runProviderXPChecks() {
   Object.assign(world.tileAt(6,0),{fg:202,bg:0,flags:0,parent:0,extra:createWorldLockExtra({ownerUserID:2})});
   fresh().saveWorld(world);fresh().savePlayerState(new Map([[18,1],[32,1]]),{},{feedbackSounds:false},null,{level:2},0,0,{level:2,xp:299});
   let c=await connect();await c.waitInventory(0);
-  let mark=c.received.length;c.tile(18,3,2);await c.waitVariant('OnTalkBubble',mark,v=>v[2].includes('is now level 3!'));await c.waitTile(mark,3,2);
+  const move=x=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:64}));
+  move(3);let mark=c.received.length;c.tile(18,3,2);await c.waitVariant('OnTalkBubble',mark,v=>v[2].includes('is now level 3!'));await c.waitTile(mark,3,2);
   const rewarded=fresh().loadWorld('HEADLESS');assert.equal(rewarded.droppedObjects.length,1);assert.equal(rewarded.droppedObjects[0].itemID,868);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
-  for(const x of [3,4,5]){mark=c.received.length;c.tile(18,x,2);await c.waitVariant('OnConsoleMessage',mark,v=>/charge time|permission/.test(v[1]));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,1);}
+  for(const x of [3,4,5]){move(x);mark=c.received.length;c.tile(18,x,2);await c.waitVariant('OnConsoleMessage',mark,v=>/charge time|permission/.test(v[1]));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,1);}
   await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
-  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;c.tile(18,8,2);await until(()=>child?.exitCode!==null,'provider XP save failure');assert.equal(child.exitCode,1);
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);move(8);mark=c.received.length;c.tile(18,8,2);await until(()=>child?.exitCode!==null,'provider XP save failure');assert.equal(child.exitCode,1);
   assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===14),false);
   await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});assert.equal(fresh().loadWorld('HEADLESS').droppedObjects.length,2);
-  mark=c.received.length;c.tile(18,8,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('charge time'));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});await stopServer();
+  move(8);mark=c.received.length;c.tile(18,8,2);await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('charge time'));assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});await stopServer();
   fresh().savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
   assert.deepEqual(fresh().loadPlayerState(),original);
   checks.push('provider XP: successful reward/cooldown/level commit together; charging, repeated and unauthorized punches grant no XP; failed save publishes no loot and restart recovers reward and XP once');
@@ -4010,7 +4012,9 @@ async function runFireXPChecks() {
   let c=await connect();await c.waitInventory(0);
   const b=await connect({serverPorts:c.ports,localName:'XPObserver'});await b.waitInventory(0);
   const other=await connect({serverPorts:c.ports,localName:'XPElsewhere',worldName:'XPELSE'});await other.waitInventory(0);
+  const move=x=>c.send(TankPacket.from({type:0,state:0,xPos:x*32,yPos:64}));
   const clients=[c,b,other],marks=clients.map(client=>client.received.length);
+  move(3);
   c.tile(18,3,2);await c.waitTile(marks[0],3,2);
   for(const [i,client] of [c,b].entries()){
     await client.waitVariant('OnTalkBubble',marks[i],v=>v[2].includes('is now level 3!'));
@@ -4020,21 +4024,21 @@ async function runFireXPChecks() {
   let mark=other.received.length;other.chat('/events');await other.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));
   assert.equal(other.received.slice(marks[2]).some(p=>variantValues(p)[0]==='OnTalkBubble'||p.readUInt32LE(0)===4&&p[4]===17&&p.readFloatLE(40)===46),false);
   assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:0});
-  mark=c.received.length;c.tile(18,3,2);c.chat('/status');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('XP: 0 / 550'));assert.equal(fresh().loadPlayerState().firesExtinguished,1);
-  mark=c.received.length;c.tile(18,4,2);await c.waitTile(mark,4,2);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
+  move(3);mark=c.received.length;c.tile(18,3,2);c.chat('/status');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('XP: 0 / 550'));assert.equal(fresh().loadPlayerState().firesExtinguished,1);
+  move(4);mark=c.received.length;c.tile(18,4,2);await c.waitTile(mark,4,2);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
   await stopServer();c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:1});
-  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);mark=c.received.length;c.tile(18,5,2);await until(()=>child?.exitCode!==null,'failed fire XP save stops server');assert.equal(child.exitCode,1);
+  const blocked=fresh().playerPath('player.json')+'.tmp';mkdirSync(blocked);move(5);mark=c.received.length;c.tile(18,5,2);await until(()=>child?.exitCode!==null,'failed fire XP save stops server');assert.equal(child.exitCode,1);
   assert.equal(c.received.slice(mark).some(p=>variantValues(p)[0]==='OnConsoleMessage'&&variantValues(p)[1].includes('Fire extinguished.')),false);
   await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);assert.deepEqual(fresh().loadPlayerState().progression,{level:3,xp:2});assert.equal(fresh().loadPlayerState().firesExtinguished,3);assert.equal(fresh().loadWorld('HEADLESS').tileAt(5,2).flags&0x1000,0);
   const status=async expected=>{const start=c.received.length;c.chat('/status');await c.waitVariant('OnConsoleMessage',start,v=>v[1].includes(expected));};
   // Missing buckets cannot earn credit, and filling ordinary air is not a fire.
-  c.tile(822,6,2);await status('XP: 2 / 550');assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).flags&0x1000,0x1000);
+  move(6);c.tile(822,6,2);await status('XP: 2 / 550');assert.equal(fresh().loadWorld('HEADLESS').tileAt(6,2).flags&0x1000,0x1000);
   mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);
-  mark=c.received.length;c.tile(822,6,2);await c.waitInventory(mark);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().inventory.has(822),false);assert.equal(fresh().loadPlayerState().firesExtinguished,4);
-  c.tile(822,6,2);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().firesExtinguished,4);
-  mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);mark=c.received.length;c.tile(822,7,2);await c.waitInventory(mark);await status('XP: 3 / 550');
+  move(6);mark=c.received.length;c.tile(822,6,2);await c.waitInventory(mark);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().inventory.has(822),false);assert.equal(fresh().loadPlayerState().firesExtinguished,4);
+  move(6);c.tile(822,6,2);await status('XP: 3 / 550');assert.equal(fresh().loadPlayerState().firesExtinguished,4);
+  mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);move(7);mark=c.received.length;c.tile(822,7,2);await c.waitInventory(mark);await status('XP: 3 / 550');
   mark=c.received.length;c.chat('/item 822 1');await c.waitInventory(mark);
-  mkdirSync(blocked);mark=c.received.length;c.tile(822,8,2);await until(()=>child?.exitCode!==null,'failed bucket XP save stops server');assert.equal(child.exitCode,1);
+  mkdirSync(blocked);move(8);mark=c.received.length;c.tile(822,8,2);await until(()=>child?.exitCode!==null,'failed bucket XP save stops server');assert.equal(child.exitCode,1);
   assert.equal(c.received.slice(mark).some(p=>p.readUInt32LE(0)===4&&p[4]===9),false);
   await stopServer();rmSync(blocked,{recursive:true});c=await connect();await c.waitInventory(0);await status('XP: 4 / 550');assert.equal(fresh().loadPlayerState().inventory.has(822),false);assert.equal(fresh().loadPlayerState().firesExtinguished,5);assert.equal(fresh().loadWorld('HEADLESS').tileAt(8,2).flags&0x1000,0);await stopServer();
   checks.push('fire XP: hose and owned bucket base awards, level boundary, same-world feedback, missing-item/dry-tile/replay rejection, bucket debit and XP recovery together, restart and interrupted world/player recovery');
@@ -4208,6 +4212,7 @@ async function runPersonalNavigationChecks() {
   ownedMark=a.received.length;a.send(TextPacket.from(2,`action|dialog_return\ndialog_name|worlds_list\nworlds_token|${/worlds_token\|([^\n]+)/.exec(ownedDialog)[1]}\nbuttonClicked|world_NAVOWN`));await a.waitInventory(ownedMark);await a.waitVariant("OnConsoleMessage",ownedMark,v=>v[1].includes("Welcome to NAVOWN"));
   await travel(a,"NAVVISIT");await travel(a,"NAVOWN");assert.deepEqual(history(0),["HEADLESS","NAVVISIT","NAVOWN"]);
   text=await menu(a);const recent=section(text,"Recently Visited Worlds");assert.ok(recent.indexOf("NAVOWN")<recent.indexOf("NAVVISIT"));assert.match(recent,/NAVOWN/);
+  a.send(TankPacket.from({type:0,xPos:30*32,yPos:0}));let reachMark=a.received.length;a.chat('/events');await a.waitVariant('OnConsoleMessage',reachMark,v=>v[1].includes('Use /event'));
   let ownershipMark=a.received.length;a.tile(18,30,0);await a.waitTile(ownershipMark,30,0);
   text=await menu(a);assert.doesNotMatch(section(text,"My Worlds"),/NAVOWN/);
   ownershipMark=a.received.length;a.tile(242,30,0);await a.waitTile(ownershipMark,30,0);
@@ -4231,12 +4236,13 @@ async function runWorldDiscoveryChecks() {
   let c=await connect();await c.waitInventory(0);
   const menu=async()=>{const mark=c.received.length;c.send(TextPacket.from(2,"action|enter_game"));return variantValues(await c.waitVariant("OnRequestWorldSelectMenu",mark))[1].split("add_heading|My Worlds")[0].split("add_heading|Recently Visited Worlds")[0];};
   const travel=async name=>{const mark=c.received.length;c.send(TextPacket.from(2,`action|join_request\nname|${name}`));await c.waitInventory(mark);};
+  const moveToJammer=async()=>{c.send(TankPacket.from({type:0,xPos:2*32,yPos:2*32}));const mark=c.received.length;c.chat('/events');await c.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));};
   let text=await menu();assert.doesNotMatch(text,/floater\|(?:LAB|HIDDENWORLD)\|/);assert.match(text,/floater\|PUBLICWORLD\|/);
-  await travel("HIDDENWORLD");let mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);
+  await travel("HIDDENWORLD");await moveToJammer();let mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);
   text=await menu();assert.match(text,/floater\|HIDDENWORLD\|/);assert.doesNotMatch(text,/floater\|LAB\|/);
   mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);text=await menu();assert.doesNotMatch(text,/floater\|HIDDENWORLD\|/);
   await stopServer();c=await connect();await c.waitInventory(0);text=await menu();assert.doesNotMatch(text,/floater\|(?:LAB|HIDDENWORLD)\|/);assert.match(text,/floater\|PUBLICWORLD\|/);
-  await travel("LAB");mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);text=await menu();assert.match(text,/floater\|LAB\|/);
+  await travel("LAB");await moveToJammer();mark=c.received.length;c.tile(18,2,2);await waitPunchDamage(c,mark,2,2);text=await menu();assert.match(text,/floater\|LAB\|/);
   await stopServer();checks.push("Signal Jammer world discovery: active saved worlds and LAB hidden, inactive worlds visible, direct entry allowed, live punch toggles refresh listings and restart preserves hiding");
 }
 
@@ -4853,6 +4859,69 @@ async function runGameRecoveryChecks() {
   assert.deepEqual(readFileSync(path), clean);
   await stopServer();
   checks.push("startup restores interrupted Game Blocks and flags before admission; unwritable recovery blocks readiness, retry restores only game foregrounds, repeated startup is idempotent (no live match or GUI claim)");
+}
+
+async function runGameLiveChecks() {
+  const registry = new LocalIdentityRegistry(dataDirectory);
+  const ownerID = registry.resolve('offline-headless').identity.userID;
+  const guestID = registry.resolve('GameGuest').identity.userID;
+  const ownerStore = new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: ownerID });
+  const guestStore = new LocalSandboxStore(dataDirectory, { itemLookup, playerUserID: guestID });
+  const world = LocalWorld.create('HEADLESS', 40, 24, { itemLookup });
+  Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: ownerID }) });
+  Object.assign(world.tileAt(3, 10), { fg: 1660, extra: createGameGeneratorExtra() });
+  Object.assign(world.tileAt(4, 10), { fg: 1618, extra: sanitizeGameTileExtra({ team: 1 }) });
+  Object.assign(world.tileAt(5, 10), { fg: 1622, extra: sanitizeGameTileExtra({ team: 1 }) });
+  Object.assign(world.tileAt(6, 10), { fg: 1658, extra: sanitizeGameTileExtra({ team: 0 }) });
+  ownerStore.saveWorld(world);
+  for (const [store, name] of [[ownerStore, 'Game Owner'], [guestStore, 'Game Guest']]) {
+    store.savePlayerState(new Map([[18, 1], [32, 1]]), {}, { feedbackSounds: true }, null, { displayName: name });
+  }
+  const owner = await connect();
+  const guest = await connect({ serverPorts: owner.ports, localName: 'GameGuest' });
+  const move = (client, x, y) => client.send(TankPacket.from({ type: 0, xPos: x * 32, yPos: y * 32 }));
+  const fence = async client => { const mark = client.received.length; client.chat('/events');
+    await client.waitVariant('OnConsoleMessage', mark, values => values[1].includes('Use /event')); };
+  move(owner, 3, 10); move(guest, 3, 10); await fence(owner);
+  let mark = owner.received.length; owner.tile(32, 3, 10);
+  const editor = variantValues(await owner.waitVariant('OnDialogRequest', mark, values => values[1].includes('end_dialog|game_generator_edit|')))[1];
+  assert.match(editor, /add_text_input\|block_hits\|/);
+  const config = {
+    action: 'dialog_return', dialog_name: 'game_generator_edit', tilex: 3, tiley: 10, buttonClicked: 'Start Game',
+    game_name: 'Headless Capture', teams: 2, lives: 3, time_seconds: 60, goal_score: 0,
+    min_team_size: 0, max_team_size: 0, player_hits: 3, block_hits: 2,
+    points_kill: 1, points_lastStanding: 1, points_goal: 2, points_flag: 10, points_smash: 1, points_die: 0,
+    respawnOnScore: 0, resetOnScore: 0, ownerPlays: 1, lateJoins: 0, smashEnemyBlocks: 1, smashOwnBlocks: 0,
+  };
+  mark = owner.received.length;
+  owner.send(TextPacket.from(2, Object.entries(config).map(([key, value]) => `${key}|${value}`).join('\n')));
+  await owner.waitVariant('OnConsoleMessage', mark, values => values[1].includes('Headless Capture has started'));
+  await owner.waitVariant('OnPlayPositioned', mark, values => values[1] === 'audio/race_start.wav');
+  assert.ok(JSON.parse(readFileSync(ownerStore.worldPath('HEADLESS'))).gameRecovery);
+  mark = owner.received.length; owner.tile(18, 4, 10); await waitPunchDamage(owner, mark, 4, 10);
+  mark = owner.received.length; owner.tile(18, 4, 10); await owner.waitTile(mark, 4, 10); await fence(owner);
+  assert.equal(JSON.parse(readFileSync(ownerStore.worldPath('HEADLESS'))).tiles[4 + 10 * 40].fg, 1620);
+  mark = owner.received.length; owner.tile(32, 3, 10);
+  const afterBlock = variantValues(await owner.waitVariant('OnDialogRequest', mark, values => values[1].includes('end_dialog|game_generator_edit|')))[1];
+  assert.match(afterBlock, /Team 0: 1 points/);
+  mark = owner.received.length; move(owner, 5, 10); await owner.waitTile(mark, 5, 10);
+  assert.equal(JSON.parse(readFileSync(ownerStore.worldPath('HEADLESS'))).tiles[5 + 10 * 40].fg, 1624);
+  move(owner, 6, 10); await fence(owner);
+  move(owner, 3, 10); await fence(owner);
+  mark = owner.received.length; owner.tile(32, 3, 10);
+  const running = variantValues(await owner.waitVariant('OnDialogRequest', mark, values => values[1].includes('end_dialog|game_generator_edit|')))[1];
+  assert.match(running, /Team 0: 13 points/);
+  mark = owner.received.length;
+  owner.send(TextPacket.from(2, 'action|dialog_return\ndialog_name|game_generator_edit\ntilex|3\ntiley|10\nbuttonClicked|Stop Game'));
+  await owner.waitVariant('OnConsoleMessage', mark, values => values[1].includes('Game stopped'));
+  await owner.waitVariant('OnPlayPositioned', mark, values => values[1] === 'audio/race_end.wav');
+  await fence(owner);
+  const stopped = JSON.parse(readFileSync(ownerStore.worldPath('HEADLESS')));
+  assert.equal(stopped.tiles[4 + 10 * 40].fg, 1618);
+  assert.equal(stopped.tiles[5 + 10 * 40].fg, 1622);
+  assert.equal(Object.hasOwn(stopped, 'gameRecovery'), false);
+  await stopServer();
+  checks.push('native headless match edits and starts through the live dialog, emits start/end audio packets, applies two-hit Game Block damage, captures a flag for 10 plus goal 2 points, and atomically restores tiles on stop');
 }
 
 async function runCheckpointRecoveryChecks() {
@@ -6296,6 +6365,11 @@ async function main() {
   }
   if (process.argv.includes("--game-recovery-only")) {
     await runGameRecoveryChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
+  if (process.argv.includes("--game-live-only")) {
+    await runGameLiveChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }

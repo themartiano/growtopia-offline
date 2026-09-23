@@ -23,7 +23,7 @@ export const PLANNER_SUBSTITUTIONS = new Map([
   [1042, 20], // Western Banner -> Sign
   [3808, 430], [3806, 428], // Challenge flags -> race flags
   [3804, 1482], // Challenge Timer -> Wall Clock
-  [948, 20], [1660, 324], [1618, 324], // Scoreboard / game blocks
+  [948, 20], // Scoreboard
   [3316, 22], [4344, 714], // Silkworm -> Daisy; Howler -> Olmec Head
 ]);
 

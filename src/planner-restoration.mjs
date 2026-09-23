@@ -2,11 +2,11 @@ import { isDeepStrictEqual } from 'node:util';
 
 // Silkworms add their native record to the otherwise ordinary Daisy baseline.
 // Import layouts have no pet history: restored pets begin newly placed.
-const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714], [1240, 1448], [3258, 324], [3818, 3528], [976, 598], [1042, 20], [912, 398], [952, 398], [3798, 224], [1436, 1448]]);
+const RESTORABLE_REPLACEMENTS = new Map([[726, 778], [1226, 714], [3316, 22], [542, 260], [4712, 714], [4344, 714], [1240, 1448], [3258, 324], [3818, 3528], [976, 598], [1042, 20], [912, 398], [952, 398], [3798, 224], [1436, 1448], [1618, 324], [1660, 324]]);
 
 // Compare against the pinned import layout before changing a saved tile.
 // User edits elsewhere are retained; edits to this tile prevent restoration.
-export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240, 3258, 3818, 976, 1042, 912, 952, 3798, 1436]) {
+export function planPlannerRestoration(saved, imported, substitutions, originalIDs = [726, 1226, 3316, 542, 4712, 4344, 1240, 3258, 3818, 976, 1042, 912, 952, 3798, 1436, 1618, 1660]) {
   if (saved.name !== imported.name || saved.width !== imported.width || saved.height !== imported.height ||
       saved.tiles?.length !== imported.tiles?.length) throw Error('Planner restoration world mismatch');
   const after = structuredClone(saved), restored = [], skipped = [];
@@ -25,7 +25,7 @@ export function planPlannerRestoration(saved, imported, substitutions, originalI
     if([3316,4344,1240,3818,976,1042,912,952,3798,1436].includes(row.originalID)&&saved.tiles[index].fg===row.originalID)continue;
     if(isDeepStrictEqual(saved.tiles[index],desired))continue;
     const previous={...desired,fg:replacementID};
-    if([3316,4344,1240,976,3798,1436].includes(row.originalID))delete previous.extra;
+    if([3316,4344,1240,976,3798,1436,1618,1660].includes(row.originalID))delete previous.extra;
     // House Entrance kept facing and was public by default.
     if(row.originalID===3798)previous.flags |= 0x80;
     if(row.originalID===3818)previous.extra={displayedItemID:0};

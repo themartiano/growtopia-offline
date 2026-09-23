@@ -344,23 +344,43 @@ extras changed. All facing, other tile fields and the 25 other saved worlds,
 including START, remained unchanged. Repeat restoration makes zero changes or
 skips and preserves future recordings/settings.
 
-The current total is **1,148 / 1,173 original tiles restored (97.9%)**, leaving
-**25 placeholders across seven families**. This is layout coverage, not full
-gameplay parity. All 1,162 unit tests, native camera/pickup/vending checks and
-all 16 imported-world entry/restart checks pass. GUI/audio playback and exact
-online camera retention/default settings remain unverified.
+At the camera checkpoint, **1,148 / 1,173 original tiles were restored (97.9%)**,
+leaving **25 placeholders across seven families**. Game objects were restored
+in the next checkpoint below.
 
-## Remaining replacements (25 tiles)
+## Remaining replacements (19 tiles)
 
 | Original family | Tiles | Current substitute |
 | --- | ---: | --- |
 | Crime In Progress | 6 | Sign |
-| Game Block | 5 | High Tech Block |
 | Challenge End Flag | 4 | Race End Flag |
 | Challenge Start Flag | 4 | Race Start Flag |
 | Challenge Timer | 4 | Wall Clock |
 | Scoreboard | 1 | Sign |
-| Game Generator | 1 | High Tech Block |
 
 These remain placeholders. Each needs its codec, placement, relevant interactions,
 permission rules, persistence and protocol tests before restoring originals.
+
+## Game objects restored
+
+The five Game Blocks and one Game Generator now retain their native IDs. Game
+pieces use discriminator 16 plus their team byte; the generator uses exact
+discriminator 17 with its editable rules stored only in local save metadata.
+World owners can assign team colors, configure and start or stop matches.
+Staging platforms prioritize entrants; Game Blocks use configured hit counts;
+flags, goals, scoring, reset rules, lives and deadlines use the recoverable game
+world transition layer.
+
+This reduces the preset placeholder total to **19**, across Crime In Progress,
+Challenge Start/End Flags, Challenge Timer and Scoreboard. Player-punch combat,
+late joining and native scoreboard presentation still need live adapter work;
+they are not claimed complete by this restoration.
+
+The current total is **1,154 / 1,173 original tiles restored (98.4%)**. The
+1,220-test unit suite, native Game Generator match fixture, catalogue/save audit
+and all 16 imported-world checks pass. GUI and audible playback remain paused.
+
+Applied save migration backup:
+`data/planner-restoration-backups/1790131655464-8156270e-aab5-4941-8c33-f8396c68b66f`.
+It changed exactly five untouched UGLYCOMP placeholders and one untouched
+PARKOUR placeholder. A repeated preview reported zero changes and zero skips.

@@ -54,6 +54,10 @@ import { isSmithingConsumable, stageSmithing } from "./smithing.mjs";
 import { stageWearableActivation } from "./wearable-activation.mjs";
 import { bindStorageQuantitySubmission, selectStorageDialogItem, storageDialogSnapshot } from "./storage-ui.mjs";
 import { stageInteractiveDialogReturn } from "./interactive-transactions.mjs";
+import { GAME_GENERATOR_ID } from './game-generator-extra.mjs';
+import { GAME_TILE_IDS } from './game-tile-extra.mjs';
+import { GAME_DIALOG_NAMES, applyGameGeneratorDialog, applyGameTileDialog, buildGameGeneratorDialog, buildGameTileDialog, gameObjectSnapshot, gameTeamName } from './game-generator-ui.mjs';
+import { advanceGameWorld, enterGameGoal, punchGameBlock, startGameWorld, stopGameWorld, takeGameFlag } from './game-world.mjs';
 import process from "node:process";
 import { createHash, randomUUID } from "node:crypto";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -185,6 +189,7 @@ import {
   applyTimedTilePunch,
   applyLocalBreakHit,
   localPunchBlockDamage,
+  localBlockDurability,
   clearLocalBreakProgressAt,
   creditCreativeStack,
   creativeStackAmount,
@@ -420,6 +425,7 @@ const LOGIN_PATHS = new Set([
   "/player/login/dashboard",
 ]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
+  ...GAME_DIALOG_NAMES,
   'vip_edit',
   'camera_edit',
   ...MECHANICAL_DIALOG_NAMES,
@@ -621,6 +627,7 @@ const playerTrading = createPlayerTrading({ itemLookup,
 const howlerWorlds = new Map();
 const steamWorlds = new Map();
 const obeliskWorlds = new Map();
+const activeGameWorlds = new Map();
 const publishedHeartMonitors = new Map();
 const heartMonitorNames = new Map();
 if (!PROBE_ONLY) setInterval(refreshHeartMonitors, 1000).unref();
@@ -660,6 +667,7 @@ if (!PROBE_ONLY) setInterval(() => {
   advanceOccupiedHowlers();
   advanceOccupiedSteam();
   advanceOccupiedObelisks();
+  advanceActiveGameWorlds();
   for (const session of sessions.values()) {
     checkLoomingShadows(session);
     checkAdventureTimers(session);
@@ -709,6 +717,79 @@ function advanceOccupiedSteam() {
       if (cooldown.accepted) { player.deathCooldownUntil = cooldown.cooldownUntil; respawnSession(player, { cause: 'Steam Door' }); }
     }
   }
+}
+
+function gamePlayersInWorld(world) {
+  return [...sessions.values()].filter(player => player.inWorld && player.worldName === world.name).map(player => {
+    const staging = overlappingAvatarTiles(world, player.x, player.y)
+      .map(({ x, y }) => world.tileAt(x, y))
+      .find(tile => tile?.fg === 1616);
+    return { userID: player.userID, staged: Boolean(staging), ...(staging ? { team: staging.extra?.team ?? 4 } : {}) };
+  });
+}
+
+function publishGameTransition(actor, result, { forceSave = false } = {}) {
+  if (!result?.accepted || !result.state || !result.world) return result;
+  const name = result.state.worldName;
+  const current = actor?.world ?? sandboxStore.loadWorld(name);
+  const changedIndices = result.state.originals
+    .map(original => original.index)
+    .filter(index => JSON.stringify(current.tiles[index]) !== JSON.stringify(result.world.tiles[index]));
+  const finishing = result.state.match.status === 'finished';
+  let published = result;
+  if (forceSave || finishing || changedIndices.length) {
+    published = (actor?.store ?? sandboxStore).saveGameTransition(result);
+    if (actor) actor.world = published.world;
+  } else {
+    published = { ...result, world: current };
+  }
+  if (finishing) activeGameWorlds.delete(name);
+  else activeGameWorlds.set(name, published.state);
+  const observer = actor ?? [...sessions.values()].find(player => player.inWorld && player.worldName === name);
+  if (observer) for (const index of changedIndices) sendTileUpdate(observer, index % published.world.width, Math.floor(index / published.world.width));
+  if (finishing) {
+    const winners = published.state.match.outcome?.winners ?? [];
+    const label = winners.length ? winners.map(id => published.state.match.rules.teams ? gameTeamName(id) : localPlayerDisplayName(id)).join(', ') : 'No winner';
+    sendPacketToWorld(name, Variant.from('OnConsoleMessage', `\`2Game over: ${safeVariantText(label, 120)}.\`\``));
+    for (const player of sessions.values()) if (player.inWorld && player.worldName === name) playFeedbackSound(player, 'race_end.wav');
+  }
+  return published;
+}
+
+function advanceActiveGameWorlds() {
+  const nowMs = Date.now();
+  for (const [name, state] of activeGameWorlds) {
+    if (state.match.deadlineMs === null || nowMs < state.match.deadlineMs) continue;
+    const actor = [...sessions.values()].find(player => player.inWorld && player.worldName === name);
+    const world = actor?.world ?? sandboxStore.loadWorld(name);
+    const advanced = advanceGameWorld(world, state, nowMs);
+    if (!advanced.accepted) {
+      console.error(`[offline-lab] game deadline failed in ${name}: ${advanced.reason}`);
+      continue;
+    }
+    if (advanced.changed) publishGameTransition(actor, advanced);
+  }
+}
+
+function updateGameMovement(session, nowMs) {
+  let state = activeGameWorlds.get(session.worldName);
+  if (!state?.match || state.match.status !== 'running') return;
+  let world = session.world, result = null, changed = false;
+  const overlaps = overlappingAvatarTiles(world, session.x, session.y);
+  const overlapIndices = new Set(overlaps.map(({ x, y }) => x + y * world.width));
+  for (const flag of state.flags) {
+    const at = flag.x + flag.y * world.width;
+    if (!overlapIndices.has(at) || !['home', 'dropped'].includes(flag.status)) continue;
+    result = takeGameFlag(world, state, session.userID, flag.sourceIndex, flag.x, flag.y, nowMs);
+    if (result.accepted) { changed ||= result.changed; world = result.world; state = result.state; }
+  }
+  const goal = overlaps.find(({ x, y }) => [1658, 5998].includes(world.tiles[x + y * world.width]?.fg));
+  const position = goal ?? overlaps[0];
+  if (position) {
+    const scored = enterGameGoal(world, state, session.userID, position.x, position.y, nowMs);
+    if (scored.accepted) { changed ||= scored.changed; result = scored; }
+  }
+  if (result?.accepted && changed) publishGameTransition(session, { ...result, changed: true });
 }
 
 function advanceOccupiedHowlers() {
@@ -1025,6 +1106,7 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     dialogName: match[1],
     x,
     y,
+    ...(GAME_DIALOG_NAMES.has(match[1]) ? { gameSnapshot: gameObjectSnapshot(session.world?.tileAt(x, y)) } : {}),
     ...(match[1] === 'camera_edit' ? {cameraSnapshot: cameraSettingsSnapshot(session.world?.tileAt(x,y)), cameraPage: 0} : {}),
     ...(match[1] === 'vip_edit' ? {vipSnapshot: vipEntranceSnapshot(session.world?.tileAt(x,y)),
       vipSubjects: new Map([...sessions.values()].filter(p=>p.inWorld&&p.worldName===session.worldName).map(p=>[p.avatarNetID,p.connectionID]))} : {}),
@@ -3278,6 +3360,29 @@ function handleTileChange(session, tank) {
   const previousWeatherID = world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(world, session.userID);
   const tileItem = itemLookup.byID.get(tile.fg);
+  const activeGame = activeGameWorlds.get(world.name);
+  if (item?.id === 18 && activeGame?.match?.status === 'running' && (GAME_TILE_IDS.has(tile.fg) || tile.fg === GAME_GENERATOR_ID)) {
+    if (tile.fg !== 1618) {
+      sendTileUpdate(session, x, y);
+      return;
+    }
+    const beforeScore = activeGame.match.players.find(player => player.userID === session.userID)?.score;
+    const result = punchGameBlock(world, activeGame, session.userID, x, y, Date.now());
+    if (!result.accepted) {
+      sendTileUpdate(session, x, y);
+      if (!['game-block-team-protected', 'game-block-indestructible'].includes(result.reason)) sendConsole(session, `Game Block ignored (${result.reason}).`);
+      return;
+    }
+    const hit = result.effects.find(effect => effect?.type === 'game-block-hit');
+    if (hit) {
+      const damage = Math.max(1, Math.ceil(localBlockDurability(tileItem) / hit.requiredHits));
+      sendPacketToWorld(world.name, TankPacket.from({ type: 8, netID: session.avatarNetID, info: damage, xPunch: x, yPunch: y }));
+    }
+    const published = publishGameTransition(session, result);
+    const afterScore = published.state.match.players.find(player => player.userID === session.userID)?.score;
+    if (afterScore !== beforeScore) sendConsole(session, `Game score: ${afterScore}.`);
+    return;
+  }
   let providerBreaks = false;
   let growingTree = false;
   let providerDamage = 0;
@@ -4181,7 +4286,11 @@ function handleTileChange(session, tank) {
   if (item?.id === 32) {
     const itemName = itemLookup.byID.get(tile.fg)?.name;
     let dialog = null;
-    if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
+    if (tile.fg === GAME_GENERATOR_ID) dialog = buildGameGeneratorDialog(world, x, y, {
+      playerUserID: session.userID, state: activeGameWorlds.get(world.name),
+    });
+    else if (GAME_TILE_IDS.has(tile.fg)) dialog = buildGameTileDialog(world, x, y, { playerUserID: session.userID });
+    else if (isDoorTile(tile)) dialog = buildDoorDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
     else if (isSignTile(tile)) dialog = buildSignDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
     else if (isPathMarkerTile(tile)) {
       dialog = buildPathMarkerDialog(tile, x, y, itemName, { playerUserID: session.userID, world });
@@ -4855,6 +4964,59 @@ function handleLockOwnerDialog(session, fields, context) {
   sendConsole(session, "Lock access invitation sent.");
 }
 
+function handleGameDialog(session, fields, context) {
+  const tile = session.world.tileAt(context.x, context.y);
+  if (!canReachTile(session, context.x, context.y) || context.gameSnapshot !== gameObjectSnapshot(tile)) {
+    sendConsole(session, 'That game object changed or is out of reach. Open it again.');
+    return;
+  }
+  const button = cleanDialogButton(fields.buttonClicked);
+  if (fields.dialog_name === 'game_tile_edit') {
+    if (['Cancel', 'Close'].includes(button)) return;
+    const afterWorld = cloneWorldAfterImage(session.world);
+    const result = applyGameTileDialog(afterWorld, context.x, context.y, fields, { playerUserID: session.userID });
+    if (!result.accepted) { sendConsole(session, `Game team unchanged (${result.reason}).`); return; }
+    if (result.changed) session.world = session.store.saveWorld(afterWorld);
+    sendTileUpdate(session, context.x, context.y);
+    sendConsole(session, `Game object assigned to ${gameTeamName(result.team)}.`);
+    return;
+  }
+  const active = activeGameWorlds.get(session.worldName);
+  if (active?.match?.status === 'running') {
+    if (button !== 'Stop Game') return;
+    if (!isLocallyOwnedWorld(session.world, session.userID)) { sendConsole(session, 'Only the World Lock owner can stop this game.'); return; }
+    const stopped = stopGameWorld(session.world, active);
+    if (!stopped.accepted) { sendConsole(session, `The game could not stop (${stopped.reason}).`); return; }
+    publishGameTransition(session, stopped);
+    sendConsole(session, 'Game stopped. Game Blocks and flags were restored.');
+    return;
+  }
+  if (['Cancel', 'Close'].includes(button)) return;
+  const afterWorld = cloneWorldAfterImage(session.world);
+  const applied = applyGameGeneratorDialog(afterWorld, context.x, context.y, fields, { playerUserID: session.userID });
+  if (!applied.accepted) { sendConsole(session, `Game rules unchanged (${applied.reason}).`); return; }
+  if (applied.changed) session.world = session.store.saveWorld(afterWorld);
+  sendTileUpdate(session, context.x, context.y);
+  if (applied.action !== 'start') { sendConsole(session, 'Game rules saved.'); return; }
+  const lock = worldLockTile(session.world)?.tile;
+  const ownerUserID = lock?.extra?.ownerUserID;
+  const started = startGameWorld(session.world, applied.generator.rules, gamePlayersInWorld(session.world), ownerUserID, Date.now());
+  if (!started.accepted) { sendConsole(session, `The game could not start (${started.reason}).`); return; }
+  const published = publishGameTransition(session, started, { forceSave: true });
+  sendPacketToWorld(session.worldName, Variant.from('OnConsoleMessage', `\`2${safeVariantText(applied.generator.name, 80)} has started!\`\``));
+  for (const participant of published.state.match.players) {
+    const player = [...sessions.values()].find(candidate => candidate.inWorld && candidate.worldName === session.worldName && candidate.userID === participant.userID);
+    if (!player) continue;
+    const team = gameTeamName(participant.team);
+    player.peer.send(Variant.from({ netID: player.avatarNetID }, 'OnTalkBubble', player.avatarNetID, `You are on ${team}!`, 0, 0));
+    playFeedbackSound(player, 'race_start.wav');
+  }
+  for (const userID of published.excludedUserIDs ?? []) {
+    const player = [...sessions.values()].find(candidate => candidate.inWorld && candidate.worldName === session.worldName && candidate.userID === userID);
+    if (player) sendConsole(player, 'You were not selected for this game.');
+  }
+}
+
 function handleInteractiveDialog(session, fields) {
   const context = session.interactiveDialogContext;
   session.interactiveDialogContext = null;
@@ -4866,6 +5028,10 @@ function handleInteractiveDialog(session, fields) {
     context.y !== dialogCoordinate(fields.tiley)
   ) {
     sendConsole(session, "`6That local editor expired after a world or tile change.``");
+    return;
+  }
+  if (GAME_DIALOG_NAMES.has(fields.dialog_name)) {
+    handleGameDialog(session, fields, context);
     return;
   }
   let portraitSubject = null;
@@ -6328,6 +6494,7 @@ server.on("raw", (netID, channelID, data) => {
       const movement = Buffer.from(data.subarray(0, 60));
       movement.writeInt32LE(session.avatarNetID, 8);
       sendPacketToWorld(session.worldName, movement, session);
+      updateGameMovement(session, now);
       const heartPickup = stageIcyHeartPickup(session.world, session.inventory, session.x, session.y, {
         itemLookup, maximumEntries: MAX_INVENTORY_ENTRIES,
       });
