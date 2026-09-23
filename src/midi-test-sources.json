@@ -6,7 +6,7 @@
     "page": "https://www.mididb.com/ellie-goulding/burn-midi/",
     "url": "https://www.mididb.com/midi-download/AUD_MB1405.mid",
     "sha256": "5d827663e003bef036bbe7f997ac5b088449c6d6c3622b1fddd9acb1962c21e6",
-    "options": { "start": 15, "end": 45 }
+    "options": { "start": 46.4749, "duration": 11.09824, "channels": [2, 4], "leadChannel": 4, "backingPercent": 25 }
   },
   {
     "name": "MIDIMINUET",

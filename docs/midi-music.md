@@ -21,10 +21,12 @@ before the start are counted in the report but are not retriggered.
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid --inspect
 
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid \
-  --name MYBURN --start 00:15 --end 00:45 --dry-run
+  --name MYBURN --start 46.4749 --duration 11.09824 \
+  --channels 2,4 --lead-channel 4 --backing-percent 25 --dry-run
 
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid \
-  --name MYBURN --start 00:15 --end 00:45 --install --owner 2
+  --name MYBURN --start 46.4749 --duration 11.09824 \
+  --channels 2,4 --lead-channel 4 --backing-percent 25 --install --owner 2
 ```
 
 Use a new name/output directory for a new export. `--dry-run` creates no files.
@@ -85,10 +87,16 @@ world. There is no automatic or seamless playback across worlds.
 
 ## Musical adaptation
 
-The converter uses Audio Racks for all melodic notes, allowing multiple
+By default the converter uses Audio Racks for melodic notes, allowing multiple
 instruments at the same pitch and time. Up to five notes share one rack; at
 most 14 racks fit in one time column. Overflow fails rather than dropping
 notes. The racks fit the same four-staff 100×60 layout as existing presets.
+
+`--lead-channel 4` gives that channel a fixed-volume piano sheet-music melody.
+`--backing-percent 25` scales the other selected channels to a quarter of their
+MIDI mix (the default with a lead). Zero removes the backing. Muted lead notes
+stay silent. Lead accidentals colliding on a sheet row spill into a rack;
+backing racks use unoccupied rows so they cannot overwrite the melody.
 
 GM bass, guitars, strings, brass, reeds and flute families map to nearby game
 instruments; unsupported families fall back to piano. `--instrument` can
@@ -106,13 +114,15 @@ fails on any pitch outside the selected two-octave range.
 
 All adjustments are explicit in the report:
 
-- Velocity becomes four rack-volume levels: 25/50/75/100 percent.
+- Rack gain combines velocity, channel volume (CC7) and expression (CC11) at
+  note-on, with 5% steps and a minimum of 1% for nonzero gain. Exact zero is
+  silent. CC121 resets expression; volume defaults to 100 and expression to 127.
 - Duplicate instrument/pitch onsets merge after quantization, retaining the
   louder level. Source, emitted and merged counts reconcile exactly.
 - GM channel-10 percussion is omitted because its drum-kit mapping does not
   directly match the game's pitched drum palette.
-- Notes trigger once. MIDI duration, sustain, pitch bend, expression,
-  aftertouch and SysEx are not reproduced by the game's fixed samples.
+- Notes trigger once. MIDI duration, sustain, pitch bend, subsequent expression
+  fades, aftertouch and SysEx are not reproduced by the game's fixed samples.
 - Malformed framing, invalid running status, unsupported format-2/SMPTE timing,
   excessive event counts/duration, and truncated payloads fail explicitly.
 
@@ -128,7 +138,7 @@ validated against the hashes in `src/midi-test-sources.json` before caching.
 
 | Installed world | Input selection | Grid BPM | Columns | Rack blocks | Mean / max onset error |
 | --- | --- | --- | --- | --- | --- |
-| `MIDIBURN` | Burn demo, 00:15–00:45 | 173 | 346 | 359 | 2.08 / 29.90 ms |
+| `MIDIBURN` | Chorus hook, 00:46.475–00:57.573 | 173 | 128 | 22, plus 36 sheet notes | 5.91 / 29.63 ms |
 | `MIDIMINUET` | Complete Minuet in G MIDI | 140 | 384 | 137 | 0.26 / 49.12 ms |
 | `MIDIELISE` | Für Elise, 00:00–00:40 | 144 | 385 | 204 | 0.30 / 47.76 ms |
 
@@ -138,11 +148,13 @@ the first-visit pinned preset collection.
 
 - [Burn — Ellie Goulding, Hit Trax demo offered by MIDI DB](https://www.mididb.com/ellie-goulding/burn-midi/):
   the downloaded file is approximately 58.61 seconds, 1,530 note-ons, MIDI
-  format 0. It is a demo, not the complete song. All 676 columns also export
-  successfully into `runtime/midi-converted/MIDIBURNFULL/` as two parts, without
-  installing those parts. The installed excerpt selects 713 melodic note-ons,
-  emits 555 after 158 merges, and omits 122 percussion events. Its 597 octave
-  adjustments include 52 folded outliers; this is an automatic adaptation.
+  format 0. It is a demo, not the complete song. The installed version selects
+  the repeated chorus hook, using its timestamped lyric events to locate the
+  pickup. Channel 4 becomes 36 piano sheet notes; channel 2 becomes 22 bass racks
+  at 15–20% volume. All 58 selected notes survive, with no folded outliers or
+  merged onsets. The approximately 11.1-second loop has four refrain phrases.
+  Its current export is `runtime/midi-converted/MIDIBURN-CHORUS/`.
+  Earlier all-instrument exports remain available for comparison.
 - [Minuet in G, BWV Anh. 114, Mutopia edition](https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/):
   approximately 41.14 seconds, 204 notes across two musical tracks.
 - [Für Elise, Beethoven, Mutopia edition](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931):
@@ -157,6 +169,8 @@ npm run test:midi-worlds
 Generated fixtures cover running status, note-off encoding, overlapping notes,
 tempo changes, half-open selections, rests, pitch folding, transposition,
 chord overflow, malformed MIDI, dry-run and no-overwrite installation.
+Regression tests also cover CC7/CC11 mute state before a selected range, quiet
+velocity, expression changes, lead/backing collisions, and Burn's exact mix.
 Real inputs are checked for hashes, exact note accounting, bounded timing
 error, GMSF parsing and JSON/native world round-trips. Missing cached sources
 skip only those unit cases; `test:midi-worlds` requires all three.

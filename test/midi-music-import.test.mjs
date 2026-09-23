@@ -47,7 +47,7 @@ test("sharp pitches, simultaneous instruments and velocity survive GMSF and worl
   const { songs, report } = convertMIDIMusic(midi([events]), { pitchPolicy: "reject" });
   assert.deepEqual(tokens(songs[0]).sort(), ["Bc-", "PB-", "Pc#", "Pc-"].sort());
   assert.equal(report.emittedNotes, 4);
-  assert.deepEqual(songs[0].cells.filter(c => c.extra).map(c => c.extra.volumeRaw).sort((a, b) => a - b), [50, 100]);
+  assert.deepEqual(songs[0].cells.filter(c => c.extra).map(c => c.extra.volumeRaw).sort((a, b) => a - b), [40, 80]);
   const parsed = parseMusicFile(songs[0].gmsf);
   assert.deepEqual(parseMusicFile(encodeMusicGMSF(parsed)), parsed);
   const { world } = convertMusicWorld(songs[0].gmsf, { name: "MIDICHORD", itemLookup, ownerUserID: 7 });
@@ -77,6 +77,48 @@ test("octave fitting and merged onsets are counted; strict range rejects loss", 
   assert.throws(() => convertMIDIMusic(bytes, { pitchPolicy: "reject" }), /outside/);
   const middle = midi([[on(0, 48), off(480, 48), end(480)]]);
   assert.deepEqual(tokens(convertMIDIMusic(middle, { transpose: 12, pitchPolicy: "reject" }).songs[0]), ["Pc-"]);
+});
+
+test("MIDI channel mute and expression affect only later note-ons, including state before an excerpt", () => {
+  const cc = (tick, controllerType, value) => ({ tick, type: "controller", channel: 0, controllerType, value });
+  const bytes = midi([[cc(0, 7, 0), on(0), off(120), cc(120, 7, 127), cc(120, 11, 0),
+    on(240, 62), off(360, 62), cc(360, 11, 64), on(480, 64), off(600, 64),
+    cc(600, 11, 127), on(720, 65, 0, 1), off(840, 65), end(960)]]);
+  const parsed = parseMIDISequence(bytes);
+  assert.deepEqual(parsed.notes.map(n => [n.channelVolume, n.expression]), [[0,127], [127,0], [127,64], [127,127]]);
+  const result = convertMIDIMusic(bytes);
+  assert.equal(result.report.mutedNotes, 2); assert.equal(result.report.selectedNotes, 2);
+  assert.equal(result.report.mixControllerEvents, 5); assert.equal(result.report.ignoredEvents.controllers, 0);
+  assert.deepEqual(result.songs[0].cells.filter(c => c.extra).map(c => c.extra.volumeRaw), [50, 1]);
+  const excerpt = convertMIDIMusic(bytes, { start: 0.4, end: 0.9 });
+  assert.equal(excerpt.songs[0].cells.find(c => c.extra).extra.volumeRaw, 50);
+});
+
+test("lead uses piano sheets; backing stays quiet and colliding lead accidentals spill into a rack", () => {
+  const bytes = midi([[{ tick:0, type:"programChange", channel:1, programNumber:32 }, on(0,60), on(0,61), on(0,60,1),
+    off(480,60),off(480,61),off(480,60,1),end(480)]]);
+  const result = convertMIDIMusic(bytes, { leadChannel: 1, backingPercent: 25 });
+  const cells = result.songs[0].cells;
+  assert.equal(result.report.sheetNotes, 1);
+  assert.ok(cells.some(c => c.itemID === 420 && c.row === 13));
+  assert.ok(cells.some(c => c.extra?.notes === "Pc#" && c.extra.volumeRaw === 100));
+  assert.ok(cells.some(c => c.extra?.notes === "Bc-" && c.extra.volumeRaw === 20));
+  assert.equal(new Set(cells.map(c => `${c.column}:${c.row}`)).size, cells.length);
+  assert.equal(convertMIDIMusic(bytes, { leadChannel:1, backingPercent:0 }).report.mutedNotes,1);
+  for(const options of [{leadChannel:10},{leadChannel:17},{leadChannel:3},{backingPercent:20},{leadChannel:1,backingPercent:101}]) assert.throws(()=>convertMIDIMusic(bytes,options));
+});
+
+test("Burn chorus preset has unfolded piano melody and only low-volume bass racks", { skip: !existsSync(new URL("../runtime/midi-sources/burn-demo.mid",import.meta.url)) }, () => {
+  const preset=JSON.parse(readFileSync(new URL("../src/midi-test-sources.json",import.meta.url)))[0];
+  const bytes=readFileSync(new URL("../runtime/midi-sources/burn-demo.mid",import.meta.url));
+  const full=convertMIDIMusic(bytes,{split:true});
+  assert.ok(full.report.mutedNotes >= 161, "silent channel 16 is not promoted into audible notes");
+  assert.ok(!full.report.parts.some(p=>p.channel===16));
+  const {songs,report}=convertMIDIMusic(bytes,preset.options);
+  assert.equal(report.columns,128); assert.equal(report.sheetNotes,36); assert.equal(report.foldedNotes,0);
+  const racks=songs[0].cells.filter(c=>c.extra);
+  assert.equal(racks.length,22);
+  for(const rack of racks) {assert.ok(rack.extra.volumeRaw<=20);assert.match(rack.extra.notes,/^(?:B[A-Ga-g][#b-])+$/);}
 });
 
 test("long songs require explicit split and keep boundary notes and silent parts", () => {
@@ -126,7 +168,7 @@ for (const fixture of JSON.parse(readFileSync(new URL("../src/midi-test-sources.
       const { songs, report } = convertMIDIMusic(bytes, options);
       let count = 0;
       for (const song of songs) {
-        count += tokens(song).length;
+        count += tokens(song).length + song.cells.filter(c => [420, 422].includes(c.itemID)).length;
         assert.ok(song.columns <= 400);
         const { world } = convertMusicWorld(song.gmsf, { name: fixture.name, itemLookup });
         assert.ok(world.serialize().equals(LocalWorld.fromJSON(world.toJSON(), { itemLookup }).serialize()));

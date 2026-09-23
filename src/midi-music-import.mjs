@@ -64,6 +64,8 @@ export function parseMIDISequence(source) {
   }
   events.sort((a, b) => a.tick - b.tick || a.track - b.track || a.order - b.order);
   const programs = Array(16).fill(0), active = new Map(), notes = [], tempos = [{ tick: 0, time: 0, bpm: 120 }];
+  const channelVolumes = Array(16).fill(100), expressions = Array(16).fill(127);
+  let mixControllerEvents = 0;
   let lastTick = 0, seconds = 0, micros = 500000, orphanOffs = 0, danglingNotes = 0;
   const ignored = { sustain: 0, pitchBend: 0, controllers: 0, sysex: 0, aftertouch: 0 };
   for (const event of events) {
@@ -80,14 +82,19 @@ export function parseMIDISequence(source) {
     } else if (event.type === "programChange") programs[event.channel] = event.programNumber;
     else if (event.type === "noteOn") {
       const note = { track: event.track, channel: event.channel, program: programs[event.channel], midi: event.noteNumber,
-        velocity: event.velocity, tick: event.tick, time: seconds, end: null };
+        velocity: event.velocity, channelVolume: channelVolumes[event.channel], expression: expressions[event.channel], tick: event.tick, time: seconds, end: null };
       notes.push(note); tracks[event.track].notes++;
       if (!active.has(key)) active.set(key, []);
       active.get(key).push(note);
     } else if (event.type === "noteOff") {
       const note = active.get(key)?.shift();
       if (note) note.end = seconds; else orphanOffs++;
-    } else if (event.type === "controller") { ignored.controllers++; if (event.controllerType === 64) ignored.sustain++; }
+    } else if (event.type === "controller") {
+      if (event.controllerType === 7) { channelVolumes[event.channel] = event.value; mixControllerEvents++; }
+      else if (event.controllerType === 11) { expressions[event.channel] = event.value; mixControllerEvents++; }
+      else if (event.controllerType === 121) { expressions[event.channel] = 127; mixControllerEvents++; }
+      else { ignored.controllers++; if (event.controllerType === 64) ignored.sustain++; }
+    }
     else if (event.type === "pitchBend" && event.value) ignored.pitchBend++;
     else if (["sysEx", "endSysEx"].includes(event.type)) ignored.sysex++;
     else if (["noteAftertouch", "channelAftertouch"].includes(event.type)) ignored.aftertouch++;
@@ -95,7 +102,7 @@ export function parseMIDISequence(source) {
   for (const note of notes) if (note.end === null) { note.end = seconds; danglingNotes++; }
   if (!notes.length) throw new Error("MIDI contains no note-on events");
   return { format: midi.header.format, ppqn: midi.header.ticksPerBeat, tracks, notes, tempos,
-    durationSeconds: notes.reduce((max, n) => Math.max(max, n.end), 0), ignored, orphanOffs, danglingNotes };
+    durationSeconds: notes.reduce((max, n) => Math.max(max, n.end), 0), ignored, mixControllerEvents, orphanOffs, danglingNotes };
 }
 
 // GM program families approximate the instruments available in Growtopia.
@@ -124,6 +131,10 @@ export function convertMIDIMusic(source, options = {}) {
   const pitchPolicy = options.pitchPolicy ?? "fold";
   if (!["fold", "reject"].includes(pitchPolicy)) throw new Error("Pitch policy must be fold or reject");
   if (options.instrument !== undefined && !/^[PBGESFTVL]$/.test(options.instrument)) throw new Error("Invalid Growtopia instrument code");
+  const leadChannel = options.leadChannel === undefined ? null : integer(options.leadChannel, 1, 16, "Lead channel");
+  if (leadChannel === 10) throw new Error("Percussion cannot be the sheet-music lead");
+  const backingPercent = integer(options.backingPercent ?? 25, 0, 100, "Backing percent");
+  if (options.backingPercent !== undefined && leadChannel === null) throw new Error("Backing percent requires a lead channel");
   const start = options.start ?? 0;
   if (options.end !== undefined && options.duration !== undefined) throw new Error("Use end or duration, not both");
   const duration = options.end !== undefined ? options.end - start : options.duration ?? Math.max(0, midi.durationSeconds - start);
@@ -133,8 +144,10 @@ export function convertMIDIMusic(source, options = {}) {
   const selected = midi.notes.filter(n => (!options.tracks || options.tracks.includes(n.track)) && (!options.channels || options.channels.includes(n.channel + 1)) && n.time >= start && n.time < start + duration);
   const notesAlreadySoundingAtStart = midi.notes.filter(n => n.channel !== 9 && (!options.tracks || options.tracks.includes(n.track)) && (!options.channels || options.channels.includes(n.channel + 1)) && n.time < start && n.end > start).length;
   const percussionSkipped = selected.filter(n => n.channel === 9).length;
-  const notes = selected.filter(n => n.channel !== 9);
+  const mutedNotes = selected.filter(n => n.channel !== 9 && (!n.channelVolume || !n.expression || (leadChannel !== null && n.channel + 1 !== leadChannel && !backingPercent))).length;
+  const notes = selected.filter(n => n.channel !== 9 && n.channelVolume && n.expression && (leadChannel === null || n.channel + 1 === leadChannel || backingPercent));
   if (!notes.length) throw new Error("Selection contains no melodic notes; percussion-only conversion is unsupported");
+  if (leadChannel !== null && !notes.some(n => n.channel + 1 === leadChannel)) throw new Error("Selected lead channel has no audible notes in this range");
   const firstTempo = midi.tempos.findLast(t => t.time <= notes[0].time)?.bpm ?? 120;
   const bpm = integer(options.bpm ?? Math.max(20, Math.min(200, Math.round(firstTempo))), 20, 200, "BPM");
   const step = 60 / (bpm * 4), groups = new Map();
@@ -156,7 +169,8 @@ export function convertMIDIMusic(source, options = {}) {
         if (score < best) { best = score; octave = shift; }
       }
     }
-    const instrument = options.instrument ?? midiInstrument(group[0].program);
+    const lead = group[0].channel + 1 === leadChannel;
+    const instrument = lead ? "P" : options.instrument ?? midiInstrument(group[0].program);
     const part = { key, track: group[0].track, channel: group[0].channel + 1, program: group[0].program,
       instrument, octaveShift: octave, notes: group.length, foldedNotes: 0 };
     parts.push(part);
@@ -174,9 +188,12 @@ export function convertMIDIMusic(source, options = {}) {
       const token = instrument + letter + (SHARPS.has(pc) ? "#" : "-");
       const column = Math.round((note.time - start) / step);
       errors.push(Math.abs(column * step - (note.time - start)) * 1000);
-      // Four dynamic levels keep chords from consuming a rack per velocity.
-      const volume = Math.max(25, Math.round(note.velocity / 127 * 4) * 25);
-      placed.push({ column, token, volume });
+      // Sample the MIDI mix at note-on; fixed game samples cannot implement
+      // subsequent fades. Exact zero stays silent; quiet notes never jump to 25%.
+      const gain = note.velocity / 127 * note.channelVolume / 127 * note.expression / 127;
+      const scale = leadChannel !== null && !lead ? backingPercent / 100 : 1;
+      const volume = lead ? 100 : Math.max(1, Math.round(gain * scale * 20) * 5);
+      placed.push({ column, token, volume, lead });
     }
   }
   // Explicit ranges retain their requested end (including silence), while a
@@ -190,14 +207,21 @@ export function convertMIDIMusic(source, options = {}) {
     if (!byColumn.has(note.column)) byColumn.set(note.column, new Map());
     const chord = byColumn.get(note.column), previous = chord.get(note.token);
     if (previous !== undefined) duplicates++;
-    chord.set(note.token, Math.max(previous ?? 0, note.volume));
+    chord.set(note.token, { token: note.token, volume: Math.max(previous?.volume ?? 0, note.volume), lead: note.lead || previous?.lead === true });
   }
   const songs = [];
   for (let first = 0; first < columns; first += MAX_MUSIC_COLUMNS) {
     const width = Math.min(MAX_MUSIC_COLUMNS, columns - first), cells = [];
     for (let column = first; column < first + width; column++) {
-      const volumes = new Map();
-      for (const [token, volume] of byColumn.get(column) ?? []) {
+      const volumes = new Map(), occupied = new Set();
+      // A selected lead uses ordinary piano sheet backgrounds. Colliding lead
+      // pitches spill into racks so accidentals never overwrite another note.
+      for (const { token, volume, lead } of byColumn.get(column)?.values() ?? []) {
+        const pitchRow = "BAGFEDCbagfedc".indexOf(token[1]);
+        if (lead && !occupied.has(pitchRow)) {
+          cells.push({ column: column - first, row: pitchRow, itemID: token[2] === "#" ? 422 : 420 });
+          occupied.add(pitchRow); continue;
+        }
         if (!volumes.has(volume)) volumes.set(volume, []);
         volumes.get(volume).push(token);
       }
@@ -205,6 +229,7 @@ export function convertMIDIMusic(source, options = {}) {
       for (const [volumeRaw, tokens] of [...volumes].sort((a, b) => a[0] - b[0])) {
         tokens.sort();
         for (let n = 0; n < tokens.length; n += 5) {
+          while (occupied.has(row)) row++;
           if (row === 14) throw new Error(`Chord at column ${column} needs more than 14 Audio Racks; select fewer tracks`);
           cells.push({ column: column - first, row: row++, itemID: 4632, extra: { notes: tokens.slice(n, n + 5).join(""), volumeRaw } });
         }
@@ -217,18 +242,22 @@ export function convertMIDIMusic(source, options = {}) {
     songs.push({ ...song, gmsf: encodeMusicGMSF(song), startSeconds: start + first * step, endSeconds: start + (first + width) * step });
   }
   const warnings = ["MIDI note lengths and sustain are represented by one-shot game samples; notes are not held or retriggered.",
-    "GM instruments are approximated by game timbres; velocity is rounded to 25/50/75/100% rack volume."];
+    "GM instruments are approximated by game timbres; velocity × channel volume × expression is sampled at note-on and rounded to 5% rack-volume steps (minimum 1% for audible notes)."];
+  if (leadChannel !== null) warnings.push(`Channel ${leadChannel} uses fixed-volume piano sheet notes; accompaniment is scaled to ${backingPercent}% of its MIDI mix.`);
+  if (mutedNotes) warnings.push(`${mutedNotes} muted melodic note-ons omitted; MIDI volume/expression zero remains silent.`);
   if (percussionSkipped) warnings.push(`${percussionSkipped} percussion note-ons omitted (GM channel 10 has no exact game drum mapping).`);
   if (notesAlreadySoundingAtStart) warnings.push(`${notesAlreadySoundingAtStart} notes already sounding at the range start are not retriggered; selection includes note onsets only.`);
   if (shifted) warnings.push(`${shifted} notes moved by octaves; ${folded} outliers folded beyond the per-part shift.`);
   if (duplicates) warnings.push(`${duplicates} same-instrument/pitch onsets merged after timing/pitch quantization.`);
   if (midi.tempos.length > 1) warnings.push("Tempo changes flattened onto a fixed real-time grid; onset times are quantized, not played at a single source tempo.");
-  if (midi.ignored.controllers || midi.ignored.pitchBend || midi.ignored.sysex || midi.ignored.aftertouch) warnings.push("Controller automation, pitch bend, aftertouch and SysEx are not reproduced; counts are in the report.");
+  if (midi.ignored.controllers || midi.ignored.pitchBend || midi.ignored.sysex || midi.ignored.aftertouch) warnings.push("Other controller automation, pitch bend, aftertouch and SysEx are not reproduced; counts are in the report.");
   if (midi.danglingNotes || midi.orphanOffs) warnings.push("Unmatched note events found; dangling notes end at the sequence end. See report counts.");
   if (songs.length > 1) warnings.push("Parts are separate looping worlds; world-to-world playback is not automatic or seamless.");
   return { songs, report: { schema: 1, format: midi.format, ppqn: midi.ppqn, tracks: midi.tracks, tempos: midi.tempos,
     sourceDurationSeconds: midi.durationSeconds, sourceNotes: midi.notes.length, selectedNotes: notes.length,
-    percussionSkipped, notesAlreadySoundingAtStart, excludedNotes: midi.notes.length - selected.length, bpm, stepSeconds: step, columns,
+    percussionSkipped, mutedNotes, mixControllerEvents: midi.mixControllerEvents, leadChannel, backingPercent: leadChannel === null ? null : backingPercent,
+    sheetNotes: songs.reduce((sum, song) => sum + song.cells.filter(c => c.itemID === 420 || c.itemID === 422).length, 0),
+    notesAlreadySoundingAtStart, excludedNotes: midi.notes.length - selected.length, bpm, stepSeconds: step, columns,
     worldCount: songs.length, startSeconds: start, requestedDurationSeconds: duration, pitchBaseMidi: base, transpose, pitchPolicy,
     parts, shiftedNotes: shifted, foldedNotes: folded, mergedNotes: duplicates, emittedNotes: notes.length - duplicates,
     maxTimingErrorMs: errors.reduce((max, n) => Math.max(max, n), 0), meanTimingErrorMs: errors.reduce((sum, n) => sum + n, 0) / errors.length,

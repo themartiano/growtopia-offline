@@ -35,6 +35,8 @@ test("inspect and ranged dry-run create no files; timestamp selection affects ou
   assert.equal(report.selectedNotes, 1); assert.equal(report.columns, 4);
   assert.equal(existsSync(out), false); assert.equal(existsSync(data), false);
   assert.deepEqual(readdirSync(root), ["input.mid"]);
+  const lead = run("--lead-channel", "1", "--backing-percent", "20", "--dry-run");
+  assert.equal(lead.status,0,lead.stderr);assert.equal(JSON.parse(lead.stdout).sheetNotes,2);
 });
 
 test("CLI exports reusable GMSF plus equivalent world saves and report, optionally installs without replacing", t => {

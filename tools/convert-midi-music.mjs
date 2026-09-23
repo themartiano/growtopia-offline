@@ -23,6 +23,8 @@ Options:
   --bpm 20..200           Fixed output grid tempo; source timing is preserved, then quantized
   --tracks 1,2            Select zero-based track indexes from --inspect
   --channels 1,4          Select one-based MIDI channels; channel 10 percussion is omitted
+  --lead-channel 1..16    Render this melody as piano sheet music with quieter backing
+  --backing-percent 0..100  Accompaniment scale with --lead-channel; default 25
   --transpose SEMITONES  Global transposition before octave fitting; default 0
   --base-midi NOTE        Low C reference, multiple of 12; default 60 (C4)
   --pitch-policy fold|reject  Octave-fit parts and report outliers, or fail outside range
@@ -41,7 +43,7 @@ try {
   const args = process.argv.slice(2), flags = {}, options = {}, seen = new Set();
   const booleans = new Set(["inspect", "split", "dry-run", "install"]);
   const paths = new Set(["file", "out-dir", "data-dir", "catalogue"]);
-  const numeric = new Map([["bpm", "bpm"], ["transpose", "transpose"], ["base-midi", "baseMidi"]]);
+  const numeric = new Map([["bpm", "bpm"], ["transpose", "transpose"], ["base-midi", "baseMidi"], ["lead-channel", "leadChannel"], ["backing-percent", "backingPercent"]]);
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--help") { console.log(usage); process.exit(0); }
