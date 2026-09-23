@@ -3338,6 +3338,7 @@ function handleTileChange(session, tank) {
     const protectedReason = normalModeProtectedForegroundReason(world, tile);
     if (protectedReason) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, protectedReason === "main-door-protected"
         ? "The Main Door cannot be broken in normal mode."
         : "That block cannot be broken in normal mode.");
@@ -4267,6 +4268,7 @@ function handleTileChange(session, tank) {
     const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
     if (!permission.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to break this tile.");
       return;
     }
