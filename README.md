@@ -277,10 +277,12 @@ An active Guardian also blocks other type-8 consumables through inventory
 activation and tile-targeted use, including Blueberry and Love Potion.
 Shared placement rejects a second Guardian Pineapple in the same world.
 Wrenching the single local avatar opens a sandbox dashboard for Items,
-Controls, Profile, Favorites, Help, Main Door repair, Respawn, and Exit World
+Controls, Profile, My Worlds, Preset Worlds, Favorites, Help, Main Door repair, Respawn, and Exit World
 instead of exposing online social/account actions. `/help`, that dashboard, and
 Sandbox Controls expose the same in-client local guide, with working shortcuts
-back to Items, Controls, Profile, and the dashboard. The native Wardrobe
+back to Items, Controls, Profile, and the dashboard. Preset Worlds lists installed
+planner and music presets, including MIDI arrangements, with buttons to visit
+them. Signal-jammed and uninstalled worlds are omitted. The native Wardrobe
 `Unequip All` action clears every equipped slot, persists first, and republishes
 inventory and appearance. Its two stock Save/Load slots persist locally in
 `data/wardrobe-presets.json`: Save records the nine equipped clothing slots,

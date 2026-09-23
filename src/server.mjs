@@ -21,6 +21,7 @@ import { LocalProfileSharingStore } from "./profile-sharing.mjs";
 import { createProfileSharingMenu } from "./profile-sharing-menu.mjs";
 import { LocalPlayerActivity } from "./player-activity.mjs";
 import { createMyWorldsMenu } from "./my-worlds-menu.mjs";
+import { createPresetWorldsMenu } from "./preset-worlds-menu.mjs";
 import { LocalHomeWorldStore, createHomeCommands, createHomeSelection } from "./home-world.mjs";
 import { LocalWorldHistoryStore } from "./world-history-store.mjs";
 import { buildPersonalWorldMenu } from "./personal-worlds.mjs";
@@ -581,6 +582,12 @@ const server = new Client({
 });
 
 const sessions = new Map();
+const presetWorldsMenu = createPresetWorldsMenu({
+  names: () => sandboxStore.listWorldNames(), hiddenNames: () => hiddenDiscoveryWorlds(sandboxStore),
+  send: (player, ...values) => player.peer.send(Variant.from(...values)),
+  warp: (player, name) => enterWorld(player.peer, name),
+  back: player => showSandboxPlayerDashboard(player, String(player.avatarNetID)),
+});
 const friendshipStore = new LocalFriendshipStore(serverOptions.dataDirectory);
 const myWorldsMenu = createMyWorldsMenu({worlds: () => sandboxStore.listWorldNames().map(name => sandboxStore.loadWorld(name)),
   send: (player, ...values) => player.peer.send(Variant.from(...values)), warp: (player, name) => enterWorld(player.peer, name),
@@ -1058,6 +1065,7 @@ function recordCameraPresence(session, world, event) {
 }
 
 function removeAvatarFromWorld(session, { disconnected = false } = {}) {
+  presetWorldsMenu.cancel(session);
   kickAll.cancel(session);
   myWorldsMenu.cancel(session);
   profileSharingMenu.cancel(session);
@@ -2177,6 +2185,8 @@ function handleSandboxPlayerDashboard(session, fields) {
     profileSharingMenu.show(session);
   } else if (button === "my_worlds") {
     myWorldsMenu.show(session);
+  } else if (button === "preset_worlds") {
+    presetWorldsMenu.show(session);
   } else if (button === "dashboard_info") {
     showPlayerInfo(session);
   } else if (button === "dashboard_favorites") {
@@ -6417,6 +6427,7 @@ server.on("raw", (netID, channelID, data) => {
     }
     if (profileSharingMenu.handle(session, fields)) return;
     if (myWorldsMenu.handle(session, fields)) return;
+    if (presetWorldsMenu.handle(session, fields)) return;
     if (friendMenus.handle(session, fields)) return;
     if (playerTrading.handle(session, fields)) return;
     if (type === 2 && fields.action === "setSkin") {
@@ -6482,6 +6493,7 @@ server.on("raw", (netID, channelID, data) => {
       return;
     }
     if (fields.action === "wrench") {
+      presetWorldsMenu.cancel(session);
       myWorldsMenu.cancel(session);
       profileSharingMenu.cancel(session);
       friendMenus.cancel(session);

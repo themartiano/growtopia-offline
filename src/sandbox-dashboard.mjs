@@ -43,6 +43,7 @@ export function buildSandboxPlayerDialog({
     "add_button|dashboard_titles|`wTitles``|noflags|0|0|",
     "add_button|open_personlize_profile|Personalize Wrench Menu|noflags|0|0|",
     "add_button|my_worlds|`wMy Worlds``|noflags|0|0|",
+    "add_button|preset_worlds|`wPreset Worlds``|noflags|0|0|",
     "add_button|dashboard_info|`wPlayer Info``|noflags|0|0|",
     "add_button|dashboard_favorites|`wFavorited Items``|noflags|0|0|",
     "add_button|dashboard_help|`wSandbox Help``|noflags|0|0|",

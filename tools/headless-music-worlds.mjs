@@ -127,6 +127,18 @@ try {
     await connection.waitVariant("OnSetClothing", mark);
   };
   for (const preset of presets) await joinWorld(preset.name);
+  // Presets remain accessible from the dashboard after the first world visit.
+  let presetMark = connection.received.length;
+  connection.send(2, "action|dialog_return\ndialog_name|sandbox_player_dashboard\nbuttonClicked|preset_worlds");
+  const presetDialog = values(await connection.waitVariant("OnDialogRequest", presetMark))[1];
+  assert.match(presetDialog, /end_dialog\|preset_worlds_list\|/);
+  for (const preset of presets) assert.ok(presetDialog.includes(`world_${preset.name}|`));
+  const presetToken = /presets_token\|([^\n]+)/.exec(presetDialog)[1];
+  presetMark = connection.received.length;
+  connection.send(2, `action|dialog_return\ndialog_name|preset_worlds_list\npresets_token|${presetToken}\nbuttonClicked|world_${presets[0].name}`);
+  const presetMap = (await connection.wait(p => p.readUInt32LE(0) === 4 && p[4] === 4, presetMark)).subarray(60);
+  assertMusicMap(presetMap, freshStore().loadWorld(presets[0].name));
+  await connection.waitVariant("OnSetClothing", presetMark);
   const name = presets[2].name, path = freshStore().worldPath(name);
   await joinWorld(name);
   const music = () => worldMusicSettings(freshStore().loadWorld(name).tileAt(4, 56).extra);
@@ -170,6 +182,6 @@ try {
   connection.send(2, "action|input\n|text|/worlds");
   await connection.waitVariant("OnRequestWorldSelectMenu", mark);
   assert.equal(readFileSync(path, "utf8"), before);
-  console.log(`PASS: ${presets.length} native ${midiMode ? "MIDI-converted" : "preset"} music maps including Audio Racks; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.`);
+  console.log(`PASS: ${presets.length} native ${midiMode ? "MIDI-converted" : "preset"} music maps including Audio Racks; Preset Worlds dashboard and travel; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.`);
 } catch (error) { console.error(error.stack); process.exitCode = 1; }
 finally { await stop(); rmSync(root, { recursive: true, force: true }); }

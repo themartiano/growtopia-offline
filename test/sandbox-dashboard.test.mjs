@@ -33,6 +33,8 @@ test("the self-Wrench dashboard exposes only useful local sandbox actions", () =
     "dashboard_controls",
     "dashboard_profile",
     "dashboard_titles",
+    "my_worlds",
+    "preset_worlds",
     "dashboard_info",
     "dashboard_favorites",
     "dashboard_help",
