@@ -142,6 +142,7 @@ import {
 import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
 import { GAME_TILE_IDS, sanitizeGameTileExtra } from './game-tile-extra.mjs';
 import { GAME_GENERATOR_ID, createGameGeneratorExtra } from './game-generator-extra.mjs';
+import { CHALLENGE_TIMER_ID, CHALLENGE_FLAG_IDS, sanitizeChallengeFlagExtra, sanitizeChallengeTimerExtra } from './challenge-extra.mjs';
 
 export { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile };
 
@@ -1132,6 +1133,14 @@ export function applyBasicTileAction(
     return replaceForeground(item.id, createGameGeneratorExtra(), "game-generator");
   }
 
+  if (item.id === CHALLENGE_TIMER_ID) {
+    return replaceForeground(item.id, sanitizeChallengeTimerExtra(), 'challenge-timer');
+  }
+
+  if (CHALLENGE_FLAG_IDS.has(item.id)) {
+    return replaceForeground(item.id, sanitizeChallengeFlagExtra(), 'challenge-flag');
+  }
+
   if (
     isGatewayItem(item) ||
     isCheckpointItem(item) ||
@@ -1283,6 +1292,8 @@ export function sanitizeBasicWorld(
     const isBunnyEgg = isBunnyEggItem(item);
     const isGameTile = GAME_TILE_IDS.has(tile.fg);
     const isGameGenerator = tile.fg === GAME_GENERATOR_ID;
+    const isChallengeTimer = tile.fg === CHALLENGE_TIMER_ID;
+    const isChallengeFlag = CHALLENGE_FLAG_IDS.has(tile.fg);
     if (isWorldLockStyle && !isDuplicateWorldLock) foundWorldLock = true;
     if (isXenonite) foundXenonite = true;
 
@@ -1328,7 +1339,9 @@ export function sanitizeBasicWorld(
       !isGivingTree &&
       !isBunnyEgg &&
       !isGameTile &&
-      !isGameGenerator
+      !isGameGenerator &&
+      !isChallengeTimer &&
+      !isChallengeFlag
     ) {
       tile.fg = 0;
       tile.flags &= ~(TILE_FLAG_GLUED | TILE_PAINT_MASK);
@@ -1366,7 +1379,9 @@ export function sanitizeBasicWorld(
       isGivingTree ||
       isBunnyEgg ||
       isGameTile ||
-      isGameGenerator
+      isGameGenerator ||
+      isChallengeTimer ||
+      isChallengeFlag
     ) {
       let normalized = isSeed
         ? sanitizeSeedExtra(tile.extra, { nowMs })
