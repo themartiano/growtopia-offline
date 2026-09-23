@@ -70,11 +70,12 @@ export function stageProviderHarvest(world, x, y, itemLookup, {
   rewardSample = null,
   positionSamples = null,
   playerUserID = 1,
+  adminMode = false,
 } = {}) {
   if (!validTileCoordinate(world, x, y) || !(inventory instanceof Map)) {
     return { handled: false, changed: false, reason: "invalid-provider-harvest" };
   }
-  const permission = tileBuildPermission(world, world.tileAt(x, y), { playerUserID, operation: "break", itemLookup });
+  const permission = tileBuildPermission(world, world.tileAt(x, y), { playerUserID, operation: "break", itemLookup, adminMode });
   if (!permission.accepted) return { handled: true, changed: false, reason: permission.reason };
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
   if (!afterWorld) return { handled: true, changed: false, reason: "invalid-provider-world" };
@@ -278,6 +279,7 @@ export function stageMatureTreeHarvest(
     equippedBackItem = null,
     inventory = null,
     playerUserID = 1,
+    adminMode = false,
     clothing = null,
     dreamcatcherSample,
     harvesterSample,
@@ -295,7 +297,7 @@ export function stageMatureTreeHarvest(
     return { handled: false, accepted: false, changed: false, reason: "not-tree" };
   }
 
-  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup, adminMode });
   if (!permission.accepted) return rejected(permission.reason);
 
   const afterWorld = cloneWorldAfterImage(world, itemLookup);
@@ -429,7 +431,7 @@ export function stageOrdinaryFistBreak(
   y,
   fistItem,
   itemLookup,
-  { inventory = null, playerUserID = 1, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5, luckyActive = false, luckySample = 0.5, luckySeedSample = 0.5, treasureScarfSample = 0.5 } = {},
+  { inventory = null, playerUserID = 1, adminMode = false, sample, positionSamples = null, gemBonusSample = 0.5, gemAmountSample = 0, gemPositionSample, gemDoubleChanceActive = false, gemDoubleSample = 0.5, luckyActive = false, luckySample = 0.5, luckySeedSample = 0.5, treasureScarfSample = 0.5 } = {},
 ) {
   if (
     fistItem?.id !== 18 ||
@@ -439,7 +441,7 @@ export function stageOrdinaryFistBreak(
     return rejected("invalid-break-context");
   }
   const tile = world.tileAt(x, y);
-  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup, adminMode });
   if (!permission.accepted) return rejected(permission.reason);
   if (MANNEQUIN_ITEM_IDS.has(tile.fg) && tile.extra?.clothing?.some(id => id > 0)) return rejected("mannequin-clothing-present");
   if (VENDING_ITEM_IDS.has(tile.fg) && governingLock(world, tile) && !ownsLock(governingLock(world, tile), playerUserID)) return rejected("vending-owner-required");
@@ -459,6 +461,7 @@ export function stageOrdinaryFistBreak(
   if (boothReturn) afterWorld.tileAt(x, y).extra = boothReturn.extra;
   const action = applyBasicTileAction(afterWorld.tileAt(x, y), fistItem, {
     world: afterWorld,
+    allowProtectedEdits: adminMode,
   });
   if (!action.changed) {
     return {

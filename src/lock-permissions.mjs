@@ -22,8 +22,9 @@ export function hasDirectLockAccess(lock, playerUserID = LOCAL_OWNER_USER_ID) {
 
 // Ordinary sign/door settings follow owner, listed access and public editing.
 // Keep this separate from placement/breaking and owner-only storage controls.
-export function tileEditPermission(world, tile, { playerUserID = LOCAL_OWNER_USER_ID } = {}) {
+export function tileEditPermission(world, tile, { playerUserID = LOCAL_OWNER_USER_ID, adminMode = false } = {}) {
   if (!world || !tile || !Number.isInteger(playerUserID) || playerUserID <= 0) return { accepted: false, reason: "invalid-permission-context" };
+  if (adminMode === true) return { accepted: true, reason: "admin-mode" };
   const lock = governingLock(world, tile);
   if (!lock) return { accepted: true, reason: "unlocked" };
   if (hasDirectLockAccess(lock, playerUserID)) return { accepted: true, reason: "lock-access" };
@@ -33,10 +34,11 @@ export function tileEditPermission(world, tile, { playerUserID = LOCAL_OWNER_USE
 
 export function tileBuildPermission(world, tile, {
   playerUserID = LOCAL_OWNER_USER_ID, operation = "place", item = null,
-  itemLookup = world?.itemLookup,
+  itemLookup = world?.itemLookup, adminMode = false,
 } = {}) {
   const deny = reason => ({ accepted: false, reason });
   if (!tile || !Number.isInteger(playerUserID) || playerUserID <= 0 || !["place","break"].includes(operation)) return deny("invalid-permission-context");
+  if (adminMode === true) return { accepted: true, reason: "admin-mode" };
   if ((operation === 'place' && item?.id === VIP_ENTRANCE_ID) || (operation === 'break' && tile.fg === VIP_ENTRANCE_ID)) {
     const worldLock = worldLockTile(world)?.tile;
     if (!worldLock) return deny('vip-world-lock-required');

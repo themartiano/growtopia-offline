@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { buildItemLookup,decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction } from "../src/sandbox-protocol.mjs";
-import { governingLock,tileBuildPermission } from "../src/lock-permissions.mjs";
+import { governingLock,tileBuildPermission,tileEditPermission } from "../src/lock-permissions.mjs";
 import { stageOwnedPlacement } from "../src/owned-placement.mjs";
 import { stageOrdinaryFistBreak,stageMatureTreeHarvest,stageProviderHarvest } from "../src/loot-transactions.mjs";
 import { stageInteractiveDialogReturn } from "../src/interactive-transactions.mjs";
@@ -66,6 +66,14 @@ test("ordinary build/break permissions distinguish owner, access list, public an
   assert.equal(governingLock(world,world.tileAt(10,0)),area);
   assert.equal(permission(world,2).accepted,false);assert.equal(permission(world,3).accepted,true);
   area.flags=0x80;assert.equal(permission(world,1).accepted,true);
+});
+
+test("explicit local admin mode bypasses private lock build and edit permissions",()=>{
+  const world=fixture(),tile=world.tileAt(10,0);
+  assert.equal(permission(world,1).reason,"tile-access-required");
+  assert.equal(tileEditPermission(world,tile,{playerUserID:1}).accepted,false);
+  assert.equal(permission(world,1,{adminMode:true}).reason,"admin-mode");
+  assert.equal(tileEditPermission(world,tile,{playerUserID:1,adminMode:true}).reason,"admin-mode");
 });
 
 test("public or admin access never grants lock removal, lock replacement or lock placement",()=>{

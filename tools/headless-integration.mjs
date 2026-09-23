@@ -5896,25 +5896,25 @@ async function runBuildRangeEquipmentChecks() {
     // Move closer for cleanup: build-only reach must not silently extend Fist.
     await move((x-1)*32);m=c.received.length;c.tile(18,x,2);await c.waitTile(m,x,2);await move(128);
   };
-  await deny(7); // inventory possession is insufficient
+  await deny(8); // inventory possession is insufficient
   for(const [id,punch] of [[6830,0],[10594,0],[11826,0],[12296,1],[12834,1]]) {
-    await equip(id,1,punch);await build(7);await deny(8);
+    await equip(id,1,punch);await build(8);await deny(9);
     if(punch===0)await deny(7,18,1);
-    await equip(id,0,0);await deny(7);
+    await equip(id,0,0);await deny(8);
   }
-  await equip(6830,1,0);await equip(12296,2,1);await build(8);await deny(9);
-  await equip(6830,1,1);await deny(8);
+  await equip(6830,1,0);await equip(12296,2,1);await build(9);await deny(10);
+  await equip(6830,1,1);await deny(9);
   let m=c.received.length;c.tile(2072,4,3);await c.waitInventory(m);await fence();
   const xeno=async(fields,buildRange,punchRange)=>{let m=c.received.length;c.tile(32,4,3);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("xenonite_edit"));
     m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|xenonite_edit\ntilex|4\ntiley|3\nbuttonClicked|Update\n${fields}`));
     await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===20,"build range override",m);await fence();assert.equal(latest()[6],128+buildRange);assert.equal(latest()[7],128+punchRange);};
-  await xeno("checkbox_block_lngb|1",0,1);await deny(7);
-  await xeno("checkbox_block_lng|1",1,0);await build(7);await deny(7,18,1);
+  await xeno("checkbox_block_lngb|1",0,1);await deny(8);
+  await xeno("checkbox_block_lng|1",1,0);await build(8);await deny(7,18,1);
   await xeno("",1,1);
-  await stopServer();c=await connect();await c.waitInventory(0);await move(128);assert.equal(latest()[6],129);assert.equal(latest()[7],129);await build(7);await deny(8);
+  await stopServer();c=await connect();await c.waitInventory(0);await move(128);assert.equal(latest()[6],129);assert.equal(latest()[7],129);await build(8);await deny(9);
   // Dropping the last equipped source must remove both modifiers immediately.
   m=c.received.length;c.send(TextPacket.from(2,"action|drop\nitemID|12296"));await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("local_inventory_drop"));
-  m=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1"));await c.waitInventory(m);await fence();assert.equal(latest()[6],128);assert.equal(latest()[7],128);await deny(7);
+  m=c.received.length;c.send(TextPacket.from(2,"action|dialog_return\ndialog_name|local_inventory_drop\nbuttonClicked|inventory_drop_confirm\ninventory_amount|1"));await c.waitInventory(m);await fence();assert.equal(latest()[6],128);assert.equal(latest()[7],128);await deny(8);
   await stopServer();store.savePlayerState(original.inventory,original.clothing,original.controls,original.respawn,original.profile,original.gems,original.firesExtinguished,original.progression);
   checks.push("Build Range equipment: trowel, pendant, crown, hair and shirt; placement/packet agreement, carrying/unequip/last-copy drop, dual-mod independence, existing additive stacking, live Xenonite, forged rejection without inventory debit, restart");
 }

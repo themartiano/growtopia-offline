@@ -1,8 +1,10 @@
-// Range bytes are biased by 128; the ordinary radius is two tiles (5x5).
-// Use the avatar's collision-box centre, not coordinates supplied with a hit.
+// Range bytes are biased by 128. Native placement highlighting admits a
+// three-tile build radius, while ordinary punches use two tiles. Use the
+// avatar's collision-box centre, not coordinates supplied with an action.
 export function interactionReach(profile, { punch = false } = {}) {
   const value = profile?.[punch ? "punchRange" : "buildRange"];
-  return 2 + (Number.isInteger(value) ? Math.max(0, Math.min(255, value) - 128) : 0);
+  const base = punch ? 2 : 3;
+  return base + (Number.isInteger(value) ? Math.max(0, Math.min(255, value) - 128) : 0);
 }
 
 export function canReachTile(session, x, y, { punch = false } = {}) {

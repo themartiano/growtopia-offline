@@ -737,8 +737,9 @@ Interactive local items currently include:
   opt-in; sound feedback and zoom locking are enabled by default. Players now
   spawn without developer flags, including profiles whose old saves enabled
   developer state. Native tile interactions enforce the resolved build/punch
-  radius from the player's position: normally two tiles on each axis, modified
-  by equipped range items, world ownership and Xenonite rules. Creative commands
+  radius from the player's position: normally three tiles for placement and two
+  for punches on each axis, modified by equipped range items, world ownership
+  and Xenonite rules. Creative commands
   such as `/place` remain explicit editing tools.
   With instant breaking disabled (the default), Fist hits accumulate against
   the pinned catalogue durability, and actor plus observer receive native damage

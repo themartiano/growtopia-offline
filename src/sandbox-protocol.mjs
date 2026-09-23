@@ -132,6 +132,7 @@ import {
   isDataBedrockItem,
   isPermanentBedrockBoundaryTile,
   isPlainStrongItem,
+  PLAIN_STRONG_ITEM_IDS,
 } from "./strong-tiles.mjs";
 import {
   DIGGERS_SPADE_POWER,
@@ -752,6 +753,15 @@ export function foregroundRemovalBlockReason(world, tile) {
   return null;
 }
 
+export function normalModeProtectedForegroundReason(world, tile) {
+  if (MAIN_DOOR_ITEM_IDS.has(tile?.fg)) return "main-door-protected";
+  if (tile?.fg === BEDROCK_ITEM_ID) return "bedrock-permanent";
+  if (PLAIN_STRONG_ITEM_IDS.has(tile?.fg)) {
+    return "strong-block-protected";
+  }
+  return null;
+}
+
 export function applyBasicTileAction(
   tile,
   item,
@@ -764,6 +774,7 @@ export function applyBasicTileAction(
     placementCountry = null,
     playerDisplayName = null,
     playerUserID = 1,
+    allowProtectedEdits = false,
   } = {},
 ) {
   if (!tile || !item || item.id === 0) {
@@ -843,11 +854,12 @@ export function applyBasicTileAction(
   if (item.id === 18) {
     const blockedReason = foregroundRemovalBlockReason(world, tile);
     if (blockedReason) return { changed: false, supported: false, reason: blockedReason };
-    if (isPermanentBedrockBoundaryTile(world, tile)) {
+    const protectedReason = normalModeProtectedForegroundReason(world, tile);
+    if (!allowProtectedEdits && protectedReason) {
       return {
         changed: false,
         supported: false,
-        reason: "bedrock-permanent",
+        reason: protectedReason,
       };
     }
     if (tile.fg !== 0) {
@@ -880,18 +892,18 @@ export function applyBasicTileAction(
     return { changed: false, supported: true, reason: "wrench" };
   }
 
-  // The generated bottom row is a permanent world boundary. Backgrounds may
-  // still be decorated behind it, but no foreground action may replace the
-  // Bedrock itself (including direct placement and rectangle fills).
+  // Normal mode preserves structural foregrounds everywhere. Backgrounds may
+  // still be decorated behind them, while admin mode can explicitly replace
+  // or clear them through ordinary actions and rectangle edits.
   if (
-    isPermanentBedrockBoundaryTile(world, tile) &&
-    item.id !== BEDROCK_ITEM_ID &&
+    !allowProtectedEdits &&
+    normalModeProtectedForegroundReason(world, tile) &&
     !isPlainBackgroundItem(item)
   ) {
     return {
       changed: false,
       supported: false,
-      reason: "bedrock-permanent",
+      reason: normalModeProtectedForegroundReason(world, tile),
     };
   }
 

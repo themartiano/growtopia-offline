@@ -262,7 +262,7 @@ test("supports the audited plain foreground and background families", () => {
   assert.deepEqual(tile, { fg: 100, bg: 102, parent: 0, flags: 0 });
 });
 
-test("only final-row Bedrock is permanent while creative ID8 remains erasable", () => {
+test("normal mode protects Bedrock everywhere while admin mode can replace it", () => {
   const world = LocalWorld.create("BOUNDARYACTION", 10, 10, {
     itemLookup: lookup,
   });
@@ -289,11 +289,23 @@ test("only final-row Bedrock is permanent while creative ID8 remains erasable", 
     applyBasicTileAction(creative, bedrock, { world }).reason,
     "foreground",
   );
-  assert.equal(applyBasicTileAction(creative, items[1], { world }).reason, "foreground");
-  assert.equal(creative.fg, 2);
+  assert.equal(applyBasicTileAction(creative, items[1], { world }).reason, "bedrock-permanent");
+  assert.equal(creative.fg, 8);
+  assert.equal(applyBasicTileAction(creative, items[3], { world }).reason, "bedrock-permanent");
+  assert.equal(applyBasicTileAction(creative, items[1], { world, allowProtectedEdits: true }).reason, "foreground");
   applyBasicTileAction(creative, bedrock, { world });
-  assert.equal(applyBasicTileAction(creative, items[3], { world }).reason, "fist");
+  assert.equal(applyBasicTileAction(creative, items[3], { world, allowProtectedEdits: true }).reason, "fist");
   assert.equal(creative.fg, 0);
+});
+
+test("normal mode protects the Main Door while admin mode can remove it", () => {
+  const world = LocalWorld.create("DOORPROTECTION", 10, 10, { itemLookup: lookup });
+  const door = world.tiles.find(tile => tile.fg === 6);
+  assert.ok(door);
+  assert.equal(applyBasicTileAction(door, items[3], { world }).reason, "main-door-protected");
+  assert.equal(door.fg, 6);
+  assert.equal(applyBasicTileAction(door, items[3], { world, allowProtectedEdits: true }).reason, "fist");
+  assert.equal(door.fg, 0);
 });
 
 test("world sanitization repairs a previously overwritten bottom boundary", () => {

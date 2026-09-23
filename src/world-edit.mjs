@@ -242,8 +242,14 @@ export function repairCanonicalMainDoor(
     door: { fg: doorTile.fg, bg: doorTile.bg },
     footing: { fg: footingTile.fg, bg: footingTile.bg },
   };
-  const doorResult = applyBasicTileAction(doorTile, mainDoorItem, { world });
-  const footingResult = applyBasicTileAction(footingTile, bedrockItem, { world });
+  const doorResult = applyBasicTileAction(doorTile, mainDoorItem, {
+    world,
+    allowProtectedEdits: true,
+  });
+  const footingResult = applyBasicTileAction(footingTile, bedrockItem, {
+    world,
+    allowProtectedEdits: true,
+  });
   if (!doorResult.supported || !footingResult.supported) {
     restoreWorldEditSnapshot(world, before);
     return {
@@ -310,6 +316,7 @@ export function applyRectangleEdit(
     placementCountry = null,
     playerDisplayName = null,
     playerUserID = 1,
+    allowProtectedEdits = false,
   } = {},
 ) {
   if (!rectangle?.accepted || !world || (!clear && !item)) {
@@ -346,6 +353,7 @@ export function applyRectangleEdit(
           placementCountry,
           playerDisplayName,
           playerUserID,
+          allowProtectedEdits,
         });
         if (result.changed && result.growthModifierItemID) {
           seedGrowthModifiedTileCount += 1;

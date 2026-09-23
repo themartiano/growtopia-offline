@@ -17,11 +17,11 @@ export const mechanicalSnapshot = tile => JSON.stringify({ fg: tile?.fg, parent:
 // Public use changes the switch, never the covering lock's break permission.
 // Builder restrictions still govern damage even when a listed player can edit.
 export function planMechanicalPunch(world, tile, item, previous, profile, {
-  playerUserID = 1, instantBreak = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
+  playerUserID = 1, instantBreak = false, adminMode = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
 } = {}) {
   if (!world || !tile || tile.fg !== item?.id || !isPunchToggleItem(item)) return { accepted: false, reason: "not-punch-toggle" };
-  const canBreak = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup }).accepted;
-  const canUse = (isChemicalCombinerItem(item) && tile.bg === ART_WALL_ID) || canBreak || tileEditPermission(world, tile, { playerUserID }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
+  const canBreak = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup, adminMode }).accepted;
+  const canUse = (isChemicalCombinerItem(item) && tile.bg === ART_WALL_ID) || canBreak || tileEditPermission(world, tile, { playerUserID, adminMode }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
   if (!canUse) return { accepted: false, reason: "mechanical-access-required" };
   const damage = canBreak ? localPunchBlockDamage(profile, item) : 0;
   const hit = canBreak ? applyLocalBreakHit(previous, item, profile, { nowMs }) : { breaks: false, progress: null };

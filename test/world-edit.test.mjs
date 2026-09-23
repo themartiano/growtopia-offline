@@ -110,8 +110,15 @@ test("rectangle edits use audited tile actions and preserve permanent bedrock", 
     null,
     { clear: true, fistItem: FIST },
   );
-  assert.deepEqual(clearedCreative.changedTileIndices, [35]);
-  assert.equal(clearedCreative.unsupportedReasons.size, 0);
+  assert.deepEqual(clearedCreative.changedTileIndices, []);
+  assert.equal(clearedCreative.unsupportedReasons.get("bedrock-permanent"), 1);
+  const adminCleared = applyRectangleEdit(
+    world,
+    parseClearArguments(world, "5 3 5 3"),
+    null,
+    { clear: true, fistItem: FIST, allowProtectedEdits: true },
+  );
+  assert.deepEqual(adminCleared.changedTileIndices, [35]);
   assert.equal(world.tileAt(5, 3).fg, 0);
 });
 
@@ -197,17 +204,17 @@ test("one-level snapshots restore every touched tile and persistent weather", ()
 
 test("rectangle undo restores only its own tiles and preserves later edits elsewhere", () => {
   const world = LocalWorld.create("SPARSEUNDO", 10, 10);
-  const rectangle = parseClearArguments(world, "0 5 2 5");
+  const rectangle = parseClearArguments(world, "4 5 6 5");
   const edited = applyRectangleEdit(world, rectangle, null, {
     clear: true,
     fistItem: FIST,
   });
-  assert.deepEqual(edited.changedTileIndices, [50, 51, 52]);
+  assert.deepEqual(edited.changedTileIndices, [54, 55, 56]);
 
   world.tileAt(8, 2).fg = 10;
   const restored = restoreWorldEditSnapshot(world, edited.snapshot);
-  assert.deepEqual(restored.changedTileIndices, [50, 51, 52]);
-  assert.equal(world.tileAt(0, 5).fg, 2);
+  assert.deepEqual(restored.changedTileIndices, [54, 55, 56]);
+  assert.equal(world.tileAt(4, 5).fg, 2);
   assert.equal(world.tileAt(8, 2).fg, 10);
 });
 

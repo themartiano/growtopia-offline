@@ -5,12 +5,12 @@ import { isWeatherMachineItem } from "./weather.mjs";
 // The catalogue's damaged-machine restriction follows pre-hit health: the
 // first hit can change weather; repeated damage cannot until Restore elapses.
 export function planWeatherMachinePunch(world, tile, item, previous, profile, {
-  playerUserID = 1, instantBreak = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
+  playerUserID = 1, instantBreak = false, adminMode = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
 } = {}) {
   if (!world || !tile || tile.fg !== item?.id || !isWeatherMachineItem(item)) {
     return { accepted: false, reason: "not-weather-machine" };
   }
-  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup });
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup, adminMode });
   if (!permission.accepted) return { accepted: false, reason: permission.reason };
   const damage = localPunchBlockDamage(profile, item);
   const hit = applyLocalBreakHit(previous, item, profile, { nowMs });

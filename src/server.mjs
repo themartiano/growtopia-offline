@@ -202,6 +202,7 @@ import {
   makeInventoryData,
   MAX_INVENTORY_ENTRIES,
   normalizeCreativeInventory,
+  normalModeProtectedForegroundReason,
   parseCreativeItemRequest,
   removeCreativeStack,
   sanitizeBasicWorld,
@@ -1385,6 +1386,14 @@ function canSessionReachTile(session, x, y, options = {}) {
   return canReachTile(session, x, y, options);
 }
 
+function sessionAdminMode(session) {
+  return session.controls?.adminMode === true;
+}
+
+function sessionInstantBreak(session) {
+  return session.controls?.instantBreak === true || sessionAdminMode(session);
+}
+
 function grantCreativeStack(session, item, requestedAmount = 200) {
   const amount = creativeStackAmount(item, requestedAmount);
   if (amount === null) {
@@ -1466,6 +1475,7 @@ function placeAuditedWorldItem(session, argumentsText) {
       })
     : applyBasicTileAction(tile, item, { playerUserID: session.userID,
         world: session.world,
+        allowProtectedEdits: sessionAdminMode(session),
         placementCountry: session.countryCode,
         playerDisplayName: session.displayName,
       });
@@ -1546,6 +1556,7 @@ function editWorldRectangle(session, command, argumentsText) {
   const previousWeatherID = session.world.weatherID;
   const hadLocalOwnership = isLocallyOwnedWorld(session.world, session.userID);
   const result = applyRectangleEdit(session.world, rectangle, item, { playerUserID: session.userID,
+    allowProtectedEdits: sessionAdminMode(session),
     clear: command === "clear",
     fistItem: itemLookup.byID.get(18),
     equippedHandItem: itemLookup.byID.get(session.clothing.hand),
@@ -3323,11 +3334,21 @@ function handleTileChange(session, tank) {
     sendConsole(session, "That tile is out of reach.");
     return;
   }
+  if (item?.id === 18 && !sessionAdminMode(session)) {
+    const protectedReason = normalModeProtectedForegroundReason(world, tile);
+    if (protectedReason) {
+      sendTileUpdate(session, x, y);
+      sendConsole(session, protectedReason === "main-door-protected"
+        ? "The Main Door cannot be broken in normal mode."
+        : "That block cannot be broken in normal mode.");
+      return;
+    }
+  }
   if (item?.id === 18 && isAdventureItem(itemLookup.byID.get(tile.fg))) {
     const collected = collectAdventureItem(session.adventure, world, x, y, itemLookup);
     if (collected.accepted) session.peer.send(collected.packet);
     // Visitors can collect the quest item, but only builders damage its source.
-    if (!tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup }).accepted) {
+    if (!tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup, adminMode: sessionAdminMode(session) }).accepted) {
       if (collected.reason === 'adventure-full') sendConsole(session, 'Your adventure inventory is full.');
       return;
     }
@@ -3463,7 +3484,7 @@ function handleTileChange(session, tank) {
 
   if (item?.id === 18 && localPunchBlockDamage(session.characterProfile, tileItem) > 0 &&
       autoPickupPunchNeedsSpace(tileItem, worldBreakProgress.get(`${world.name}:${x},${y}:${tile.fg},${tile.bg}`), session.inventory) &&
-      tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup }).accepted) {
+      tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) }).accepted) {
     sendTileUpdate(session, x, y);
     sendConsole(session, "I better not break that, I have no room to pick it up!");
     return;
@@ -3472,7 +3493,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isGuardianPineapple(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planGuardianPunch(world, tile, tileItem, worldBreakProgress.get(key),
-      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this Guardian Pineapple.");
@@ -3841,7 +3862,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isRandomBlockItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planRandomBlockPunch(world, tile, tileItem, worldBreakProgress.get(key),
-      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to roll this block.");
@@ -3863,11 +3884,11 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && tile.fg === OBELISK_ID) {
-    const canBreak = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup }).accepted;
+    const canBreak = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup, adminMode: sessionAdminMode(session) }).accepted;
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const damage = canBreak ? localPunchBlockDamage(session.characterProfile, tileItem) : 0;
     const hit = canBreak ? applyLocalBreakHit(worldBreakProgress.get(key), tileItem, session.characterProfile) : { breaks: false };
-    mechanicalBreaks = damage > 0 && (session.controls.instantBreak || hit.breaks);
+    mechanicalBreaks = damage > 0 && (sessionInstantBreak(session) || hit.breaks);
     if (!mechanicalBreaks) {
       if (!obeliskWorlds.has(world.name)) obeliskWorlds.set(world.name, new Map());
       activateObelisk(world, obeliskWorlds.get(world.name), x, y);
@@ -3880,7 +3901,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isPunchToggleItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planMechanicalPunch(world, tile, tileItem, worldBreakProgress.get(key),
-      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this switch.");
@@ -3924,7 +3945,7 @@ function handleTileChange(session, tank) {
   if (item?.id === 18 && isWeatherMachineItem(tileItem)) {
     const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
     const hit = planWeatherMachinePunch(world, tile, tileItem, worldBreakProgress.get(key),
-      session.characterProfile, { playerUserID: session.userID, instantBreak: session.controls.instantBreak, itemLookup });
+      session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to use this weather machine.");
@@ -3970,6 +3991,7 @@ function handleTileChange(session, tank) {
         y,
         itemLookup,
         { playerUserID: session.userID,
+          adminMode: sessionAdminMode(session),
           // A normal tree has at most fruit plus one seed object. Coordinates
           // are server-authoritative, so supply independent explicit samples
           // for their community-compatible in-tile scatter.
@@ -4100,7 +4122,7 @@ function handleTileChange(session, tank) {
 
     const providerTile = tileItem?.type === 38 && tile.extra?.kind === "provider";
     if (providerTile) {
-      const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
+      const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
       if (!permission.accepted) {
         sendTileUpdate(session, x, y);
         sendConsole(session, "You do not have permission to punch this provider.");
@@ -4110,7 +4132,7 @@ function handleTileChange(session, tank) {
       // provider can produce a reward; the final hit removes it instead.
       if (!session.characterProfile?.powers.includes(FIRE_HOSE_POWER)) {
         const key = `${world.name}:${x},${y}:${tile.fg},${tile.bg}`;
-        const hit = session.controls.instantBreak ? { breaks: true }
+        const hit = sessionInstantBreak(session) ? { breaks: true }
           : applyLocalBreakHit(worldBreakProgress.get(key), tileItem, session.characterProfile);
         providerBreaks = hit.breaks;
         providerDamage = localPunchBlockDamage(session.characterProfile, tileItem);
@@ -4120,6 +4142,7 @@ function handleTileChange(session, tank) {
 
     if (!providerBreaks && providerRewardSpec(tileItem?.id)) {
       const provider = stageProviderHarvest(world, x, y, itemLookup, { playerUserID: session.userID,
+        adminMode: sessionAdminMode(session),
         inventory: session.inventory,
         rewardSample: nextLootEntropy(),
         equippedHandItem: itemLookup.byID.get(session.clothing.hand),
@@ -4186,7 +4209,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && isClassicChestItem(tileItem)) {
-    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
+    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
     if (!permission.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to punch this chest.");
@@ -4196,7 +4219,7 @@ function handleTileChange(session, tank) {
     const hit = applyLocalBreakHit(
       worldBreakProgress.get(key), tileItem, session.characterProfile,
     );
-    chestBreaks = hit.breaks || session.controls.instantBreak &&
+    chestBreaks = hit.breaks || sessionInstantBreak(session) &&
       !session.characterProfile?.powers.includes(FIRE_HOSE_POWER);
     if (!chestBreaks) {
       // Toggle only surviving punches. Save the changed state before adopting
@@ -4241,7 +4264,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === 18 && (tile.fg !== 0 || tile.bg !== 0)) {
-    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup });
+    const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
     if (!permission.accepted) {
       sendTileUpdate(session, x, y);
       sendConsole(session, "You do not have permission to break this tile.");
@@ -4257,7 +4280,7 @@ function handleTileChange(session, tank) {
     !randomBreaks &&
     !guardianBreaks &&
     !weatherBreaks &&
-    !session.controls.instantBreak &&
+    !sessionInstantBreak(session) &&
     !isPermanentBedrockBoundaryTile(world, tile) &&
     (tile.fg !== 0 || tile.bg !== 0)
   ) {
@@ -4437,6 +4460,7 @@ function handleTileChange(session, tank) {
       item,
       itemLookup,
       { playerUserID: session.userID,
+        adminMode: sessionAdminMode(session),
         inventory: session.inventory,
         sample: nextLootEntropy(),
         positionSamples: [nextLootEntropy(), nextLootEntropy(), ...(luckyActive || treasure ? [nextLootEntropy(), nextLootEntropy()] : [])],
@@ -4540,6 +4564,7 @@ function handleTileChange(session, tank) {
   const ownedPlacement = item && ![18,32].includes(item.id);
   const result = ownedPlacement
     ? stageOwnedPlacement(world, session.inventory, item, x, y, { playerUserID: session.userID, itemLookup,
+      adminMode: sessionAdminMode(session),
       applyPlacement: (stagedTile, stagedWorld) => item.type === 19
       ? applyOrdinarySeedPlacement(stagedTile, item, {
         world: stagedWorld,
@@ -4550,12 +4575,14 @@ function handleTileChange(session, tank) {
       })
       : applyBasicTileAction(stagedTile, item, { playerUserID: session.userID,
         world: stagedWorld,
+        allowProtectedEdits: sessionAdminMode(session),
         tankState: tank.state,
         placementCountry: session.countryCode,
         playerDisplayName: session.displayName,
       }),
     })
-    : applyBasicTileAction(tile, item, { playerUserID: session.userID, playerDisplayName: session.displayName, world, tankState: tank.state });
+    : applyBasicTileAction(tile, item, { playerUserID: session.userID, playerDisplayName: session.displayName, world, tankState: tank.state,
+      allowProtectedEdits: sessionAdminMode(session) });
   if (result.changed) {
     if (ownedPlacement) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {

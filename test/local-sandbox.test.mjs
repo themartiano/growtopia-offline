@@ -642,6 +642,7 @@ test("schema-4 persists area ownership, active weather, and creative controls", 
     buildRange: 180,
     punchRange: 190,
     instantBreak: false,
+    adminMode: true,
     feedbackSounds: false,
     developerState: false,
   };

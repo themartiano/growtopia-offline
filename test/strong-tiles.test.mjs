@@ -82,7 +82,7 @@ test("all 128 plain strong items place as base-eight records with sentinel align
   for (let index = 0; index < expectedPlainIDs.length; index += 1) {
     const item = lookup.byID.get(expectedPlainIDs[index]);
     const tile = world.tiles[index];
-    const result = applyBasicTileAction(tile, item, { world });
+    const result = applyBasicTileAction(tile, item, { world, allowProtectedEdits: true });
     assert.equal(result.reason, "foreground", item.name);
     assert.equal(result.supported, true, item.name);
     assert.equal(tile.extra, undefined, item.name);
@@ -158,7 +158,7 @@ test("Data Bedrock carriers fail closed without mutating a tile and sanitize awa
   }
 });
 
-test("only final-row ID8 is permanent; creative strong tiles persist and erase", () => {
+test("strong tiles persist and require admin mode to erase", () => {
   const directory = mkdtempSync(join(tmpdir(), "growtopia-strong-test-"));
   try {
     const firstStore = new LocalSandboxStore(directory, { itemLookup: lookup });
@@ -188,12 +188,14 @@ test("only final-row ID8 is permanent; creative strong tiles persist and erase",
         reason: "bedrock-permanent",
       },
     );
-    assert.equal(
-      applyBasicTileAction(restored.tileAt(2, 2), lookup.byID.get(18), {
-        world: restored,
-      }).reason,
-      "fist",
-    );
+    assert.equal(applyBasicTileAction(restored.tileAt(2, 2), lookup.byID.get(18), {
+      world: restored,
+    }).reason, "strong-block-protected");
+    assert.equal(restored.tileAt(2, 2).fg, 6550);
+    assert.equal(applyBasicTileAction(restored.tileAt(2, 2), lookup.byID.get(18), {
+      world: restored,
+      allowProtectedEdits: true,
+    }).reason, "fist");
     secondStore.saveWorld(restored);
 
     const thirdStore = new LocalSandboxStore(directory, { itemLookup: lookup });

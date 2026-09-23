@@ -54,7 +54,7 @@ test("water remains through foreground/background placement, removal, glue and p
     assert.equal(applyBasicTileAction(tile, item(id), { world }).supported, true);
     assert.ok(tile.flags & TILE_FLAG_IS_WET, `placement ${id} retains water`);
     assert.equal(sanitizeBasicWorld(world, lookup), 0);
-    assert.equal(applyBasicTileAction(tile, item(18), { world }).supported, true);
+    assert.equal(applyBasicTileAction(tile, item(18), { world, allowProtectedEdits: true }).supported, true);
     assert.ok(tile.flags & TILE_FLAG_IS_WET, `removal ${id} retains water`);
   }
   const tile = { fg: 2, bg: 14, parent: 0, flags: 0x400 };

@@ -16,8 +16,9 @@ checkpoint without running a GUI or playing audio:
   minimum-one rule; see [recycling evidence](recycling-evidence.md) for the wiki
   sources, generic bound and remaining uncertainty about probability weights.
 - Tile requests use the current resolved build/punch range, measured from the
-  avatar's 20x30 collision-box centre. The base square radius is two tiles; each
-  increment above the native biased byte 128 adds a tile. The request's claimed
+  avatar's 20x30 collision-box centre. Native placement highlighting uses a
+  three-tile base square while punches use two; each increment above the native
+  biased byte 128 adds a tile. The request's claimed
   position cannot bypass the check. The Ring of Range's existing owned/unowned
   modifiers and Xenonite force/block rules now govern actual admission, not just
   character-state packets. Merely carrying the ring doesn't activate it.
@@ -31,7 +32,10 @@ checkpoint without running a GUI or playing audio:
   boundary observations; the collision-box centre is the local model.
 - All player spawns clear native developer flags, including old saves that
   enabled them. The former developer-state checkbox is retired. Explicit
-  creative range settings and editing commands remain available.
+  creative range settings and editing commands remain available. The separate
+  persistent Admin mode uses maximum client range, instant breaking and a
+  server-side edit-permission override. Normal mode protects every Bedrock,
+  other strong block and Main Door from removal or foreground replacement.
 - Ordinary block/background and provider damage is sent to the actor as well
   as observers. Raw damage and catalog durability let the original renderer
   select stages; the server does not substitute one crack stage per click.

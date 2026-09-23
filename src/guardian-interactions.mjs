@@ -6,11 +6,11 @@ import { applyLocalBreakHit, localPunchBlockDamage } from "./sandbox-protocol.mj
 // The original client treats Guardian separately from ordinary type-12 props:
 // only a healthy hit toggles it; subsequent punches still accumulate damage.
 export function planGuardianPunch(world, tile, item, previous, profile, {
-  playerUserID = 1, instantBreak = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
+  playerUserID = 1, instantBreak = false, adminMode = false, nowMs = Date.now(), itemLookup = world?.itemLookup,
 } = {}) {
   if (!world || !tile || tile.fg !== item?.id || !isGuardianPineapple(item)) return { accepted: false, reason: "not-guardian" };
-  const canBreak = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup }).accepted;
-  const canUse = canBreak || tileEditPermission(world, tile, { playerUserID }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
+  const canBreak = tileBuildPermission(world, tile, { playerUserID, operation: "break", itemLookup, adminMode }).accepted;
+  const canUse = canBreak || tileEditPermission(world, tile, { playerUserID, adminMode }).accepted || Boolean(tile.flags & TILE_FLAG_OPEN_TO_PUBLIC);
   if (!canUse) return { accepted: false, reason: "guardian-access-required" };
   const damage = canBreak ? localPunchBlockDamage(profile, item) : 0;
   const hit = canBreak ? applyLocalBreakHit(previous, item, profile, { nowMs }) : { breaks: false, progress: null };

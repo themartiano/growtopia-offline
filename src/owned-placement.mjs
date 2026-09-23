@@ -8,7 +8,8 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
   allowOccupiedForeground = false,
   consumeAmount = 1,
   playerUserID = 1,
-  applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld, playerUserID }),
+  adminMode = false,
+  applyPlacement = (tile, afterWorld, canonical) => applyBasicTileAction(tile, canonical, { world: afterWorld, playerUserID, allowProtectedEdits: adminMode }),
 } = {}) {
   const reject = reason => ({ changed: false, supported: false, reason });
   if (![0,1].includes(consumeAmount)) return reject("invalid-use-consumption");
@@ -18,7 +19,7 @@ export function stageOwnedPlacement(world, inventory, item, x, y, {
   if (!(inventory instanceof Map) || !Number.isInteger(owned) || owned < 1 || owned > canonical.maxAmount) return reject("item-not-owned");
   if (!Number.isInteger(x) || !Number.isInteger(y) || !world?.tileAt?.(x,y)) return reject("invalid-placement-position");
   if (canonical.type !== 8) {
-    const permission = tileBuildPermission(world, world.tileAt(x,y), { playerUserID, item: canonical, itemLookup });
+    const permission = tileBuildPermission(world, world.tileAt(x,y), { playerUserID, item: canonical, itemLookup, adminMode });
     if (!permission.accepted) return reject(permission.reason);
   }
   if (canonical.type === 19 && !hasSeedSupport(world, itemLookup, x, y)) return reject("seed-needs-support");

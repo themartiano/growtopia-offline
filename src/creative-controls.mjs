@@ -12,6 +12,7 @@ export const DEFAULT_CREATIVE_CONTROLS = Object.freeze({
   buildRange: DEFAULT_CHARACTER_PROFILE.buildRange,
   punchRange: DEFAULT_CHARACTER_PROFILE.punchRange,
   instantBreak: false,
+  adminMode: false,
   feedbackSounds: true,
   developerState: false,
 });
@@ -87,6 +88,7 @@ export function createCreativeControls(source = {}) {
       value.instantBreak,
       DEFAULT_CREATIVE_CONTROLS.instantBreak,
     ),
+    adminMode: bool(value.adminMode, DEFAULT_CREATIVE_CONTROLS.adminMode),
     feedbackSounds: bool(
       value.feedbackSounds,
       DEFAULT_CREATIVE_CONTROLS.feedbackSounds,
@@ -106,8 +108,8 @@ export function characterBaseFromControls(source = {}) {
     acceleration: controls.acceleration,
     gravity: controls.gravity,
     punchPower: controls.punchPower,
-    buildRange: controls.buildRange,
-    punchRange: controls.punchRange,
+    buildRange: controls.adminMode ? 0xff : controls.buildRange,
+    punchRange: controls.adminMode ? 0xff : controls.punchRange,
   };
 }
 
@@ -138,12 +140,13 @@ export function buildCreativeControlsDialog(
     input("control_build_range", "Build range byte", controls.buildRange, 3),
     input("control_punch_range", "Punch range byte", controls.punchRange, 3),
     `add_checkbox|control_instant_break|Sandbox instant break (bypass normal durability)|${controls.instantBreak ? 1 : 0}|`,
+    `add_checkbox|control_admin_mode|Admin mode (maximum reach, instant breaking, unrestricted world editing)|${controls.adminMode ? 1 : 0}|`,
     "add_button|open_creative_items|`wCreative Items``|noflags|0|0|",
     "add_button|open_sandbox_profile|`wName, level, and skin color``|noflags|0|0|",
     "add_button|open_sandbox_help|`wSandbox Help``|noflags|0|0|",
     "add_button|repair_main_door|`wRepair this world's Main Door``|noflags|0|0|",
     `add_checkbox|control_feedback_sounds|Place/break feedback sounds|${controls.feedbackSounds ? 1 : 0}|`,
-    "add_smalltext|Normal gameplay reach is always enforced; range items and world modifiers apply.|",
+    "add_smalltext|Normal mode enforces gameplay reach; range items and world modifiers apply. Admin mode uses maximum reach.|",
     `add_text_input|control_weather|World weather ID|${Math.trunc(weatherID)}|3|`,
     "add_smalltext|Use /weather list for named weather presets.|",
     "add_button|controls_reset|`wReset player controls``|noflags|0|0|",
@@ -192,6 +195,7 @@ export function applyCreativeControlsDialog(source, fields = {}) {
   };
   const accountTier = fields.control_account_tier === undefined ? createCreativeControls(source).accountTier : numericDialogField(fields.control_account_tier);
   const instantBreak = checkboxField(fields.control_instant_break);
+  const adminMode = checkboxField(fields.control_admin_mode);
   const lockCameraZoom = checkboxField(fields.control_lock_zoom);
   const feedbackSounds = checkboxField(fields.control_feedback_sounds);
   const developerState = checkboxField(fields.control_developer_state);
@@ -201,6 +205,7 @@ export function applyCreativeControlsDialog(source, fields = {}) {
     Object.values(numeric).some((value) => value === null) ||
     lockCameraZoom === null ||
     instantBreak === null ||
+    adminMode === null ||
     feedbackSounds === null ||
     developerState === null ||
     weather === null ||
@@ -216,6 +221,7 @@ export function applyCreativeControlsDialog(source, fields = {}) {
     accountTier,
     lockCameraZoom,
     instantBreak,
+    adminMode,
     feedbackSounds,
     developerState,
   });

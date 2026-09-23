@@ -167,6 +167,7 @@ test("creative controls clamp persisted values and feed character physics", () =
     buildRange: 999,
     punchRange: 1,
     instantBreak: false,
+    adminMode: false,
     feedbackSounds: false,
     developerState: false,
   });
@@ -181,6 +182,7 @@ test("creative controls clamp persisted values and feed character physics", () =
     buildRange: 255,
     punchRange: 128,
     instantBreak: false,
+    adminMode: false,
     feedbackSounds: false,
     developerState: false,
   });
@@ -200,6 +202,7 @@ test("creative controls dialog validates every field and audited weather IDs", (
     control_build_range: "200",
     control_punch_range: "210",
     control_instant_break: "1",
+    control_admin_mode: "1",
     control_feedback_sounds: "0",
     control_developer_state: "1",
     control_weather: "11",
@@ -214,6 +217,9 @@ test("creative controls dialog validates every field and audited weather IDs", (
   assert.equal(applied.controls.cameraZoom, 4_500);
   assert.equal(applied.controls.lockCameraZoom, true);
   assert.equal(applied.controls.feedbackSounds, false);
+  assert.equal(applied.controls.adminMode, true);
+  assert.equal(characterBaseFromControls(applied.controls).buildRange, 255);
+  assert.equal(characterBaseFromControls(applied.controls).punchRange, 255);
   assert.equal(applied.weatherID, 11);
   assert.equal(
     applyCreativeControlsDialog({}, { ...fields, control_weather: "255" })
@@ -223,6 +229,7 @@ test("creative controls dialog validates every field and audited weather IDs", (
   const dialog = buildCreativeControlsDialog(applied.controls, 11);
   assert.match(dialog, /control_lock_zoom/);
   assert.match(dialog, /Sandbox instant break \(bypass normal durability\)/);
+  assert.match(dialog, /Admin mode \(maximum reach, instant breaking, unrestricted world editing\)/);
   assert.match(dialog, /open_creative_items/);
   assert.match(dialog, /open_sandbox_profile/);
   assert.match(dialog, /open_sandbox_help/);
