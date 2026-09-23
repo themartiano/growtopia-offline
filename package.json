@@ -20,6 +20,8 @@
     "postinstall": "npm run build:native",
     "audit:hardness": "node tools/audit-hardness.mjs",
     "worlds:import": "node tools/import-planner-worlds.mjs",
+    "music:import": "node tools/import-music-worlds.mjs",
+    "test:music-worlds": "node tools/headless-music-worlds.mjs",
     "test:planner-worlds": "node tools/headless-planner-worlds.mjs"
   },
   "dependencies": {

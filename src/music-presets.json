@@ -1,0 +1,26 @@
+[
+  {
+    "name": "MUSICFROGPARKOUR",
+    "label": "Frogparkour",
+    "file": "frogparkour.gtmusic",
+    "source": "Cernodile public music library; arrangement author not specified",
+    "url": "https://tools.cernodile.com/musicSim/songs/frogparkour.gtmusic",
+    "sha256": "299cbd678e99485ccd2bce9e1efb63cd3debd778fd6fdc3325badacfbe847211"
+  },
+  {
+    "name": "MUSICCRYSTALSHIP",
+    "label": "Crystal Ship",
+    "file": "crystal_ship.gtmusic",
+    "source": "Cernodile public music library; arrangement author not specified",
+    "url": "https://tools.cernodile.com/musicSim/songs/crystal_ship.gtmusic",
+    "sha256": "f550144ab4b2ca69a0a26528f66fd9426d8355c2b6bfdbd94ec7bb486f398375"
+  },
+  {
+    "name": "MUSICSEASHANTY2",
+    "label": "Sea Shanty 2",
+    "file": "sea_shanty_2.GMSF",
+    "source": "Cernodile public music library; arrangement author not specified",
+    "url": "https://tools.cernodile.com/musicSim/songs/sea_shanty_2.GMSF",
+    "sha256": "eaf3cfc44e8a2a674e842380c8145c2b5c3e28e9a972ef419e77a5b28339acb8"
+  }
+]

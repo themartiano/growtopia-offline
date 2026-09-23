@@ -3,6 +3,7 @@ import { applyPortraitDialogReturn } from './portraits.mjs';
 import { applySilkwormDialogReturn } from './silkworm-care.mjs';
 import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { MAX_LOCK_ACCESS_PLAYERS } from "./lock-invitations.mjs";
+import { worldMusicDialogLines, planWorldMusicSettings } from "./world-music.mjs";
 import { phoneBoothPermission, planPhoneBoothTransfer } from "./phone-booth-inventory.mjs";
 import { applyMechanicalDialogReturn, MECHANICAL_DIALOG_NAMES } from "./mechanical-interactions.mjs";
 import { DISPLAY_SHELF_PICKER_ORDER, planDisplayShelfTransfer } from "./display-shelf-inventory.mjs";
@@ -299,6 +300,7 @@ export function buildWorldLockDialog(
     ...((tile.extra?.accessIDs ?? []).filter(id => id > 0).length < MAX_LOCK_ACCESS_PLAYERS
       ? ["add_player_picker|playerNetID|`wAdd``|"] : []),
     `add_checkbox|checkbox_public|${tile.fg === 4994 ? "Allow anyone to build or break" : "Allow anyone to build"}|${isPublic ? 1 : 0}|`,
+    ...(!areaLock ? worldMusicDialogLines(tile.extra) : []),
     ...(areaLock
       ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,
         "add_button|lock_reapply|`wRe-apply protected area``|noflags|0|0|"]
@@ -756,11 +758,13 @@ export function applyWorldLockDialogReturn(world, fields, { playerUserID = LOCAL
   if (isPublic === null || (areaLock && ignoreEmpty === null) || builderSettings.some(([, value]) => value === null)) return { changed: false, accepted: false, reason: "invalid-lock-fields", x, y };
   const previousFlags = tile.flags & 0xffff;
   const previousSettings = tile.extra?.settings ?? 0;
+  const music = areaLock ? null : planWorldMusicSettings(tile.extra, fields);
+  if (!areaLock && !music) return { changed: false, accepted: false, reason: "invalid-music-settings", x, y };
   tile.flags = isPublic ? previousFlags | TILE_FLAG_OPEN_TO_PUBLIC : previousFlags & ~TILE_FLAG_OPEN_TO_PUBLIC;
-  tile.extra = sanitizeWorldLockExtra(tile.extra);
+  tile.extra = music?.extra ?? sanitizeWorldLockExtra(tile.extra);
   if (areaLock) tile.extra.settings = ignoreEmpty ? tile.extra.settings | LOCK_SETTING_IGNORE_EMPTY : tile.extra.settings & ~LOCK_SETTING_IGNORE_EMPTY;
   for (const [bit, value] of builderSettings) tile.extra.settings = value ? tile.extra.settings | bit : tile.extra.settings & ~bit;
-  const settingsChanged = tile.flags !== previousFlags || tile.extra.settings !== previousSettings;
+  const settingsChanged = tile.flags !== previousFlags || tile.extra.settings !== previousSettings || music?.changed === true;
   if (reapply) {
     const applied = applyAreaLockOwnership(world, x, y);
     return {

@@ -3,6 +3,10 @@
 Checked 2026-09-23. Research only: no gameplay changes, music installation,
 existing-save edits, client launch, or audio playback.
 
+Follow-up: World Lock controls and arrangement import are now implemented.
+See [World music](world-music.md) for usage, presets and native compatibility
+evidence. The observations below describe the pre-implementation state.
+
 ## Current implementation
 
 The World Lock owner **cannot currently configure music through the local
