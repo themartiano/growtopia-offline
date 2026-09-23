@@ -5573,10 +5573,22 @@ function handleCreativeItemBrowserDialog(session, fields) {
       query: session.itemBrowser?.query ?? query,
       page: (session.itemBrowser?.page ?? 0) - 1,
     });
+  } else if (button === "items_first") {
+    showCreativeItemBrowser(session, {
+      query: session.itemBrowser?.query ?? query,
+      page: 0,
+    });
   } else if (button === "items_next") {
     showCreativeItemBrowser(session, {
       query: session.itemBrowser?.query ?? query,
       page: (session.itemBrowser?.page ?? 0) + 1,
+    });
+  } else if (button === "items_last") {
+    const activeQuery = session.itemBrowser?.query ?? query;
+    const totalPages = Math.max(1, Math.ceil(alphabeticalFuzzyItems(activeQuery, safeCreativeItems).length / 10));
+    showCreativeItemBrowser(session, {
+      query: activeQuery,
+      page: totalPages - 1,
     });
   }
 }

@@ -271,6 +271,9 @@ export function buildCreativeItemBrowserDialog(
   const safePage = Math.max(0, Math.min(totalPages - 1, Math.trunc(page)));
   const start = safePage * safePageSize;
   const visible = items.slice(start, start + safePageSize);
+  const resultRange = visible.length === 0
+    ? "No items"
+    : `Items ${start + 1}-${start + visible.length} of ${items.length}`;
   const itemRows = visible.length === 0
     ? ["add_smalltext|No safe item matches this search.|left|"]
     : visible.flatMap((item) => {
@@ -296,21 +299,22 @@ export function buildCreativeItemBrowserDialog(
   return [
     "set_default_color|`o",
     "add_label_with_icon|big|`wCreative Item Browser``|left|18|",
-    `add_smalltext|${items.length} safe matches, ${ordering} (page ${safePage + 1}/${totalPages}). Search supports misspellings and subsequences.|`,
-    `add_text_input|creative_item_query|Search|${dialogText(query, 40)}|40|`,
+    `add_smalltext|${items.length} matching items, ${ordering}. Search by name or exact item ID.|`,
+    `add_text_input|creative_item_query|Name or item ID|${dialogText(query, 40)}|40|`,
     "add_button|items_search|`wSearch``|noflags|0|0|",
     "add_button|open_sandbox_controls|`wSandbox Controls & Profile``|noflags|0|0|",
     ...(statusText
       ? [`add_textbox|${statusColor}${statusText}\`\`|left|`]
       : []),
+    `add_label|small|\`wPage ${safePage + 1} of ${totalPages}\`\` (${resultRange})|left|`,
     "add_spacer|small|",
     ...(safePage > 0
-      ? ["add_button|items_previous|`w< Previous page``|noflags|0|0|"]
+      ? ["add_button|items_first|`w<< First``|noflags|0|0|", "add_button|items_previous|`w< Previous``|noflags|0|0|"]
       : []),
     ...(safePage + 1 < totalPages
-      ? ["add_button|items_next|`wNext page >``|noflags|0|0|"]
+      ? ["add_button|items_next|`wNext >``|noflags|0|0|", "add_button|items_last|`wLast >>``|noflags|0|0|"]
       : []),
-    `add_text_input|creative_item_page|Page|${safePage + 1}|${String(totalPages).length}|`,
+    `add_text_input|creative_item_page|Jump to page (1-${totalPages})|${safePage + 1}|${String(totalPages).length}|`,
     "add_button|items_go_page|`wGo to page``|noflags|0|0|",
     "add_spacer|small|",
     ...itemRows,
@@ -385,6 +389,10 @@ export function alphabeticalFuzzyItems(query, items) {
           normalizedSearchText(right.name),
         ) || left.id - right.id,
     );
+  }
+  if (/^\d{1,5}$/.test(needle)) {
+    const itemID = Number.parseInt(needle, 10);
+    return items.filter((item) => item.id === itemID);
   }
   return fuzzyItemSuggestions(needle, items, items.length);
 }

@@ -191,10 +191,12 @@ The local creative commands are:
 
 `/items`, the pause menu's `Items` button, the gem panel, and the inventory's
 Store shortcut open the same ten-row creative browser. Its safe catalogue is
-alphabetical without a query and fuzzy-ranked after a search. Clicking a row
+alphabetical without a query and fuzzy-ranked after a name search; an exact
+item ID also opens its match. Clicking a row
 sets that item's backpack stack to its safe maximum, refreshes the inventory,
 and reopens the browser with a visible success or error message. Previous/Next
-and a bounded page-number jump make the full catalogue browsable, and the
+plus First/Last and a bounded page-number jump make the full catalogue browsable.
+The menu shows the current page, total pages, and visible item range; the
 browser links directly to Controls/Profile.
 Inventory double-click activation handles wearable toggles, supported
 consumables, lock/token conversions, and the audited crafting recipes. The

@@ -360,6 +360,8 @@ test("creative browser page jump reuses the current fuzzy result set", () => {
   assert.match(source, /alphabeticalFuzzyItems\(query, safeCreativeItems\)/u);
   assert.match(source, /parseCreativeItemPage\(fields\.creative_item_page, totalPages\)/u);
   assert.match(source, /Enter a page from 1 to \$\{totalPages\}\./u);
+  assert.match(source, /button === "items_first"/u);
+  assert.match(source, /button === "items_last"/u);
 });
 
 test("Items and sandbox Controls provide local pause-menu navigation", () => {

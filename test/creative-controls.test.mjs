@@ -45,6 +45,8 @@ test("creative item browser fuzzy search accepts omissions and ranks exact match
   );
   assert.deepEqual(fuzzyItemSuggestions("zz", ITEMS), []);
   assert.deepEqual(fuzzyItemSuggestions("", ITEMS), []);
+  assert.deepEqual(alphabeticalFuzzyItems("242", ITEMS).map(({ id }) => id), [242]);
+  assert.deepEqual(alphabeticalFuzzyItems("999", ITEMS), []);
 });
 
 test("creative item button parser accepts manual, native, and numeric formats", () => {
@@ -95,7 +97,7 @@ test("creative item dialog sanitizes text and clamps pagination to the last page
     .split("\n")
     .filter((line) => line.startsWith("add_label_with_icon_button|small|"));
 
-  assert.match(dialog, /page 2\/2/);
+  assert.match(dialog, /Page 2 of 2`` \(Items 25-30 of 30\)/);
   assert.equal(itemButtons.length, 6);
   assert.doesNotMatch(dialog, /\|creative_item_1023\|/);
   assert.match(
@@ -108,12 +110,14 @@ test("creative item dialog sanitizes text and clamps pagination to the last page
   );
   assert.match(dialog, /add_smalltext\|ID 1024 - Click to add 200\|left\|/);
   assert.match(dialog, /add_button\|items_previous\|/);
+  assert.match(dialog, /add_button\|items_first\|/);
   assert.doesNotMatch(dialog, /add_button\|items_next\|/);
-  assert.match(dialog, /add_text_input\|creative_item_page\|Page\|2\|1\|/);
+  assert.doesNotMatch(dialog, /add_button\|items_last\|/);
+  assert.match(dialog, /add_text_input\|creative_item_page\|Jump to page \(1-2\)\|2\|1\|/);
   assert.match(dialog, /add_button\|items_go_page\|/);
   assert.ok(
     dialog.includes(
-      `add_text_input|creative_item_query|Search|world lock?${"x".repeat(29)}|40|`,
+      `add_text_input|creative_item_query|Name or item ID|world lock?${"x".repeat(29)}|40|`,
     ),
   );
 });
@@ -123,7 +127,8 @@ test("creative item dialog renders an explicit empty result", () => {
     query: "no result",
     page: 4,
   });
-  assert.match(dialog, /0 safe matches, ranked by fuzzy relevance \(page 1\/1\)/);
+  assert.match(dialog, /0 matching items, ranked by fuzzy relevance/);
+  assert.match(dialog, /Page 1 of 1`` \(No items\)/);
   assert.match(dialog, /No safe item matches this search/);
   assert.doesNotMatch(dialog, /add_label_with_icon_button\|small\|/);
 });
@@ -153,6 +158,18 @@ test("creative item dialog shows backpack counts and an in-dialog click result",
       dialog.indexOf("add_label_with_icon_button|small|"),
   );
   assert.match(dialog, /add_button\|open_sandbox_controls\|/u);
+});
+
+test("first page shows the total and offers forward navigation", () => {
+  const dialog = buildCreativeItemBrowserDialog(
+    Array.from({ length: 25 }, (_, index) => ({ id: index + 1, name: `Item ${index + 1}` })),
+    { pageSize: 10 },
+  );
+  assert.match(dialog, /Page 1 of 3`` \(Items 1-10 of 25\)/);
+  assert.match(dialog, /add_button\|items_next\|/);
+  assert.match(dialog, /add_button\|items_last\|/);
+  assert.doesNotMatch(dialog, /add_button\|items_first\|/);
+  assert.doesNotMatch(dialog, /add_button\|items_previous\|/);
 });
 
 test("creative controls clamp persisted values and feed character physics", () => {
