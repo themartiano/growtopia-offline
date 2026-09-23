@@ -4565,6 +4565,7 @@ async function runPrivateMessageChecks() {
   // An outgoing message to C does not change A's last incoming sender, B.
   let mark = c.received.length; a.chat("/msg MessageTwin other_unique"); await receive(c, mark, "other_unique");
   mark = b.received.length; a.chat("/r still_b_unique"); await receive(b, mark, "still_b_unique");
+  a.send(TankPacket.from({ type: 0, xPos: 2 * 32, yPos: 32 }));
   mark = a.received.length; a.tile(18, 2, 2); await waitPunchDamage(a, mark, 2, 2);
   assert.equal(fresh(ids[0]).loadWorld("HEADLESS").tileAt(2, 2).flags & TILE_FLAG_IS_ON, 0);
   mark = b.received.length; a.chat("/msg MessageTarget visible_world_unique");
