@@ -3,6 +3,7 @@ import {
   openSync, readFileSync, renameSync, writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { randomUUID } from "node:crypto";
 
 function syncDirectory(path) {
   let descriptor = null;
@@ -106,5 +107,42 @@ export class LocalIdentityRegistry {
     if (!result.accepted || !result.created) return result;
     atomicWriteJSON(this.path, result.state);
     return result;
+  }
+
+  // A removed handle never reuses its old user ID. Old world ownership and
+  // access lists therefore cannot silently transfer to a new player.
+  remove(requestedName) {
+    const normalized = normalizeLocalIdentityName(requestedName);
+    if (!normalized) return { accepted: false, reason: "invalid-local-identity-name" };
+    const state = this.load();
+    const identity = state.identities.find(entry => entry.key === normalized.key);
+    if (!identity) return { accepted: false, reason: "local-identity-missing" };
+    if (existsSync(join(this.baseDirectory, ".pending-world-player.json"))) {
+      return { accepted: false, reason: "pending-world-player-transaction" };
+    }
+    const archive = join(this.baseDirectory, "deleted-players", `${identity.userID}-${randomUUID()}`);
+    mkdirSync(archive, { recursive: true, mode: 0o700 });
+    const moved = [];
+    const sourceFiles = identity.userID === 1
+      ? ["player.json", "temporary-effects.json", "favorite-items.json", "wardrobe-presets.json",
+        "animation-preferences.json", "title-preferences.json", "transmutations.json",
+        "world-history.json", "home-world.json", "profile-sharing.json", "player-activity.json",
+        "player.json.pre-schema3.json", "player.json.pre-schema4.json", "player.json.pre-schema5.json"]
+        .map(name => [join(this.baseDirectory, name), join(archive, name)])
+      : [[join(this.baseDirectory, "players", String(identity.userID)), join(archive, "player-files")]];
+    try {
+      for (const [source, destination] of sourceFiles) {
+        if (!existsSync(source)) continue;
+        renameSync(source, destination);
+        moved.push([source, destination]);
+      }
+      atomicWriteJSON(join(archive, "identity.json"), identity);
+      state.identities = state.identities.filter(entry => entry.userID !== identity.userID);
+      atomicWriteJSON(this.path, state);
+      return { accepted: true, identity, archive };
+    } catch (error) {
+      for (const [source, destination] of moved.reverse()) renameSync(destination, source);
+      throw error;
+    }
   }
 }

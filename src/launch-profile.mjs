@@ -3,13 +3,14 @@ import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-ident
 import { OFFLINE_NAME } from "./offline-identity.mjs";
 
 export function parseLaunchProfileOptions(args, { projectRoot, cwd = process.cwd() }) {
-  const result = { dataDirectory: join(projectRoot, "data"), profileName: null, list: false };
+  const result = { dataDirectory: join(projectRoot, "data"), profileName: null, list: false, managedList: false };
   const seen = new Set();
   for (let index = 0; index < args.length; index++) {
     const option = args[index];
     if (seen.has(option)) throw new Error(`Repeated launcher option: ${option}`);
     seen.add(option);
     if (option === "--list") { result.list = true; continue; }
+    if (option === "--list-managed") { result.managedList = true; continue; }
     if (!["--state-dir", "--profile"].includes(option)) throw new Error(`Unknown launcher option: ${option}`);
     const value = args[++index];
     if (!value || value.startsWith("--")) throw new Error(`Missing value for ${option}`);

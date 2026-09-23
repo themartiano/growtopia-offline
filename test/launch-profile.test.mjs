@@ -15,7 +15,7 @@ function fixture(t) {
 test("profile options use the server's data roots and reject ambiguous or injected names", t => {
   const { root } = fixture(t);
   assert.deepEqual(parseLaunchProfileOptions(["--state-dir", "isolated", "--profile", " Builder_Two "], { projectRoot: root, cwd: root }), {
-    dataDirectory: join(root, "isolated", "data"), profileName: "Builder_Two", list: false,
+    dataDirectory: join(root, "isolated", "data"), profileName: "Builder_Two", list: false, managedList: false,
   });
   for (const args of [["--profile"], ["--profile", "x|y"], ["--profile", "$(id)"], ["--profile", "a\nb"], ["--profile", "a".repeat(33)], ["--profile", "A", "--profile", "B"], ["--unknown"]]) {
     assert.throws(() => parseLaunchProfileOptions(args, { projectRoot: root }));

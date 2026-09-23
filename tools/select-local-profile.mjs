@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { listLaunchProfiles, parseLaunchProfileOptions, selectLaunchProfile } from "../src/launch-profile.mjs";
+import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 
 let picker = null;
 let interrupted = null;
@@ -16,7 +17,8 @@ try {
   const options = parseLaunchProfileOptions(process.argv.slice(2), {
     projectRoot: fileURLToPath(new URL("..", import.meta.url)),
   });
-  if (options.list) console.log(JSON.stringify(listLaunchProfiles(options.dataDirectory)));
+  if (options.managedList) console.log(JSON.stringify(new LocalIdentityRegistry(options.dataDirectory).load().identities.map(entry => entry.name)));
+  else if (options.list) console.log(JSON.stringify(listLaunchProfiles(options.dataDirectory)));
   else {
     const name = await selectLaunchProfile(options, async (script, args) => {
       return await new Promise((resolve, reject) => {

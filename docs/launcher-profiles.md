@@ -29,6 +29,14 @@ node tools/select-local-profile.mjs --list
 node tools/select-local-profile.mjs --state-dir /tmp/growtopia-session --list
 ```
 
+The **Growtopia Offline** app also has **New Player…** and **Delete Player…**
+buttons. Deletion asks for confirmation, archives that player's saves under
+ignored `data/deleted-players/`, and leaves shared worlds intact. Reusing the
+name allocates a new user ID, so old lock ownership cannot silently transfer.
+Account management is disabled during the app's own game session. The command
+line equivalent is `node tools/manage-local-profile.mjs --create NAME` or
+`--delete NAME`; `--state-dir DIR` targets an isolated directory.
+
 The picker lists stable local handles, preserving their saved spelling.
 Case-insensitive selection resolves to the same player. An empty registry offers
 `OfflineScientist`, which binds the legacy player files as user ID 1 on its first

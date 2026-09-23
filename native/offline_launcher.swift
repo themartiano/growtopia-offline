@@ -29,7 +29,7 @@ struct LauncherConfiguration {
     func profiles() throws -> [String] {
         let process = Process(), output = Pipe(), errors = Pipe()
         process.executableURL = node
-        process.arguments = [root.appendingPathComponent("tools/select-local-profile.mjs").path, "--list"]
+        process.arguments = [root.appendingPathComponent("tools/select-local-profile.mjs").path, "--list-managed"]
         process.currentDirectoryURL = root
         process.environment = environment
         process.standardOutput = output
@@ -42,6 +42,22 @@ struct LauncherConfiguration {
             throw failure("Could not read local players. \(detail)")
         }
         return try JSONDecoder().decode([String].self, from: data)
+    }
+    func manageProfile(_ operation: String, name: String) throws {
+        let process = Process(), output = Pipe(), errors = Pipe()
+        process.executableURL = node
+        process.arguments = [root.appendingPathComponent("tools/manage-local-profile.mjs").path, operation, name]
+        process.currentDirectoryURL = root
+        process.environment = environment
+        process.standardOutput = output
+        process.standardError = errors
+        try process.run()
+        _ = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        guard process.terminationStatus == 0 else {
+            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            throw failure("Could not update local player. \(detail)")
+        }
     }
 }
 
@@ -103,6 +119,8 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
     private let profiles = NSComboBox()
     private let play = NSButton(title: "Play", target: nil, action: nil)
     private let stop = NSButton(title: "Stop", target: nil, action: nil)
+    private let addPlayer = NSButton(title: "New Player…", target: nil, action: nil)
+    private let deletePlayer = NSButton(title: "Delete Player…", target: nil, action: nil)
     private let mute = NSButton(checkboxWithTitle: "Mute game audio", target: nil, action: nil)
     private let status = NSTextField(wrappingLabelWithString: "Loading local players…")
     private let session = GameSession()
@@ -116,14 +134,14 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         let entry = NSMenuItem(); entry.submenu = appMenu; menu.addItem(entry)
         appMenu.addItem(withTitle: "Quit Growtopia Offline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 332),
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 440, height: 372),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Growtopia Offline"
         window.isReleasedWhenClosed = false
         window.center()
         let title = NSTextField(labelWithString: "Your worlds. Offline.")
         title.font = .systemFont(ofSize: 25, weight: .bold)
-        let subtitle = NSTextField(wrappingLabelWithString: "Choose a local player, or type a name to start fresh.")
+        let subtitle = NSTextField(wrappingLabelWithString: "Choose a local player, or create a new one.")
         subtitle.textColor = .secondaryLabelColor
         profiles.isEditable = true
         profiles.completes = true
@@ -135,13 +153,18 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         play.bezelStyle = .rounded; play.keyEquivalent = "\r"; play.isEnabled = false
         stop.target = self; stop.action = #selector(stopGame)
         stop.bezelStyle = .rounded; stop.isEnabled = false
+        addPlayer.target = self; addPlayer.action = #selector(createPlayer)
+        addPlayer.bezelStyle = .rounded; addPlayer.isEnabled = false
+        deletePlayer.target = self; deletePlayer.action = #selector(removePlayer)
+        deletePlayer.bezelStyle = .rounded; deletePlayer.isEnabled = false
+        let accountButtons = NSStackView(views: [addPlayer, deletePlayer]); accountButtons.spacing = 10
         let logs = NSButton(title: "Show Logs", target: self, action: #selector(showLogs))
         logs.bezelStyle = .rounded
         let buttons = NSStackView(views: [logs, stop, play]); buttons.spacing = 10
         status.textColor = .secondaryLabelColor
         status.font = .systemFont(ofSize: 12)
         status.setAccessibilityRole(.staticText)
-        let content = NSStackView(views: [title, subtitle, profiles, mute, buttons, status])
+        let content = NSStackView(views: [title, subtitle, profiles, accountButtons, mute, buttons, status])
         content.orientation = .vertical; content.alignment = .leading; content.spacing = 18
         content.translatesAutoresizingMaskIntoConstraints = false
         window.contentView!.addSubview(content)
@@ -158,7 +181,7 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         do { configuration = try LauncherConfiguration.load(); loadProfiles() }
         catch { status.stringValue = error.localizedDescription }
     }
-    private func loadProfiles() {
+    private func loadProfiles(select preferredName: String? = nil) {
         guard let configuration else { return }
         DispatchQueue.global(qos: .userInitiated).async {
             let result = Result { try configuration.profiles() }
@@ -166,13 +189,65 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
                 switch result {
                 case .success(let names):
                     self.profiles.removeAllItems(); self.profiles.addItems(withObjectValues: names)
-                    self.profiles.stringValue = UserDefaults.standard.string(forKey: "LastPlayer") ?? names.first ?? ""
+                    let candidate = preferredName ?? UserDefaults.standard.string(forKey: "LastPlayer") ?? ""
+                    self.profiles.stringValue = names.first(where: { $0.caseInsensitiveCompare(candidate) == .orderedSame }) ?? names.first ?? ""
                     self.status.stringValue = "Ready. Your worlds and progress save automatically."
-                    self.play.isEnabled = true
+                    self.play.isEnabled = !names.isEmpty
+                    self.addPlayer.isEnabled = true; self.deletePlayer.isEnabled = !names.isEmpty
                 case .failure(let error): self.status.stringValue = error.localizedDescription
                 }
             }
         }
+    }
+    private func updatePlayer(_ operation: String, name: String) {
+        guard let configuration, session.process == nil else { return }
+        addPlayer.isEnabled = false; deletePlayer.isEnabled = false; play.isEnabled = false
+        status.stringValue = operation == "--create" ? "Creating local player…" : "Archiving local player…"
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try configuration.manageProfile(operation, name: name) }
+            DispatchQueue.main.async {
+                switch result {
+                case .success:
+                    if operation == "--delete" { UserDefaults.standard.removeObject(forKey: "LastPlayer") }
+                    self.loadProfiles(select: operation == "--create" ? name : nil)
+                case .failure(let error):
+                    self.status.stringValue = error.localizedDescription
+                    self.addPlayer.isEnabled = true; self.deletePlayer.isEnabled = true; self.play.isEnabled = true
+                }
+            }
+        }
+    }
+    @objc private func createPlayer() {
+        guard session.process == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Create a local player"
+        alert.informativeText = "This player starts with a fresh backpack and profile. Worlds remain shared."
+        alert.addButton(withTitle: "Create")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        field.stringValue = profiles.stringValue
+        field.placeholderString = "Player name"
+        alert.accessoryView = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard validProfile(name) else { status.stringValue = "Use 1–32 letters, numbers, underscores or hyphens."; return }
+        updatePlayer("--create", name: name)
+    }
+    @objc private func removePlayer() {
+        guard session.process == nil else { return }
+        let name = profiles.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard validProfile(name), profiles.objectValues.contains(where: { ($0 as? String)?.caseInsensitiveCompare(name) == .orderedSame }) else {
+            status.stringValue = "Choose an existing player to delete."
+            return
+        }
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Delete \(name)?"
+        alert.informativeText = "This player's saves will move to a private archive. Shared worlds stay in place. A new player with this name starts fresh and will not inherit old locks."
+        alert.addButton(withTitle: "Delete Player")
+        alert.addButton(withTitle: "Cancel")
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        updatePlayer("--delete", name: name)
     }
     @objc private func playGame() {
         guard let configuration, session.process == nil else { return }
@@ -188,6 +263,7 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
                 self?.finished(code)
             }
             profiles.isEnabled = false; mute.isEnabled = false; play.isEnabled = false; stop.isEnabled = true
+            addPlayer.isEnabled = false; deletePlayer.isEnabled = false
             UserDefaults.standard.set(name, forKey: "LastPlayer")
             UserDefaults.standard.set(mute.state == .on, forKey: "MuteGameAudio")
             timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -208,6 +284,7 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         timer?.invalidate(); timer = nil
         if quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
         profiles.isEnabled = true; mute.isEnabled = true; play.isEnabled = true; stop.isEnabled = false
+        addPlayer.isEnabled = true; deletePlayer.isEnabled = true
         if stopping || code == 0 { status.stringValue = "Session finished. You can play again whenever you like." }
         else if code == 48 { status.stringValue = "Another local game session is already running. Close that session and try again." }
         else {
