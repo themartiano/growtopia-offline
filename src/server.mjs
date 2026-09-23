@@ -3351,6 +3351,7 @@ function handleTileChange(session, tank) {
     // Visitors can collect the quest item, but only builders damage its source.
     if (!tileBuildPermission(world, tile, { playerUserID: session.userID, operation: 'break', itemLookup, adminMode: sessionAdminMode(session) }).accepted) {
       if (collected.reason === 'adventure-full') sendConsole(session, 'Your adventure inventory is full.');
+      if (!collected.accepted) playFeedbackSound(session, "punch_locked.wav");
       return;
     }
   }
@@ -3467,6 +3468,7 @@ function handleTileChange(session, tank) {
     const result = planDisplayBlockTransfer(world, tile, session.inventory, { playerUserID: session.userID, itemLookup });
     if (!result.accepted) {
       sendTileUpdate(session, x, y);
+      if (result.reason === "display-owner-required") playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, displayBlockMessage(result.reason));
       return;
     }
@@ -3497,6 +3499,7 @@ function handleTileChange(session, tank) {
       session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to use this Guardian Pineapple.");
       return;
     }
@@ -3866,6 +3869,7 @@ function handleTileChange(session, tank) {
       session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to roll this block.");
       return;
     }
@@ -3905,6 +3909,7 @@ function handleTileChange(session, tank) {
       session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to use this switch.");
       return;
     }
@@ -3949,6 +3954,7 @@ function handleTileChange(session, tank) {
       session.characterProfile, { playerUserID: session.userID, instantBreak: sessionInstantBreak(session), adminMode: sessionAdminMode(session), itemLookup });
     if (!hit.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to use this weather machine.");
       return;
     }
@@ -4105,6 +4111,7 @@ function handleTileChange(session, tank) {
           );
         } else {
           sendTileUpdate(session, x, y);
+          if (["tile-access-required", "builder-admin-limited", "builder-build-only"].includes(harvest.reason)) playFeedbackSound(session, "punch_locked.wav");
           sendConsole(
             session,
             ["tile-access-required", "builder-admin-limited", "builder-build-only"].includes(harvest.reason)
@@ -4126,6 +4133,7 @@ function handleTileChange(session, tank) {
       const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
       if (!permission.accepted) {
         sendTileUpdate(session, x, y);
+        playFeedbackSound(session, "punch_locked.wav");
         sendConsole(session, "You do not have permission to punch this provider.");
         return;
       }
@@ -4213,6 +4221,7 @@ function handleTileChange(session, tank) {
     const permission = tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) });
     if (!permission.accepted) {
       sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
       sendConsole(session, "You do not have permission to punch this chest.");
       return;
     }
