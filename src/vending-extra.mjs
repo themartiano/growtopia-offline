@@ -33,11 +33,12 @@ export function createVendingExtra(options = {}) {
 
 export function serializeVendingExtra(value = {}) {
   const vending = sanitizeVendingExtra(value);
-  const data = Buffer.alloc(17);
+  // v27 client reads discriminator 24 followed by item and price only. Stock
+  // and earned locks stay authoritative in the save/server dialog. Appending
+  // them shifts the remainder of a full world map by eight bytes.
+  const data = Buffer.alloc(9);
   data.writeUInt8(TILE_EXTRA_TYPE_VENDING, 0);
   data.writeUInt32LE(vending.itemID, 1);
   data.writeInt32LE(vending.price, 5);
-  data.writeUInt32LE(vending.stock, 9);
-  data.writeUInt32LE(vending.worldLockCount, 13);
   return data;
 }

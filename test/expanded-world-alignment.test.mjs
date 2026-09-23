@@ -117,7 +117,7 @@ const FRAMES = [
     flags: 0,
     extra: { itemID: 2, price: 3, stock: 4, worldLockCount: 5 },
     discriminator: 24,
-    hex: "a20b0e00000001001802000000030000000400000005000000",
+    hex: "a20b0e0000000100180200000003000000",
   },
   {
     label: "Display Shelf",
@@ -219,7 +219,7 @@ test("mixed expanded families preserve exact v27 tile-stream alignment", () => {
   });
   const stream = Buffer.concat(records);
 
-  assert.equal(stream.length, 314);
+  assert.equal(stream.length, 306);
   let offset = 0;
   for (const fixture of FRAMES) {
     const expectedLength = fixture.hex.length / 2;
@@ -259,6 +259,6 @@ test("mixed expanded families preserve exact v27 tile-stream alignment", () => {
   }
 
   assert.equal(offset, stream.length);
-  assert.equal(offset - 8, 306, "plain sentinel begins at byte 306");
-  assert.equal(stream.subarray(306).toString("hex"), "02000e0000000000");
+  assert.equal(offset - 8, 298, "plain sentinel begins at byte 298");
+  assert.equal(stream.subarray(298).toString("hex"), "02000e0000000000");
 });

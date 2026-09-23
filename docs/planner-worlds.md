@@ -83,6 +83,19 @@ container/display contents, original ownership/access, switch state or event log
 The importer creates safe local default extra records. Imported locks are public,
 owned by the selected local user, and have no inferred area-lock coverage.
 Heart Monitors link to the selected import owner; the source does not retain the original placer.
+
+The pinned PARKOUR layout has no Sheet Music note blocks in either exported
+layer. The planner export has no separate song track, BPM, or playback settings,
+so the original world's song cannot be reconstructed from this layout alone.
+Growtopia's sheet music is made from placed music blocks and World Lock music
+settings; those are distinct from a background audio file.
+
+The client-read Vending Machine map record is nine bytes (kind 24, item ID,
+price). An earlier local serializer also appended server-owned stock and
+earnings, shifting all later tiles by eight bytes. That made saved PARKOUR
+objects appear under different client UIDs and look uncollectable. Native
+headless coverage now decodes all 16 preset tile streams independently through
+the object footer and collects a block and gems in a temporary PARKOUR copy.
 Portraits start blank because source layouts contain no captured faces or captions.
 Switches/jammers start off. Doors without source destinations remain unlinked;
 Blarney objectives and rewards are not reconstructed. These are explorable layouts,

@@ -30,8 +30,9 @@ wrench controls no longer accept those balances from the client.
   Exactly one mode must be selected. Negative signed wire prices represent
   items per WL; old unsigned two's-complement saves also load correctly.
 - Deposits/restocking and changed prices record a persistent 15-second
-  `readyAt` deadline. This private save field does not extend the 17-byte wire
-  extra. An unchanged price does not restart the deadline.
+  `readyAt` deadline. Stock, earnings, and this deadline remain in the private
+  save; the client-read nine-byte wire extra carries only item ID and price.
+  An unchanged price does not restart the deadline.
 - Wrench opening and final submissions require standing within 15 pixels of
   the machine's tile origin on both axes, following the pinned server check.
   Cancel/Close does nothing. The server binds replies to the current world,
