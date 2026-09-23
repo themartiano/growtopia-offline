@@ -1,6 +1,6 @@
 import { LocalWorld, normalizeWorldName } from "./local-sandbox.mjs";
 import { applyBasicTileAction } from "./sandbox-protocol.mjs";
-import { LOCK_ITEM_IDS, createWorldLockExtra, TILE_FLAG_OPEN_TO_PUBLIC } from "./tile-extra.mjs";
+import { LOCK_ITEM_IDS, createWorldLockExtra } from "./tile-extra.mjs";
 import { TILE_FLAG_GLUED } from "./tile-finishes.mjs";
 import { TILE_FLAG_IS_WET } from "./tile-water.mjs";
 import { isFlippableItem } from "./placement-facing.mjs";
@@ -61,7 +61,7 @@ export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = 1 
     if (byName.has(key)) byName.set(key, null); else byName.set(key, item);
   }
   const report = { name: normalizeWorldName(name), width: parsed.width, height: parsed.height, sourceWeather: parsed.weather, substitutions: [], finishConflicts: [], unsupportedFacing: [], weatherFallback: null,
-    defaults: "Planner files omit sign text, door links, display contents, lock ownership, switch state and event logic. These use local defaults; locks are public and owned by the selected local user. Heart Monitors link to that same local user." };
+    defaults: "Planner files omit sign text, door links, display contents, lock ownership, switch state and event logic. These use local defaults; locks are private and owned by the selected local user. Heart Monitors link to that same local user." };
   let weatherID = WEATHER[parsed.weather];
   if (parsed.weather === "undersea") {
     weatherID = 0;
@@ -74,7 +74,7 @@ export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = 1 
     const tile = probe.tileAt(1, 1);
     let supported;
     if (LOCK_ITEM_IDS.has(item.id)) {
-      Object.assign(tile, { fg: item.id, extra: createWorldLockExtra({ ownerUserID }), flags: TILE_FLAG_OPEN_TO_PUBLIC });
+      Object.assign(tile, { fg: item.id, extra: createWorldLockExtra({ ownerUserID }), flags: 0 });
       supported = true;
     } else supported = applyBasicTileAction(tile, item, { world: probe, playerUserID: ownerUserID }).supported;
     const value = supported && (tile.fg === item.id || tile.bg === item.id) ? tile : null;

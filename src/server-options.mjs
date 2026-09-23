@@ -7,6 +7,8 @@ export function parseServerOptions(args = [], { cwd = process.cwd() } = {}) {
   const result = {
     port: 16999,
     loginPort: 17000,
+    host: "127.0.0.1",
+    lan: false,
     probe: false,
     dataDirectory: fileURLToPath(new URL("../data", import.meta.url)),
     patchTokenPath: fileURLToPath(new URL("../runtime/offline-patch-token", import.meta.url)),
@@ -17,6 +19,11 @@ export function parseServerOptions(args = [], { cwd = process.cwd() } = {}) {
     if (seen.has(option)) throw new Error(`Repeated server option: ${option}`);
     seen.add(option);
     if (option === "--probe") { result.probe = true; continue; }
+    if (option === "--lan") {
+      result.lan = true;
+      result.host = "0.0.0.0";
+      continue;
+    }
     if (!["--state-dir", "--port", "--login-port"].includes(option)) {
       throw new Error(`Unknown server option: ${option}`);
     }

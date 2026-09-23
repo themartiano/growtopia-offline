@@ -84,7 +84,7 @@ const TILE_STRUCTURAL_FLAGS =
 function defaultSpawnForDimensions(width, height) {
   return {
     x: Math.min(2, width - 1),
-    y: Math.max(0, Math.floor(height / 2) - 2),
+    y: Math.max(0, Math.floor(height / 2) - 1),
   };
 }
 
@@ -255,7 +255,7 @@ export class LocalWorld {
     };
     tiles[(spawn.y + 1) * width + spawn.x] = {
       fg: BEDROCK_ITEM_ID,
-      bg: 0,
+      bg: 14,
       parent: 0,
       flags: 0,
     };

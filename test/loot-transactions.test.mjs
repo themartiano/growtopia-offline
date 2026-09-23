@@ -825,7 +825,7 @@ test("ordinary Fist loot is staged atomically after the shared removal checks", 
   const before = structuredClone(target.toJSON());
   const dropped = stageOrdinaryFistBreak(
     target,
-    2,
+    3,
     5,
     item(18),
     itemLookup,
@@ -835,17 +835,17 @@ test("ordinary Fist loot is staged atomically after the shared removal checks", 
   assert.equal(dropped.changed, true);
   assert.equal(dropped.lootReason, "block-drop");
   assert.deepEqual(target.toJSON(), before);
-  assert.equal(dropped.afterWorld.tileAt(2, 5).fg, 0);
-  assert.equal(dropped.afterWorld.tileAt(2, 5).bg, 14);
+  assert.equal(dropped.afterWorld.tileAt(3, 5).fg, 0);
+  assert.equal(dropped.afterWorld.tileAt(3, 5).bg, 14);
   assert.deepEqual(dropped.objects, [
-    { uid: 1, itemID: 2, count: 1, x: 72, y: 164, flags: 0 },
+    { uid: 1, itemID: 2, count: 1, x: 104, y: 164, flags: 0 },
   ]);
 
   const invalidEntropyWorld = world("BLOCKBADPOSITION");
   const invalidEntropyBefore = structuredClone(invalidEntropyWorld.toJSON());
   const invalidEntropy = stageOrdinaryFistBreak(
     invalidEntropyWorld,
-    2,
+    3,
     5,
     item(18),
     itemLookup,
@@ -858,7 +858,7 @@ test("ordinary Fist loot is staged atomically after the shared removal checks", 
   const noDropWorld = world("BLOCKNODROP");
   const noDrop = stageOrdinaryFistBreak(
     noDropWorld,
-    2,
+    3,
     5,
     item(18),
     itemLookup,
@@ -867,7 +867,7 @@ test("ordinary Fist loot is staged atomically after the shared removal checks", 
   assert.equal(noDrop.changed, true);
   assert.equal(noDrop.lootReason, "no-drop");
   assert.deepEqual(noDrop.objects, []);
-  assert.equal(noDrop.afterWorld.tileAt(2, 5).fg, 0);
+  assert.equal(noDrop.afterWorld.tileAt(3, 5).fg, 0);
 });
 
 test("reward capacity, permanent boundary, and nonempty storage all fail closed", () => {
@@ -876,7 +876,7 @@ test("reward capacity, permanent boundary, and nonempty storage all fail closed"
   const before = structuredClone(exhausted.toJSON());
   const rewardRefused = stageOrdinaryFistBreak(
     exhausted,
-    2,
+    3,
     5,
     item(18),
     itemLookup,
@@ -949,10 +949,10 @@ test("harvesting compacts existing fruit and seed drops while respecting non-sta
 
 test("breaking blocks merges rewards before allocating an object UID", () => {
   const target=world("BREAKMERGE");
-  target.droppedObjects=[{uid:1,itemID:2,count:199,x:72,y:168,flags:0}];
+  target.droppedObjects=[{uid:1,itemID:2,count:199,x:104,y:168,flags:0}];
   target.lastDroppedObjectUID=MAX_DROPPED_OBJECT_UID;
   const before=structuredClone(target.toJSON());
-  const result=stageOrdinaryFistBreak(target,2,5,item(18),itemLookup,{sample:0});
+  const result=stageOrdinaryFistBreak(target,3,5,item(18),itemLookup,{sample:0});
   assert.equal(result.accepted,true);
   assert.deepEqual(result.objects,[]);
   assert.deepEqual(result.modifiedObjects.map(o=>[o.uid,o.count]),[[1,200]]);

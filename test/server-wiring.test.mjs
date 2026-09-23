@@ -41,7 +41,7 @@ test("Ring of Range follows durable local World Lock ownership transitions", () 
     /function isLocallyOwnedWorld\(world, playerUserID\) \{\s*return ownsLock\(worldLockTile\(world\)\?\.tile, playerUserID\);/u,
   );
 
-  const appearanceStart = serverSource.indexOf("function sendPlayerAppearance(");
+  const appearanceStart = serverSource.indexOf("function resolveSessionCharacterProfile(");
   const appearanceEnd = serverSource.indexOf(
     "function grantCreativeStack(",
     appearanceStart,
@@ -764,7 +764,7 @@ test("persisted profile values feed login identity, OnSpawn level, and base skin
     /const displayName = session\.profile\.displayName/u,
   );
 
-  const appearanceStart = serverSource.indexOf("function sendPlayerAppearance(");
+  const appearanceStart = serverSource.indexOf("function resolveSessionCharacterProfile(");
   const grantStart = serverSource.indexOf("function grantCreativeStack(", appearanceStart);
   assert.match(
     serverSource.slice(appearanceStart, grantStart),
@@ -848,7 +848,7 @@ test("native Spotlight wrench returns are routed through the guarded local handl
 });
 
 test("Spotlight is one-active, session-ephemeral, and layered onto resolved powers", () => {
-  const appearanceStart = serverSource.indexOf("function sendPlayerAppearance(");
+  const appearanceStart = serverSource.indexOf("function resolveSessionCharacterProfile(");
   const grantStart = serverSource.indexOf(
     "function grantCreativeStack(",
     appearanceStart,
@@ -856,7 +856,7 @@ test("Spotlight is one-active, session-ephemeral, and layered onto resolved powe
   const appearanceSource = serverSource.slice(appearanceStart, grantStart);
   assert.match(
     appearanceSource,
-    /const resolvedProfile = resolveWearableEffects\([\s\S]*?const profile = layerSpotlightCharacterState\(\s*resolvedProfile,\s*activeSpotlightTileIndex\(session\) !== null,\s*\)/u,
+    /const resolvedProfile = resolveWearableEffects\([\s\S]*?return layerSpotlightCharacterState\(\s*resolvedProfile,\s*activeSpotlightTileIndex\(session\) !== null,\s*\)/u,
   );
 
   const handlerStart = serverSource.indexOf("function handleSpotlightDialog(");

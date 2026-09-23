@@ -80,7 +80,7 @@ normal menus. An installation without presets falls back to the normal list.
 The `.gtworld` format contains foreground/background item names, per-layer paint
 and facing, water, glue and a weather name. It has no sign text, door/portal links,
 container/display contents, original ownership/access, switch state or event logic.
-The importer creates safe local default extra records. Imported locks are public,
+The importer creates safe local default extra records. Imported locks are private,
 owned by the selected local user, and have no inferred area-lock coverage.
 Heart Monitors link to the selected import owner; the source does not retain the original placer.
 
@@ -135,3 +135,10 @@ list, restarts to verify history, and checks a separate new identity. It require
 the private runtime/catalogue and cached source files. It opens no game window
 and plays no audio. Rendering and parkour completion remain unverified while GUI
 testing is paused.
+
+Preset main World Locks offer **Take ownership** when wrenched by a nonowner.
+Taking ownership clears player access and public editing; the new owner can
+re-enable public editing normally. Older imported saves may still have public
+editing enabled by the former importer defaults. Their owners can disable it,
+or a local player can claim the preset to make it private. Ordinary worlds do
+not offer takeover.

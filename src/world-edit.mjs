@@ -253,13 +253,13 @@ export function repairCanonicalMainDoor(
     };
   }
 
-  // Fresh worlds intentionally leave these two entrance cells without cave
-  // background, parent ownership, facing/state flags, or stale extra data.
-  // applyBasicTileAction supplies the exact forced EXIT Door extra.
+  // The door is in air while its Bedrock footing replaces the first Dirt row
+  // and retains that row's Cave Background. applyBasicTileAction supplies the
+  // exact forced EXIT Door extra.
   doorTile.bg = 0;
   doorTile.parent = 0;
   doorTile.flags = 0;
-  footingTile.bg = 0;
+  footingTile.bg = 14;
   footingTile.parent = 0;
   footingTile.flags = 0;
   delete footingTile.extra;

@@ -57,10 +57,10 @@ test("parser rejects malformed/ragged layers and unknown overlays, accepts CRLF"
   for (const source of [fixture().replace("fg=", "fg=,"), fixture().replace("\nbg=", "\nother="), fixture({ water: { 7: "JavaScript" } }), "eval('oops')"]) assert.throws(() => parsePlannerWorld(source));
 });
 
-test("imported locks use explicit local owner/public defaults and unsupported weather is reported", () => {
+test("imported locks use explicit local owner/private defaults and unsupported weather is reported", () => {
   const { world, report } = convertPlannerWorld(fixture({ fg: { 42: "World Lock" }, weather: "undersea" }), { name: "CLONE", itemLookup, ownerUserID: 7 });
   assert.equal(world.tileAt(2, 4).extra.ownerUserID, 7);
-  assert.ok(world.tileAt(2, 4).flags & 0x80);
+  assert.equal(world.tileAt(2, 4).flags & 0x80, 0);
   assert.equal(world.weatherID, 0); assert.match(report.weatherFallback, /Undersea/);
   assert.throws(() => convertPlannerWorld(fixture({ weather: "unknown" }), { name: "CLONE", itemLookup }), /weather/);
 });

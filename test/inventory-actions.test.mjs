@@ -61,13 +61,13 @@ test("builds bounded local Drop and Trash confirmation dialogs", () => {
   const drop = buildLocalInventoryDropDialog(dirt, 200);
   assert.match(drop, /Drop items beside your player/);
   assert.match(drop, /Use the \/drop command/);
-  assert.match(drop, /add_text_input\|inventory_amount\|Amount\|1\|3\|/);
+  assert.match(drop, /add_text_input\|count\|Amount\|1\|3\|/);
   assert.match(drop, /inventory_drop_confirm/);
   assert.match(drop, /end_dialog\|local_inventory_drop\|Cancel\|\|/);
 
   const trash = buildLocalInventoryTrashDialog(dirt, 200);
   assert.match(trash, /currently have 200/);
-  assert.match(trash, /add_text_input\|inventory_amount\|Amount\|200\|3\|/);
+  assert.match(trash, /add_text_input\|count\|Amount\|200\|3\|/);
   assert.match(trash, /inventory_trash_confirm/);
   assert.match(trash, /end_dialog\|local_inventory_trash\|Cancel\|\|/);
 });
@@ -98,7 +98,7 @@ test("fish weight cannot be partially dropped or trashed", () => {
   assert.equal(dropped.object.count, 37);
   assert.equal(inventory.get(3000), 37);
   assert.deepEqual(world.droppedObjects, []);
-  assert.match(buildLocalInventoryDropDialog(fish, 37), /Amount\|37\|2\|/);
+  assert.match(buildLocalInventoryDropDialog(fish, 37), /Amount\|37\|3\|/);
   assert.match(buildLocalItemInfoDialog(fish, 37), /Backpack: 1 fish - Weight: 37 lb/);
 });
 

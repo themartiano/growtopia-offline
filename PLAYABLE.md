@@ -6,16 +6,21 @@ edit your profile, and save your progress. Full game parity is still unfinished.
 
 ## September 23 playable build
 
-The launcher and native runtime overrides have been rebuilt and the installed
-copy at `~/Applications/Growtopia Offline.app` updated. Silent launcher self-tests,
-installation/signature checks and the native token-login/profile handshake pass.
-Open the app, select your player, and click **Play**. Existing saves are retained.
+This checkpoint adds LAN hosting/joining in the launcher, preset-only ownership
+transfer through Wrench, private defaults for newly imported locks, corrected
+Main Door footing at the first Dirt row, live equipment reach checks, and the
+standard quantity field for Drop/Trash/Recycle.
 
-The latest full regression was deliberately stopped at 84 completed groups to
-package this build on request; it is not a complete-suite pass. Recent focused
-checks cover common gameplay and shared-world behavior. One private-message
-fixture still needs its distant punch setup corrected. GUI rendering and actual
-audio playback remain unverified while GUI testing is paused.
+Public build/break access remains available in every world. Older imported saves
+may still be public from the previous importer; claim the preset or disable its
+public setting to make it private. Existing terrain is preserved; new worlds and
+`/resetworld` use the corrected layout.
+
+The full unit suite passes. Focused native protocol checks pass for equipment
+reach, recycling/account tiers, and sequential LAN admission for two profiles.
+Launcher build, signature and silent self-tests pass. GUI rendering, physical
+keyboard input and audio playback remain unverified while GUI testing is paused.
+See [LAN play](docs/lan-play.md) for the invitation flow and Internet limitations.
 
 ## Start playing
 

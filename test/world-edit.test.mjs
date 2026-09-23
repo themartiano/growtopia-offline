@@ -249,7 +249,7 @@ test("explicit Main Door repair restores the canonical entrance and is sparse-un
   });
   assert.deepEqual(world.tiles[footingIndex], {
     fg: 8,
-    bg: 0,
+    bg: 14,
     parent: 0,
     flags: 0,
   });

@@ -5681,7 +5681,7 @@ async function runRecyclingChecks() {
   store.saveWorld(LocalWorld.create("HEADLESS",40,24,{itemLookup}));
   let c = await connect({randomModule:highEntropy}); await c.waitInventory(0);
   const state = () => new LocalSandboxStore(dataDirectory,{itemLookup}).loadPlayerState();
-  const submit = (count, button="inventory_trash_confirm") => c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|${button}\ninventory_amount|${count}`));
+  const submit = (count, button="inventory_trash_confirm") => c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|local_inventory_trash\nbuttonClicked|${button}\ncount|${count}`));
   const dialog = async id => {
     const mark=c.received.length; c.send(TextPacket.from(2,`action|trash\nitemID|${id}`));
     return variantValues(await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("end_dialog|local_inventory_trash|")))[1];
@@ -5921,10 +5921,11 @@ async function runBuildRangeEquipmentChecks() {
 
 async function runPunchRangeEquipmentChecks() {
   const store=new LocalSandboxStore(dataDirectory,{itemLookup}),original=store.loadPlayerState();
-  store.savePlayerState(new Map([[18,1],[32,1],[2,20],[242,1],[2072,1],...[4464,138,10330,12576,11094].map(id=>[id,1])]),{},
+  store.savePlayerState(new Map([[18,1],[32,1],[2,20],[242,1],[2072,1],...[1782,4464,138,10330,12576,11094].map(id=>[id,1])]),{},
     {instantBreak:false,feedbackSounds:false},null,{},0,undefined,null);
   const world=LocalWorld.create("HEADLESS",40,24,{itemLookup});
   for(const x of [7,8,9,10])world.tileAt(x,2).fg=10;
+  world.tileAt(4,9).fg=2;
   store.saveWorld(world);
   let c=await connect();await c.waitInventory(0);
   const fence=async()=>{const m=c.received.length;c.chat("/account");await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("Account:"));};
@@ -5937,6 +5938,18 @@ async function runPunchRangeEquipmentChecks() {
     assert.equal(c.received.slice(m).some(p=>p.readUInt32LE(0)===4&&[3,8].includes(p[4])),false);
   };
   const hit=async x=>{const m=c.received.length;c.tile(18,x,2);await waitPunchDamage(c,m,x,2);};
+  // Reproduce the reported Dragon of Legend position and finish the break,
+  // rather than accepting only a client-visible hit effect as success.
+  await equip(1782,1);
+  c.send(TankPacket.from({type:0,xPos:47,yPos:354}));await fence();
+  for(let n=0;n<6;n++) {
+    if(new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(4,9).fg===0)break;
+    const m=c.received.length;c.tile(18,4,9);
+    await c.waitPacket(p=>p.readUInt32LE(0)===4&&[3,8].includes(p[4])&&p.readInt32LE(48)===4&&p.readInt32LE(52)===9,"extended-reach break",m);
+    await fence();
+  }
+  assert.equal(new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(4,9).fg,0);
+  await equip(1782,0);c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();
   await deny(7); // carrying range gear does not activate it
   for(const id of [4464,10330,12576]) {await equip(id,1);await hit(7);await deny(8);await deny(7,2);await equip(id,0);}
   await equip(4464,1);await equip(138,2);await equip(10330,2);await equip(12576,2);

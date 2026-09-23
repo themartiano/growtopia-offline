@@ -64,17 +64,37 @@ static const unsigned char kPauseSecureAccountExpectedContext[] = {
     0xf9, 0xac, 0xe6, 0x97, 0x08, 0x20, 0x4c, 0xb9,
     0x1f, 0x8d, 0x00, 0x71, 0x8b, 0x10, 0x00, 0x54};
 
-static const char kLocalServerData[] =
-    "loginurl|127.0.0.1:17000\n"
-    "key|3031323334353637383930313233343530313233343536373839303132333435\n"
-    "iv|30313233343536373839303132333435\n"
-    "hkey|41414242434344444545464641414242\n"
-    "server|localhost\n"
-    "port|16999\n"
-    "type|1\n";
+static const char *offline_server_host(void) {
+  const char *host = getenv("GROWTOPIA_OFFLINE_SERVER");
+  if (host == NULL || host[0] == '\0') return "127.0.0.1";
+  struct in_addr address;
+  if (strlen(host) > 15 || inet_pton(AF_INET, host, &address) != 1 ||
+      address.s_addr == htonl(INADDR_ANY) ||
+      IN_MULTICAST(ntohl(address.s_addr))) {
+    fputs("[offline-override] invalid offline server IPv4 address\n", stderr);
+    return NULL;
+  }
+  return host;
+}
 
-_Static_assert(sizeof(kLocalServerData) - 1 <= 210,
-               "local bootstrap must fit the embedded response buffer");
+static int build_local_server_data(char *output, size_t capacity,
+                                   const char *host) {
+  // The controller override below supplies the ENet host. Keep the bootstrap
+  // fallback loopback-sized so even a 15-character login host fits in the
+  // original 210-byte allocation; never overwrite adjacent client literals.
+  const int length = snprintf(
+      output, capacity,
+      "loginurl|%s:17000\n"
+      "key|3031323334353637383930313233343530313233343536373839303132333435\n"
+      "iv|30313233343536373839303132333435\n"
+      "hkey|41414242434344444545464641414242\n"
+      "server|127.0.0.1\n"
+      "port|16999\n"
+      "type|1\n",
+      host);
+  return length > 0 && (size_t)length < capacity &&
+         (size_t)length <= kEmbeddedServerDataCapacity;
+}
 
 typedef void *(*AppSingletonGetter)(void);
 
@@ -452,6 +472,8 @@ static int send_all(int socket_fd, const char *bytes, size_t length) {
 
 static int signal_patch_ready(void) {
   const char *token = getenv("GROWTOPIA_OFFLINE_PATCH_TOKEN");
+  const char *host = offline_server_host();
+  if (host == NULL) return 0;
   if (!is_lower_hex_token(token)) {
     fputs("[offline-override] missing or malformed patch capability\n", stderr);
     return 0;
@@ -476,7 +498,7 @@ static int signal_patch_ready(void) {
   address.sin_len = sizeof(address);
   address.sin_family = AF_INET;
   address.sin_port = htons(17000);
-  if (inet_pton(AF_INET, "127.0.0.1", &address.sin_addr) != 1 ||
+  if (inet_pton(AF_INET, host, &address.sin_addr) != 1 ||
       connect(socket_fd, (const struct sockaddr *)&address, sizeof(address)) !=
           0) {
     close(socket_fd);
@@ -509,12 +531,12 @@ static int signal_patch_ready(void) {
   const int request_length = snprintf(
       request, sizeof(request),
       "POST /offline/patch-ready HTTP/1.1\r\n"
-      "Host: 127.0.0.1:17000\r\n"
+      "Host: %s:17000\r\n"
       "X-Growtopia-Patch-Token: %s\r\n"
       "%s"
       "Content-Length: 0\r\n"
       "Connection: close\r\n\r\n",
-      token, profile_header);
+      host, token, profile_header);
   if (request_length <= 0 || (size_t)request_length >= sizeof(request) ||
       !send_all(socket_fd, request, (size_t)request_length)) {
     close(socket_fd);
@@ -540,6 +562,14 @@ static int signal_patch_ready(void) {
 }
 
 static int install_local_server_data(uintptr_t image_base) {
+  const char *host = offline_server_host();
+  char server_data[211];
+  if (host == NULL ||
+      !build_local_server_data(server_data, sizeof(server_data), host)) {
+    fputs("[offline-override] offline bootstrap data is too large\n", stderr);
+    return 0;
+  }
+  const size_t server_data_length = strlen(server_data);
   unsigned char *target =
       (unsigned char *)(image_base + kEmbeddedServerDataOffset);
   unsigned char *scheme_literal =
@@ -563,7 +593,7 @@ static int install_local_server_data(uintptr_t image_base) {
   }
 
   memset(target, 0, kEmbeddedServerDataCapacity + 1);
-  memcpy(target, kLocalServerData, sizeof(kLocalServerData) - 1);
+  memcpy(target, server_data, server_data_length);
 
   // The token URL builder lazily copies this exact literal before our monitor
   // thread can observe its destination string. Change the process-private
@@ -571,7 +601,7 @@ static int install_local_server_data(uintptr_t image_base) {
   memcpy(scheme_literal, "http", 4);
   scheme_literal[4] = '\0';
 
-  if (memcmp(target, kLocalServerData, sizeof(kLocalServerData) - 1) != 0 ||
+  if (memcmp(target, server_data, server_data_length) != 0 ||
       memcmp(scheme_literal, "http\0", 5) != 0) {
     fputs("[offline-override] bootstrap write verification failed\n", stderr);
     (void)mach_vm_protect(mach_task_self(), page, page_size, 0,
@@ -641,11 +671,14 @@ static void *install_override(void *unused) {
       // member later replaces the parsed host, so it must contain the actual
       // hostname rather than a boolean sentinel.
       if (__atomic_load_n(value + 23, __ATOMIC_ACQUIRE) == 0) {
-        memcpy(value, "localhost", 9);
-        __atomic_store_n(value + 23, 9, __ATOMIC_RELEASE);
+        const char *host = offline_server_host();
+        if (host == NULL) _exit(78);
+        const size_t host_length = strlen(host);
+        memcpy(value, host, host_length);
+        __atomic_store_n(value + 23, (unsigned char)host_length,
+                         __ATOMIC_RELEASE);
         if (!announced) {
-          fputs("[offline-override] Growtopia 5.55 localhost mode enabled\n",
-                stderr);
+          fprintf(stderr, "[offline-override] Growtopia 5.55 offline server %s enabled\n", host);
           announced = 1;
         }
       }

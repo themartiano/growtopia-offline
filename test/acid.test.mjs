@@ -80,5 +80,5 @@ test('all pinned planner presets preserve their 700 Acid tiles without substitut
     acid+=world.tiles.filter(tile=>tile.fg===726).length;
     substitutions+=report.substitutions.length;
   }
-  assert.equal(acid,700);assert.equal(substitutions,19);
+  assert.equal(acid,700);assert.equal(substitutions,7);
 });

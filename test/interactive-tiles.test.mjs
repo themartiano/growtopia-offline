@@ -35,17 +35,17 @@ function removeGeneratedMainDoor(world) {
 test("fresh worlds arrive at one canonical Main Door whose activation exits", () => {
   const world = LocalWorld.create("ARRIVAL", 10, 10);
   const spawn = world.defaultSpawn();
-  assert.deepEqual(spawn, { x: 2, y: 3 });
+  assert.deepEqual(spawn, { x: 2, y: 4 });
   assert.equal(
     world.tiles.filter((tile) => tile.fg === MAIN_DOOR_ITEM_ID).length,
     1,
   );
   assert.deepEqual(findDoorArrival(world), {
     x: 2,
-    y: 3,
+    y: 4,
     source: "main-door",
   });
-  assert.deepEqual(resolveDoorActivation(world, 2, 3, () => null), {
+  assert.deepEqual(resolveDoorActivation(world, 2, 4, () => null), {
     kind: "exit",
   });
 });
@@ -322,7 +322,7 @@ test("resolves same-world, cross-world, main-door, and fallback arrivals", () =>
   other.tileAt(6, 7).fg = 0;
   assert.deepEqual(findDoorArrival(other, "MISSING"), {
     x: 2,
-    y: 3,
+    y: 4,
     source: "fallback",
   });
 });

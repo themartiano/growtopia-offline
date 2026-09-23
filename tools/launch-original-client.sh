@@ -10,20 +10,39 @@ readonly project_root="${0:A:h:h}"
 readonly override_path="$project_root/runtime/native/libgrowtopia_offline.dylib"
 readonly audio_override_path="$project_root/runtime/native/libgrowtopia_silent.dylib"
 typeset patch_token_path="$project_root/runtime/offline-patch-token"
-typeset -a launch_arguments=("$@")
+typeset server_host="127.0.0.1"
+typeset invite_token=""
+typeset -a profile_arguments=()
 while (( $# )); do
   case "$1" in
     --state-dir)
       if (( $# < 2 )) || [[ -z "$2" ]]; then print -u2 "Missing --state-dir value"; exit 2; fi
       patch_token_path="${2:A}/offline-patch-token"
+      profile_arguments+=("$1" "$2")
       shift 2 ;;
     --profile)
       if (( $# < 2 )) || [[ -z "$2" ]]; then print -u2 "Missing --profile value"; exit 2; fi
+      profile_arguments+=("$1" "$2")
       shift 2 ;;
-    *) print -u2 "Usage: $0 [--state-dir PATH] [--profile NAME]"; exit 2 ;;
+    --server)
+      if (( $# < 2 )) || ! print -r -- "$2" | /usr/bin/grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
+        print -u2 "--server requires an IPv4 address"
+        exit 2
+      fi
+      server_host="$2"
+      shift 2 ;;
+    --invite)
+      if (( $# < 2 )) || ! print -r -- "$2" | /usr/bin/grep -Eq '^[0-9a-f]{64}$'; then
+        print -u2 "--invite requires the 64-character LAN invitation"
+        exit 2
+      fi
+      invite_token="$2"
+      shift 2 ;;
+    *) print -u2 "Usage: $0 [--state-dir PATH] [--profile NAME] [--server IPv4 --invite TOKEN]"; exit 2 ;;
   esac
 done
 readonly patch_token_path
+readonly server_host invite_token
 readonly expected_sha256="f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4"
 
 if [[ ! -x "$executable_path" ]]; then
@@ -55,7 +74,11 @@ case "${GROWTOPIA_OFFLINE_SILENT:-0}" in
   *) print -u2 "GROWTOPIA_OFFLINE_SILENT must be 0 or 1"; exit 2 ;;
 esac
 
-if [[ ! -r "$patch_token_path" ]]; then
+if [[ "$server_host" != "127.0.0.1" && -z "$invite_token" ]]; then
+  print -u2 "A LAN server needs its invitation token."
+  exit 1
+fi
+if [[ -z "$invite_token" && ! -r "$patch_token_path" ]]; then
   print -u2 "The local server patch capability is missing. Start it with npm start first."
   exit 1
 fi
@@ -73,7 +96,7 @@ trap cleanup_profile_selection EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
-node "$project_root/tools/select-local-profile.mjs" "${launch_arguments[@]}" > "$selection_file" &
+node "$project_root/tools/select-local-profile.mjs" "${profile_arguments[@]}" > "$selection_file" &
 picker_pid=$!
 typeset -i selection_status=0
 wait "$picker_pid" || selection_status=$?
@@ -84,18 +107,53 @@ cleanup_profile_selection
 trap - EXIT INT TERM HUP
 export GROWTOPIA_OFFLINE_PROFILE="$selected_profile"
 
-patch_token="$(/usr/bin/tr -d '\r\n' < "$patch_token_path")"
+patch_token="${invite_token:-$(/usr/bin/tr -d '\r\n' < "$patch_token_path")}"
 if ! print -r -- "$patch_token" | /usr/bin/grep -Eq '^[0-9a-f]{64}$'; then
   print -u2 "The local server patch capability is malformed. Restart npm."
   exit 1
 fi
 export GROWTOPIA_OFFLINE_PATCH_TOKEN="$patch_token"
+export GROWTOPIA_OFFLINE_SERVER="$server_host"
+
+typeset sandbox_profile="$profile_path"
+typeset lan_profile=""
+if [[ "$server_host" != "127.0.0.1" ]]; then
+  lan_profile="$(/usr/bin/mktemp -t growtopia-lan-sandbox)"
+  /bin/cat > "$lan_profile" <<EOF
+(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "$server_host:*"))
+EOF
+  sandbox_profile="$lan_profile"
+fi
 
 # sandbox-exec is an Apple platform binary, so dyld removes injection variables
 # before its main function. Set the variable from a shell already running
 # inside the sandbox, immediately before it execs the client.
-exec /usr/bin/sandbox-exec -f "$profile_path" /bin/zsh -c '
+typeset game_pid=""
+cleanup_game() {
+  local exit_status=$?
+  trap - EXIT
+  if [[ -n "$game_pid" ]] && /bin/kill -0 "$game_pid" 2>/dev/null; then
+    /bin/kill -TERM "$game_pid" 2>/dev/null || true
+    wait "$game_pid" 2>/dev/null || true
+  fi
+  [[ -z "$lan_profile" ]] || /bin/rm -f "$lan_profile"
+  exit "$exit_status"
+}
+trap cleanup_game EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+
+typeset -i game_status=0
+/usr/bin/sandbox-exec -f "$sandbox_profile" /bin/zsh -c '
   export DYLD_INSERT_LIBRARIES="$1"
   cd "$2"
   exec "$3"
-' growtopia-offline "$injected_libraries" "$resources_path" "$executable_path"
+' growtopia-offline "$injected_libraries" "$resources_path" "$executable_path" &
+game_pid=$!
+wait "$game_pid" || game_status=$?
+game_pid=""
+exit "$game_status"

@@ -41,7 +41,7 @@ test("serializes the minimal v27 world and exact footer", () => {
   // eight-byte discriminator-1 EXIT payload.
   assert.equal(data.length, 20 + 3 + 5 + 960 * 8 + 8 + 36);
   assert.equal(
-    world.serializeTile(2, 10).toString("hex"),
+    world.serializeTile(2, 11).toString("hex"),
     "06000000000001000104004558495400",
   );
   assert.ok(data.subarray(-36).equals(Buffer.alloc(36)));
@@ -89,7 +89,7 @@ test("creates half-air terrain with one Main Door, its Bedrock footing, and a pe
   assert.equal(world.width, 40);
   assert.equal(world.height, 24);
   assert.equal(world.surfaceY, 12);
-  assert.deepEqual(world.defaultSpawn(), { x: 2, y: 10 });
+  assert.deepEqual(world.defaultSpawn(), { x: 2, y: 11 });
 
   const counts = world.tiles.reduce(
     (result, tile) => {
@@ -100,10 +100,10 @@ test("creates half-air terrain with one Main Door, its Bedrock footing, and a pe
     { foregrounds: new Map(), backgrounds: new Map() },
   );
   assert.deepEqual([...counts.foregrounds], [
-    [0, 478],
+    [0, 479],
     [MAIN_DOOR_ITEM_ID, 1],
+    [2, 439],
     [BEDROCK_ITEM_ID, 41],
-    [2, 440],
   ]);
   assert.deepEqual([...counts.backgrounds], [
     [0, 480],
@@ -113,7 +113,7 @@ test("creates half-air terrain with one Main Door, its Bedrock footing, and a pe
   for (let y = 0; y < world.height; y += 1) {
     for (let x = 0; x < world.width; x += 1) {
       const tile = world.tileAt(x, y);
-      if (x === 2 && y === 10) {
+      if (x === 2 && y === 11) {
         assert.deepEqual([tile.fg, tile.bg], [MAIN_DOOR_ITEM_ID, 0]);
         assert.deepEqual(tile.extra, {
           label: "",
@@ -121,8 +121,8 @@ test("creates half-air terrain with one Main Door, its Bedrock footing, and a pe
           id: "",
           flags: 0,
         });
-      } else if (x === 2 && y === 11) {
-        assert.deepEqual([tile.fg, tile.bg], [BEDROCK_ITEM_ID, 0]);
+      } else if (x === 2 && y === 12) {
+        assert.deepEqual([tile.fg, tile.bg], [BEDROCK_ITEM_ID, 14]);
       } else if (y < world.surfaceY) {
         assert.deepEqual([tile.fg, tile.bg], [0, 0]);
       } else if (y < world.height - 1) {
@@ -134,7 +134,7 @@ test("creates half-air terrain with one Main Door, its Bedrock footing, and a pe
   }
   assert.deepEqual(
     [world.tileAt(2, 10).fg, world.tileAt(2, 11).fg, world.tileAt(2, 12).fg],
-    [MAIN_DOOR_ITEM_ID, BEDROCK_ITEM_ID, 2],
+    [0, MAIN_DOOR_ITEM_ID, BEDROCK_ITEM_ID],
   );
 });
 
@@ -184,7 +184,7 @@ test("persists a generated Main Door and restores its exact spawn footing", () =
     const firstStore = new LocalSandboxStore(directory);
     const created = firstStore.loadWorld("DOORWORLD");
     const spawn = created.defaultSpawn();
-    assert.deepEqual(spawn, { x: 2, y: 10 });
+    assert.deepEqual(spawn, { x: 2, y: 11 });
     assert.equal(created.tileAt(spawn.x, spawn.y).fg, MAIN_DOOR_ITEM_ID);
     assert.equal(created.tileAt(spawn.x, spawn.y + 1).fg, BEDROCK_ITEM_ID);
 

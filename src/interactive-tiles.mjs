@@ -268,7 +268,7 @@ export function buildWorldLockDialog(
   x,
   y,
   itemName = "World Lock",
-  { world = null, ownerName = "OfflineScientist", playerUserID = LOCAL_OWNER_USER_ID, accessName = id => `Local player ${id}` } = {},
+  { world = null, ownerName = "OfflineScientist", playerUserID = LOCAL_OWNER_USER_ID, accessName = id => `Local player ${id}`, allowPresetClaim = false } = {},
 ) {
   if (!isWorldLockTile(tile)) return null;
   if (!ownsLock(tile, playerUserID)) return [
@@ -277,6 +277,9 @@ export function buildWorldLockDialog(
     `embed_data|tilex|${x}`,
     `embed_data|tiley|${y}`,
     "add_textbox|Only the owner can change this lock's settings.|left|",
+    ...(allowPresetClaim
+      ? ["add_smalltext|This imported preset can become your local world.|", "add_button|claim_preset_world|Take ownership|noflags|0|0|"]
+      : []),
     ...(hasDirectLockAccess(tile, playerUserID)
       ? ["add_button|lock_remove_access|Remove my access|noflags|0|0|"] : []),
     "add_quick_exit|", "end_dialog|lock_view||Close|",

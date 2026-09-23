@@ -32,6 +32,30 @@ test("renewal supports successive clients without reusing a proof or replacing a
   assert.equal(gate.consumeNextEnetConnection().reason, "ticket-replayed");
 });
 
+test("LAN mode reuses one private invite only after each pending client connects or expires", () => {
+  let nowMs = 1_000;
+  const gate = createPatchedClientTicketGate({
+    now: () => nowMs,
+    ticketTtlMs: 100,
+    reusableProof: true,
+    randomBytes: deterministicRandom(0x5a),
+  });
+  const invite = gate.startupToken;
+  assert.equal(gate.issueTicket(invite, { profileName: "LAN_One" }).accepted, true);
+  assert.equal(gate.issueTicket(invite, { profileName: "LAN_Two" }).reason, "proof-replayed");
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "LAN_One");
+  assert.equal(gate.issueTicket(invite, { profileName: "LAN_Two" }).accepted, true);
+  nowMs += 100;
+  assert.equal(gate.issueTicket(invite, { profileName: "LAN_Three" }).accepted, true);
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "LAN_Three");
+  assert.equal(gate.startupToken, invite);
+  assert.equal(gate.issueTicket(invite).accepted, true);
+  nowMs += 100;
+  assert.equal(gate.consumeNextEnetConnection().reason, "ticket-expired");
+  assert.equal(gate.issueTicket(invite, { profileName: "Retry" }).accepted, true);
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "Retry");
+});
+
 test("expired tickets can be replaced and failed renewal preserves the previous state", () => {
   let nowMs = 1000, entropy = 0;
   const gate = createPatchedClientTicketGate({ now: () => nowMs, ticketTtlMs: 100,

@@ -35,6 +35,7 @@ import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorRepl
 import { governingLock, ownsLock, tileBuildPermission, tileEditPermission } from "./lock-permissions.mjs";
 import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
+import { presetLockSnapshot, presetWorldLock, stagePresetWorldClaim } from "./preset-worlds.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
@@ -348,9 +349,10 @@ import {
   SPOTLIGHT_DIALOG_NAME,
 } from "./spotlight-extra.mjs";
 
-const HOST = "127.0.0.1";
 const LOCAL_AVATAR_COUNTRY = "pt";
 const serverOptions = parseServerOptions(process.argv.slice(2));
+const HOST = serverOptions.host;
+const LAN_MODE = serverOptions.lan;
 const PORT = serverOptions.port;
 const LOGIN_PORT = serverOptions.loginPort;
 const PROBE_ONLY = serverOptions.probe;
@@ -394,6 +396,7 @@ let announcedEvents = new Set(localEventSnapshot(localEvents).filter((event) => 
 const patchTicketGate = createPatchedClientTicketGate({
   probeMode: PROBE_ONLY,
   ticketTtlMs: PATCH_TICKET_TTL_MS,
+  reusableProof: LAN_MODE,
 });
 const patchTokenURL = serverOptions.patchTokenPath;
 const DEFAULT_INVENTORY = [
@@ -1123,8 +1126,9 @@ function sendLocalInteractiveDialog(session, dialog, x, y, storageSelection = nu
     ...(["door_edit", "sign_edit", "path_marker_edit"].includes(match[1]) ? {
       textTileSnapshot: JSON.stringify({ fg: session.world?.tileAt(x, y)?.fg, extra: session.world?.tileAt(x, y)?.extra }),
     } : {}),
-    ...(match[1] === "lock_edit" ? {
+    ...(["lock_edit", "lock_view"].includes(match[1]) ? {
       lockSnapshot: lockAccessSnapshot(session.world?.tileAt(x, y)),
+      presetLockSnapshot: presetLockSnapshot(session.world?.tileAt(x, y)),
       lockRevision: publishedTileRevision(session.world, x, y),
     } : {}),
     ...(match[1] === "displayblock_edit" ? { displaySnapshot: JSON.stringify(session.world?.tileAt(x, y)?.extra) } : {}),
@@ -1344,10 +1348,9 @@ function clearSessionSpotlightForTileIndices(session, indices, options = {}) {
   return false;
 }
 
-function sendPlayerAppearance(session) {
+function resolveSessionCharacterProfile(session) {
   const prunedTemporary = pruneTemporaryEffects(session.temporaryEffects);
   session.temporaryEffects = prunedTemporary.effects;
-  refreshPlayerTitles(session);
   const xenonite = session.world?.tiles.find(isXenoniteTile)?.extra ?? {};
   const resolvedProfile = resolveWearableEffects({
     equipped: session.clothing,
@@ -1359,13 +1362,27 @@ function sendPlayerAppearance(session) {
       skinColor: session.profile.skinColor,
     },
   });
-  const profile = layerSpotlightCharacterState(
+  return layerSpotlightCharacterState(
     resolvedProfile,
     activeSpotlightTileIndex(session) !== null,
   );
+}
+
+function sendPlayerAppearance(session) {
+  refreshPlayerTitles(session);
+  const profile = resolveSessionCharacterProfile(session);
   session.characterProfile = profile;
   for (const packet of avatarAppearancePackets(session)) sendPacketToWorld(session.worldName, packet);
   scheduleTemporaryEffectExpiry(session);
+}
+
+function canSessionReachTile(session, x, y, options = {}) {
+  // Resolve from current durable clothing and world policy at admission time.
+  // This keeps the server boundary aligned with the range byte most recently
+  // derived for the client even if an ownership/equipment transition occurred
+  // between movement and the target packet.
+  session.characterProfile = resolveSessionCharacterProfile(session);
+  return canReachTile(session, x, y, options);
 }
 
 function grantCreativeStack(session, item, requestedAmount = 200) {
@@ -2312,7 +2329,7 @@ function handleLocalInventoryDialog(session, fields) {
   const item = itemLookup.byID.get(context.itemID);
   const current = session.inventory.get(context.itemID);
   const amount = parseLocalInventoryAmount(
-    finalConfirmation ? String(context.amount) : fields.inventory_amount,
+    finalConfirmation ? String(context.amount) : fields.count ?? fields.inventory_amount,
     current,
   );
   if (!isClientInventorySafeItem(item) || amount === null) {
@@ -3301,7 +3318,7 @@ function handleTileChange(session, tank) {
   let tile = world.tileAt(x, y);
   const item = itemLookup.byID.get(tank.info);
   if (!tile) return;
-  if (!canReachTile(session, x, y, { punch: item?.id === 18 })) {
+  if (!canSessionReachTile(session, x, y, { punch: item?.id === 18 })) {
     sendTileUpdate(session, x, y);
     sendConsole(session, "That tile is out of reach.");
     return;
@@ -4365,10 +4382,12 @@ function handleTileChange(session, tank) {
     } else if (isAudioGearTile(tile)) {
       dialog = buildAudioGearDialog(tile, x, y, itemName);
     } else if (isWorldLockTile(tile)) {
+      const presetLock = presetWorldLock(world);
       dialog = buildWorldLockDialog(tile, x, y, itemName, { playerUserID: session.userID,
         world,
         ownerName: localPlayerDisplayName(tile.extra?.ownerUserID),
         accessName: localPlayerDisplayName,
+        allowPresetClaim: Boolean(presetLock && presetLock.x === x && presetLock.y === y),
       });
     } else if (isXenoniteTile(tile)) {
       dialog = buildXenoniteDialog(tile, x, y, itemName, { world, playerUserID: session.userID });
@@ -4901,6 +4920,9 @@ function handleLockAcceptance(session, fields) {
   }
   session.lockInvitation = null;
   sendTileUpdate(session, result.x, result.y);
+  for (const observer of sessions.values()) {
+    if (observer.inWorld && observer.worldName === session.worldName) sendPlayerAppearance(observer);
+  }
   playFeedbackSound(session, "secret.wav");
   sendPacketToWorld(session.worldName, Variant.from("OnConsoleMessage",
     `${safeVariantText(session.displayName, 24)} was given access to a ${safeVariantText(itemLookup.byID.get(confirmed.itemID)?.name, 96)}.`));
@@ -4964,9 +4986,47 @@ function handleLockOwnerDialog(session, fields, context) {
   sendConsole(session, "Lock access invitation sent.");
 }
 
+function handlePresetWorldClaim(session, context) {
+  if (!canSessionReachTile(session, context.x, context.y)) {
+    sendConsole(session, "That preset lock is out of reach.");
+    return;
+  }
+  if (context.lockRevision !== publishedTileRevision(session.world, context.x, context.y)) {
+    sendConsole(session, "That lock changed. Open it again.");
+    return;
+  }
+  const result = stagePresetWorldClaim(
+    session.world,
+    context.x,
+    context.y,
+    session.userID,
+    { snapshot: context.presetLockSnapshot },
+  );
+  if (!result.accepted) {
+    sendConsole(session, `This preset could not be claimed (${result.reason}).`);
+    return;
+  }
+  try {
+    session.world = session.store.saveWorld(result.world);
+  } catch (error) {
+    console.error("[offline-lab] preset ownership save failed", error);
+    sendConsole(session, "Preset ownership could not be saved. Wrench the lock to try again.");
+    return;
+  }
+  sendTileUpdate(session, result.x, result.y);
+  for (const observer of sessions.values()) {
+    if (observer.inWorld && observer.worldName === session.worldName) sendPlayerAppearance(observer);
+  }
+  playFeedbackSound(session, "secret.wav");
+  sendPacketToWorld(session.worldName, Variant.from(
+    "OnConsoleMessage",
+    `${safeVariantText(session.displayName, 24)} took local ownership of ${safeVariantText(session.worldName, 24)}.`,
+  ));
+}
+
 function handleGameDialog(session, fields, context) {
   const tile = session.world.tileAt(context.x, context.y);
-  if (!canReachTile(session, context.x, context.y) || context.gameSnapshot !== gameObjectSnapshot(tile)) {
+  if (!canSessionReachTile(session, context.x, context.y) || context.gameSnapshot !== gameObjectSnapshot(tile)) {
     sendConsole(session, 'That game object changed or is out of reach. Open it again.');
     return;
   }
@@ -5039,7 +5099,7 @@ function handleInteractiveDialog(session, fields) {
     const button = cleanDialogButton(fields.buttonClicked);
     if (['Cancel','Close'].includes(button)) return;
     const tile = session.world.tileAt(context.x,context.y);
-    if (!canReachTile(session,context.x,context.y) || !mayReadCamera(session.world,tile,session.userID) ||
+    if (!canSessionReachTile(session,context.x,context.y) || !mayReadCamera(session.world,tile,session.userID) ||
         context.cameraSnapshot !== cameraSettingsSnapshot(tile)) {
       sendConsole(session,'That camera changed, is out of reach, or needs lock access. Open it again.'); return;
     }
@@ -5060,7 +5120,7 @@ function handleInteractiveDialog(session, fields) {
   }
   if (fields.dialog_name === 'vip_edit') {
     if (['Cancel','Close'].includes(cleanDialogButton(fields.buttonClicked))) return;
-    if (!canReachTile(session,context.x,context.y) || context.vipSnapshot !== vipEntranceSnapshot(session.world.tileAt(context.x,context.y))) {
+    if (!canSessionReachTile(session,context.x,context.y) || context.vipSnapshot !== vipEntranceSnapshot(session.world.tileAt(context.x,context.y))) {
       sendConsole(session,'That VIP Entrance changed or is out of reach. Open it again.');return;
     }
     const targetNetID=parseWrenchNetID(fields.playerNetID);
@@ -5077,7 +5137,7 @@ function handleInteractiveDialog(session, fields) {
   if (['portrait_edit','portrait_expression'].includes(fields.dialog_name)) {
     const button = cleanDialogButton(fields.buttonClicked);
     if (['Cancel','Close'].includes(button)) return;
-    if (!canReachTile(session,context.x,context.y) || context.portraitSnapshot !== portraitSnapshot(session.world.tileAt(context.x,context.y))) {
+    if (!canSessionReachTile(session,context.x,context.y) || context.portraitSnapshot !== portraitSnapshot(session.world.tileAt(context.x,context.y))) {
       sendConsole(session,'That portrait changed or is out of reach. Open it again.');return;
     }
     if (fields.dialog_name === 'portrait_edit' && button === 'expressions') {
@@ -5141,7 +5201,7 @@ function handleInteractiveDialog(session, fields) {
   }
   if (fields.dialog_name === 'howler_edit') {
     if (!['','OK'].includes(cleanDialogButton(fields.buttonClicked))) return;
-    if (!canReachTile(session,context.x,context.y) || context.howlerSnapshot !== howlerSnapshot(session.world.tileAt(context.x,context.y))) {
+    if (!canSessionReachTile(session,context.x,context.y) || context.howlerSnapshot !== howlerSnapshot(session.world.tileAt(context.x,context.y))) {
       sendConsole(session,'That Howler changed or is out of reach. Open its editor again.');return;
     }
     const afterWorld=cloneWorldAfterImage(session.world);
@@ -5181,6 +5241,10 @@ function handleInteractiveDialog(session, fields) {
   }
   if (fields.dialog_name === TRANSMUTABOOTH_DIALOG_NAME) {
     handleTransmutaboothDialog(session, fields, context);
+    return;
+  }
+  if (fields.dialog_name === "lock_view" && cleanDialogButton(fields.buttonClicked) === "claim_preset_world") {
+    handlePresetWorldClaim(session, context);
     return;
   }
   if (fields.dialog_name === "lock_view" && fields.buttonClicked !== "lock_remove_access") return;
@@ -5830,7 +5894,7 @@ function handleDoorActivation(session, tank) {
     return;
   }
   if (session.world.tileAt(x, y)?.fg === GORILLA_ID) {
-    if (!canReachTile(session, x, y, { punch: true })) return;
+    if (!canSessionReachTile(session, x, y, { punch: true })) return;
     const fed = feedAdventureGorilla(session.adventure, session.world, x, y);
     if (fed.accepted) { session.peer.send(fed.packet); sendAdventureTile(session, x, y); }
     return;
@@ -6199,7 +6263,7 @@ function announceReady() {
   // start must never overwrite the active process's launch capability.
   writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
   chmodSync(patchTokenURL, 0o600);
-  console.log(`[offline-lab] ENet listening on ${HOST}:${server.host.port} (${PROBE_ONLY ? "probe" : "prototype"} mode)`);
+  console.log(`[offline-lab] ENet listening on ${HOST}:${server.host.port} (${PROBE_ONLY ? "probe" : LAN_MODE ? "LAN" : "prototype"} mode)`);
   console.log(`[offline-lab] login shim listening on http://${HOST}:${loginServer.address().port}`);
   if (recovery.recovered) {
     console.log(
@@ -6213,7 +6277,7 @@ function announceReady() {
   console.log(
     `[offline-lab] provisional Mac item DB schema=${itemData.readUInt16LE(0)} items=${itemData.readUInt32LE(2)} hash=${itemDataHash} compressed=${compressedItemData.length}`,
   );
-  console.log("[offline-lab] launch client with the loopback-only launcher");
+  console.log(`[offline-lab] launch client with the ${LAN_MODE ? "LAN-capable" : "loopback-only"} launcher`);
 }
 
 server.on("ready", () => {
@@ -6243,7 +6307,7 @@ server.on("connect", (netID) => {
     peer.disconnect("now");
     return;
   }
-  if (!PROBE_ONLY) {
+  if (!PROBE_ONLY && !LAN_MODE) {
     // Every additional local client must prove possession of a fresh private
     // launch capability. Consumed proofs remain unusable after rotation.
     patchTicketGate.renewStartupToken();

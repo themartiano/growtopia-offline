@@ -47,8 +47,12 @@ export function createPatchedClientTicketGate({
   randomBytes = cryptoRandomBytes,
   ticketTtlMs = DEFAULT_PATCH_TICKET_TTL_MS,
   probeMode = false,
+  reusableProof = false,
 } = {}) {
   validateOptions({ now, randomBytes, ticketTtlMs, probeMode });
+  if (typeof reusableProof !== "boolean") {
+    throw new TypeError("reusableProof must be a boolean");
+  }
 
   let startupTokenBytes = readTokenBytes(randomBytes);
   let proofUsed = false;
@@ -65,6 +69,12 @@ export function createPatchedClientTicketGate({
   }
 
   function issueTicket(presentedStartupToken, { profileName = null } = {}) {
+    if (reusableProof && ticketState === "pending" && currentTime() >= expiresAt) {
+      proofUsed = false;
+      ticketState = "expired";
+      expiresAt = null;
+      localProfileName = null;
+    }
     const profile = profileName === null ? null : normalizeLocalIdentityName(profileName);
     if (profileName !== null && !profile) return { accepted: false, reason: "invalid-local-profile" };
     const proof = inspectPresentedToken(
@@ -122,6 +132,7 @@ export function createPatchedClientTicketGate({
     if (currentTime() >= expiresAt) {
       ticketState = "expired";
       expiresAt = null;
+      if (reusableProof) { proofUsed = false; localProfileName = null; }
       return {
         accepted: false,
         patchedClient: false,
@@ -129,14 +140,19 @@ export function createPatchedClientTicketGate({
       };
     }
 
-    ticketState = "consumed";
+    const admittedProfileName = localProfileName;
+    ticketState = reusableProof ? "not-issued" : "consumed";
     expiresAt = null;
+    if (reusableProof) {
+      proofUsed = false;
+      localProfileName = null;
+    }
     return {
       accepted: true,
       patchedClient: true,
       probeBypass: false,
       reason: "ticket-consumed",
-      ...(localProfileName ? { localProfileName } : {}),
+      ...(admittedProfileName ? { localProfileName: admittedProfileName } : {}),
     };
   }
 

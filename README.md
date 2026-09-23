@@ -1,8 +1,8 @@
 # Growtopia Offline Lab
 
-This is a local-only preservation and protocol experiment using the
+This is an offline-first preservation and protocol experiment using the
 user-provided macOS Growtopia 5.55 app. It keeps the original app unchanged on
-disk and connects it only to a local server.
+disk and connects it only to the chosen private server.
 
 For the playable checkpoint, start with [Play now and coverage](PLAYABLE.md).
 Open **Growtopia Offline.app**, choose a local player, and click **Play**.
@@ -46,6 +46,10 @@ or kept in the Dock. The app references this workspace and the installed game;
 it does not bundle game assets or saves. Its player dropdown also accepts new
 handles, and it remembers the last player. Play starts the existing runner in
 the background, Stop closes its session, and Show Logs reveals diagnostics.
+For multiplayer on one network, select **Host for friends on this network**,
+start the game, and copy the invitation. A friend with this project and the
+same supported client can choose **Join Friend**, select a local player, and
+paste the invitation. See [LAN play](docs/lan-play.md).
 
 Alternatively, start everything with one command:
 

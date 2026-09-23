@@ -6,6 +6,8 @@ test("isolated server options separate saves and startup tickets and admit ephem
   const defaults = parseServerOptions();
   assert.equal(defaults.port, 16999);
   assert.equal(defaults.loginPort, 17000);
+  assert.equal(defaults.host, "127.0.0.1");
+  assert.equal(defaults.lan, false);
   assert.equal(defaults.probe, false);
   const isolated = parseServerOptions(["--state-dir", "fixture", "--port", "0", "--login-port", "0"], { cwd: "/tmp" });
   assert.equal(isolated.dataDirectory, "/tmp/fixture/data");
@@ -13,6 +15,9 @@ test("isolated server options separate saves and startup tickets and admit ephem
   assert.equal(isolated.port, 0);
   assert.equal(isolated.loginPort, 0);
   assert.equal(isolated.probe, false);
+  const lan = parseServerOptions(["--lan"]);
+  assert.equal(lan.host, "0.0.0.0");
+  assert.equal(lan.lan, true);
 });
 
 test("malformed or ambiguous server options fail before any listener starts", () => {
