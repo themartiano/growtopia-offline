@@ -7,9 +7,10 @@ import { decodeItemCatalog, buildItemLookup } from "../src/item-catalog.mjs";
 import { convertPlannerWorld } from "../src/planner-world-import.mjs";
 import { installPlannerWorld } from "../src/planner-world-install.mjs";
 import { normalizeWorldName } from "../src/local-sandbox.mjs";
+import { PRESET_IMPORT_OWNER_USER_ID } from "../src/preset-worlds.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const options = { source: join(root, "runtime/planner-presets"), data: join(root, "data"), catalogue: join(root, "runtime/items-v5.33-osx.dat"), owner: 1 };
+const options = { source: join(root, "runtime/planner-presets"), data: join(root, "data"), catalogue: join(root, "runtime/items-v5.33-osx.dat"), owner: PRESET_IMPORT_OWNER_USER_ID };
 const usage = "Usage: npm run worlds:import -- [--download | --file LAYOUT.gtworld --name WORLD] [--dry-run] [--source-dir DIR] [--data-dir DIR] [--catalogue FILE] [--owner ID]";
 try {
   const args = process.argv.slice(2);

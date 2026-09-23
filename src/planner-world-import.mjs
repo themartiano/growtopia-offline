@@ -4,6 +4,7 @@ import { LOCK_ITEM_IDS, createWorldLockExtra } from "./tile-extra.mjs";
 import { TILE_FLAG_GLUED } from "./tile-finishes.mjs";
 import { TILE_FLAG_IS_WET } from "./tile-water.mjs";
 import { isFlippableItem } from "./placement-facing.mjs";
+import { PRESET_IMPORT_OWNER_USER_ID } from "./preset-worlds.mjs";
 
 const PAINT = Object.freeze({ R: 0x2000, Y: 0x6000, G: 0x4000, A: 0xc000, B: 0x8000, P: 0xa000, C: 0xe000, V: 0 });
 const WEATHER = Object.freeze({ sunny: 4, night: 2, warp: 15, party: 18 });
@@ -51,7 +52,7 @@ function decodeCell(cell) {
   return { name: cell.slice(paint ? 3 : 0, flipped ? -3 : undefined).replaceAll(";", ","), paint: paint ? PAINT[paint[1]] : 0, flipped };
 }
 
-export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = 1 } = {}) {
+export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = PRESET_IMPORT_OWNER_USER_ID } = {}) {
   if (!normalizeWorldName(String(name ?? ""))) throw new Error("Invalid destination world name");
   if (!itemLookup?.byID || !Number.isSafeInteger(ownerUserID) || ownerUserID < 1 || ownerUserID > 0x7fffffff) throw new Error("Invalid import catalogue or owner");
   const parsed = parsePlannerWorld(source);
@@ -61,7 +62,7 @@ export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = 1 
     if (byName.has(key)) byName.set(key, null); else byName.set(key, item);
   }
   const report = { name: normalizeWorldName(name), width: parsed.width, height: parsed.height, sourceWeather: parsed.weather, substitutions: [], finishConflicts: [], unsupportedFacing: [], weatherFallback: null,
-    defaults: "Planner files omit sign text, door links, display contents, lock ownership, switch state and event logic. These use local defaults; locks are private and owned by the selected local user. Heart Monitors link to that same local user." };
+    defaults: `Planner files omit sign text, door links, display contents, lock ownership, switch state and event logic. These use local defaults; locks are private and ${ownerUserID === PRESET_IMPORT_OWNER_USER_ID ? "remain unclaimed until a player claims the imported World Lock" : `belong to selected local user ${ownerUserID}`}. Heart Monitors use the import owner ID.` };
   let weatherID = WEATHER[parsed.weather];
   if (parsed.weather === "undersea") {
     weatherID = 0;
@@ -117,6 +118,7 @@ export function convertPlannerWorld(source, { name, itemLookup, ownerUserID = 1 
   }
   if (tiles.filter(tile => tile.fg === 6).length !== 1) throw new Error("Imported world must have exactly one Main Door");
   const world = new LocalWorld(name, parsed.width, parsed.height, tiles, { itemLookup, weatherID });
+  world.presetClaimed = ownerUserID !== PRESET_IMPORT_OWNER_USER_ID;
   const restored = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
   const nowMs = Date.now();
   for (let y = 0; y < world.height; y++) for (let x = 0; x < world.width; x++) {

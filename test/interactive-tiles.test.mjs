@@ -61,7 +61,7 @@ test("builds injection-safe Door and World Lock dialogs", () => {
   Object.assign(world.tileAt(4, 5), { fg: 242, extra: { ownerUserID: 1 } });
   assert.match(
     buildWorldLockDialog(world.tileAt(4, 5), 4, 5),
-    /checkbox_public\|Allow anyone to build\|0\|/,
+    /checkbox_public\|Allow anyone to build or break\|0\|/,
   );
 });
 

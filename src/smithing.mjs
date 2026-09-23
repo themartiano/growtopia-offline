@@ -2,6 +2,7 @@ import { MAX_INVENTORY_ENTRIES } from "./inventory-codec.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { FORGE_ITEM_ID, forgeTemperature, sanitizeForgeExtra } from "./forge-extra.mjs";
 import { clothingSlotForItem } from "./wearable-effects.mjs";
+import { tileEditPermission } from "./lock-permissions.mjs";
 
 export const ANVIL_ITEM_ID = 3176;
 export const NUCLEAR_FUEL_ITEM_ID = 3196;
@@ -35,7 +36,7 @@ export function isSmithingConsumable(item) {
   return item?.type === 8 && (item.id === NUCLEAR_FUEL_ITEM_ID || recipes.has(item.id));
 }
 
-export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = MAX_INVENTORY_ENTRIES, itemLookup = world?.itemLookup, lunarNewYearActive = false} = {}) {
+export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = Date.now(), maximumEntries = MAX_INVENTORY_ENTRIES, itemLookup = world?.itemLookup, lunarNewYearActive = false, playerUserID = 1} = {}) {
   const reject = (reason, details = {}) => ({accepted: false, reason, ...details});
   if (!isSmithingConsumable(item) || !Number.isSafeInteger(nowMs) || nowMs < 0) return reject("invalid-smithing-request");
   if (!(inventory instanceof Map) || !Number.isInteger(maximumEntries) || maximumEntries < 1 || inventory.size > maximumEntries) return reject("invalid-inventory");
@@ -43,6 +44,8 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
   if (!owns(item.id)) return reject("ingredient-not-owned");
   const tile = world?.tileAt(x, y);
   if (!tile) return reject("invalid-target");
+  const permission = tileEditPermission(world, tile, { playerUserID });
+  if (!permission.accepted) return reject(permission.reason);
   // Carrying the design selects the buckle, even if its output cannot fit.
   // Never fall back to a Pick Blade after failing the selected recipe.
   const recipe = item.id === 3612 && inventory.has(3690) ? IRON_BUCKLE_RECIPE : recipes.get(item.id);
@@ -79,6 +82,7 @@ export function stageSmithing(world, inventory, clothing, item, x, y, {nowMs = D
     });
     if (!adjacent) return reject("hot-adjacent-forge-required");
     [forgeX, forgeY] = adjacent;
+    if (!tileEditPermission(world, world.tileAt(forgeX, forgeY), { playerUserID }).accepted) return reject("forge-access-required");
     const target = itemLookup?.byID.get(recipe.targetID);
     if (target?.type !== recipe.targetType || target.maxAmount !== 200) return reject("catalogue-mismatch");
     if (inventory.has(recipe.targetID) && !owns(recipe.targetID)) return reject("invalid-inventory");

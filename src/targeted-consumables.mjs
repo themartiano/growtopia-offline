@@ -2,6 +2,7 @@ import { stageCombustibleContents } from "./combustible-box.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { isFlippableItem, TILE_FLAG_FLIPPED_X } from "./placement-facing.mjs";
 import { POCKET_LIGHTER_ITEM_ID, HIGHLY_COMBUSTIBLE_BOX_ITEM_ID, validateFireIgnition, igniteTile } from "./tile-fire.mjs";
+import { tileBuildPermission } from "./lock-permissions.mjs";
 
 export const ENCHANTED_SPATULA_ITEM_ID = 2966;
 export const LOVE_POTION_ITEM_ID = 3400;
@@ -15,13 +16,15 @@ export function isTargetedTileConsumable(item) {
 // Catalogue FLIPPABLE and native FLIPPED_X describe the shared orientation
 // of a tile's layers. Love Potion's exact 10 -> 392 conversion is corroborated
 // by Gurotopia 74603b427823dea5ebe0bc35aa1efdd0311ae80e tile_change.cpp.
-export function stageTargetedTileConsumable(world, inventory, item, x, y, { itemLookup = world?.itemLookup, positionSamples = null } = {}) {
+export function stageTargetedTileConsumable(world, inventory, item, x, y, { itemLookup = world?.itemLookup, positionSamples = null, playerUserID = 1 } = {}) {
   const reject = (reason) => ({ accepted: false, reason });
   if (!isTargetedTileConsumable(item)) return reject("unsupported-consumable");
   const amount = inventory?.get?.(item.id);
   if (!(inventory instanceof Map) || !Number.isInteger(amount) || amount < 1 || amount > 200) return reject("consumable-not-owned");
   const tile = world?.tileAt?.(x, y);
   if (!tile || [tile.fg, tile.bg, tile.parent, tile.flags].some((value) => !Number.isInteger(value) || value < 0 || value > 0xffff)) return reject("invalid-target");
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "place", item, itemLookup });
+  if (!permission.accepted) return reject(permission.reason);
   if (item.id === POCKET_LIGHTER_ITEM_ID) {
     const reason = validateFireIgnition(world, tile, { itemLookup });
     if (reason) return reject(reason);

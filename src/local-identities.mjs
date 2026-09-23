@@ -37,7 +37,8 @@ function atomicWriteJSON(path, value) {
   syncDirectory(dirname(path));
 }
 
-export const MAX_LOCAL_USER_ID = 0x7fffffff;
+// The final positive int32 is reserved for unclaimed imported-world locks.
+export const MAX_LOCAL_USER_ID = 0x7ffffffe;
 export const LOCAL_IDENTITIES_FILENAME = "local-identities.json";
 const keysAre = (value, keys) => value !== null && typeof value === "object" && !Array.isArray(value)
   && Object.keys(value).sort().join(",") === [...keys].sort().join(",");

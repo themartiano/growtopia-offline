@@ -35,7 +35,7 @@ import { buildPasswordDoorDialog, passwordDoorSnapshot, validatePasswordDoorRepl
 import { governingLock, ownsLock, tileBuildPermission, tileEditPermission } from "./lock-permissions.mjs";
 import { planMannequinTransfer, mannequinTransferMessage } from "./mannequin-inventory.mjs";
 import { stageWorldUnaccess } from "./lock-access.mjs";
-import { presetLockSnapshot, presetWorldLock, stagePresetWorldClaim } from "./preset-worlds.mjs";
+import { mayClaimPresetWorld, PRESET_IMPORT_OWNER_USER_ID, presetLockSnapshot, presetWorldLock, stagePresetWorldClaim } from "./preset-worlds.mjs";
 import { stageOwnedWaterBucket } from "./owned-water-bucket.mjs";
 import { stageBunnyEggBreak } from "./bunny-egg-rewards.mjs";
 import { stageOwnedTileFinish } from "./owned-tile-finishes.mjs";
@@ -884,6 +884,7 @@ function animationPreferenceStatePackets(preferences) {
 }
 
 function localPlayerDisplayName(userID) {
+  if (userID === PRESET_IMPORT_OWNER_USER_ID) return "Unclaimed preset";
   const active = [...sessions.values()].find(candidate => candidate.loggedIn && candidate.userID === userID);
   if (active) return active.displayName;
   const identity = localIdentities.load().identities.find(candidate => candidate.userID === userID);
@@ -3268,6 +3269,7 @@ function handleGrowSprayUse(session, item, x, y, { confirmed = false } = {}) {
     const messages = {
       "item-not-owned": "You need that spray in your backpack.",
       "world-spray-owner-required": "Only the World Lock owner can use this world spray.",
+      "world-spray-area-access-required": "A growing tree is protected by another area lock.",
       "consumables-blocked": "Can't use consumables here!",
       "tree-already-mature": "That tree is already ready to harvest.",
       "grow-spray-saturated": "This tree cannot be advanced any further.",
@@ -3406,6 +3408,11 @@ function handleTileChange(session, tank) {
       sendTileUpdate(session, x, y);
       return;
     }
+    if (!tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "break", itemLookup, adminMode: sessionAdminMode(session) }).accepted) {
+      sendTileUpdate(session, x, y);
+      playFeedbackSound(session, "punch_locked.wav");
+      return;
+    }
     const beforeScore = activeGame.match.players.find(player => player.userID === session.userID)?.score;
     const result = punchGameBlock(world, activeGame, session.userID, x, y, Date.now());
     if (!result.accepted) {
@@ -3527,7 +3534,7 @@ function handleTileChange(session, tank) {
   }
 
   if (item?.id === MAGIC_EGG_ID && (tile.fg === 0 || tile.fg === BUNNY_EGG_ID)) {
-    const result = stageMagicEggPlacement(world, session.inventory, x, y, { itemLookup });
+    const result = stageMagicEggPlacement(world, session.inventory, x, y, { itemLookup, playerUserID: session.userID });
     if (result.accepted) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory, clothing: session.clothing, controls: session.controls,
@@ -3555,7 +3562,7 @@ function handleTileChange(session, tank) {
   if (isSmithingConsumable(item)) {
     const nowMs = Date.now();
     const result = stageSmithing(world, session.inventory, session.clothing, item, x, y, {
-      itemLookup, nowMs,
+      itemLookup, nowMs, playerUserID: session.userID,
       lunarNewYearActive: localEventSnapshot(localEvents, nowMs).some(event => event.id === "lunarnewyear" && event.active),
     });
     if (result.accepted) {
@@ -3588,7 +3595,7 @@ function handleTileChange(session, tank) {
   }
 
   if (isTargetedTileConsumable(item)) {
-    const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup, positionSamples: tile.fg === HIGHLY_COMBUSTIBLE_BOX_ITEM_ID ? world.droppedObjects.flatMap(() => [Math.random(), Math.random()]) : null });
+    const result = stageTargetedTileConsumable(world, session.inventory, item, x, y, { itemLookup, playerUserID: session.userID, positionSamples: tile.fg === HIGHLY_COMBUSTIBLE_BOX_ITEM_ID ? world.droppedObjects.flatMap(() => [Math.random(), Math.random()]) : null });
     if (result.accepted) {
       const committed = session.store.saveWorldAndPlayerState(result.world, {
         inventory: result.inventory,
@@ -3728,6 +3735,11 @@ function handleTileChange(session, tank) {
       winterfestActive: localEventSnapshot(localEvents, nowMs).some((event) => event.id === "winterfest" && event.active),
     });
     if (result.handled) {
+      if (result.changed && !tileBuildPermission(world, tile, { playerUserID: session.userID, operation: "place", item, itemLookup, adminMode: sessionAdminMode(session) }).accepted) {
+        sendTileUpdate(session, x, y);
+        sendConsole(session, "You do not have permission to change this tree.");
+        return;
+      }
       if (result.changed) session.world = session.store.saveWorld(stagedWorld);
       sendTileUpdate(session, x, y);
       const message = result.reason === "giving-tree-out-of-season"
@@ -3759,6 +3771,7 @@ function handleTileChange(session, tank) {
   // handled failures and may never overwrite the target tree.
   const spliceOptions = {
     itemLookup,
+    playerUserID: session.userID,
     recipeLookup: seedSpliceRecipeLookup,
     equippedHandItem: itemLookup.byID.get(session.clothing.hand),
   };
@@ -4421,7 +4434,7 @@ function handleTileChange(session, tank) {
         world,
         ownerName: localPlayerDisplayName(tile.extra?.ownerUserID),
         accessName: localPlayerDisplayName,
-        allowPresetClaim: Boolean(presetLock && presetLock.x === x && presetLock.y === y),
+        allowPresetClaim: Boolean(mayClaimPresetWorld(world) && presetLock?.x === x && presetLock.y === y),
       });
     } else if (isXenoniteTile(tile)) {
       dialog = buildXenoniteDialog(tile, x, y, itemName, { world, playerUserID: session.userID });

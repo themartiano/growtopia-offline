@@ -2,6 +2,7 @@ import { hasSeedSupport } from "./seed-support.mjs";
 import { LocalWorld } from "./local-sandbox.mjs";
 import { applySeedSplice } from "./seed-splicing.mjs";
 import { BUNNY_EGG_ID, MAGIC_EGG_ID, MAX_PLACED_EGG_COUNT, isBunnyEggItem } from "./magic-egg-extra.mjs";
+import { tileBuildPermission } from "./lock-permissions.mjs";
 
 
 export function stageMagicEggSplice(world, inventory, x, y, options = {}) {
@@ -12,6 +13,8 @@ export function stageMagicEggSplice(world, inventory, x, y, options = {}) {
   const egg = itemLookup?.byID?.get(MAGIC_EGG_ID);
   if (egg?.type !== 19 || egg.maxAmount !== 200) return reject("splice-invalid-seed-state");
   if (!Number.isInteger(x) || !Number.isInteger(y) || !world?.tileAt?.(x, y)) return reject("splice-invalid-seed-state");
+  const permission = tileBuildPermission(world, world.tileAt(x, y), { playerUserID: options.playerUserID ?? 1, operation: "place", item: egg, itemLookup });
+  if (!permission.accepted) return reject(permission.reason);
   if (!hasSeedSupport(world, itemLookup, x, y)) return reject("egg-needs-support");
   const afterWorld = LocalWorld.fromJSON(structuredClone(world.toJSON()), { itemLookup });
   const result = applySeedSplice(afterWorld.tileAt(x, y), egg, { ...options, itemLookup });
@@ -23,7 +26,7 @@ export function stageMagicEggSplice(world, inventory, x, y, options = {}) {
 
 // WorldTileManager::CanPlantTreeHere and World::OnPlantSeed in pinned GTopia.
 // Single placement uses a zero-based counter; bulk dropping has different rules.
-export function stageMagicEggPlacement(world, inventory, x, y, { itemLookup = world?.itemLookup } = {}) {
+export function stageMagicEggPlacement(world, inventory, x, y, { itemLookup = world?.itemLookup, playerUserID = 1 } = {}) {
   const reject = reason => ({ accepted: false, changed: false, reason });
   const egg = itemLookup?.byID?.get(MAGIC_EGG_ID);
   if (egg?.type !== 19 || egg.maxAmount !== 200 || !isBunnyEggItem(itemLookup?.byID?.get(BUNNY_EGG_ID))) return reject("egg-catalogue-mismatch");
@@ -32,6 +35,8 @@ export function stageMagicEggPlacement(world, inventory, x, y, { itemLookup = wo
   if (!Number.isInteger(x) || !Number.isInteger(y)) return reject("invalid-egg-position");
   const tile = world?.tileAt?.(x, y);
   if (!tile) return reject("egg-needs-support");
+  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "place", item: egg, itemLookup });
+  if (!permission.accepted) return reject(permission.reason);
   if (tile.fg !== 0 && tile.fg !== BUNNY_EGG_ID) return reject("egg-needs-empty-tile");
   if (!hasSeedSupport(world, itemLookup, x, y)) return reject("egg-needs-support");
   const growing = tile.fg === BUNNY_EGG_ID;

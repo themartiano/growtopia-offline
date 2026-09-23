@@ -12,6 +12,8 @@ import { findDoorArrival } from "../src/interactive-tiles.mjs";
 import { buildInitialWorldMenu } from "../src/planner-world-menu.mjs";
 import { buildWorldSelectMenu } from "../src/world-navigation.mjs";
 import { planWorldVisit } from "../src/personal-worlds.mjs";
+import { PRESET_IMPORT_OWNER_USER_ID, stagePresetWorldClaim } from "../src/preset-worlds.mjs";
+import { tileBuildPermission } from "../src/lock-permissions.mjs";
 
 function fixture({ fg = {}, bg = {}, water = {}, glue = {}, weather = "night" } = {}) {
   fg = { 23: "Main Door", ...fg };
@@ -63,6 +65,18 @@ test("imported locks use explicit local owner/private defaults and unsupported w
   assert.equal(world.tileAt(2, 4).flags & 0x80, 0);
   assert.equal(world.weatherID, 0); assert.match(report.weatherFallback, /Undersea/);
   assert.throws(() => convertPlannerWorld(fixture({ weather: "unknown" }), { name: "CLONE", itemLookup }), /weather/);
+});
+
+test("new planner imports have no player owner until explicitly claimed", () => {
+  const { world } = convertPlannerWorld(fixture({ fg: { 42: "World Lock", 43: "Wood Block" } }), { name: "CLONE", itemLookup });
+  assert.equal(world.presetClaimed, false);
+  assert.equal(world.tileAt(2, 4).extra.ownerUserID, PRESET_IMPORT_OWNER_USER_ID);
+  assert.equal(tileBuildPermission(world, world.tileAt(3, 4), { playerUserID: 1, operation: "break", itemLookup }).accepted, false);
+  const claim = stagePresetWorldClaim(world, 2, 4, 1);
+  assert.equal(claim.accepted, true);
+  assert.equal(claim.world.presetClaimed, true);
+  assert.equal(tileBuildPermission(claim.world, claim.world.tileAt(3, 4), { playerUserID: 1, operation: "break", itemLookup }).accepted, true);
+  assert.equal(stagePresetWorldClaim(claim.world, 2, 4, 2).accepted, false);
 });
 
 test("installer publishes new worlds privately and never overwrites existing or corrupt saves", () => {

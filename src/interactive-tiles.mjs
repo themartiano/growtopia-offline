@@ -302,7 +302,7 @@ export function buildWorldLockDialog(
       `add_checkbox|checkbox_${id}|${dialogText(accessName(id))}|1|`),
     ...((tile.extra?.accessIDs ?? []).filter(id => id > 0).length < MAX_LOCK_ACCESS_PLAYERS
       ? ["add_player_picker|playerNetID|`wAdd``|"] : []),
-    `add_checkbox|checkbox_public|${tile.fg === 4994 ? "Allow anyone to build or break" : "Allow anyone to build"}|${isPublic ? 1 : 0}|`,
+    `add_checkbox|checkbox_public|Allow anyone to build or break|${isPublic ? 1 : 0}|`,
     ...(!areaLock ? worldMusicDialogLines(tile.extra) : []),
     ...(areaLock
       ? [`add_checkbox|checkbox_ignore|Ignore empty air|${tile.extra?.settings & LOCK_SETTING_IGNORE_EMPTY ? 1 : 0}|`,

@@ -54,6 +54,19 @@ test("world spray consumes nothing when there are no growing trees", () => {
   assert.deepEqual(world.toJSON(),before);assert.equal(inventory.get(12600),1);
 });
 
+test("world spray cannot advance trees inside somebody else's area lock", () => {
+  const world = fixture({ locked: true });
+  assert.equal(applyBasicTileAction(world.tileAt(3, 1), itemLookup.byID.get(202), { world }).changed, true);
+  world.tileAt(3, 1).extra.ownerUserID = 2;
+  assert.equal(world.tileAt(3, 0).parent, 3 + world.width);
+  const inventory = new Map([[12600, 1]]), before = structuredClone(world.toJSON());
+  const result = stageOwnedGrowSpray(world, inventory, itemLookup.byID.get(12600), 4, 0, { nowMs: NOW, playerUserID: 1 });
+  assert.equal(result.reason, "world-spray-area-access-required");
+  assert.equal(result.changed, false);
+  assert.deepEqual(world.toJSON(), before);
+  assert.equal(inventory.get(12600), 1);
+});
+
 test("spray confirmation is bound to the current world and expires without accepting clock rollback", () => {
   const context={dialogName:WORLD_GROW_SPRAY_DIALOG,worldName:"SPRAYS",sprayItemID:12600,openedAt:NOW};
   assert.equal(validWorldGrowSprayConfirmation(context,"SPRAYS",NOW+59_999),true);

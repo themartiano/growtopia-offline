@@ -1,6 +1,7 @@
 import { validateGameRecovery, gameRecoveryForTransition, recoverGameWorldJSON } from './game-recovery.mjs';
 import { projectHeartMonitorTile } from './heart-monitor-extra.mjs';
 import { MAX_LOCAL_USER_ID } from "./local-identities.mjs";
+import { migrateLegacyPresetOwnership } from "./preset-worlds.mjs";
 import { isCheckpointItem } from "./mechanical-tiles.mjs";
 import {
   closeSync,
@@ -118,6 +119,7 @@ export class LocalWorld {
       lastDroppedObjectUID = 0,
       droppedObjects = [],
       gameRecovery = null,
+      presetClaimed = null,
     } = {},
   ) {
     this.name = normalizeWorldName(name);
@@ -141,6 +143,7 @@ export class LocalWorld {
     );
     this.lastDroppedObjectUID = droppedObjectState.lastDroppedObjectUID;
     this.droppedObjects = droppedObjectState.droppedObjects;
+    this.presetClaimed = presetClaimed;
     this.repairedOnLoad = sourceSchema >= WORLD_SAVE_SCHEMA_VERSION &&
       !isDeepStrictEqual(droppedObjectState, persistedDroppedObjectState);
     if (!this.name) throw new Error("Invalid local world name");
@@ -281,6 +284,9 @@ export class LocalWorld {
     ) {
       throw new Error("Schema-4 world is missing dropped-object state");
     }
+    if (Object.hasOwn(value, "presetClaimed") && typeof value.presetClaimed !== "boolean") {
+      throw new Error("Invalid imported-world ownership state");
+    }
     const weatherID = migrateLegacyWeatherID(value.weatherID, value.weatherSourceIndex, value.tiles);
     const world = new LocalWorld(value.name, value.width, value.height, value.tiles, {
       sourceSchema: value.schema,
@@ -290,6 +296,7 @@ export class LocalWorld {
       lastDroppedObjectUID: value.lastDroppedObjectUID,
       droppedObjects: value.droppedObjects,
       gameRecovery: Object.hasOwn(value, "gameRecovery") ? validateGameRecovery(value.gameRecovery, value) : null,
+      presetClaimed: value.presetClaimed ?? null,
     });
     if (weatherID !== value.weatherID) world.repairedOnLoad = true;
     return world;
@@ -390,6 +397,7 @@ export class LocalWorld {
       lastDroppedObjectUID: this.lastDroppedObjectUID,
       droppedObjects: this.droppedObjects,
       tiles: this.tiles,
+      ...(this.presetClaimed === null ? {} : { presetClaimed: this.presetClaimed }),
       ...(this.gameRecovery === null ? {} : { gameRecovery: validateGameRecovery(this.gameRecovery, this) }),
     };
   }
@@ -749,12 +757,17 @@ export class LocalSandboxStore {
       : LocalWorld.create(normalized, DEFAULT_WIDTH, DEFAULT_HEIGHT, {
           itemLookup: this.itemLookup,
         });
+    const presetOwnershipMigrated = Boolean(persisted && migrateLegacyPresetOwnership(world));
+    if (presetOwnershipMigrated) world.repairedOnLoad = true;
     this.worlds.set(normalized, world);
     if (
       !persisted ||
       persisted.schema !== WORLD_SAVE_SCHEMA_VERSION ||
       world.repairedOnLoad
     ) {
+      if (presetOwnershipMigrated && !existsSync(`${path}.pre-preset-owner.json`)) {
+        atomicWriteJSON(`${path}.pre-preset-owner.json`, persisted);
+      }
       this.saveWorld(world);
     }
     return world;
