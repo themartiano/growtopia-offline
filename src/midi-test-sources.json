@@ -25,5 +25,34 @@
     "url": "https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.mid",
     "sha256": "1c12c21c7bbf4cf163896732672648a69d497636059837abd153c71abe50215a",
     "options": { "start": 0, "end": 40, "bpm": 144 }
+  },
+  {
+    "name": "MIDISTRANGERS",
+    "title": "Strangers — Kenya Grace (TheoryTab chorus melody with arranged root bass)",
+    "file": "strangers-chorus.mid",
+    "format": "theorytab",
+    "page": "https://www.hooktheory.com/theorytab/view/kenya-grace/strangers#chorus",
+    "url": "https://www.hooktheory.com/v1/songs/public/zngRWjrrexJ?fields=ID,xmlData,song,jsonData",
+    "sourceSha256": "303cc88ab5464586236a99891501b03720730455c54251f3bee157abab65c776",
+    "sha256": "1d71020ce7c20848a44048dc91c6f37440a68381648f1fcb4adad352ec281dac",
+    "options": { "channels": [2, 4], "leadChannel": 4, "backingPercent": 25 }
+  },
+  {
+    "name": "MIDISTARBOY",
+    "title": "Starboy — The Weeknd (Carlo Prato arrangement excerpt)",
+    "file": "starboy.mid",
+    "page": "https://github.com/kamath/song2pic/blob/91b526e9c9463ff3fe232ecb37d5c5ceb1d10c78/music/starboy.mid",
+    "url": "https://raw.githubusercontent.com/kamath/song2pic/91b526e9c9463ff3fe232ecb37d5c5ceb1d10c78/music/starboy.mid",
+    "sha256": "e0febff7e71760287c5bdbae826f657b8cbc4741d12fb31e281400d4a2ba12fe",
+    "options": { "start": 10.322575999, "duration": 61.935456, "channels": [4, 7], "leadChannel": 4, "backingPercent": 25 }
+  },
+  {
+    "name": "MIDISORRY",
+    "title": "Sorry — Justin Bieber (Hit Trax demo, not the full song)",
+    "file": "sorry-demo.mid",
+    "page": "https://www.mididb.com/justin-bieber/sorry-midi/",
+    "url": "https://www.mididb.com/midi-download/AUD_DS1295.mid",
+    "sha256": "b3fbe60183494e6f42478e518f98a6d54d0cbcde4583047f74f4f154bcf5ae3c",
+    "options": { "start": 2.399999999, "duration": 38.4, "channels": [2, 4], "leadChannel": 4, "backingPercent": 25 }
   }
 ]

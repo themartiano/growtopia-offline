@@ -135,14 +135,23 @@ generated arrangements, audio and private saves stay out of Git.
 
 The cache can be reproduced with `npm run music:midi-sources`. Downloads are
 validated against the hashes in `src/midi-test-sources.json` before caching.
+The Strangers entry downloads the public TheoryTab score, validates its source
+hash, converts it to MIDI, and validates the resulting MIDI hash as well.
+`src/theorytab-midi.mjs` handles simple single-key major/minor scores with one
+unswung tempo: melody notes retain their pitches/timing, and chord roots become
+a newly arranged quarter-note bass. It rejects unsupported keys, altered or
+inverted chords, swing and tempo changes. This is not a Hookpad band export.
 
 | Installed world | Input selection | Grid BPM | Columns | Rack blocks | Mean / max onset error |
 | --- | --- | --- | --- | --- | --- |
 | `MIDIBURN` | Buildup and chorus, 00:24.971–00:58.266 | 173 | 385 | 70, plus 88 sheet notes | 6.88 / 29.61 ms |
 | `MIDIMINUET` | Complete Minuet in G MIDI | 140 | 384 | 137 | 0.26 / 49.12 ms |
 | `MIDIELISE` | Für Elise, 00:00–00:40 | 144 | 385 | 204 | 0.30 / 47.76 ms |
+| `MIDISTRANGERS` | Complete 16-bar chorus score, 22.59 seconds | 170 | 256 | 64, plus 66 sheet notes | 0.005 / 0.011 ms |
+| `MIDISTARBOY` | Arrangement excerpt, 00:10.323–01:12.258, 61.94 seconds | 93 | 384 | 35, plus 192 sheet notes | 0.012 / 0.028 ms |
+| `MIDISORRY` | Demo buildup and chorus, 00:02.400–00:40.800, 38.40 seconds | 100 | 256 | 94, plus 83 sheet notes | <0.001 / <0.001 ms |
 
-All three belong to G5V, UID 2. The entrance is `(2,56)`, lock `(4,56)`.
+All six belong to G5V, UID 2. The entrance is `(2,56)`, lock `(4,56)`.
 They appear in ordinary world discovery. These test names are not added to
 the first-visit pinned preset collection.
 
@@ -160,9 +169,31 @@ the first-visit pinned preset collection.
 - [Für Elise, Beethoven, Mutopia edition](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931):
   approximately 130.42 seconds, 905 notes across two musical tracks. Full-file
   conversion and splitting are also tested separately from the installed clip.
+- [Strangers — Kenya Grace, public TheoryTab chorus score](https://www.hooktheory.com/theorytab/view/kenya-grace/strangers#chorus):
+  the melody comes from the community score; the simple root bass is our
+  adaptation. The entire chorus fits in one world at 170 BPM, with no folded
+  outliers and 15% bass racks. The downloaded score and derived MIDI stay in
+  ignored storage; no purchased MIDI is required.
+- [Starboy — The Weeknd, Carlo Prato MIDI arrangement](https://github.com/kamath/song2pic/blob/91b526e9c9463ff3fe232ecb37d5c5ceb1d10c78/music/starboy.mid):
+  pinned to a repository revision. Channel 4 supplies the vocal melody;
+  channel 7 supplies quiet piano chords at 15%. Two low melody outliers fold
+  upward by one octave to fit the game's two-octave range. Five duplicate
+  onsets merge. The excerpt starts on a bar boundary and includes the later
+  refrain. The source is an arrangement, not the original recording.
+- [Sorry — Justin Bieber, Hit Trax demo offered by MIDI DB](https://www.mididb.com/justin-bieber/sorry-midi/):
+  trimmed to the active musical section, including its marked chorus, without
+  the count-in or trailing silence. Channel 4 becomes piano sheets and channel
+  2 becomes bass racks at 15–20%, with no folded or merged notes. It is a demo.
+
+Starboy and Sorry start times include a one-nanosecond margin before the source
+bar boundary to include note onsets affected by floating-point accumulation.
+The manifest records all selection/mix settings. To install a manifest entry,
+pass those same settings to `music:midi` with its cached `--file`, `--name`,
+`--install --owner 2`; the three new exports are under
+`runtime/midi-converted/MIDISTRANGERS/`, `MIDISTARBOY/` and `MIDISORRY/`.
 
 ```sh
-node --test test/midi-music-import.test.mjs test/midi-music-cli.test.mjs
+node --test test/midi-music-import.test.mjs test/midi-music-cli.test.mjs test/theorytab-midi.test.mjs
 npm run test:midi-worlds
 ```
 
@@ -173,9 +204,9 @@ Regression tests also cover CC7/CC11 mute state before a selected range, quiet
 velocity, expression changes, lead/backing collisions, and Burn's exact mix.
 Real inputs are checked for hashes, exact note accounting, bounded timing
 error, GMSF parsing and JSON/native world round-trips. Missing cached sources
-skip only those unit cases; `test:midi-worlds` requires all three.
+skip only those unit cases; `test:midi-worlds` requires all six.
 
-Headless ENet tests load all three converted worlds, independently decode
+Headless ENet tests load all six converted worlds, independently decode
 rack payloads, edit tempo, exercise failed-save rollback, restart, and reject
 visitor edits. Audible quality is unverified: the game was not launched and
 audio was not played while GUI testing is paused.

@@ -128,6 +128,7 @@ try {
   };
   for (const preset of presets) await joinWorld(preset.name);
   const name = presets[2].name, path = freshStore().worldPath(name);
+  await joinWorld(name);
   const music = () => worldMusicSettings(freshStore().loadWorld(name).tileAt(4, 56).extra);
   const wrench = async () => {
     connection.sendTank({ type: 0, xPos: 3 * 32, yPos: 56 * 32 });
@@ -169,6 +170,6 @@ try {
   connection.send(2, "action|input\n|text|/worlds");
   await connection.waitVariant("OnRequestWorldSelectMenu", mark);
   assert.equal(readFileSync(path, "utf8"), before);
-  console.log(`PASS: three native ${midiMode ? "MIDI-converted" : "preset"} music maps including Audio Racks; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.`);
+  console.log(`PASS: ${presets.length} native ${midiMode ? "MIDI-converted" : "preset"} music maps including Audio Racks; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.`);
 } catch (error) { console.error(error.stack); process.exitCode = 1; }
 finally { await stop(); rmSync(root, { recursive: true, force: true }); }

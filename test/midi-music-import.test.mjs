@@ -180,5 +180,16 @@ for (const fixture of JSON.parse(readFileSync(new URL("../src/midi-test-sources.
       assert.equal(report.selectedNotes, report.emittedNotes + report.mergedNotes);
       assert.ok(report.maxTimingErrorMs <= report.stepSeconds * 500 + 1e-7);
     }
+    if (["MIDISTRANGERS", "MIDISTARBOY", "MIDISORRY"].includes(fixture.name)) {
+      const { songs, report } = convertMIDIMusic(bytes, fixture.options);
+      const expected = { MIDISTRANGERS: [170, 256, 66, 0], MIDISTARBOY: [93, 384, 192, 2], MIDISORRY: [100, 256, 83, 0] }[fixture.name];
+      assert.deepEqual([report.bpm, report.columns, report.sheetNotes, report.foldedNotes], expected);
+      assert.equal(songs.length, 1);
+      assert.ok(songs[0].endSeconds - songs[0].startSeconds > 22);
+      for (const rack of songs[0].cells.filter(c => c.extra)) assert.ok(rack.extra.volumeRaw <= 20);
+      const { world } = convertMusicWorld(songs[0].gmsf, { name: fixture.name, itemLookup, ownerUserID: 2 });
+      assert.deepEqual(world.tileAt(4, 56).extra.accessIDs, [-expected[0]]);
+      assert.equal(world.tileAt(4, 56).extra.ownerUserID, 2);
+    }
   });
 }

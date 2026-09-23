@@ -2,12 +2,16 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { parseMIDISequence } from "../src/midi-music-import.mjs";
+import { theoryTabToMIDI } from "../src/theorytab-midi.mjs";
 
 const manifest = JSON.parse(readFileSync(new URL("../src/midi-test-sources.json", import.meta.url)));
 try {
   const files = manifest.map(source => {
-    const bytes = execFileSync("curl", ["--fail", "--silent", "--show-error", "--location", "--max-time", "30", source.url], { maxBuffer: 4_000_000 });
-    if (createHash("sha256").update(bytes).digest("hex") !== source.sha256) throw new Error(`Changed source checksum: ${source.file}`);
+    const downloaded = execFileSync("curl", ["--fail", "--silent", "--show-error", "--location", "--max-time", "30", source.url], { maxBuffer: 4_000_000 });
+    const hash = bytes => createHash("sha256").update(bytes).digest("hex");
+    if (hash(downloaded) !== (source.sourceSha256 ?? source.sha256)) throw new Error(`Changed source checksum: ${source.file}`);
+    const bytes = source.format === "theorytab" ? theoryTabToMIDI(downloaded) : downloaded;
+    if (hash(bytes) !== source.sha256) throw new Error(`Changed MIDI checksum: ${source.file}`);
     parseMIDISequence(bytes);
     return { source, bytes };
   });
