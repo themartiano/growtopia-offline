@@ -21,11 +21,11 @@ before the start are counted in the report but are not retriggered.
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid --inspect
 
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid \
-  --name MYBURN --start 46.4749 --duration 11.09824 \
+  --name MYBURN --start 24.971359125 --duration 33.29472 \
   --channels 2,4 --lead-channel 4 --backing-percent 25 --dry-run
 
 npm run music:midi -- --file runtime/midi-sources/burn-demo.mid \
-  --name MYBURN --start 46.4749 --duration 11.09824 \
+  --name MYBURN --start 24.971359125 --duration 33.29472 \
   --channels 2,4 --lead-channel 4 --backing-percent 25 --install --owner 2
 ```
 
@@ -138,7 +138,7 @@ validated against the hashes in `src/midi-test-sources.json` before caching.
 
 | Installed world | Input selection | Grid BPM | Columns | Rack blocks | Mean / max onset error |
 | --- | --- | --- | --- | --- | --- |
-| `MIDIBURN` | Chorus hook, 00:46.475–00:57.573 | 173 | 128 | 22, plus 36 sheet notes | 5.91 / 29.63 ms |
+| `MIDIBURN` | Buildup and chorus, 00:24.971–00:58.266 | 173 | 385 | 70, plus 88 sheet notes | 6.88 / 29.61 ms |
 | `MIDIMINUET` | Complete Minuet in G MIDI | 140 | 384 | 137 | 0.26 / 49.12 ms |
 | `MIDIELISE` | Für Elise, 00:00–00:40 | 144 | 385 | 204 | 0.30 / 47.76 ms |
 
@@ -149,11 +149,11 @@ the first-visit pinned preset collection.
 - [Burn — Ellie Goulding, Hit Trax demo offered by MIDI DB](https://www.mididb.com/ellie-goulding/burn-midi/):
   the downloaded file is approximately 58.61 seconds, 1,530 note-ons, MIDI
   format 0. It is a demo, not the complete song. The installed version selects
-  the repeated chorus hook, using its timestamped lyric events to locate the
-  pickup. Channel 4 becomes 36 piano sheet notes; channel 2 becomes 22 bass racks
-  at 15–20% volume. All 58 selected notes survive, with no folded outliers or
-  merged onsets. The approximately 11.1-second loop has four refrain phrases.
-  Its current export is `runtime/midi-converted/MIDIBURN-CHORUS/`.
+  the buildup and repeated chorus hook. Channel 4 becomes 88 piano sheet notes;
+  channel 2 becomes 70 bass racks at 15–20% volume. All 158 selected notes survive,
+  with no folded outliers or merged onsets. The approximately 33.4-second loop
+  uses 385 of 400 columns at 173 BPM, including the final quantized onset.
+  Its current export is `runtime/midi-converted/MIDIBURN-LONG/`.
   Earlier all-instrument exports remain available for comparison.
 - [Minuet in G, BWV Anh. 114, Mutopia edition](https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/):
   approximately 41.14 seconds, 204 notes across two musical tracks.

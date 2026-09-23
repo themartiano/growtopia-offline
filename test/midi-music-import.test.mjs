@@ -108,16 +108,19 @@ test("lead uses piano sheets; backing stays quiet and colliding lead accidentals
   for(const options of [{leadChannel:10},{leadChannel:17},{leadChannel:3},{backingPercent:20},{leadChannel:1,backingPercent:101}]) assert.throws(()=>convertMIDIMusic(bytes,options));
 });
 
-test("Burn chorus preset has unfolded piano melody and only low-volume bass racks", { skip: !existsSync(new URL("../runtime/midi-sources/burn-demo.mid",import.meta.url)) }, () => {
+test("longer Burn preset includes the chorus with unfolded piano melody and low-volume bass racks", { skip: !existsSync(new URL("../runtime/midi-sources/burn-demo.mid",import.meta.url)) }, () => {
   const preset=JSON.parse(readFileSync(new URL("../src/midi-test-sources.json",import.meta.url)))[0];
   const bytes=readFileSync(new URL("../runtime/midi-sources/burn-demo.mid",import.meta.url));
   const full=convertMIDIMusic(bytes,{split:true});
   assert.ok(full.report.mutedNotes >= 161, "silent channel 16 is not promoted into audible notes");
   assert.ok(!full.report.parts.some(p=>p.channel===16));
   const {songs,report}=convertMIDIMusic(bytes,preset.options);
-  assert.equal(report.columns,128); assert.equal(report.sheetNotes,36); assert.equal(report.foldedNotes,0);
+  assert.equal(report.columns,385); assert.equal(report.sheetNotes,88); assert.equal(report.foldedNotes,0);
+  assert.equal(report.bpm,173); assert.ok(songs[0].endSeconds-songs[0].startSeconds>33);
+  const world=convertMusicWorld(songs[0].gmsf,{name:"MIDIBURN",itemLookup}).world;
+  assert.deepEqual(world.tileAt(4,56).extra.accessIDs,[-173]);
   const racks=songs[0].cells.filter(c=>c.extra);
-  assert.equal(racks.length,22);
+  assert.equal(racks.length,70);
   for(const rack of racks) {assert.ok(rack.extra.volumeRaw<=20);assert.match(rack.extra.notes,/^(?:B[A-Ga-g][#b-])+$/);}
 });
 
