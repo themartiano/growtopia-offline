@@ -58,7 +58,7 @@ if [[ "$actual_sha256" != "$expected_sha256" ]]; then
   exit 1
 fi
 
-if [[ ! -f "$override_path" || "$project_root/native/offline_override.c" -nt "$override_path" ]]; then
+if [[ ! -f "$override_path" || "$project_root/native/offline_override.c" -nt "$override_path" || "$project_root/native/offline_paste.m" -nt "$override_path" || "$project_root/tools/build-offline-override.sh" -nt "$override_path" ]]; then
   "$project_root/tools/build-offline-override.sh" >/dev/null
 fi
 

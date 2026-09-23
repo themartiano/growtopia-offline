@@ -213,6 +213,19 @@ function branchTarget(instructionAddress, instruction) {
   return instructionAddress + displacement * 4;
 }
 
+test("pinned client character input hooks remain byte-exact", {skip: !existsSync(EXECUTABLE)}, () => {
+  const arm64 = arm64Slice(readFileSync(EXECUTABLE));
+  assert.equal(createHash("sha256").update(arm64).digest("hex"), EXPECTED_ARM64_SHA256);
+  for (const [offset, expected] of [
+    [0x002d_bed8, "f44fbea9fd7b01a9fd430091"], // input singleton getter
+    [0x0069_43fc, "ffc300d1f44f01a9fd7b02a9"], // MyOpenGLView.keyDown:
+    [0x0069_4714, "f657bda9f44f01a9fd7b02a9"], // character dispatcher
+  ]) {
+    const bytes = Buffer.from(expected, "hex");
+    assert.deepEqual(arm64.subarray(offset, offset + bytes.length), bytes, `input hook ${offset.toString(16)}`);
+  }
+});
+
 test("pinned client Looming Shadows timing and Cowl branch remain byte-exact", {skip: !existsSync(EXECUTABLE)}, () => {
   const arm64=arm64Slice(readFileSync(EXECUTABLE));
   assert.equal(createHash("sha256").update(arm64).digest("hex"),EXPECTED_ARM64_SHA256);

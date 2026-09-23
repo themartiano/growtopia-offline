@@ -97,6 +97,7 @@ static int build_local_server_data(char *output, size_t capacity,
 }
 
 typedef void *(*AppSingletonGetter)(void);
+extern int install_offline_paste(uintptr_t image_base);
 
 static int preflight_exact_build(uintptr_t image_base) {
   const unsigned char *media_target =
@@ -645,6 +646,7 @@ static void *install_override(void *unused) {
       !install_ftue_completion_bypass(image_base) ||
       !install_pause_items_label(image_base) ||
       !install_pause_account_button_suppression(image_base) ||
+      !install_offline_paste(image_base) ||
       !signal_patch_ready() || !install_local_server_data(image_base)) {
     fputs("[offline-override] required exact-build patch failed; exiting safely\n",
           stderr);

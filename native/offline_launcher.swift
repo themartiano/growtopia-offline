@@ -166,6 +166,14 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu(), appMenu = NSMenu()
         let entry = NSMenuItem(); entry.submenu = appMenu; menu.addItem(entry)
         appMenu.addItem(withTitle: "Quit Growtopia Offline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let editMenu = NSMenu(title: "Edit")
+        let editEntry = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
+        editEntry.submenu = editMenu
+        menu.addItem(editEntry)
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         NSApp.mainMenu = menu
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 470, height: 430),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
