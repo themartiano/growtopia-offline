@@ -78,7 +78,9 @@ the source, owner, conversion counts and installed/existing status.
 - Unknown tokens, malformed/truncated binary files, unsupported rack instruments,
   invalid tempo/volume, oversize scores and colliding notes fail without silent
   substitution. The converter checks a JSON/native serialization round-trip.
-- MIDI, recordings, and insertion into an existing built world are future work.
+- [MIDI conversion and range selection](midi-music.md) are available through
+  `npm run music:midi`. Recordings and insertion into an existing built world
+  remain future work.
 
 ## Native compatibility evidence
 

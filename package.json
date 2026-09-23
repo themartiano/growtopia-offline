@@ -21,11 +21,15 @@
     "audit:hardness": "node tools/audit-hardness.mjs",
     "worlds:import": "node tools/import-planner-worlds.mjs",
     "music:import": "node tools/import-music-worlds.mjs",
+    "music:midi": "node tools/convert-midi-music.mjs",
+    "music:midi-sources": "node tools/download-midi-tests.mjs",
+    "test:midi-worlds": "node tools/headless-music-worlds.mjs --midi",
     "test:music-worlds": "node tools/headless-music-worlds.mjs",
     "test:planner-worlds": "node tools/headless-planner-worlds.mjs",
     "test:lan": "node tools/headless-lan.mjs"
   },
   "dependencies": {
-    "growtopia.js": "2.2.0"
+    "growtopia.js": "2.2.0",
+    "midi-file": "1.2.4"
   }
 }

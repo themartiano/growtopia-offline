@@ -12,10 +12,13 @@ import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { convertMusicWorld } from "../src/music-world-import.mjs";
 import { installPlannerWorld } from "../src/planner-world-install.mjs";
 import { worldMusicSettings } from "../src/world-music.mjs";
+import { convertMIDIMusic } from "../src/midi-music-import.mjs";
+import { createHash } from "node:crypto";
 
 const root = mkdtempSync(join(tmpdir(), "music-native-"));
 const itemLookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
-const presets = JSON.parse(readFileSync(new URL("../src/music-presets.json", import.meta.url)));
+const midiMode = process.argv.includes("--midi");
+const presets = JSON.parse(readFileSync(new URL(midiMode ? "../src/midi-test-sources.json" : "../src/music-presets.json", import.meta.url)));
 let child, client, timer, logs = "";
 async function until(fn, description) {
   const deadline = Date.now() + 15_000;
@@ -103,12 +106,18 @@ async function login(name) {
 try {
   const freshStore = () => new LocalSandboxStore(join(root, "data"), { itemLookup });
   for (const preset of presets) {
-    const source = readFileSync(new URL(`../runtime/music-presets/${preset.file}`, import.meta.url));
+    let source = readFileSync(new URL(`../runtime/${midiMode ? "midi-sources" : "music-presets"}/${preset.file}`, import.meta.url));
+    assert.equal(createHash("sha256").update(source).digest("hex"), preset.sha256);
+    if (midiMode) {
+      const converted = convertMIDIMusic(source, preset.options);
+      assert.equal(converted.songs.length, 1);
+      source = converted.songs[0].gmsf;
+    }
     const { world } = convertMusicWorld(source, { name: preset.name, itemLookup, ownerUserID: 1 });
     assert.equal(installPlannerWorld(join(root, "data"), world).status, "installed");
   }
   let connection = await login("music-owner");
-  assert.match(connection.menu, /Music Worlds/);
+  assert.match(connection.menu, midiMode ? /MIDIBURN/ : /Music Worlds/);
   for (const preset of presets) assert.ok(connection.menu.includes(`add_floater|${preset.name}|`));
   const joinWorld = async name => {
     const mark = connection.received.length;
@@ -128,7 +137,7 @@ try {
   };
   const submit = (tempo, disabled, hidden) => connection.send(2,
     `action|dialog_return\ndialog_name|lock_edit\ntilex|4\ntiley|56\nbuttonClicked|OK\ncheckbox_public|0\ntempo|${tempo}\ncheckbox_disable_music|${disabled}\ncheckbox_disable_music_render|${hidden}`);
-  assert.match(await wrench(), /tempo\|Music BPM \(20-200\)\|100\|/);
+  assert.ok((await wrench()).includes(`tempo|Music BPM (20-200)|${music().bpm}|`));
   let mark = connection.received.length;
   submit(200, 1, 1);
   const update = await connection.wait(p => p.readUInt32LE(0) === 4 && p[4] === 5 && p.readInt32LE(48) === 4 && p.readInt32LE(52) === 56, mark);
@@ -160,6 +169,6 @@ try {
   connection.send(2, "action|input\n|text|/worlds");
   await connection.waitVariant("OnRequestWorldSelectMenu", mark);
   assert.equal(readFileSync(path, "utf8"), before);
-  console.log("PASS: three native music maps including Audio Racks; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.");
+  console.log(`PASS: three native ${midiMode ? "MIDI-converted" : "preset"} music maps including Audio Racks; owner BPM/disable/hide packets; invalid input; save-failure rollback; restart persistence; visitor rejection. No GUI/audio used.`);
 } catch (error) { console.error(error.stack); process.exitCode = 1; }
 finally { await stop(); rmSync(root, { recursive: true, force: true }); }

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "MIDIBURN",
+    "title": "Burn — Ellie Goulding (Hit Trax demo, not the full song)",
+    "file": "burn-demo.mid",
+    "page": "https://www.mididb.com/ellie-goulding/burn-midi/",
+    "url": "https://www.mididb.com/midi-download/AUD_MB1405.mid",
+    "sha256": "5d827663e003bef036bbe7f997ac5b088449c6d6c3622b1fddd9acb1962c21e6",
+    "options": { "start": 15, "end": 45 }
+  },
+  {
+    "name": "MIDIMINUET",
+    "title": "Minuet in G, BWV Anh. 114 — Petzold (Mutopia edition)",
+    "file": "minuet.mid",
+    "page": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/",
+    "url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.mid",
+    "sha256": "fd87a6673e18104047842a1c858d2c9d8eb9ad845d7a8fa46e3664b17642cb75",
+    "options": {}
+  },
+  {
+    "name": "MIDIELISE",
+    "title": "Für Elise — Beethoven (Mutopia edition)",
+    "file": "fur-elise.mid",
+    "page": "https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=931",
+    "url": "https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.mid",
+    "sha256": "1c12c21c7bbf4cf163896732672648a69d497636059837abd153c71abe50215a",
+    "options": { "start": 0, "end": 40, "bpm": 144 }
+  }
+]

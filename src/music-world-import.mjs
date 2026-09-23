@@ -24,13 +24,45 @@ const RACK_TYPES = new Map([
   [32,"T-"],[33,"T#"],[34,"Tb"],
 ]);
 
+// GMSF is the interchange format for generated arrangements: unlike legacy
+// text, it retains independent rack pitches, chords and rack volume.
+export function encodeMusicGMSF(song) {
+  validateSong(song);
+  const header = Buffer.from([71,77,83,70,1,15,song.bpm,0,0,0,14,0]);
+  header.writeUInt16LE(song.columns, 8);
+  const cells = new Map(song.cells.map(cell => [`${cell.column}:${cell.row}`, cell]));
+  const data = [];
+  for (let row = 0; row < 14; row++) for (let column = 0; column < song.columns; column++) {
+    const cell = cells.get(`${column}:${row}`);
+    if (!cell) { data.push(0); continue; }
+    const type = IDS.indexOf(cell.itemID);
+    if (type < 1) throw new Error(`Unsupported music item ${cell.itemID}`);
+    data.push(type);
+    if (type !== 15) continue;
+    const { notes, volumeRaw } = cell.extra ?? {};
+    if (typeof notes !== "string" || notes.length > 15 || notes.length % 3 || !Number.isInteger(volumeRaw) || volumeRaw < 0 || volumeRaw > 100) throw new Error("Invalid rack payload");
+    for (let n = 0; n < 5; n++) {
+      if (n * 3 >= notes.length) { data.push(0, 0); continue; }
+      const token = notes.slice(n * 3, n * 3 + 3);
+      const instrument = [...RACK_TYPES].find(([, code]) => code === token[0] + token[2])?.[0];
+      const pitch = PITCHES.indexOf(token[1]);
+      if (!instrument || pitch < 0) throw new Error("Unsupported rack note");
+      data.push(instrument, pitch);
+    }
+    data.push(volumeRaw);
+  }
+  const result = Buffer.concat([header, Buffer.from(data)]);
+  parseMusicFile(result);
+  return result;
+}
+
 function validateSong(song) {
   if (!Number.isInteger(song.bpm) || song.bpm < 20 || song.bpm > 200) throw new Error("Music BPM must be an integer from 20 to 200");
   if (!Number.isInteger(song.columns) || song.columns < 1 || song.columns > MAX_MUSIC_COLUMNS) throw new Error("Music must fit in 400 time columns (four 100-column staves)");
   if (!song.cells.length) throw new Error("Music file contains no blocks");
   const used = new Set();
   for (const cell of song.cells) {
-    if (cell.row < 0 || cell.row >= 14 || cell.column < 0 || cell.column >= song.columns) throw new Error("Music cell outside song bounds");
+    if (!Number.isInteger(cell.row) || cell.row < 0 || cell.row >= 14 || !Number.isInteger(cell.column) || cell.column < 0 || cell.column >= song.columns) throw new Error("Music cell outside song bounds");
     const key = `${cell.column}:${cell.row}`;
     if (used.has(key)) throw new Error(`Music notes collide at column ${cell.column}, row ${cell.row}`);
     used.add(key);
