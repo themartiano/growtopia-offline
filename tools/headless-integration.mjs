@@ -5414,8 +5414,10 @@ async function runLockInvitationChecks() {
   const world = LocalWorld.create("HEADLESS", 40, 24, { itemLookup });
   Object.assign(world.tileAt(30, 0), { fg: 242, extra: createWorldLockExtra({ ownerUserID: 2 }) });
   fresh(2).saveWorld(world);
-  let owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0);
-  let guest = await connect({ serverPorts: owner.ports }); await guest.waitInventory(0);
+  // Both players stand next to the lock (wrenches have build reach).
+  const near = c => c.send(TankPacket.from({ type: 0, xPos: 31 * 32, yPos: 32 }));
+  let owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0); near(owner);
+  let guest = await connect({ serverPorts: owner.ports }); await guest.waitInventory(0); near(guest);
   const beforePlayers = [fresh(1).loadPlayerState(), fresh(2).loadPlayerState()];
   const access = () => fresh(1).loadWorld("HEADLESS").tileAt(30, 0).extra.accessIDs;
   const fence = async c => { const mark = c.received.length; c.tile(32, 39, 1); await c.waitTile(mark, 39, 1); };
@@ -5472,7 +5474,7 @@ async function runLockInvitationChecks() {
   await invite(); await openAcceptance();
   mark = guest.received.length; owner.disconnect();
   await guest.waitVariant("OnRemove", mark, v => v[1].includes("netID|1")); owner.close();
-  owner = await connect({ serverPorts: guest.ports, localName: "BuilderTwo" }); await owner.waitInventory(0);
+  owner = await connect({ serverPorts: guest.ports, localName: "BuilderTwo" }); await owner.waitInventory(0); near(owner);
   await answer("Yes"); assert.deepEqual(access(), []);
   // Destroy/rebuild with the identical owner, item and empty access list is stale.
   await invite(); await openAcceptance();
@@ -5491,8 +5493,9 @@ async function runLockInvitationChecks() {
   await answer("Yes"); assert.deepEqual(access(), []);
   await invite(); await openAcceptance(); await answer("Yes"); assert.deepEqual(access(), [1]);
   await stopServer();
-  owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0);
+  owner = await connect({ localName: "BuilderTwo" }); await owner.waitInventory(0); near(owner);
   guest = await connect({ serverPorts: owner.ports }); await guest.waitInventory(0);
+  guest.send(TankPacket.from({ type: 0, xPos: 6 * 32, yPos: 64 }));
   assert.deepEqual(access(), [1]);
   mark = guest.received.length; guest.tile(2, 4, 2); await guest.waitInventory(mark);
   assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(4, 2).fg, 2);
@@ -6031,9 +6034,9 @@ async function runPunchRangeEquipmentChecks() {
   assert.equal(new LocalSandboxStore(dataDirectory,{itemLookup}).loadWorld("HEADLESS").tileAt(4,9).fg,0);
   await equip(1782,0);c.send(TankPacket.from({type:0,xPos:128,yPos:64}));await fence();
   await deny(7); // carrying range gear does not activate it
-  for(const id of [4464,10330,12576]) {await equip(id,1);await hit(7);await deny(8);await deny(7,2);await equip(id,0);}
+  for(const id of [4464,10330,12576]) {await equip(id,1);await hit(7);await deny(8);await deny(8,2);await equip(id,0);}
   await equip(4464,1);await equip(138,2);await equip(10330,2);await equip(12576,2);
-  await hit(8);await deny(9);await deny(7,2);
+  await hit(8);await deny(9);await deny(8,2);
   await equip(138,2);await equip(10330,2);await equip(12576,1);await deny(8);
   // Ring contributes one ordinary increment outside owned worlds, capped at two.
   await equip(11094,1);await equip(10330,2);await equip(12576,2);await hit(8);await deny(9);
@@ -6169,27 +6172,27 @@ async function runGameplayFeedbackChecks() {
     await c.waitVariant("OnConsoleMessage",m,v=>v[1].includes("out of reach"));assert.deepEqual(state(),before);
   };
   const place=async(id,x,y=2)=>{const m=c.received.length;c.tile(id,x,y);await c.waitInventory(m);assert.equal(tile(x,y).fg,id);};
-  await place(2,6);await denied(2,7);await denied(18,7);await denied(32,7);
+  await place(2,7);await denied(2,8);await denied(18,7);await denied(32,8);
   // Common punch-only modifiers add one each, stack, and leave build alone.
   const hit=async(x,y)=>{const m=c.received.length;c.tile(18,x,y);await waitPunchDamage(c,m,x,y);};
-  await equip(138);await hit(7,4);await denied(18,8,4);await denied(2,7);
-  await equip(1542);await hit(8,4);await denied(18,9,4);await denied(2,7);
+  await equip(138);await hit(7,4);await denied(18,8,4);await denied(2,8);
+  await equip(1542);await hit(8,4);await denied(18,9,4);await denied(2,8);
   await equip(138);await denied(18,8,4);await equip(1542);await denied(18,7,4);
   // Fire Hose accepts its third tile but retains its separate non-damaging rule.
   await equip(3066);let hoseMark=c.received.length;c.tile(18,7,4);await fence();
   assert.equal(c.received.slice(hoseMark).some(p=>variantValues(p)[0]==="OnConsoleMessage"&&variantValues(p)[1].includes("out of reach")),false);
   await denied(18,8,4);await equip(3066);
   // Merely carrying the ring did not extend reach. Equipping does.
-  await equip(11094);await place(2,7);await denied(2,8);
-  await place(242,6,3);await place(2,9);await denied(2,10);
+  await equip(11094);await place(2,8);await denied(2,9);
+  await place(242,6,3);await place(2,10);await denied(2,11);
   await place(2072,4,3);
   const xenonite=async(fields)=>{let m=c.received.length;c.tile(32,4,3);await c.waitVariant("OnDialogRequest",m,v=>v[1].includes("xenonite_edit"));
     m=c.received.length;c.send(TextPacket.from(2,`action|dialog_return\ndialog_name|xenonite_edit\ntilex|4\ntiley|3\nbuttonClicked|Update\n${fields}`));
     await c.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===20,"updated world ranges",m);await fence();};
-  await xenonite("checkbox_block_lng|1\ncheckbox_block_lngb|1");await denied(18,7);await denied(2,8);
+  await xenonite("checkbox_block_lng|1\ncheckbox_block_lngb|1");await denied(18,7);await denied(2,9);
   await equip(11094);await xenonite("checkbox_force_lng|1\ncheckbox_force_lngb|1");
   let mark=c.received.length;c.tile(18,7);await waitPunchDamage(c,mark,7,2);
-  await place(2,7,1);await denied(2,8);await denied(18,9);
+  await place(2,8,1);await denied(2,9);await denied(18,9);
   // Last-copy Drop unequips and provides the same clothing sound.
   await equip(98);mark=c.received.length;c.send(TextPacket.from(2,"action|drop\nitemID|98"));
   await c.waitVariant("OnDialogRequest",mark,v=>v[1].includes("local_inventory_drop"));
