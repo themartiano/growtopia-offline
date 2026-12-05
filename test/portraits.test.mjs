@@ -10,6 +10,7 @@ import { PORTRAIT_PAINT_IDS, buildPortraitDialog, buildPortraitExpressionDialog 
 import { stageInteractiveDialogReturn } from '../src/interactive-transactions.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const make=(id=3818)=>{const w=LocalWorld.create('PORTRAIT',40,24,{itemLookup});assert.equal(applyBasicTileAction(w.tileAt(3,2),itemLookup.byID.get(id),{world:w,tankState:16}).changed,true);return w;};
 const fields={dialog_name:'portrait_edit',tilex:'3',tiley:'2',buttonClicked:'Paint'};
@@ -48,8 +49,8 @@ test('native special-outfit and Infinity Crown tails stay aligned and invalid cl
  const crown=serializePortraitExtra({hat:12958,infinityCrownData:'雪'},{itemLookup});assert.equal(crown.length,34);assert.equal(crown.subarray(29).toString('hex'),'0300e99baa');
  const e=sanitizePortraitExtra({expression:999,face:2,hat:44,hair:46,charState:-1,headType:100,label:'X'.repeat(200)},{itemLookup});assert.equal(e.expression,0);assert.equal(e.face+e.hat+e.hair,0);assert.equal(e.charState,0);assert.equal(e.headType,6);assert.equal(e.label.length,100);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
-test('all fourteen source Portraits restore blank with facing, preserving later artwork and edited easels',()=>{
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
+test('all fourteen source Portraits restore blank with facing, preserving later artwork and edited easels', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let count=0;
  for(const preset of presets){const {world:w,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup});assert.equal(report.substitutions.some(r=>r.originalID===3818),false);
   const desired=w.toJSON(),saved=structuredClone(desired),rows=[];desired.tiles.forEach((tile,i)=>{if(tile.fg===3818){count++;assert.equal(tile.extra.expression,0);saved.tiles[i].fg=3528;saved.tiles[i].flags&=~32;saved.tiles[i].extra={displayedItemID:0};rows.push({x:i%w.width,y:Math.floor(i/w.width),layer:'fg',originalID:3818,replacementID:3528});}});

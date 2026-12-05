@@ -4,8 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
-const frameworks = "/Users/dudas/Downloads/Growtopia.app/Contents/Frameworks";
+const frameworks = `${REFERENCE_APP}/Contents/Frameworks`;
 const fmod = join(frameworks, "libfmod.dylib");
 const source = new URL("../native/offline_audio.c", import.meta.url).pathname;
 

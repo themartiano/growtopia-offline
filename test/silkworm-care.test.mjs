@@ -9,6 +9,7 @@ import {stageInteractiveDialogReturn} from '../src/interactive-transactions.mjs'
 import {sanitizeSilkwormExtra} from '../src/silkworm-extra.mjs';
 import {stageSilkwormCare,buildSilkwormDialog,silkwormColorName} from '../src/silkworm-care.mjs';
 import foods from '../src/silkworm-foods.json' with {type:'json'};
+import { PLANNER_PRESETS } from "./fixtures.mjs";
 const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const id=name=>[...lookup.byID.values()].find(i=>i.name===name).id;
 const initial=()=>{const world=LocalWorld.create('PETS',40,24,{itemLookup:lookup});Object.assign(world.tileAt(3,2),{fg:3316,bg:14,flags:0,extra:sanitizeSilkwormExtra({updatedAtMs:1000},{nowMs:1000})});return world;};
@@ -76,7 +77,7 @@ test('pet rename stages without mutation, rejects malformed names and private vi
  applyBasicTileAction(world.tileAt(30,0),lookup.byID.get(242),{world,playerUserID:2});assert.equal(stageInteractiveDialogReturn(world,fields,{itemLookup:lookup}).accepted,false);
 });
 
-test('planner Silkworm restoration removes the Daisy baseline extra, preserves edits and never resets cared-for pets',async()=>{
+test('planner Silkworm restoration removes the Daisy baseline extra, preserves edits and never resets cared-for pets', PLANNER_PRESETS,async()=>{
  const {convertPlannerWorld}=await import('../src/planner-world-import.mjs');
  const {planPlannerRestoration}=await import('../src/planner-restoration.mjs');
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));

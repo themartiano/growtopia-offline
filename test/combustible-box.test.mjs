@@ -9,6 +9,7 @@ import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { stageTargetedTileConsumable } from "../src/targeted-consumables.mjs";
 import { COMBUSTION_RECIPES } from "../src/combustible-box.mjs";
 import { buildDroppedObjectModifyPacket, stageCreativeDroppedObject, MAX_DROPPED_OBJECT_UID, MAX_DROPPED_OBJECTS } from "../src/dropped-objects.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 function fixture() {
@@ -136,7 +137,7 @@ test("combustion recovery commits contents, remainder, tile and lighter exactly 
   }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client modifies objects by UID and owns the throttled spawn/modify sound", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

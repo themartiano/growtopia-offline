@@ -13,6 +13,7 @@ import {pickupTilePassage,validateWorldObjectAccess} from '../src/object-pickup-
 import {tileBuildPermission} from '../src/lock-permissions.mjs';
 import {convertPlannerWorld} from '../src/planner-world-import.mjs';
 import {planPlannerRestoration} from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const item=itemLookup.byID.get(3798);
 function fixture(){const w=LocalWorld.create('VIP',40,24,{itemLookup});applyBasicTileAction(w.tileAt(30,0),itemLookup.byID.get(242),{world:w,playerUserID:1});applyBasicTileAction(w.tileAt(3,2),item,{world:w,playerUserID:1});return w;}
@@ -81,7 +82,7 @@ test('full VIP lists reject new members without evicting old ones; owner recover
  const inventory=new Map([[3798,199],[18,1]]),b=stageOrdinaryFistBreak(w,3,2,itemLookup.byID.get(18),itemLookup,{inventory,playerUserID:1});assert.equal(b.changed,true);assert.equal(b.inventory.get(3798),200);assert.equal(b.afterWorld.tileAt(3,2).fg,0);
  inventory.set(3798,200);assert.equal(stageOrdinaryFistBreak(w,3,2,itemLookup.byID.get(18),itemLookup,{inventory,playerUserID:1}).changed,false);assert.deepEqual(w.toJSON(),before);
 });
-test('three source VIP Entrances restore only unchanged House Entrance substitutes and retain later lists',()=>{
+test('three source VIP Entrances restore only unchanged House Entrance substitutes and retain later lists', PLANNER_PRESETS,()=>{
  let count=0;const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));
  for(const preset of presets){const {world:w,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup});assert.equal(report.substitutions.some(r=>r.originalID===3798),false);
   const desired=w.toJSON(),saved=structuredClone(desired),rows=[];desired.tiles.forEach((t,i)=>{if(t.fg===3798){count++;saved.tiles[i].fg=224;saved.tiles[i].flags|=128;delete saved.tiles[i].extra;rows.push({x:i%w.width,y:Math.floor(i/w.width),layer:'fg',originalID:3798,replacementID:224});}});
@@ -89,7 +90,7 @@ test('three source VIP Entrances restore only unchanged House Entrance substitut
   if(rows.length){const i=rows[0].x+rows[0].y*w.width;plan.after.tiles[i].extra.accessIDs=[12];assert.equal(planPlannerRestoration(plan.after,desired,rows).restored.length,0);saved.tiles[i].flags&=~128;assert.equal(planPlannerRestoration(saved,desired,rows).skipped.length,1);}
  }assert.equal(count,3);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native type84/extra44 and collision6 owner/list/public checks match server framing',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');let arm;
  for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

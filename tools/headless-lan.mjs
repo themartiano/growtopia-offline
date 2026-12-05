@@ -1,3 +1,5 @@
+// Expectations below were authored against the v5.33 fixture catalogue.
+process.env.GROWTOPIA_OFFLINE_ITEMS ??= "5.33-osx";
 // LAN listener, reusable invite and remote-address ENet admission. No GUI/audio.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -6,7 +8,8 @@ import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Client, TextPacket, Variant } from "../src/native-transport.mjs";
+import { Client, TextPacket } from "../src/native-transport.mjs";
+import { decodeVariantList } from "../src/variant-list.mjs";
 
 const root = mkdtempSync(join(tmpdir(), "growtopia-lan-"));
 const address = Object.values(networkInterfaces()).flat().find(entry =>
@@ -48,7 +51,7 @@ async function connect(profile, ports, invite) {
     await until(() => received.find(packet => packet.readUInt32LE(0) === 1), `${profile} ENet admission`);
     client.send(peerID, 0, TextPacket.from(2, `protocol|225\ngame_version|5.55\ntankIDName|${profile}`));
     await until(() => received.find(packet => packet.length >= 61 && packet.readUInt32LE(0) === 4 && packet[4] === 1 &&
-      Variant.toArray(packet)[0]?.value === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), `${profile} login`);
+      decodeVariantList(packet)[0]?.value === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), `${profile} login`);
   } finally {
     clearInterval(timer);
     client.host.close();

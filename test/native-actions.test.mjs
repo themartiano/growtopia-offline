@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const EXECUTABLE =
-  "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+  `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 const EXPECTED_EXECUTABLE_SHA256 =
   "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4";
 const CPU_TYPE_ARM64 = 0x0100_000c;

@@ -54,6 +54,7 @@ export const HEADLESS_FILTERS = Object.freeze([
   '--ignore-air-only',
   '--immature-trees-only',
   '--launch-profile-only',
+  '--growid-only',
   '--local-identities-only',
   '--navigation-inventory-only',
   '--lock-invitations-only',

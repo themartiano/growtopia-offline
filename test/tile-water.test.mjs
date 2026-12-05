@@ -13,6 +13,7 @@ import { stageDoorMove } from "../src/door-mover.mjs";
 import { findDoorArrival } from "../src/interactive-tiles.mjs";
 import { buildSeedSpliceRecipeLookup, SEED_SPLICE_RECIPES } from "../src/seed-splice-recipes.mjs";
 import { applySeedSplice } from "../src/seed-splicing.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url))).items);
 const item = (id) => lookup.byID.get(id);
@@ -123,7 +124,7 @@ test("empty water tiles persist with exact wire flags, and failed saves leave li
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client pins water/fire flags, wet-tile branch, and client-owned bucket splash", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

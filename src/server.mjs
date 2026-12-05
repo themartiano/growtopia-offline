@@ -61,7 +61,8 @@ import { GAME_TILE_IDS } from './game-tile-extra.mjs';
 import { GAME_DIALOG_NAMES, applyGameGeneratorDialog, applyGameTileDialog, buildGameGeneratorDialog, buildGameTileDialog, gameObjectSnapshot, gameTeamName } from './game-generator-ui.mjs';
 import { advanceGameWorld, enterGameGoal, punchGameBlock, startGameWorld, stopGameWorld, takeGameFlag } from './game-world.mjs';
 import process from "node:process";
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomInt, randomUUID } from "node:crypto";
+import { networkInterfaces } from "node:os";
 import { chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { deflateSync } from "node:zlib";
@@ -88,9 +89,11 @@ import {
   stageDroppedObjectPickup,
 } from "./dropped-objects.mjs";
 import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-identities.mjs";
-import { OFFLINE_REFRESH_TOKEN, isLocalLoginRequest } from "./offline-identity.mjs";
+import { GrowIDAccounts } from "./growid-accounts.mjs";
+import { createGrowIDRoutes } from "./growid-routes.mjs";
 import { textFields } from "./protocol-text.mjs";
 import { parseServerOptions } from "./server-options.mjs";
+import { loadItemDatabase } from "./item-database.mjs";
 import { creditGems, encodeGemBalanceVariant } from "./gems.mjs";
 import { planWorldPresence } from "./world-presence.mjs";
 import { planWorldChat, planRoleplayChat, encodeChatVariant } from "./world-chat.mjs";
@@ -360,10 +363,10 @@ const LOGIN_PORT = serverOptions.loginPort;
 const PROBE_ONLY = serverOptions.probe;
 const PATCH_READY_PATH = "/offline/patch-ready";
 const PATCH_TICKET_TTL_MS = 30_000;
-const ITEM_DATA_EXPECTED_SIZE = 5_302_409;
-const ITEM_DATA_EXPECTED_SHA256 =
-  "399595bd7a8f14025497a2920e6e2d1125587b370c3bd9976c675e32c1ac546d";
-const itemData = readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url));
+const itemDatabase = loadItemDatabase(serverOptions.itemsDirectory, {
+  preferred: process.env.GROWTOPIA_OFFLINE_ITEMS || null,
+});
+const itemData = itemDatabase.data;
 
 function protonFileHash(data) {
   let hash = 0x55555555;
@@ -373,13 +376,6 @@ function protonFileHash(data) {
   return hash;
 }
 
-const itemDataSha256 = createHash("sha256").update(itemData).digest("hex");
-if (
-  itemData.length !== ITEM_DATA_EXPECTED_SIZE ||
-  itemDataSha256 !== ITEM_DATA_EXPECTED_SHA256
-) {
-  throw new Error("Pinned provisional item database failed integrity validation");
-}
 const itemDataHash = protonFileHash(itemData);
 const compressedItemData = deflateSync(itemData);
 const itemCatalog = decodeItemCatalog(itemData);
@@ -392,6 +388,11 @@ const transmutableClothingItems = itemCatalog.items.filter(
 const sandboxStore = new LocalSandboxStore(serverOptions.dataDirectory, { itemLookup });
 const worldBans = new WorldBanStore(serverOptions.dataDirectory);
 const localIdentities = new LocalIdentityRegistry(serverOptions.dataDirectory);
+const growIDAccounts = new GrowIDAccounts(serverOptions.dataDirectory, localIdentities);
+const growIDRoutes = createGrowIDRoutes({
+  accounts: growIDAccounts,
+  log: (message) => console.log(`[offline-lab] ${message}`),
+});
 let localEvents = sandboxStore.loadLocalEvents();
 let localEventTimer = null;
 let announcedEvents = new Set(localEventSnapshot(localEvents).filter((event) => event.active).map((event) => event.id));
@@ -423,12 +424,6 @@ function decideLocalTreeSeedDrop(item) {
   });
 }
 
-const LOGIN_PATHS = new Set([
-  "/player/growid/checktoken",
-  "/player/growid/validate/checktoken",
-  "/player/growid/login/validate",
-  "/player/login/dashboard",
-]);
 const LOCAL_INTERACTIVE_DIALOG_NAMES = new Set([
   ...GAME_DIALOG_NAMES,
   'vip_edit',
@@ -486,16 +481,19 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
 ]);
 
 const loginServer = createServer((request, response) => {
-  const path = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`).pathname;
+  const requestURL = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`);
+  const path = requestURL.pathname;
   let bodySize = 0;
   let tooLarge = false;
+  const chunks = [];
 
   request.on("data", (chunk) => {
     bodySize += chunk.length;
     if (bodySize > 64 * 1024) tooLarge = true;
+    else chunks.push(chunk);
   });
 
-  request.on("end", () => {
+  request.on("end", async () => {
     console.log(`[offline-lab] login ${request.method} ${path} bytes=${bodySize}`);
     if (tooLarge) {
       response.writeHead(413, { "content-type": "text/plain; charset=utf-8" });
@@ -534,40 +532,48 @@ const loginServer = createServer((request, response) => {
       response.end();
       return;
     }
-    if (!LOGIN_PATHS.has(path)) {
-      response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-      response.end("offline login route not found\n");
-      return;
-    }
-    if (path === "/player/growid/checktoken") {
-      response.writeHead(307, {
+    // First-run age confirmation: the client asks which territory it is in
+    // (response headers) and for the regional privacy rules. No regional
+    // rules apply offline; the player simply confirms an age.
+    if (path === "/agegate/profile") {
+      response.writeHead(200, {
         "cache-control": "no-store",
         connection: "close",
-        location: "/player/growid/validate/checktoken",
+        "content-type": "application/json",
+        "ubisoft-zone": "US",
+        "use-1stparty-agegate": "0",
       });
-      response.end();
+      response.end("{}");
       return;
     }
-
-    // This is a deterministic loopback-only stand-in for the modern token
-    // validation step. It accepts no real credentials and does no networking.
-    const body = JSON.stringify({
-      status: "success",
-      message: "Account Validated.",
-      token: OFFLINE_REFRESH_TOKEN,
-      url: "",
-      accountType: "growtopia",
-      accountAge: 2,
-    });
-    response.writeHead(200, {
-      "cache-control": "no-store",
-      connection: "close",
-      "content-length": Buffer.byteLength(body),
-      // Match Express res.send(JSON.stringify(...)), as used by the public
-      // GTLogin reference implementation for desktop clients.
-      "content-type": "text/html; charset=utf-8",
-    });
-    response.end(body);
+    if (path === "/agegate/privacy-v2") {
+      const body = JSON.stringify({ Territories: [], Regulations: [] });
+      response.writeHead(200, {
+        "cache-control": "no-store",
+        connection: "close",
+        "content-type": "application/json",
+        "content-length": Buffer.byteLength(body),
+      });
+      response.end(body);
+      return;
+    }
+    try {
+      const handled = await growIDRoutes.handle({
+        method: request.method,
+        path,
+        url: requestURL,
+        body: Buffer.concat(chunks).toString("utf8"),
+        headers: request.headers,
+      }, response);
+      if (handled) return;
+    } catch (error) {
+      console.error("[offline-lab] login request failed", error);
+      if (!response.headersSent) response.writeHead(500, { "content-type": "text/plain; charset=utf-8" });
+      response.end("login failed\n");
+      return;
+    }
+    response.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+    response.end("offline login route not found\n");
   });
 });
 
@@ -575,7 +581,7 @@ const server = new Client({
   enet: {
     ip: HOST,
     port: PORT,
-    maxPeers: 4,
+    maxPeers: 32,
     channelLimit: 2,
     useNewServerPacket: true,
   },
@@ -915,7 +921,7 @@ function bindSessionIdentity(session, requestedName) {
   }
   const identity = result.identity;
   if ([...sessions.values()].some(other => other !== session && other.loggedIn && other.userID === identity.userID)) {
-    sendConsole(session, "This local profile is already connected. Choose another profile or disconnect its current session.");
+    sendConsole(session, "`4Already playing.`` This GrowID is connected from another game. Close it there first.");
     return false;
   }
   const occupied = new Set([...sessions.values()].filter(other => other.loggedIn).map(other => other.avatarNetID));
@@ -936,7 +942,10 @@ function bindSessionIdentity(session, requestedName) {
   if (inventory.size > MAX_INVENTORY_ENTRIES) throw new Error("Saved inventory has no room for mandatory tools");
   const clothing = createClothingSlots(loadedPlayer.clothing);
   const controls = createCreativeControls(loadedPlayer.controls);
-  const profile = createLocalProfile(identity.userID !== 1 && !existsSync(store.playerPath("player.json"))
+  // A new player shows their own name. The first local profile keeps the
+  // historical default unless it belongs to a GrowID.
+  const namedByIdentity = identity.userID !== 1 || growIDAccounts.find(identity.name) !== null;
+  const profile = createLocalProfile(namedByIdentity && !existsSync(store.playerPath("player.json"))
     ? { ...loadedPlayer.profile, displayName: normalizeLocalDisplayName(identity.name) ?? `LocalPlayer${identity.userID}` }
     : loadedPlayer.profile);
   for (const [slot, itemID] of Object.entries(clothing)) {
@@ -1014,10 +1023,72 @@ function bindSessionIdentity(session, requestedName) {
   return true;
 }
 
-function sendInitialSession(peer, login) {
+// GrowID logins arrive with the refresh token from the login web view. Like
+// the real login server, answer with OnSendToServer: the client saves its
+// token for later auto-login (checktoken) and reconnects with a one-time
+// handoff (UUIDToken) that completes the login.
+const HANDOFF_TTL_MS = 30_000;
+const pendingHandoffs = new Map();
+
+function handoffAddress(session) {
+  const remote = session.peer.native?.ip ?? "127.0.0.1";
+  if (!LAN_MODE || remote === "127.0.0.1") return "127.0.0.1";
+  const peerOctets = remote.split(".").map(Number);
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family !== "IPv4" || entry.internal) continue;
+      const address = entry.address.split(".").map(Number);
+      const mask = entry.netmask.split(".").map(Number);
+      if (address.every((octet, index) => (octet & mask[index]) === (peerOctets[index] & mask[index]))) return entry.address;
+    }
+  }
+  return null;
+}
+
+// Returns { name, handoff } for an acceptable login packet, or null after
+// telling the player why not.
+function authenticateLogin(session, fields) {
+  if (session.launchProven && session.launchIdentityName) return { name: session.launchIdentityName, handoff: false };
+  if (fields.UUIDToken !== undefined) {
+    const entry = pendingHandoffs.get(fields.UUIDToken);
+    pendingHandoffs.delete(fields.UUIDToken);
+    if (entry && entry.expiresAt > Date.now()) return { name: entry.name, handoff: false };
+    sendConsole(session, "`4That login took too long.`` Please log in again.");
+    return null;
+  }
+  if (fields.ltoken !== undefined) {
+    const name = growIDAccounts.resolveToken(fields.ltoken.trim(), { touch: true });
+    if (name !== null) return { name, handoff: true };
+    session.peer.send(Variant.from("OnConsoleMessage", "`4Your login has expired.`` Please log in again."));
+    session.peer.send(Variant.from("SetHasGrowID", 0, "", ""));
+    return null;
+  }
+  if (session.launchProven && fields.tankIDName !== undefined) return { name: fields.tankIDName, handoff: false };
+  sendConsole(session, "`4Please log in with your GrowID.``");
+  return null;
+}
+
+function sendLoginHandoff(session, name) {
+  const address = handoffAddress(session);
+  const identity = localIdentities.resolve(name);
+  if (address === null || !identity.accepted) return false;
+  for (const [uuid, entry] of pendingHandoffs) if (entry.expiresAt <= Date.now()) pendingHandoffs.delete(uuid);
+  const uuid = randomUUID().replaceAll("-", "").toUpperCase();
+  pendingHandoffs.set(uuid, { name: identity.identity.name, expiresAt: Date.now() + HANDOFF_TTL_MS });
+  session.peer.send(Variant.from(
+    "OnSendToServer", PORT, randomInt(1, 0x7fffffff), identity.identity.userID,
+    `${address}|0|${uuid}`, 1, identity.identity.name,
+  ));
+  return true;
+}
+
+function sendInitialSession(peer, login, identityName) {
   const protocol = login.protocol || "225";
   const session = sessions.get(peer.data.netID);
-  if (!bindSessionIdentity(session, session.launchIdentityName ?? login.tankIDName)) return;
+  if (!bindSessionIdentity(session, identityName)) {
+    setTimeout(() => peer.disconnect("later"), 250);
+    return;
+  }
   const displayName = session.profile.displayName;
   session.displayName = displayName;
   session.activity.start();
@@ -5347,6 +5418,7 @@ function handleInteractiveDialog(session, fields) {
     }
   }
   const result = stageInteractiveDialogReturn(session.world, fields, { playerUserID: session.userID,
+    playerDisplayName: session.displayName,
     inventory: session.inventory,
     itemLookup,
     isInventorySafeItem: isClientInventorySafeItem,
@@ -6348,7 +6420,7 @@ function announceReady() {
     console.log(`[offline-lab] recovered ${checkpointRecovery.recoveredUserIDs.length} stale checkpoint selection(s)`);
   }
   console.log(
-    `[offline-lab] provisional Mac item DB schema=${itemData.readUInt16LE(0)} items=${itemData.readUInt32LE(2)} hash=${itemDataHash} compressed=${compressedItemData.length}`,
+    `[offline-lab] item database ${itemDatabase.entry.version} schema=${itemData.readUInt16LE(0)} items=${itemData.readUInt32LE(2)} hash=${itemDataHash} compressed=${compressedItemData.length}`,
   );
   console.log(`[offline-lab] launch client with the ${LAN_MODE ? "LAN-capable" : "loopback-only"} launcher`);
 }
@@ -6372,22 +6444,21 @@ server.on("connect", (netID) => {
     peer.disconnect("now");
     return;
   }
+  // GrowID logins authenticate with their refresh token. A fresh launch proof
+  // additionally admits the passwordless profile login used by tools and tests.
   const admission = patchTicketGate.consumeNextEnetConnection();
-  if (!admission.accepted) {
-    console.warn(
-      `[offline-lab] rejected unproven peer ${netID} from ${peer.native.ip}:${peer.native.port}: ${admission.reason}`,
-    );
-    peer.disconnect("now");
-    return;
-  }
-  if (!PROBE_ONLY && !LAN_MODE) {
+  if (admission.accepted && !PROBE_ONLY && !LAN_MODE) {
     // Every additional local client must prove possession of a fresh private
     // launch capability. Consumed proofs remain unusable after rotation.
     patchTicketGate.renewStartupToken();
     writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
     chmodSync(patchTokenURL, 0o600);
   }
-  sessions.set(netID, { netID, peer, loggedIn: false, inWorld: false, launchIdentityName: admission.localProfileName ?? null });
+  sessions.set(netID, {
+    netID, peer, loggedIn: false, inWorld: false,
+    launchProven: admission.accepted === true,
+    launchIdentityName: admission.localProfileName ?? null,
+  });
   console.log(`[offline-lab] peer ${netID} connected from ${peer.native.ip}:${peer.native.port}`);
   peer.send(TextPacket.from(1));
 });
@@ -6416,8 +6487,14 @@ server.on("raw", (netID, channelID, data) => {
 
     const fields = textFields(text);
     if (!session.loggedIn) {
-      if (type === 2 && isLocalLoginRequest(fields, session.launchIdentityName)) {
-        try { sendInitialSession(session.peer, fields); }
+      if (type === 2 && (fields.ltoken !== undefined || fields.tankIDName !== undefined || fields.UUIDToken !== undefined)) {
+        const login = authenticateLogin(session, fields);
+        if (login === null) {
+          setTimeout(() => session.peer.disconnect("later"), 250);
+          return;
+        }
+        if (login.handoff && sendLoginHandoff(session, login.name)) return;
+        try { sendInitialSession(session.peer, fields, login.name); }
         catch (error) {
           console.error("[offline-lab] local profile load failed", error);
           sendConsole(session, "The local profile could not be loaded. Its saved state needs attention.");

@@ -23,8 +23,12 @@ export function stageTargetedTileConsumable(world, inventory, item, x, y, { item
   if (!(inventory instanceof Map) || !Number.isInteger(amount) || amount < 1 || amount > 200) return reject("consumable-not-owned");
   const tile = world?.tileAt?.(x, y);
   if (!tile || [tile.fg, tile.bg, tile.parent, tile.flags].some((value) => !Number.isInteger(value) || value < 0 || value > 0xffff)) return reject("invalid-target");
-  const permission = tileBuildPermission(world, tile, { playerUserID, operation: "place", item, itemLookup });
-  if (!permission.accepted) return reject(permission.reason);
+  // The Pocket Lighter works "whether you own it or not"; its own target
+  // rules protect locks and other non-flammable tiles.
+  if (item.id !== POCKET_LIGHTER_ITEM_ID) {
+    const permission = tileBuildPermission(world, tile, { playerUserID, operation: "place", item, itemLookup });
+    if (!permission.accepted) return reject(permission.reason);
+  }
   if (item.id === POCKET_LIGHTER_ITEM_ID) {
     const reason = validateFireIgnition(world, tile, { itemLookup });
     if (reason) return reject(reason);

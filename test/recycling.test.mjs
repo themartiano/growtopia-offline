@@ -1,11 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Variant, TankPacket } from "growtopia.js";
+import { TankPacket } from "growtopia.js";
 import { readFileSync } from "node:fs";
 import { canRecycle, estimatedRecycleGemMaximum, rollRecycleGems, recycleRewardPolicy, recyclingPolicy, storeEstimates, estimateStoreRefund } from "../src/recycling.mjs";
 import { decodeItemCatalog, buildItemLookup } from "../src/item-catalog.mjs";
 import { createCreativeControls, buildCreativeControlsDialog } from "../src/creative-controls.mjs";
 import { encodeGemBalanceVariant } from "../src/gems.mjs";
+import { decodeVariantList } from "../src/variant-list.mjs";
 import { buildLocalInventoryTrashDialog } from "../src/inventory-actions.mjs";
 
 const block = { id: 100, name: "Ordinary item", type: 17, rarity: 35, flags: 0 };
@@ -141,7 +142,7 @@ test("account tiers preserve native signed gem fields and switch only the recycl
     const enabled = tier === 1 || tier === 2;
     assert.equal(canRecycle(controls), enabled);
     const packet = TankPacket.from({ type: 1, netID: -1, state: 8, data: () => encodeGemBalanceVariant(123, { recycle: enabled }) });
-    assert.deepEqual(Variant.toArray(packet.parse()).map(entry => entry.value).slice(0, 4), ["OnSetBux", 123, 0, enabled ? 1 : 0]);
+    assert.deepEqual(decodeVariantList(packet.parse()).map(entry => entry.value).slice(0, 4), ["OnSetBux", 123, 0, enabled ? 1 : 0]);
   }
   assert.match(buildCreativeControlsDialog({ accountTier: 2 }), /control_account_tier\|Account: 0 Regular, 1 Supporter, 2 Super Supporter\|2\|/);
 });

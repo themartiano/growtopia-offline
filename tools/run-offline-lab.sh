@@ -3,18 +3,22 @@ set -euo pipefail
 unsetopt BG_NICE
 
 readonly project_root="${0:A:h:h}"
-readonly runtime_dir="$project_root/runtime"
-readonly server_log="$runtime_dir/offline-lab-server.log"
+# GROWTOPIA_OFFLINE_HOME holds saves and runtime files (the packaged app uses
+# ~/Library/Application Support/Growtopia Offline); logs may live elsewhere.
+readonly runtime_dir="${GROWTOPIA_OFFLINE_HOME:-$project_root}/runtime"
+if [[ -n "${GROWTOPIA_OFFLINE_LOG_DIR:-}" ]]; then
+  /bin/mkdir -p "$GROWTOPIA_OFFLINE_LOG_DIR"
+  readonly server_log="$GROWTOPIA_OFFLINE_LOG_DIR/server.log"
+else
+  readonly server_log="$runtime_dir/offline-lab-server.log"
+fi
 
 typeset lan_mode=0
 typeset -a client_arguments=()
 while (( $# )); do
   case "$1" in
     --lan) lan_mode=1; shift ;;
-    --profile)
-      if (( $# < 2 )) || [[ -z "$2" ]]; then print -u2 "Missing --profile value"; exit 2; fi
-      client_arguments+=("$1" "$2"); shift 2 ;;
-    *) print -u2 "Usage: $0 [--lan] [--profile NAME]"; exit 2 ;;
+    *) print -u2 "Usage: $0 [--lan]"; exit 2 ;;
   esac
 done
 

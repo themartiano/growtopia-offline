@@ -3,6 +3,7 @@ import test from "node:test";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { encodeItemRecoveryEffect } from "../src/item-recovery-effect.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 test("item recovery frames encode mode 5, recipient, item, count and source position", () => {
   const packet = encodeItemRecoveryEffect(242, 80, 48);
@@ -20,7 +21,7 @@ test("item recovery frames encode mode 5, recipient, item, count and source posi
   for (const pos of [NaN, Infinity, Number.MAX_VALUE, "0"]) assert.throws(() => encodeItemRecoveryEffect(242, pos, 0));
 });
 
-const executable = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const executable = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client decodes mode-5 recovery positions and directs the effect to the target avatar", { skip: !existsSync(executable) }, () => {
   const binary = readFileSync(executable);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

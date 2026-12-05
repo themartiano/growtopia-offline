@@ -20,7 +20,7 @@ function syncDirectory(path) {
   }
 }
 
-function atomicWriteJSON(path, value) {
+export function atomicWriteJSON(path, value) {
   const serialized = `${JSON.stringify(value)}\n`;
   mkdirSync(dirname(path), { recursive: true });
   const temporary = `${path}.tmp`;

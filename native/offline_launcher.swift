@@ -2,72 +2,98 @@ import Cocoa
 import ImageIO
 import UniformTypeIdentifiers
 
+// Growtopia Offline launcher. Opening the app starts everything: it downloads
+// the item database on first launch, starts the local server and opens the
+// installed Growtopia client against it. Players log in with a GrowID inside
+// the game. Closing the game stops the server and quits the launcher.
+
 struct LauncherConfiguration {
-    let root: URL
+    let root: URL       // project files: src/, tools/, node_modules/
     let node: URL
+    let home: URL       // saves and runtime files (GROWTOPIA_OFFLINE_HOME)
+    let logs: URL
+    let packaged: Bool
+
     var runner: URL { root.appendingPathComponent("tools/run-offline-lab.sh") }
     var lanJoiner: URL { root.appendingPathComponent("tools/join-lan.sh") }
-    var log: URL { root.appendingPathComponent("runtime/offline-launcher.log") }
+    var setup: URL { root.appendingPathComponent("tools/setup.mjs") }
+    var finder: URL { root.appendingPathComponent("tools/find-growtopia-client.sh") }
+    var sessionLog: URL { logs.appendingPathComponent("game.log") }
+    var serverLog: URL { logs.appendingPathComponent("server.log") }
+
     var environment: [String: String] {
         var env = ProcessInfo.processInfo.environment
-        env["PATH"] = node.deletingLastPathComponent().path + ":/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-        env["DEVELOPER_DIR"] = "/Library/Developer/CommandLineTools"
+        env["PATH"] = node.deletingLastPathComponent().path + ":/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin"
+        env["GROWTOPIA_OFFLINE_HOME"] = home.path
+        env["GROWTOPIA_OFFLINE_LOG_DIR"] = logs.path
+        env["DEVELOPER_DIR"] = env["DEVELOPER_DIR"] ?? "/Library/Developer/CommandLineTools"
         return env
     }
-    static func load() throws -> LauncherConfiguration {
-        guard let root = Bundle.main.object(forInfoDictionaryKey: "OfflineProjectRoot") as? String,
-              let node = Bundle.main.object(forInfoDictionaryKey: "OfflineNodePath") as? String else {
-            throw failure("The launcher needs to be rebuilt for this Mac.")
+
+    static func load(bundle: Bundle = .main) throws -> LauncherConfiguration {
+        let files = FileManager.default
+        let library = files.urls(for: .libraryDirectory, in: .userDomainMask)[0]
+        var config: LauncherConfiguration
+        if let resources = bundle.resourceURL, files.fileExists(atPath: resources.appendingPathComponent("app/src/server.mjs").path) {
+            config = LauncherConfiguration(
+                root: resources.appendingPathComponent("app"),
+                node: resources.appendingPathComponent("node/bin/node"),
+                home: library.appendingPathComponent("Application Support/Growtopia Offline"),
+                logs: library.appendingPathComponent("Logs/Growtopia Offline"),
+                packaged: true)
+        } else if let root = bundle.object(forInfoDictionaryKey: "OfflineProjectRoot") as? String,
+                  let node = bundle.object(forInfoDictionaryKey: "OfflineNodePath") as? String {
+            // A development build runs straight from the repository and keeps
+            // its saves there.
+            let rootURL = URL(fileURLWithPath: root)
+            config = LauncherConfiguration(root: rootURL, node: URL(fileURLWithPath: node),
+                                           home: rootURL, logs: rootURL.appendingPathComponent("runtime/logs"), packaged: false)
+        } else {
+            throw failure("This copy of Growtopia Offline is incomplete. Download it again.")
         }
-        let config = LauncherConfiguration(root: URL(fileURLWithPath: root), node: URL(fileURLWithPath: node))
-        for path in [config.runner.path, config.lanJoiner.path, config.node.path] {
-            guard FileManager.default.isExecutableFile(atPath: path) else {
-                throw failure("A required file is missing: \(path). Restore the project or rebuild the launcher.")
+        for path in [config.runner.path, config.lanJoiner.path, config.finder.path, config.node.path] {
+            guard files.isExecutableFile(atPath: path) else {
+                throw failure("A required file is missing (\(URL(fileURLWithPath: path).lastPathComponent)). Download Growtopia Offline again.")
             }
         }
+        if let override = ProcessInfo.processInfo.environment["GROWTOPIA_OFFLINE_HOME"], !override.isEmpty {
+            config = LauncherConfiguration(root: config.root, node: config.node, home: URL(fileURLWithPath: override),
+                                           logs: URL(fileURLWithPath: override).appendingPathComponent("logs"), packaged: config.packaged)
+        }
+        try files.createDirectory(at: config.home, withIntermediateDirectories: true)
+        try files.createDirectory(at: config.logs, withIntermediateDirectories: true)
         return config
     }
-    func profiles() throws -> [String] {
-        let process = Process(), output = Pipe(), errors = Pipe()
-        process.executableURL = node
-        process.arguments = [root.appendingPathComponent("tools/select-local-profile.mjs").path, "--list-managed"]
+
+    // Runs a helper to completion, returning its exit status and output.
+    func run(_ executable: URL, _ arguments: [String], output: ((String) -> Void)? = nil) -> (Int32, String) {
+        let process = Process(), pipe = Pipe()
+        process.executableURL = executable
+        process.arguments = arguments
         process.currentDirectoryURL = root
         process.environment = environment
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw failure("Could not read local players. \(detail)")
+        process.standardInput = FileHandle.nullDevice
+        process.standardOutput = pipe
+        process.standardError = pipe
+        var collected = ""
+        let lock = NSLock()
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            guard !data.isEmpty, let text = String(data: data, encoding: .utf8) else { return }
+            lock.lock(); collected += text; lock.unlock()
+            for line in text.split(separator: "\n") { output?(String(line)) }
         }
-        return try JSONDecoder().decode([String].self, from: data)
-    }
-    func manageProfile(_ operation: String, name: String) throws {
-        let process = Process(), output = Pipe(), errors = Pipe()
-        process.executableURL = node
-        process.arguments = [root.appendingPathComponent("tools/manage-local-profile.mjs").path, operation, name]
-        process.currentDirectoryURL = root
-        process.environment = environment
-        process.standardOutput = output
-        process.standardError = errors
-        try process.run()
-        _ = output.fileHandleForReading.readDataToEndOfFile()
+        do { try process.run() } catch { return (127, error.localizedDescription) }
         process.waitUntilExit()
-        guard process.terminationStatus == 0 else {
-            let detail = String(data: errors.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
-            throw failure("Could not update local player. \(detail)")
-        }
+        pipe.fileHandleForReading.readabilityHandler = nil
+        let rest = pipe.fileHandleForReading.readDataToEndOfFile()
+        lock.lock(); collected += String(data: rest, encoding: .utf8) ?? ""; lock.unlock()
+        return (process.terminationStatus, collected)
     }
 }
 
 func failure(_ message: String) -> NSError {
     NSError(domain: "GrowtopiaOffline", code: 1, userInfo: [NSLocalizedDescriptionKey: message])
-}
-
-func validProfile(_ name: String) -> Bool {
-    name.range(of: "^[A-Za-z0-9_-]{1,32}$", options: .regularExpression) != nil
 }
 
 func validIPv4(_ value: String) -> Bool {
@@ -84,43 +110,48 @@ func validLANInvite(_ value: String) -> Bool {
     value.range(of: "^[0-9a-f]{64}$", options: .regularExpression) != nil
 }
 
-enum SessionMode {
+func parseLANInvite(_ value: String) -> (server: String, invite: String)? {
+    let pattern = #"^growtopia-lan://([0-9.]+)/([0-9a-f]{64})$"#
+    guard let expression = try? NSRegularExpression(pattern: pattern),
+          let match = expression.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
+          let serverRange = Range(match.range(at: 1), in: value), let inviteRange = Range(match.range(at: 2), in: value),
+          validIPv4(String(value[serverRange])), validLANInvite(String(value[inviteRange])) else { return nil }
+    return (String(value[serverRange]), String(value[inviteRange]))
+}
+
+enum SessionMode: Equatable {
     case local
     case hostLAN
     case joinLAN(server: String, invite: String)
 }
 
-// Own only the runner we spawned. Its existing traps stop its precise server
-// and client children; never kill processes by name or attach to another server.
+// Owns only the runner it spawned. The runner's traps stop its exact server
+// and client children; nothing is ever killed by name.
 final class GameSession {
     private(set) var process: Process?
     private var output: FileHandle?
-    func start(configuration: LauncherConfiguration, profile: String, muted: Bool, mode: SessionMode = .local,
+    func start(configuration: LauncherConfiguration, mode: SessionMode = .local,
                finished: @escaping (Int32) -> Void) throws {
-        guard process == nil, validProfile(profile) else { throw failure("Choose a valid local player before playing.") }
-        try FileManager.default.createDirectory(at: configuration.log.deletingLastPathComponent(), withIntermediateDirectories: true)
-        // Owner-only logs can contain local game/session diagnostics.
-        if !FileManager.default.fileExists(atPath: configuration.log.path) {
-            guard FileManager.default.createFile(atPath: configuration.log.path, contents: nil,
-                attributes: [.posixPermissions: 0o600]) else { throw failure("Could not create the launch log.") }
+        guard process == nil else { throw failure("A game session is already running.") }
+        let log = configuration.sessionLog
+        try FileManager.default.createDirectory(at: log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if !FileManager.default.fileExists(atPath: log.path) {
+            guard FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
+            else { throw failure("Could not create the game log.") }
         }
-        let handle = try FileHandle(forWritingTo: configuration.log)
+        let handle = try FileHandle(forWritingTo: log)
         try handle.truncate(atOffset: 0)
         let child = Process()
         child.executableURL = URL(fileURLWithPath: "/bin/zsh")
         switch mode {
-        case .local:
-            child.arguments = [configuration.runner.path, "--profile", profile]
-        case .hostLAN:
-            child.arguments = [configuration.runner.path, "--lan", "--profile", profile]
+        case .local: child.arguments = [configuration.runner.path]
+        case .hostLAN: child.arguments = [configuration.runner.path, "--lan"]
         case .joinLAN(let server, let invite):
-            guard validIPv4(server), validLANInvite(invite) else { throw failure("The LAN server or invitation is invalid.") }
-            child.arguments = [configuration.lanJoiner.path, "--server", server, "--invite", invite, "--profile", profile]
+            guard validIPv4(server), validLANInvite(invite) else { throw failure("The LAN invite is not valid.") }
+            child.arguments = [configuration.lanJoiner.path, "--server", server, "--invite", invite]
         }
         child.currentDirectoryURL = configuration.root
-        var environment = configuration.environment
-        environment["GROWTOPIA_OFFLINE_SILENT"] = muted ? "1" : "0"
-        child.environment = environment
+        child.environment = configuration.environment
         child.standardInput = FileHandle.nullDevice
         child.standardOutput = handle
         child.standardError = handle
@@ -145,26 +176,43 @@ final class GameSession {
 
 final class LauncherDelegate: NSObject, NSApplicationDelegate {
     private var window: NSWindow!
-    private let profiles = NSComboBox()
     private let play = NSButton(title: "Play", target: nil, action: nil)
     private let stop = NSButton(title: "Stop", target: nil, action: nil)
-    private let addPlayer = NSButton(title: "New Player…", target: nil, action: nil)
-    private let deletePlayer = NSButton(title: "Delete Player…", target: nil, action: nil)
-    private let joinLAN = NSButton(title: "Join Friend…", target: nil, action: nil)
-    private let copyLANInvite = NSButton(title: "Copy LAN Invite", target: nil, action: nil)
-    private let hostLAN = NSButton(checkboxWithTitle: "Host for friends on this network", target: nil, action: nil)
-    private let mute = NSButton(checkboxWithTitle: "Mute game audio", target: nil, action: nil)
-    private let status = NSTextField(wrappingLabelWithString: "Loading local players…")
+    private let joinLAN = NSButton(title: "Join a Friend…", target: nil, action: nil)
+    private let copyLANInvite = NSButton(title: "Copy Invite", target: nil, action: nil)
+    private let hostLAN = NSButton(checkboxWithTitle: "Let friends on my network join", target: nil, action: nil)
+    private let status = NSTextField(wrappingLabelWithString: "Starting…")
+    private let progress = NSProgressIndicator()
     private let session = GameSession()
     private var configuration: LauncherConfiguration?
     private var timer: Timer?
     private var stopping = false
     private var quitting = false
+    private var restartMode: SessionMode?
     private var lanShareText: String?
+    private var preparing = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        buildMenu()
+        buildWindow()
+        window.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        do {
+            let config = try LauncherConfiguration.load()
+            configuration = config
+            guard checkLocation() else { return }
+            prepareAndPlay(.local)
+        } catch { showProblem(error.localizedDescription) }
+    }
+
+    private func buildMenu() {
         let menu = NSMenu(), appMenu = NSMenu()
         let entry = NSMenuItem(); entry.submenu = appMenu; menu.addItem(entry)
+        appMenu.addItem(withTitle: "About Growtopia Offline", action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)), keyEquivalent: "")
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Show Logs", action: #selector(showLogs), keyEquivalent: "l").target = self
+        appMenu.addItem(withTitle: "Show Saved Data", action: #selector(showData), keyEquivalent: "").target = self
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Growtopia Offline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let editMenu = NSMenu(title: "Edit")
         let editEntry = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
@@ -175,278 +223,299 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
         editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         NSApp.mainMenu = menu
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 470, height: 430),
+    }
+
+    private func buildWindow() {
+        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 250),
                           styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = "Growtopia Offline"
         window.isReleasedWhenClosed = false
         window.center()
-        let title = NSTextField(labelWithString: "Your worlds. Offline.")
-        title.font = .systemFont(ofSize: 25, weight: .bold)
-        let subtitle = NSTextField(wrappingLabelWithString: "Choose a local player, or create a new one.")
-        subtitle.textColor = .secondaryLabelColor
-        profiles.isEditable = true
-        profiles.completes = true
-        profiles.placeholderString = "Local player name"
-        profiles.setAccessibilityLabel("Local player")
-        profiles.font = .systemFont(ofSize: 15)
-        mute.state = UserDefaults.standard.bool(forKey: "MuteGameAudio") ? .on : .off
+        let title = NSTextField(labelWithString: "Growtopia Offline")
+        title.font = .systemFont(ofSize: 24, weight: .bold)
+        status.textColor = .secondaryLabelColor
+        status.font = .systemFont(ofSize: 13)
+        status.setAccessibilityRole(.staticText)
+        progress.style = .spinning
+        progress.controlSize = .small
+        progress.isDisplayedWhenStopped = false
+        hostLAN.state = UserDefaults.standard.bool(forKey: "HostLAN") ? .on : .off
+        hostLAN.target = self; hostLAN.action = #selector(toggleLAN)
         play.target = self; play.action = #selector(playGame)
         play.bezelStyle = .rounded; play.keyEquivalent = "\r"; play.isEnabled = false
         stop.target = self; stop.action = #selector(stopGame)
         stop.bezelStyle = .rounded; stop.isEnabled = false
-        addPlayer.target = self; addPlayer.action = #selector(createPlayer)
-        addPlayer.bezelStyle = .rounded; addPlayer.isEnabled = false
-        deletePlayer.target = self; deletePlayer.action = #selector(removePlayer)
-        deletePlayer.bezelStyle = .rounded; deletePlayer.isEnabled = false
         joinLAN.target = self; joinLAN.action = #selector(joinFriend)
         joinLAN.bezelStyle = .rounded; joinLAN.isEnabled = false
         copyLANInvite.target = self; copyLANInvite.action = #selector(copyInvite)
-        copyLANInvite.bezelStyle = .rounded; copyLANInvite.isEnabled = false
-        let accountButtons = NSStackView(views: [addPlayer, deletePlayer]); accountButtons.spacing = 10
-        let logs = NSButton(title: "Show Logs", target: self, action: #selector(showLogs))
-        logs.bezelStyle = .rounded
-        let buttons = NSStackView(views: [logs, copyLANInvite, joinLAN, stop, play]); buttons.spacing = 10
-        status.textColor = .secondaryLabelColor
-        status.font = .systemFont(ofSize: 12)
-        status.setAccessibilityRole(.staticText)
-        let content = NSStackView(views: [title, subtitle, profiles, accountButtons, mute, hostLAN, buttons, status])
+        copyLANInvite.bezelStyle = .rounded; copyLANInvite.isHidden = true
+        let statusRow = NSStackView(views: [progress, status]); statusRow.spacing = 8; statusRow.alignment = .top
+        let lanRow = NSStackView(views: [hostLAN, copyLANInvite]); lanRow.spacing = 10
+        let spacer = NSView()
+        spacer.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        let buttons = NSStackView(views: [joinLAN, spacer, stop, play]); buttons.spacing = 10
+        let content = NSStackView(views: [title, statusRow, lanRow, buttons])
         content.orientation = .vertical; content.alignment = .leading; content.spacing = 18
         content.translatesAutoresizingMaskIntoConstraints = false
         window.contentView!.addSubview(content)
         NSLayoutConstraint.activate([
-            content.leadingAnchor.constraint(equalTo: window.contentView!.leadingAnchor, constant: 28),
-            content.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor, constant: -28),
-            content.topAnchor.constraint(equalTo: window.contentView!.topAnchor, constant: 28),
-            profiles.widthAnchor.constraint(equalTo: content.widthAnchor),
-            status.widthAnchor.constraint(equalTo: content.widthAnchor),
-            buttons.trailingAnchor.constraint(equalTo: content.trailingAnchor)
+            content.leadingAnchor.constraint(equalTo: window.contentView!.leadingAnchor, constant: 26),
+            content.trailingAnchor.constraint(equalTo: window.contentView!.trailingAnchor, constant: -26),
+            content.topAnchor.constraint(equalTo: window.contentView!.topAnchor, constant: 24),
+            statusRow.widthAnchor.constraint(equalTo: content.widthAnchor),
+            buttons.widthAnchor.constraint(equalTo: content.widthAnchor),
         ])
-        window.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-        do { configuration = try LauncherConfiguration.load(); loadProfiles() }
-        catch { status.stringValue = error.localizedDescription }
     }
-    private func loadProfiles(select preferredName: String? = nil) {
+
+    // Unsigned downloads run from a randomized read-only copy until they are
+    // moved; quarantine would also block the bundled helpers.
+    private func checkLocation() -> Bool {
+        guard let configuration, configuration.packaged else { return true }
+        let bundlePath = Bundle.main.bundlePath
+        if bundlePath.contains("/AppTranslocation/") {
+            showProblem("Move Growtopia Offline to your Applications folder (drag it there in Finder), then open it again.")
+            return false
+        }
+        _ = configuration.run(URL(fileURLWithPath: "/usr/bin/xattr"), ["-dr", "com.apple.quarantine", bundlePath])
+        return true
+    }
+
+    private func setBusy(_ busy: Bool, _ message: String) {
+        status.stringValue = message
+        if busy { progress.startAnimation(nil) } else { progress.stopAnimation(nil) }
+    }
+
+    private func showProblem(_ message: String) {
+        setBusy(false, message)
+        play.isEnabled = configuration != nil && session.process == nil && !preparing
+        stop.isEnabled = session.process != nil
+        joinLAN.isEnabled = play.isEnabled
+    }
+
+    private func updateControls() {
+        let running = session.process != nil
+        play.isEnabled = !running && !preparing && configuration != nil
+        stop.isEnabled = running
+        joinLAN.isEnabled = !running && !preparing && configuration != nil
+        copyLANInvite.isHidden = lanShareText == nil
+    }
+
+    // Checks the installed client and downloads first-run data off the main
+    // thread, then starts the session.
+    private func prepareAndPlay(_ requested: SessionMode) {
+        guard let configuration, session.process == nil, !preparing else { return }
+        let mode: SessionMode = requested == .local && hostLAN.state == .on ? .hostLAN : requested
+        preparing = true
+        updateControls()
+        setBusy(true, "Looking for Growtopia…")
+        DispatchQueue.global(qos: .userInitiated).async {
+            let (found, _) = configuration.run(configuration.finder, [])
+            guard found == 0 else {
+                DispatchQueue.main.async { self.preparing = false; self.clientMissing() }
+                return
+            }
+            DispatchQueue.main.async { self.setBusy(true, "Preparing game data…") }
+            let (setupStatus, setupOutput) = configuration.run(configuration.node, [configuration.setup.path]) { line in
+                let text = line.replacingOccurrences(of: "[setup] ", with: "")
+                DispatchQueue.main.async { self.status.stringValue = text.prefix(1).uppercased() + text.dropFirst() }
+            }
+            DispatchQueue.main.async {
+                self.preparing = false
+                guard setupStatus == 0 else {
+                    let detail = setupOutput.split(separator: "\n").last.map(String.init) ?? ""
+                    self.showProblem(detail.replacingOccurrences(of: "[setup] ", with: ""))
+                    return
+                }
+                self.startSession(mode)
+            }
+        }
+    }
+
+    private func clientMissing() {
+        showProblem("Growtopia isn't installed. Install it from growtopiagame.com, then press Play.")
+        let alert = NSAlert()
+        alert.messageText = "Growtopia is needed"
+        alert.informativeText = "Growtopia Offline uses the official Growtopia app for macOS. Download it from growtopiagame.com, move it to your Applications folder, then press Play."
+        alert.addButton(withTitle: "Open growtopiagame.com")
+        alert.addButton(withTitle: "Not Now")
+        if alert.runModal() == .alertFirstButtonReturn, let url = URL(string: "https://growtopiagame.com") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    private func startSession(_ mode: SessionMode) {
         guard let configuration else { return }
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try configuration.profiles() }
-            DispatchQueue.main.async {
-                switch result {
-                case .success(let names):
-                    self.profiles.removeAllItems(); self.profiles.addItems(withObjectValues: names)
-                    let candidate = preferredName ?? UserDefaults.standard.string(forKey: "LastPlayer") ?? ""
-                    self.profiles.stringValue = names.first(where: { $0.caseInsensitiveCompare(candidate) == .orderedSame }) ?? names.first ?? ""
-                    self.status.stringValue = "Ready. Your worlds and progress save automatically."
-                    self.play.isEnabled = !names.isEmpty
-                    self.joinLAN.isEnabled = !names.isEmpty
-                    self.addPlayer.isEnabled = true; self.deletePlayer.isEnabled = !names.isEmpty
-                case .failure(let error): self.status.stringValue = error.localizedDescription
-                }
-            }
-        }
-    }
-    private func updatePlayer(_ operation: String, name: String) {
-        guard let configuration, session.process == nil else { return }
-        addPlayer.isEnabled = false; deletePlayer.isEnabled = false; play.isEnabled = false
-        status.stringValue = operation == "--create" ? "Creating local player…" : "Archiving local player…"
-        DispatchQueue.global(qos: .userInitiated).async {
-            let result = Result { try configuration.manageProfile(operation, name: name) }
-            DispatchQueue.main.async {
-                switch result {
-                case .success:
-                    if operation == "--delete" { UserDefaults.standard.removeObject(forKey: "LastPlayer") }
-                    self.loadProfiles(select: operation == "--create" ? name : nil)
-                case .failure(let error):
-                    self.status.stringValue = error.localizedDescription
-                    self.addPlayer.isEnabled = true; self.deletePlayer.isEnabled = true; self.play.isEnabled = true; self.joinLAN.isEnabled = true
-                }
-            }
-        }
-    }
-    @objc private func createPlayer() {
-        guard session.process == nil else { return }
-        let alert = NSAlert()
-        alert.messageText = "Create a local player"
-        alert.informativeText = "This player starts with a fresh backpack and profile. Worlds remain shared."
-        alert.addButton(withTitle: "Create")
-        alert.addButton(withTitle: "Cancel")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
-        field.stringValue = profiles.stringValue
-        field.placeholderString = "Player name"
-        alert.accessoryView = field
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard validProfile(name) else { status.stringValue = "Use 1–32 letters, numbers, underscores or hyphens."; return }
-        updatePlayer("--create", name: name)
-    }
-    @objc private func removePlayer() {
-        guard session.process == nil else { return }
-        let name = profiles.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard validProfile(name), profiles.objectValues.contains(where: { ($0 as? String)?.caseInsensitiveCompare(name) == .orderedSame }) else {
-            status.stringValue = "Choose an existing player to delete."
-            return
-        }
-        let alert = NSAlert()
-        alert.alertStyle = .warning
-        alert.messageText = "Delete \(name)?"
-        alert.informativeText = "This player's saves will move to a private archive. Shared worlds stay in place. A new player with this name starts fresh and will not inherit old locks."
-        alert.addButton(withTitle: "Delete Player")
-        alert.addButton(withTitle: "Cancel")
-        guard alert.runModal() == .alertFirstButtonReturn else { return }
-        updatePlayer("--delete", name: name)
-    }
-    @objc private func playGame() {
-        guard let configuration, session.process == nil else { return }
-        let name = profiles.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard validProfile(name) else {
-            status.stringValue = "Use 1–32 letters, numbers, underscores or hyphens for your player name."
-            window.makeFirstResponder(profiles); return
-        }
         stopping = false
-        status.stringValue = "Starting your local game…"
+        lanShareText = nil
+        switch mode {
+        case .joinLAN: setBusy(true, "Joining your friend's game…")
+        case .hostLAN: setBusy(true, "Starting your game for friends on this network…")
+        case .local: setBusy(true, "Starting the game…")
+        }
         do {
-            try session.start(configuration: configuration, profile: name, muted: mute.state == .on,
-                              mode: hostLAN.state == .on ? .hostLAN : .local) { [weak self] code in
-                self?.finished(code)
+            try session.start(configuration: configuration, mode: mode) { [weak self] code in self?.finished(code, mode: mode) }
+        } catch { showProblem(error.localizedDescription); return }
+        updateControls()
+        timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+            guard let self, !self.stopping,
+                  let text = try? String(contentsOf: configuration.sessionLog, encoding: .utf8) else { return }
+            if text.contains("launching the inspected original client") || text.contains("[offline-lab] joining") {
+                self.setBusy(false, mode == .hostLAN && self.lanShareText == nil
+                    ? "Playing. Friends on your network can join with your invite."
+                    : "Playing. Close Growtopia to finish.")
             }
-            profiles.isEnabled = false; mute.isEnabled = false; hostLAN.isEnabled = false; play.isEnabled = false; stop.isEnabled = true
-            joinLAN.isEnabled = false
-            addPlayer.isEnabled = false; deletePlayer.isEnabled = false
-            UserDefaults.standard.set(name, forKey: "LastPlayer")
-            UserDefaults.standard.set(mute.state == .on, forKey: "MuteGameAudio")
-            timer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
-                guard let self, !self.stopping,
-                      let text = try? String(contentsOf: configuration.log, encoding: .utf8) else { return }
-                if text.contains("launching the inspected original client") {
-                    self.status.stringValue = "Game session active. Close the game to finish, or use Stop."
-                }
-                if let match = text.range(of: #"LAN host: ([0-9.]+); invitation: ([0-9a-f]{64})"#, options: .regularExpression) {
-                    let fields = String(text[match]).replacingOccurrences(of: "LAN host: ", with: "").components(separatedBy: "; invitation: ")
-                    if fields.count == 2 {
-                        self.lanShareText = "growtopia-lan://\(fields[0])/\(fields[1])"
-                        self.copyLANInvite.isEnabled = true
-                        self.status.stringValue = "LAN game active at \(fields[0]). Copy the invite and send it to a friend on this network."
-                    }
+            if self.lanShareText == nil,
+               let match = text.range(of: #"LAN host: ([0-9.]+); invitation: ([0-9a-f]{64})"#, options: .regularExpression) {
+                let fields = String(text[match]).replacingOccurrences(of: "LAN host: ", with: "").components(separatedBy: "; invitation: ")
+                if fields.count == 2, validIPv4(fields[0]) {
+                    self.lanShareText = "growtopia-lan://\(fields[0])/\(fields[1])"
+                    self.updateControls()
+                    self.setBusy(false, "Playing on \(fields[0]). Copy the invite and send it to a friend on this network.")
                 }
             }
-        } catch { status.stringValue = error.localizedDescription }
+        }
     }
-    @objc private func joinFriend() {
-        guard let configuration, session.process == nil else { return }
-        let name = profiles.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard validProfile(name) else { status.stringValue = "Choose a valid local player first."; return }
+
+    @objc private func playGame() { prepareAndPlay(.local) }
+
+    @objc private func toggleLAN() {
+        UserDefaults.standard.set(hostLAN.state == .on, forKey: "HostLAN")
+        guard session.process != nil else { return }
         let alert = NSAlert()
-        alert.messageText = "Join a friend's LAN game"
-        alert.informativeText = "Paste the invite your friend copied from Growtopia Offline."
+        alert.messageText = hostLAN.state == .on ? "Open your game to friends?" : "Stop sharing your game?"
+        alert.informativeText = "Growtopia restarts to apply this. Your progress is saved."
+        alert.addButton(withTitle: "Restart Now")
+        alert.addButton(withTitle: "Later")
+        if alert.runModal() == .alertFirstButtonReturn {
+            restartMode = hostLAN.state == .on ? .hostLAN : .local
+            stopGame()
+        }
+    }
+
+    @objc private func joinFriend() {
+        guard configuration != nil, session.process == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Join a friend's game"
+        alert.informativeText = "Paste the invite your friend copied from Growtopia Offline. You'll log in with a GrowID on their server."
         alert.addButton(withTitle: "Join")
         alert.addButton(withTitle: "Cancel")
         let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
-        field.placeholderString = "growtopia-lan://192.168.1.20/invite"
+        field.placeholderString = "growtopia-lan://192.168.1.20/…"
+        if let pasted = NSPasteboard.general.string(forType: .string), parseLANInvite(pasted.trimmingCharacters(in: .whitespacesAndNewlines)) != nil {
+            field.stringValue = pasted.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
         alert.accessoryView = field
         guard alert.runModal() == .alertFirstButtonReturn else { return }
-        let value = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = #"^growtopia-lan://([0-9.]+)/([0-9a-f]{64})$"#
-        guard let expression = try? NSRegularExpression(pattern: pattern),
-              let match = expression.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)),
-              let serverRange = Range(match.range(at: 1), in: value), let inviteRange = Range(match.range(at: 2), in: value),
-              validIPv4(String(value[serverRange])), validLANInvite(String(value[inviteRange])) else {
-            status.stringValue = "That LAN invite is not valid. Ask the host to copy it again."
+        guard let invite = parseLANInvite(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            showProblem("That invite isn't valid. Ask your friend to copy it again.")
             return
         }
-        stopping = false
-        status.stringValue = "Joining your friend's game…"
-        do {
-            try session.start(configuration: configuration, profile: name, muted: mute.state == .on,
-                              mode: .joinLAN(server: String(value[serverRange]), invite: String(value[inviteRange]))) { [weak self] code in self?.finished(code) }
-            profiles.isEnabled = false; mute.isEnabled = false; hostLAN.isEnabled = false
-            play.isEnabled = false; joinLAN.isEnabled = false; stop.isEnabled = true
-            addPlayer.isEnabled = false; deletePlayer.isEnabled = false
-        } catch { status.stringValue = error.localizedDescription }
+        prepareAndPlay(.joinLAN(server: invite.server, invite: invite.invite))
     }
+
     @objc private func copyInvite() {
         guard let lanShareText else { return }
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(lanShareText, forType: .string)
-        status.stringValue = "LAN invite copied. Send it privately to a friend on this network."
+        status.stringValue = "Invite copied. Send it to a friend on this network."
     }
+
     @objc private func stopGame() {
+        guard session.process != nil else { return }
         stopping = true; stop.isEnabled = false
-        status.stringValue = "Closing the game and local server…"
+        setBusy(true, "Closing the game and saving…")
         session.stop()
     }
-    private func finished(_ code: Int32) {
+
+    private func finished(_ code: Int32, mode: SessionMode) {
         timer?.invalidate(); timer = nil
+        lanShareText = nil
         if quitting { NSApp.reply(toApplicationShouldTerminate: true); return }
-        profiles.isEnabled = true; mute.isEnabled = true; hostLAN.isEnabled = true; play.isEnabled = true; stop.isEnabled = false
-        joinLAN.isEnabled = true; copyLANInvite.isEnabled = false; lanShareText = nil
-        addPlayer.isEnabled = true; deletePlayer.isEnabled = true
-        if stopping || code == 0 { status.stringValue = "Session finished. You can play again whenever you like." }
-        else if code == 48 { status.stringValue = "Another local game session is already running. Close that session and try again." }
-        else {
-            status.stringValue = "The game couldn't start or stopped unexpectedly. Choose Show Logs for details, then try again."
+        if let next = restartMode { restartMode = nil; updateControls(); prepareAndPlay(next); return }
+        updateControls()
+        if stopping && (code == 0 || code == 143) { setBusy(false, "Game closed. Your progress is saved."); return }
+        switch code {
+        case 0:
+            NSApp.terminate(nil)   // the player closed Growtopia
+        case 48:
+            showProblem("Another Growtopia Offline game is already running on this Mac. Close it, then press Play.")
+        case 78:
+            showProblem("This version of Growtopia isn't supported yet. Check for a Growtopia Offline update.")
+        default:
+            showProblem("The game stopped unexpectedly. Choose Show Logs from the menu for details, then press Play.")
         }
-        // Do not steal focus when the game exits or a background launch fails.
     }
+
     @objc private func showLogs() {
         guard let configuration else { return }
-        let files = [configuration.log, configuration.root.appendingPathComponent("runtime/offline-lab-server.log")]
-            .filter { FileManager.default.fileExists(atPath: $0.path) }
-        if files.isEmpty { NSWorkspace.shared.open(configuration.root.appendingPathComponent("runtime")) }
+        let files = [configuration.serverLog, configuration.sessionLog].filter { FileManager.default.fileExists(atPath: $0.path) }
+        if files.isEmpty { NSWorkspace.shared.open(configuration.logs) }
         else { NSWorkspace.shared.activateFileViewerSelecting(files) }
     }
+
+    @objc private func showData() {
+        guard let configuration else { return }
+        NSWorkspace.shared.open(configuration.packaged ? configuration.home : configuration.home.appendingPathComponent("data"))
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         guard session.process != nil else { return .terminateNow }
         quitting = true; stopGame(); return .terminateLater
     }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         window.makeKeyAndOrderFront(nil); return true
     }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
+        session.process == nil
+    }
 }
 
-// Headless entry points run before NSApplication exists. They neither launch
-// Growtopia nor play audio or show windows, including when checking the bundle.
+// Headless entry points run before NSApplication exists. They never launch
+// Growtopia, play audio or show windows.
 func selfTest() throws {
-    guard validProfile("Player_2-test"), !validProfile("bad;name"), !validProfile(""),
-          !validProfile(String(repeating: "a", count: 33)) else { throw failure("Profile validation failed") }
     guard validIPv4("192.168.1.20"), !validIPv4("999.1.1.1"), !validIPv4("224.0.0.1"),
           validLANInvite(String(repeating: "a", count: 64)),
-          !validLANInvite(String(repeating: "z", count: 64)) else { throw failure("LAN validation failed") }
+          !validLANInvite(String(repeating: "z", count: 64)),
+          parseLANInvite("growtopia-lan://10.0.0.2/" + String(repeating: "b", count: 64))?.server == "10.0.0.2",
+          parseLANInvite("growtopia-lan://10.0.0.2/short") == nil else { throw failure("LAN validation failed") }
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("offline launcher test \(UUID().uuidString)")
     defer { try? FileManager.default.removeItem(at: root) }
     try FileManager.default.createDirectory(at: root.appendingPathComponent("tools"), withIntermediateDirectories: true)
     let runner = root.appendingPathComponent("tools/run-offline-lab.sh")
     try """
     trap 'printf stopped > stopped.txt; exit 143' TERM
-    printf '%s\\n' "$1" "$2" "$GROWTOPIA_OFFLINE_SILENT" > arguments.txt
+    printf '%s\\n' "${1:-local}" "$GROWTOPIA_OFFLINE_HOME" > arguments.txt
     while true; do /bin/sleep 0.05; done
     """.write(to: runner, atomically: true, encoding: .utf8)
-    let session = GameSession(), config = LauncherConfiguration(root: root, node: URL(fileURLWithPath: "/usr/bin/true"))
+    let config = LauncherConfiguration(root: root, node: URL(fileURLWithPath: "/usr/bin/true"),
+                                       home: root.appendingPathComponent("home dir"), logs: root.appendingPathComponent("logs"), packaged: true)
+    let session = GameSession()
     var completed: Int32?
-    try session.start(configuration: config, profile: "Test_Player", muted: true) { completed = $0 }
+    try session.start(configuration: config, mode: .hostLAN) { completed = $0 }
     defer { session.stop() }
     var duplicateRejected = false
-    do {
-        try session.start(configuration: config, profile: "Duplicate", muted: false) { _ in }
-    } catch { duplicateRejected = true }
+    do { try session.start(configuration: config) { _ in } } catch { duplicateRejected = true }
     guard duplicateRejected else { throw failure("Duplicate launch was allowed") }
     let deadline = Date().addingTimeInterval(5)
     let arguments = root.appendingPathComponent("arguments.txt")
     while !FileManager.default.fileExists(atPath: arguments.path) && Date() < deadline { Thread.sleep(forTimeInterval: 0.02) }
-    guard try String(contentsOf: arguments, encoding: .utf8) == "--profile\nTest_Player\n1\n" else { throw failure("Arguments or mute setting lost") }
+    Thread.sleep(forTimeInterval: 0.1)
+    guard try String(contentsOf: arguments, encoding: .utf8) == "--lan\n\(config.home.path)\n" else { throw failure("Arguments or environment lost") }
     session.stop()
     while completed == nil && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     guard completed == 143, session.process == nil, FileManager.default.fileExists(atPath: root.appendingPathComponent("stopped.txt").path)
         else { throw failure("Session shutdown failed") }
-    // The session can restart after cleanup and preserves failure exit codes.
     try "printf 'fixture busy\\n'; exit 48\n".write(to: runner, atomically: true, encoding: .utf8)
     completed = nil
-    try session.start(configuration: config, profile: "Second", muted: false) { completed = $0 }
+    try session.start(configuration: config) { completed = $0 }
     let restartDeadline = Date().addingTimeInterval(5)
     while completed == nil && Date() < restartDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
     guard completed == 48, session.process == nil,
-          try String(contentsOf: config.log, encoding: .utf8) == "fixture busy\n"
+          try String(contentsOf: config.sessionLog, encoding: .utf8) == "fixture busy\n"
         else { throw failure("Restart, log redirection or failure status handling failed") }
-    print("PASS: profile validation, spaced paths, duplicate launch rejection, mute environment, graceful shutdown, restart and failure exit codes. No GUI or audio.")
+    print("PASS: LAN invite validation, spaced paths, duplicate launch rejection, home environment, graceful shutdown, restart and failure exit codes. No GUI or audio.")
 }
 
 func makeIcon(_ path: String) throws {
@@ -466,12 +535,13 @@ func makeIcon(_ path: String) throws {
 }
 
 do {
-    let args = Array(CommandLine.arguments.dropFirst())
+    let args = Array(CommandLine.arguments.dropFirst()).filter { !$0.hasPrefix("-psn_") }
     if args == ["--self-test"] { try selfTest() }
     else if args == ["--check-installation"] {
         let config = try LauncherConfiguration.load()
-        let names = try config.profiles()
-        print("PASS: project and Node found; \(names.count) local player(s) available. No game launched.")
+        let (found, path) = config.run(config.finder, [])
+        print("PASS: launcher files and Node found (\(config.packaged ? "packaged" : "development") build); data in \(config.home.path).")
+        print(found == 0 ? "Growtopia client: \(path.trimmingCharacters(in: .whitespacesAndNewlines))" : "Growtopia client: not installed")
     } else if args.count == 2 && args[0] == "--make-icon" { try makeIcon(args[1]) }
     else if args.isEmpty {
         let app = NSApplication.shared

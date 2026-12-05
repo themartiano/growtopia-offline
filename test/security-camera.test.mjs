@@ -11,6 +11,7 @@ import { SECURITY_CAMERA_IDS, CAMERA_SETTING_KEYS, MAX_CAMERA_LOG_ENTRIES, sanit
 import { recordCameraEvent, mayReadCamera, buildCameraDialog, applyCameraSettings } from '../src/security-camera.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const actor=(userID=1)=>({userID,displayName:`User${userID}`});
 function fixture(){const w=LocalWorld.create('CAMERAS',40,24,{itemLookup});applyBasicTileAction(w.tileAt(30,0),itemLookup.byID.get(242),{world:w});for(const [i,id] of [...SECURITY_CAMERA_IDS].entries())applyBasicTileAction(w.tileAt(3+i,2),itemLookup.byID.get(id),{world:w});return w;}
@@ -69,7 +70,7 @@ test('malformed events cannot poison camera saves or timestamps',()=>{
  const w=fixture(),before=w.toJSON();for(const [event,userID,details,now] of [['trade',1,{},1],['enter',0,{},1],['pickup',1,{itemID:4,count:0},1],['purchase',1,{itemID:4,count:1,cost:-1},1],['enter',1,{},Infinity]])assert.equal(recordCameraEvent(w,event,actor(userID),details,now),0);
  assert.deepEqual(w.toJSON(),before);assert.equal(sanitizeCameraExtra({entries:[{event:'enter',userID:1,atMs:1,role:'owner',name:'Good'},{event:'enter',userID:1,atMs:1e20,role:'owner'}]}).entries.length,1);
 });
-test('planner restores five cameras from untouched televisions and keeps later recordings',()=>{
+test('planner restores five cameras from untouched televisions and keeps later recordings', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let count=0;
  for(const preset of presets){const {world,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup});assert.equal(report.substitutions.some(r=>r.originalID===1436),false);
   const desired=world.toJSON(),saved=structuredClone(desired),rows=[];
@@ -78,7 +79,7 @@ test('planner restores five cameras from untouched televisions and keeps later r
   if(rows.length){recordCameraEvent(world,'enter',actor(),{},1);assert.equal(planPlannerRestoration(world.toJSON(),desired,rows).restored.length,0);saved.tiles[rows[0].x+rows[0].y*world.width].flags^=32;assert.equal(planPlannerRestoration(saved,desired,rows).skipped.length,1);}
  }assert.equal(count,5);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native type50 creates extra7/subtype8 and serializes three short strings then the subtype',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');let arm;
  for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

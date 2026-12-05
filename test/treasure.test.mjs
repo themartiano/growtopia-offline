@@ -13,6 +13,7 @@ import { planTreasureItemLoot, treasureGemAmount } from '../src/treasure-rewards
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
 import { resolveWearableEffects, CHARACTER_STATE, CHARACTER_STATE_2 } from '../src/wearable-effects.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const pot=lookup.byID.get(542),mystery=lookup.byID.get(120);
 
@@ -69,14 +70,14 @@ test('reward wearables grant Speedy and the shared Silk Scarf double-jump/slow-f
  }
 });
 
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native type-five constructor has no extra record',{skip:!existsSync(executable)},()=>{
  const binary=readFileSync(executable);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
  let arm;for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x0100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}
  assert.equal(0xaa3ac0+4*arm.readUInt16LE(0x12be3e2+3*2),0xaa42c0);
 });
 
-test('all 50 recorded pots restore with source facing; edited tiles and repeat runs are preserved',()=>{
+test('all 50 recorded pots restore with source facing; edited tiles and repeat runs are preserved', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let total=0;
  for(const preset of presets){
   const {world,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup:lookup});

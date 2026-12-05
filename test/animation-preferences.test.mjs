@@ -10,7 +10,8 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { TankPacket, Variant } from "growtopia.js";
+import { TankPacket } from "growtopia.js";
+import { decodeVariantList } from "../src/variant-list.mjs";
 import {
   ANIMATION_PREFERENCE_EVENT,
   animationPreferenceStateVariants,
@@ -28,7 +29,7 @@ function decodeVariantPayload(payload) {
     state: 0x8,
     data: () => payload,
   }).parse();
-  return Variant.toArray(packet);
+  return decodeVariantList(packet);
 }
 
 test("accepts only the exact v5.55 death and respawn action fields and ID domain", () => {

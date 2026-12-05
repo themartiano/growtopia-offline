@@ -3,8 +3,9 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
-const executable = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const executable = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("exact client pins Bunny Egg constructor, discriminator and unsigned counter codec", { skip: !existsSync(executable) }, () => {
   const binary = readFileSync(executable);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

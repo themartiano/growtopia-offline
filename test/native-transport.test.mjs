@@ -5,7 +5,10 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
 
-test("native header arithmetic covers every port and the complete maximum-port random range", () => {
+const rustc = spawnSync("rustc", ["--version"], { encoding: "utf8" });
+const RUSTC = rustc.status === 0 ? {} : { skip: "rustc is not installed (only needed to rebuild the native transport)" };
+
+test("native header arithmetic covers every port and the complete maximum-port random range", RUSTC, () => {
   const root = fileURLToPath(new URL("../", import.meta.url));
   const directory = join(root, "runtime/native-build");
   mkdirSync(directory, { recursive: true });

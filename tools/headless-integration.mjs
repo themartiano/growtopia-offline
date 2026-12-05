@@ -4,7 +4,6 @@ import { createGameGeneratorExtra } from '../src/game-generator-extra.mjs';
 import { CAMERA_SETTING_KEYS } from '../src/security-camera-extra.mjs';
 import { sanitizeSilkwormExtra } from '../src/silkworm-extra.mjs';
 import { ORDINARY_FOOD_IDS } from "../src/ordinary-food.mjs";
-import { OFFLINE_REFRESH_TOKEN } from "../src/offline-identity.mjs";
 import { HEADLESS_FILTERS, validateHeadlessArguments } from "./headless-filters.mjs";
 import { LocalFriendshipStore } from "../src/friendship-store.mjs";
 import { friendshipSettings } from "../src/friendships.mjs";
@@ -19,6 +18,8 @@ import { BUNNY_EGG_FIXED_REWARDS } from "../src/bunny-egg-rewards.mjs";
 import { createWorldLockExtra } from "../src/tile-extra.mjs";
 import { worldLockTile } from "../src/lock-behavior.mjs";
 import { createStorageExtra } from "../src/storage-extra.mjs";
+// Expectations below were authored against the v5.33 fixture catalogue.
+process.env.GROWTOPIA_OFFLINE_ITEMS ??= "5.33-osx";
 // Runs the real server and native ENet transport against throwaway state.
 // No game client, window, renderer, or audio engine is created.
 import assert from "node:assert/strict";
@@ -28,7 +29,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Host, Client, Peer, TextPacket, TankPacket, Variant } from "../src/native-transport.mjs";
+import { Host, Client, Peer, TextPacket, TankPacket } from "../src/native-transport.mjs";
+import { decodeVariantList } from "../src/variant-list.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
@@ -90,7 +92,7 @@ async function stopServer() {
 
 function variantValues(packet) {
   if (packet.length < 61 || packet.readUInt32LE(0) !== 4 || packet[4] !== 1) return [];
-  return Variant.toArray(packet).map((entry) => entry.value);
+  return decodeVariantList(packet).map((entry) => entry.value);
 }
 
 function inventoryEntries(packet) {
@@ -102,6 +104,24 @@ function inventoryEntries(packet) {
     const offset = 7 + index * 4;
     return [data.readUInt16LE(offset), data[offset + 2]];
   }));
+}
+
+// Registers (or logs in) a GrowID through the login page's API and returns the
+// refresh token the client would receive from /player/growid/login/validate.
+async function growIDAccountRequest(ports, mode, growId, password) {
+  const response = await fetch(`http://127.0.0.1:${ports.login}/player/growid/account/${mode}`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ growId, password }), signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 200);
+  return response.json();
+}
+
+async function growIDValidate(ports, ticket) {
+  const response = await fetch(`http://127.0.0.1:${ports.login}/player/growid/login/validate?ticket=${encodeURIComponent(ticket)}`,
+    { signal: AbortSignal.timeout(3000) });
+  assert.equal(response.status, 200);
+  return JSON.parse(await response.text());
 }
 
 async function connect({ randomModule = null, enetPort = 0, serverPorts = null, localName = "offline-headless", autoLogin = true, worldName = "HEADLESS", probe = false, launchProfile = null, tokenLogin = false } = {}) {
@@ -147,11 +167,8 @@ async function connect({ randomModule = null, enetPort = 0, serverPorts = null, 
   const login = async (name = localName) => {
     const mark = received.length;
     if (tokenLogin) {
-      const response = await fetch(`http://127.0.0.1:${ports.login}/player/growid/checktoken`, {
-        method: "POST", body: "offline-test", signal: AbortSignal.timeout(3000),
-      });
-      assert.equal(response.status, 200);
-      const { token } = await response.json();
+      // A launch-profile proof selects the identity; the token is not consulted.
+      const token = "T".repeat(43);
       // Match the real 5.55 client's captured login: no tankIDName or version.
       send(TextPacket.from(2, `protocol|225\nltoken|${token}\nplatformID|2\nadc|1`));
     } else {
@@ -5617,6 +5634,67 @@ async function runSharedDamageChecks() {
   checks.push("shared damage combines alternating players and tool strengths for foreground/background, chest, provider, Guardian, Dice and Cannon; denial, public use, Fire Hose, unrelated edits and travel preserve progress; replacement, timed healing and restart reset it; native observer packets carry the acting avatar and concurrent finishing removes one tile");
 }
 
+async function runGrowIDLoginChecks() {
+  const c = await connect({ autoLogin: false });
+  const { ports } = c;
+  const page = await (await fetch(`http://127.0.0.1:${ports.login}/player/login/dashboard?valKey=40db4045f2d8c572efe8c4a060605726`, {
+    method: "POST", body: encodeURIComponent("tankIDName|PageName\ntankIDPass|\nprotocol|228\n"), signal: AbortSignal.timeout(3000),
+  })).text();
+  assert.match(page, /<form id="form"/); assert.match(page, /value="PageName"/);
+  for (const [growId, password, field] of [["ab", "long-enough-1", "growId"], ["bad name", "long-enough-1", "growId"],
+    ["GoodName", "short", "password"], ["GoodName", "goodname", "password"]]) {
+    const result = await growIDAccountRequest(ports, "register", growId, password);
+    assert.equal(result.ok, false); assert.equal(result.field, field);
+  }
+  const created = await growIDAccountRequest(ports, "register", "GrowFan", "plant-seeds-42");
+  assert.equal(created.ok, true);
+  assert.equal((await growIDAccountRequest(ports, "register", "growfan", "plant-seeds-43")).ok, false, "names are case-insensitive");
+  assert.equal((await growIDAccountRequest(ports, "login", "GrowFan", "wrong-password")).ok, false);
+  assert.equal((await growIDAccountRequest(ports, "login", "NobodyHere", "plant-seeds-42")).ok, false);
+  const reply = await growIDValidate(ports, created.ticket);
+  assert.deepEqual(Object.keys(reply).sort(), ["accountAge", "accountType", "message", "status", "token", "url"]);
+  assert.equal(reply.accountType, "growtopia");
+  assert.equal((await growIDValidate(ports, created.ticket)).status, "failed", "tickets are single use");
+  const stored = readFileSync(join(dataDirectory, "growid-accounts.json"), "utf8");
+  assert.equal(stored.includes("plant-seeds-42"), false); assert.equal(stored.includes(reply.token), false);
+  // Saved-token login on a later launch (the client follows the 307 with its POST body).
+  const resume = await fetch(`http://127.0.0.1:${ports.login}/player/growid/checktoken?valKey=x`, {
+    method: "POST", body: `refreshToken=${encodeURIComponent(reply.token)}&clientData=x`, signal: AbortSignal.timeout(3000) });
+  assert.match(resume.url, /\/player\/growid\/validate\/checktoken/);
+  const resumed = JSON.parse(await resume.text()); assert.equal(resumed.status, "success"); assert.equal(resumed.token, reply.token);
+  const stale = await fetch(`http://127.0.0.1:${ports.login}/player/growid/checktoken`, {
+    method: "POST", body: "refreshToken=not-a-real-token&clientData=x", signal: AbortSignal.timeout(3000) });
+  assert.equal(JSON.parse(await stale.text()).status, "failed");
+  // ENet: the token login is handed off like a sub-server redirect, which is
+  // what makes the real client save its token.
+  let mark = c.received.length;
+  c.send(TextPacket.from(2, `protocol|228\nltoken|${reply.token}\nplatformID|2\nadc|1`));
+  const handoff = variantValues(await c.waitVariant("OnSendToServer", mark));
+  const [address, doorID, uuid] = handoff[4].split("|");
+  assert.equal(address, "127.0.0.1"); assert.equal(doorID, "0"); assert.match(uuid, /^[0-9A-F]{32}$/);
+  assert.equal(handoff[6], "GrowFan");
+  c.disconnect(); c.close();
+  const joined = await connect({ serverPorts: ports, autoLogin: false });
+  mark = joined.received.length;
+  joined.send(TextPacket.from(2, `tankIDName|offline-player\nprotocol|228\ngame_version|5.62\nlmode|1\nuser|${handoff[3]}\ntoken|${handoff[2]}\nUUIDToken|${uuid}\ndoorID|0\naat|2`));
+  await joined.waitVariant("OnSuperMainStartAcceptLogonHrdxs47254722215a", mark);
+  await joined.waitVariant("SetHasGrowID", mark, v => v[1] === 1 && v[2] === "GrowFan");
+  joined.send(TextPacket.from(2, "action|enter_game"));
+  await joined.waitVariant("OnRequestWorldSelectMenu", mark);
+  joined.disconnect(); joined.close();
+  const replay = await connect({ serverPorts: ports, autoLogin: false });
+  replay.send(TextPacket.from(2, `protocol|228\nUUIDToken|${uuid}\ndoorID|0`));
+  await replay.waitVariant("OnConsoleMessage", 0, v => v[1].includes("took too long"));
+  replay.close();
+  const forged = await connect({ serverPorts: ports, autoLogin: false });
+  forged.send(TextPacket.from(2, `protocol|228\nltoken|${"A".repeat(43)}\nplatformID|2`));
+  await forged.waitVariant("OnConsoleMessage", 0, v => v[1].includes("login has expired"));
+  assert.equal(forged.received.some(p => variantValues(p)[0] === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), false);
+  forged.close();
+  await stopServer();
+  checks.push("GrowID login page, inline registration/login validation, scrypt-hashed accounts, single-use validate tickets, checktoken resume, OnSendToServer handoff with single-use UUIDToken, and forged token rejection");
+}
+
 async function runLaunchProfileChecks() {
   const registry = new LocalIdentityRegistry(dataDirectory);
   assert.equal(registry.resolve("offline-headless").identity.userID, 1);
@@ -5647,8 +5725,8 @@ async function runLaunchProfileChecks() {
   assert.equal(fresh(2).loadPlayerState().inventory.get(2), 19);
   assert.deepEqual(fresh(1).loadPlayerState(), beforeOne);
   const duplicate = await connect({ serverPorts: selected.ports, launchProfile: "BuilderTwo", autoLogin: false });
-  duplicate.send(TextPacket.from(2, `protocol|225\nltoken|${OFFLINE_REFRESH_TOKEN}\nplatformID|2\nadc|1`));
-  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("already connected"));
+  duplicate.send(TextPacket.from(2, `protocol|225\nltoken|${"x".repeat(43)}\nplatformID|2\nadc|1`));
+  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Already playing"));
   assert.equal(registry.load().identities.some(i => i.key === "someothername"), false);
   assert.equal(duplicate.received.some(p => p.readUInt32LE(0) === 4 && p[4] === 9), false);
   duplicate.disconnect(); duplicate.close();
@@ -6141,6 +6219,11 @@ async function main() {
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
     return;
   }
+  if (process.argv.includes("--growid-only")) {
+    await runGrowIDLoginChecks();
+    console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
+    return;
+  }
   if (process.argv.includes("--launch-profile-only")) {
     await runLaunchProfileChecks();
     console.log(JSON.stringify({passed:true,checks,guiVerified:false,audioPlaybackVerified:false},null,2));
@@ -6624,7 +6707,7 @@ async function main() {
   assert.equal(gemCollected.readInt32LE(8), 1);
   assert.equal(gemCollected.readInt32LE(12), -1);
   assert.ok(c.received.indexOf(gemCollected) < c.received.indexOf(gemUpdate), "authoritative gem balance follows native local credit");
-  assert.deepEqual(Variant.toArray(gemUpdate).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [9, 50], [9, 0], [9, 0], [4, [0, 0, 0]]]);
+  assert.deepEqual(decodeVariantList(gemUpdate).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [10, 50], [9, 0], [9, 0], [4, [0, 0, 0]]]);
   assert.equal(freshStore().loadPlayerState().gems, 50);
   assert.equal(freshStore().loadPlayerState().inventory.has(112), false);
   assert.equal(freshStore().loadWorld("HEADLESS").droppedObjects.some((object) => object.uid === gemObject.uid), false);
@@ -6696,7 +6779,7 @@ async function main() {
     await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes(message));
     const bubble = await c.waitVariant("OnTalkBubble", start);
     assert.equal(bubble.readInt32LE(8), 1);
-    assert.deepEqual(Variant.toArray(bubble).map(({ type }) => type), [2, 5, 2, 5, 5]);
+    assert.deepEqual(decodeVariantList(bubble).map(({ type }) => type), [2, 5, 2, 5, 5]);
     assert.deepEqual(variantValues(bubble), ["OnTalkBubble", 1, message === "white door" ? "You can't drop items on the white door." : message === "emptier spot" ? "You can't drop that here, find an emptier spot!" : "You can't drop that here, face somewhere with open space.", 0, 1]);
     if (sound) await c.waitVariant("OnPlayPositioned", start, (values) => values[1] === "audio/cant_place_tile.wav");
     await syncActions();
@@ -6998,7 +7081,7 @@ async function main() {
   c.chat("/item 3000 37");
   assert.equal(inventoryEntries(await c.waitInventory(inventoryMark)).get(3000), 37);
   for (const action of ["drop", "trash"]) {
-    assert.match(await inventoryDialog(action, 3000), /Amount\|37\|2\|/);
+    assert.match(await inventoryDialog(action, 3000), /Amount\|37\|3\|/);
     inventoryMark = c.received.length;
     c.send(inventoryResponse(action, 36));
     await c.waitVariant("OnConsoleMessage", inventoryMark, (values) => values[1].includes("full weight"));
@@ -7024,7 +7107,7 @@ async function main() {
     const start = c.received.length;
     c.send(fishPickupRequest(object));
     const bubble = await c.waitVariant("OnTalkBubble", start, (values) => values[2] === "`1(Item maxed)");
-    assert.deepEqual(Variant.toArray(bubble).map(({ type, value }) => [type, value]), [[2, "OnTalkBubble"], [5, 1], [2, "`1(Item maxed)"], [5, 0], [5, 1]]);
+    assert.deepEqual(decodeVariantList(bubble).map(({ type, value }) => [type, value]), [[2, "OnTalkBubble"], [5, 1], [2, "`1(Item maxed)"], [5, 0], [5, 1]]);
     await c.waitVariant("OnConsoleMessage", start, (values) => values[1].includes("already hold this fish species"));
     await syncActions();
     assert.equal(freshStore().loadPlayerState().inventory.get(object.itemID), heldWeight);
@@ -9094,6 +9177,7 @@ async function main() {
   await runActivityCheckpointChecks();
   await runLockInvitationChecks();
   await runSharedDamageChecks();
+  await runGrowIDLoginChecks();
   await runLaunchProfileChecks();
   await runRecyclingChecks();
   await runGemFeedbackChecks();

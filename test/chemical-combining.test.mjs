@@ -15,6 +15,7 @@ import { pickupTilePassage } from '../src/object-pickup-access.mjs';
 import { MAX_DROPPED_OBJECT_UID } from '../src/dropped-objects.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const recipe=name=>COMBINING_RECIPES.find(r=>r.name===name);
 const fixture=(name='Bread',machineID=912)=>{
@@ -94,7 +95,7 @@ test('Art Wall grants public operation without granting break damage or bypassin
  tile.bg=334;const publicHit=planMechanicalPunch(w,tile,item,null,{}, {playerUserID:2,instantBreak:true});assert.equal(publicHit.accepted,true);assert.equal(publicHit.breaks,false);assert.equal(publicHit.damage,0);assert.equal(publicHit.flags&64,0);
  let progress;for(let i=1;i<=10;i++){const hit=planMechanicalPunch(w,tile,item,progress,{}, {playerUserID:1,nowMs:1000+i*100});assert.equal(hit.breaks,i===10);progress=hit.progress;}
 });
-test('thirteen original laboratories/ovens replace only unchanged Stove placeholders',()=>{
+test('thirteen original laboratories/ovens replace only unchanged Stove placeholders', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let count=0;
  for(const preset of presets){const {world:w,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup});assert.equal(report.substitutions.some(r=>[912,952].includes(r.originalID)),false);
   const desired=w.toJSON(),saved=structuredClone(desired),rows=[];desired.tiles.forEach((tile,i)=>{if([912,952].includes(tile.fg)){count++;saved.tiles[i].fg=398;saved.tiles[i].flags&=~32;rows.push({x:i%w.width,y:Math.floor(i/w.width),layer:'fg',originalID:tile.fg,replacementID:398});}});
@@ -102,7 +103,7 @@ test('thirteen original laboratories/ovens replace only unchanged Stove placehol
   if(rows.length){const i=rows[0].x+rows[0].y*w.width;plan.after.tiles[i].flags|=64;assert.equal(planPlannerRestoration(plan.after,desired,rows).restored.length,0);saved.tiles[i].flags|=1024;assert.equal(planPlannerRestoration(saved,desired,rows).skipped.length,1);}
  }assert.equal(count,13);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native type39 constructor requires no TileExtra and type8 routes to the native toggle',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');let arm;
  for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

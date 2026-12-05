@@ -9,6 +9,7 @@ import { sanitizeHeartMonitorExtra, serializeHeartMonitorExtra } from '../src/he
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
 import { applyRectangleEdit } from '../src/world-edit.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat', import.meta.url))).items);
 const monitor = lookup.byID.get(1240);
 function fixture() {
@@ -58,7 +59,7 @@ test('32-monitor world cap includes other owners and applies to bulk building wi
   assert.equal(applyBasicTileAction(world.tileAt(33,2),monitor,{world,playerUserID:9}).changed,true);
   assert.equal(world.tileAt(33,2).extra.ownerUserID,9);
 });
-test('18 imported Heart Monitors use the importer account and restore without touching player edits', () => {
+test('18 imported Heart Monitors use the importer account and restore without touching player edits', PLANNER_PRESETS, () => {
   const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let total=0;
   for(const preset of presets) {
     const {world,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup:lookup,ownerUserID:23});
@@ -74,7 +75,7 @@ test('18 imported Heart Monitors use the importer account and restore without to
   }
   assert.equal(total,18);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native Heart Monitor discriminator, owner/name codec, online flag and animation evidence',{skip:!existsSync(exe)},()=>{
   const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
   let arm;for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

@@ -7,6 +7,7 @@ import test from "node:test";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { droppedObjectPickupToken, stageDroppedObjectPickup } from "../src/dropped-objects.mjs";
 import { creditCreativeStack } from "../src/sandbox-protocol.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const itemLookup = { byID: new Map([[2, { id: 2, name: "Dirt", maxAmount: 200 }]]) };
 
@@ -47,7 +48,7 @@ test("partial pickup survives actual journal/world/player write failures without
   });
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("pinned native collector handling credits local item/gem contents before authoritative reconciliation", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

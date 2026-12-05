@@ -87,7 +87,7 @@ export function decodeItemCatalog(buffer) {
   const reader = new BufferReader(buffer);
   const version = reader.u16();
   const itemCount = reader.u32();
-  if (version < 3 || version > 26) {
+  if (version < 3 || version > 27) {
     throw new Error(`Unsupported items.dat schema ${version}`);
   }
   if (itemCount < 1 || itemCount > 65_535) {
@@ -186,6 +186,7 @@ export function decodeItemCatalog(buffer) {
       reader.skip(4);
     }
     if (version > 25) reader.skip(1);
+    if (version > 26) reader.string(); // schema-27 tail string (v5.62+)
 
     items.push({
       id,

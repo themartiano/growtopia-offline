@@ -9,6 +9,7 @@ import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction, sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
 import { applyGivingTreeAction, GIVING_TREE_CHARGE_SECONDS, isGivingTreeItem, sanitizeGivingTreeExtra, serializeGivingTreeExtra } from "../src/giving-tree-extra.mjs";
 import { createLocalEventState, localEventSnapshot, parseLocalEventCommand, stageLocalEventCommand } from "../src/local-events.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const catalogue = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
 const itemLookup = buildItemLookup(catalogue.items);
@@ -79,7 +80,7 @@ test("Giving Tree decorations and age survive a real store reload", () => {
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("exact private client pins Giving Tree constructor and codec dispatch", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

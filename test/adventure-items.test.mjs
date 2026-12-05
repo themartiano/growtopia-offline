@@ -12,6 +12,7 @@ import { findDeadlyHazard } from '../src/hazards.mjs';
 import { pickupTilePassage } from '../src/object-pickup-access.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const lookup = buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat', import.meta.url))).items);
 function fixture() {
   const world = LocalWorld.create('ADVENTURE', 40, 24, { itemLookup: lookup });
@@ -81,7 +82,7 @@ test('death breaks only the crystal goblet, while a fresh session has no adventu
   assert.equal(state.slots[0].itemID,1700);assert.equal(breakAdventureGoblet(state),null);
   assert.deepEqual(createAdventureState().slots,Array(5).fill(null));
 });
-test('all 35 Gorilla placeholders restore their active flag without overwriting edited tiles', () => {
+test('all 35 Gorilla placeholders restore their active flag without overwriting edited tiles', PLANNER_PRESETS, () => {
   const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let total=0;
   for(const preset of presets) {
     const {world,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup:lookup});
@@ -94,7 +95,7 @@ test('all 35 Gorilla placeholders restore their active flag without overwriting 
   }
   assert.equal(total,35);
 });
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native evidence: adventure packet 35, slot fields and Gorilla request 7', {skip:!existsSync(executable)}, () => {
   const binary=readFileSync(executable);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
   let arm;for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x0100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { decodeItemCatalog } from "../src/item-catalog.mjs";
 import { auditOfflineCatalog, referencedFeedbackSounds } from "../src/offline-audit.mjs";
+import { REFERENCE_APP } from "../test/fixtures.mjs";
 
 const argumentsList = process.argv.slice(2);
 if (argumentsList.some((argument) => argument !== "--json")) {
@@ -13,7 +14,7 @@ const report = auditOfflineCatalog(catalogue.items);
 const sounds = referencedFeedbackSounds(["server", "material-sounds", "trade-feedback", "private-messages", "friend-requests", "friend-notifications"].map((name) =>
   readFileSync(new URL(`../src/${name}.mjs`, import.meta.url), "utf8"),
 ));
-const audioDirectory = "/Users/dudas/Downloads/Growtopia.app/Contents/Resources/audio";
+const audioDirectory = `${REFERENCE_APP}/Contents/Resources/audio`;
 report.audio = {
   directoryAvailable: existsSync(audioDirectory),
   // Absence of the private client is unknown, not a passing asset check.

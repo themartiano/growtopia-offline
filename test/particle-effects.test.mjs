@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { TankPacket } from "growtopia.js";
 import { encodePhoneBoothSmokePacket, encodeParticleEffectPacket, MAGIC_EGG_GROWTH_PARTICLE_EFFECT_ID, LOVE_POTION_PARTICLE_EFFECT_ID, MAX_LEGACY_PARTICLE_EFFECT_ID } from "../src/particle-effects.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 test("legacy particle frames carry effect ID as float at packet+40 and world pixel coordinates", () => {
   const packet = encodeParticleEffectPacket(LOVE_POTION_PARTICLE_EFFECT_ID, 384, 64);
@@ -29,7 +30,7 @@ test("particle encoder rejects unsupported IDs and non-finite float32 positions"
   }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client proves subtype 17 dispatch, modern effect-ID field and native particle callback", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

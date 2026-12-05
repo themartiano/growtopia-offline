@@ -10,6 +10,7 @@ import {
   sanitizeChallengeFlagExtra,sanitizeChallengeTimerExtra,
   serializeChallengeFlagExtra,serializeChallengeTimerExtra,
 } from '../src/challenge-extra.mjs';
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const itemLookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 
@@ -35,7 +36,7 @@ test('Challenge Timer uses discriminator 45, ID string and four exact u32 fields
   assert.equal(sanitizeBasicWorld(world,itemLookup),0);
 });
 
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned client maps Challenge Timer/Flags to discriminators 45/33 and their codecs',{skip:!existsSync(executable)},()=>{
   const binary=readFileSync(executable);
   assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');

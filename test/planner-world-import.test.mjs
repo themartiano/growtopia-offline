@@ -14,6 +14,7 @@ import { buildWorldSelectMenu } from "../src/world-navigation.mjs";
 import { planWorldVisit } from "../src/personal-worlds.mjs";
 import { PRESET_IMPORT_OWNER_USER_ID, stagePresetWorldClaim } from "../src/preset-worlds.mjs";
 import { tileBuildPermission } from "../src/lock-permissions.mjs";
+import { PLANNER_PRESETS } from "./fixtures.mjs";
 
 function fixture({ fg = {}, bg = {}, water = {}, glue = {}, weather = "night" } = {}) {
   fg = { 23: "Main Door", ...fg };
@@ -94,7 +95,7 @@ test("installer publishes new worlds privately and never overwrites existing or 
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-test("first visit suggests only available visible presets; afterward the normal menu returns", () => {
+test("first visit suggests only available visible presets; afterward the normal menu returns", PLANNER_PRESETS, () => {
   const names = ["LAB", "CUSTOM", "START", "PARKOUR", "BLARNEY1"];
   const history = { schema: 1, recent: [] };
   const menu = buildInitialWorldMenu(names, { history, hiddenNames: ["BLARNEY1"] });
@@ -111,7 +112,7 @@ test("first visit suggests only available visible presets; afterward the normal 
 const catalogueURL = new URL("../runtime/items-v5.33-osx.dat", import.meta.url);
 const presets = JSON.parse(readFileSync(new URL("../src/planner-presets.json", import.meta.url)));
 const privateAvailable = existsSync(catalogueURL) && presets.every(p => existsSync(new URL(`../runtime/planner-presets/${p.file}`, import.meta.url)));
-test("all pinned private presets serialize, preserve source entrances and survive store reload", { skip: !privateAvailable }, () => {
+test("all pinned private presets serialize, preserve source entrances and survive store reload", PLANNER_PRESETS, { skip: !privateAvailable }, () => {
   const lookup = buildItemLookup(decodeItemCatalog(readFileSync(catalogueURL)).items);
   const directory = mkdtempSync(join(tmpdir(), "planner-all-presets-"));
   try {

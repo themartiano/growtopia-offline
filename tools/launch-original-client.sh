@@ -2,27 +2,25 @@
 set -euo pipefail
 unsetopt BG_NICE
 
-readonly app_path="/Users/dudas/Downloads/Growtopia.app"
-readonly executable_path="$app_path/Contents/MacOS/Growtopia"
-readonly resources_path="$app_path/Contents/Resources"
 readonly profile_path="${0:A:h}/client-loopback.sb"
 readonly project_root="${0:A:h:h}"
+app_path="$("$project_root/tools/find-growtopia-client.sh")" || {
+  print -u2 "Growtopia is not installed. Download it from https://growtopiagame.com and move Growtopia.app to Applications."
+  exit 1
+}
+readonly app_path
+readonly executable_path="$app_path/Contents/MacOS/Growtopia"
+readonly resources_path="$app_path/Contents/Resources"
 readonly override_path="$project_root/runtime/native/libgrowtopia_offline.dylib"
 readonly audio_override_path="$project_root/runtime/native/libgrowtopia_silent.dylib"
-typeset patch_token_path="$project_root/runtime/offline-patch-token"
+typeset patch_token_path="${GROWTOPIA_OFFLINE_HOME:-$project_root}/runtime/offline-patch-token"
 typeset server_host="127.0.0.1"
 typeset invite_token=""
-typeset -a profile_arguments=()
 while (( $# )); do
   case "$1" in
     --state-dir)
       if (( $# < 2 )) || [[ -z "$2" ]]; then print -u2 "Missing --state-dir value"; exit 2; fi
       patch_token_path="${2:A}/offline-patch-token"
-      profile_arguments+=("$1" "$2")
-      shift 2 ;;
-    --profile)
-      if (( $# < 2 )) || [[ -z "$2" ]]; then print -u2 "Missing --profile value"; exit 2; fi
-      profile_arguments+=("$1" "$2")
       shift 2 ;;
     --server)
       if (( $# < 2 )) || ! print -r -- "$2" | /usr/bin/grep -Eq '^([0-9]{1,3}\.){3}[0-9]{1,3}$'; then
@@ -38,28 +36,26 @@ while (( $# )); do
       fi
       invite_token="$2"
       shift 2 ;;
-    *) print -u2 "Usage: $0 [--state-dir PATH] [--profile NAME] [--server IPv4 --invite TOKEN]"; exit 2 ;;
+    *) print -u2 "Usage: $0 [--state-dir PATH] [--server IPv4 --invite TOKEN]"; exit 2 ;;
   esac
 done
 readonly patch_token_path
 readonly server_host invite_token
-readonly expected_sha256="f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4"
-
 if [[ ! -x "$executable_path" ]]; then
   print -u2 "Growtopia app not found at $app_path"
   exit 1
 fi
 
-actual_sha256="$(/usr/bin/shasum -a 256 "$executable_path" | /usr/bin/cut -d ' ' -f 1)"
-if [[ "$actual_sha256" != "$expected_sha256" ]]; then
-  print -u2 "Unsupported Growtopia executable (expected the inspected 5.55 build)."
-  print -u2 "Expected: $expected_sha256"
-  print -u2 "Actual:   $actual_sha256"
-  exit 1
-fi
-
 if [[ ! -f "$override_path" || "$project_root/native/offline_override.c" -nt "$override_path" || "$project_root/native/offline_paste.m" -nt "$override_path" || "$project_root/tools/build-offline-override.sh" -nt "$override_path" ]]; then
   "$project_root/tools/build-offline-override.sh" >/dev/null
+fi
+
+# The override locates every patch site by signature. Check this client build
+# before starting it for real; the check exits inside the library constructor.
+if ! GROWTOPIA_OFFLINE_CHECK=1 DYLD_INSERT_LIBRARIES="$override_path" "$executable_path" >/dev/null 2>&1; then
+  version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app_path/Contents/Info.plist" 2>/dev/null || print unknown)"
+  print -u2 "This Growtopia version ($version) is not supported by Growtopia Offline yet."
+  exit 78
 fi
 
 typeset injected_libraries="$override_path"
@@ -74,6 +70,10 @@ case "${GROWTOPIA_OFFLINE_SILENT:-0}" in
   *) print -u2 "GROWTOPIA_OFFLINE_SILENT must be 0 or 1"; exit 2 ;;
 esac
 
+# Developer hook: inject an extra diagnostic library (for example a window
+# snapshot helper) next to the override.
+[[ -n "${GROWTOPIA_OFFLINE_EXTRA_DYLIB:-}" ]] && injected_libraries="$injected_libraries:$GROWTOPIA_OFFLINE_EXTRA_DYLIB"
+
 if [[ "$server_host" != "127.0.0.1" && -z "$invite_token" ]]; then
   print -u2 "A LAN server needs its invitation token."
   exit 1
@@ -82,30 +82,6 @@ if [[ -z "$invite_token" && ! -r "$patch_token_path" ]]; then
   print -u2 "The local server patch capability is missing. Start it with npm start first."
   exit 1
 fi
-# Pick before issuing the short-lived proof. Cancel exits before any client runs.
-typeset selection_file="$(/usr/bin/mktemp -t growtopia-profile)"
-typeset picker_pid=""
-cleanup_profile_selection() {
-  if [[ -n "$picker_pid" ]]; then
-    /bin/kill -TERM "$picker_pid" 2>/dev/null || true
-    wait "$picker_pid" 2>/dev/null || true
-  fi
-  /bin/rm -f "$selection_file"
-}
-trap cleanup_profile_selection EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
-trap 'exit 129' HUP
-node "$project_root/tools/select-local-profile.mjs" "${profile_arguments[@]}" > "$selection_file" &
-picker_pid=$!
-typeset -i selection_status=0
-wait "$picker_pid" || selection_status=$?
-picker_pid=""
-(( selection_status == 0 )) || exit "$selection_status"
-selected_profile="$(/bin/cat "$selection_file")"
-cleanup_profile_selection
-trap - EXIT INT TERM HUP
-export GROWTOPIA_OFFLINE_PROFILE="$selected_profile"
 
 patch_token="${invite_token:-$(/usr/bin/tr -d '\r\n' < "$patch_token_path")}"
 if ! print -r -- "$patch_token" | /usr/bin/grep -Eq '^[0-9a-f]{64}$'; then
@@ -146,6 +122,13 @@ trap cleanup_game EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+
+# Give the offline client its own preferences and save.dat so playing offline
+# never touches a real Growtopia login, settings or cache.
+typeset client_home="${GROWTOPIA_OFFLINE_HOME:-$project_root}/runtime/client-home"
+/bin/mkdir -p "$client_home/Library/Application Support"
+node "$project_root/tools/prepare-client-home.mjs" "$client_home/Library/Application Support/Growtopia/save.dat"
+export CFFIXED_USER_HOME="$client_home"
 
 typeset -i game_status=0
 /usr/bin/sandbox-exec -f "$sandbox_profile" /bin/zsh -c '

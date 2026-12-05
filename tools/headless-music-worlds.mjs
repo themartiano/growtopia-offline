@@ -1,3 +1,5 @@
+// Expectations below were authored against the v5.33 fixture catalogue.
+process.env.GROWTOPIA_OFFLINE_ITEMS ??= "5.33-osx";
 // Real native ENet world entry/menu checks; no GUI, sound or real saves.
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
@@ -6,7 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { Client, TankPacket, TextPacket, Variant } from "../src/native-transport.mjs";
+import { Client, TankPacket, TextPacket } from "../src/native-transport.mjs";
+import { decodeVariantList } from "../src/variant-list.mjs";
 import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { convertMusicWorld } from "../src/music-world-import.mjs";
@@ -29,7 +32,7 @@ async function until(fn, description) {
   }
   throw new Error(`Timeout: ${description}\n${logs.slice(-4000)}`);
 }
-function values(packet) { return packet.length >= 61 && packet.readUInt32LE(0) === 4 && packet[4] === 1 ? Variant.toArray(packet).map(entry => entry.value) : []; }
+function values(packet) { return packet.length >= 61 && packet.readUInt32LE(0) === 4 && packet[4] === 1 ? decodeVariantList(packet).map(entry => entry.value) : []; }
 // Independently frame all 6,000 tiles, including variable-length Audio Racks.
 function assertMusicMap(map, world) {
   const length = map.readUInt16LE(6), dimensions = 8 + length;

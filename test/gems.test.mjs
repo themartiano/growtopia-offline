@@ -4,11 +4,13 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { TankPacket, Variant } from "growtopia.js";
+import { TankPacket } from "growtopia.js";
+import { decodeVariantList } from "../src/variant-list.mjs";
 import { creditGems, encodeGemBalanceVariant, MAX_GEM_BALANCE } from "../src/gems.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { droppedObjectPickupToken, stageCreativeDroppedObject, stageDroppedObjectPickup } from "../src/dropped-objects.mjs";
 import { creditCreativeStack } from "../src/sandbox-protocol.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const gems = { id: 112, name: "Gems", type: 4, maxAmount: 200 };
 const itemLookup = { byID: new Map([[112, gems]]) };
@@ -28,11 +30,11 @@ function pickup(world, balance, inventory = new Map([[2, 200]])) {
   }, { itemLookup, gems: balance, creditStack: creditCreativeStack, sessionX: 64, sessionY: 64 });
 }
 
-test("gem balance uses exact signed int Variants and rejects overflow instead of wrapping", () => {
+test("gem balance uses exact 64-bit and signed int Variants and rejects overflow instead of wrapping", () => {
   const data = encodeGemBalanceVariant(1234);
-  assert.equal(data.toString("hex"), "050002080000004f6e5365744275780109d20400000209000000000309000000000404000000000000000000000000");
+  assert.equal(data.toString("hex"), "050002080000004f6e536574427578010ad2040000000000000209000000000309000000000404000000000000000000000000");
   const packet = TankPacket.from({ type: 1, netID: -1, state: 8, data: () => data }).parse();
-  assert.deepEqual(Variant.toArray(packet).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [9, 1234], [9, 0], [9, 0], [4, [0, 0, 0]]]);
+  assert.deepEqual(decodeVariantList(packet).map(({ type, value }) => [type, value]), [[2, "OnSetBux"], [10, 1234], [9, 0], [9, 0], [4, [0, 0, 0]]]);
   assert.equal(creditGems(MAX_GEM_BALANCE - 1, 1).balance, MAX_GEM_BALANCE);
   assert.equal(creditGems(MAX_GEM_BALANCE, 1).reason, "gem-balance-full");
   for (const value of [-1, 1.5, NaN, Infinity, "1", MAX_GEM_BALANCE + 1]) {
@@ -121,7 +123,7 @@ test("schema-4 migration preserves profile, defaults gems to zero, and later ord
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client pins OnSetBux balance storage and signed-int default initializer", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");
@@ -159,7 +161,7 @@ test("private client gem pickup creates a flight effect and the modern HUD direc
     [0x740d58,0x941c3761], // Invalidate PlayerInfo for rendering.
   ]) assert.equal(arm.readUInt32LE(offset),word,offset.toString(16));
   // Validate the named original cue without loading an audio engine or playing it.
-  const cue=readFileSync("/Users/dudas/Downloads/Growtopia.app/Contents/Resources/audio/gem_pickup.wav");
+  const cue=readFileSync(`${REFERENCE_APP}/Contents/Resources/audio/gem_pickup.wav`);
   assert.equal(cue.toString("ascii",0,4),"RIFF");
   assert.equal(cue.toString("ascii",8,12),"WAVE");
 });

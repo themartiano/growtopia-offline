@@ -8,6 +8,7 @@ import { buildItemLookup, decodeItemCatalog } from "../src/item-catalog.mjs";
 import { LocalSandboxStore, LocalWorld } from "../src/local-sandbox.mjs";
 import { applyBasicTileAction, sanitizeBasicWorld } from "../src/sandbox-protocol.mjs";
 import { applyTileFinish, PAINT_BUCKET_FLAGS, TILE_FLAG_GLUED, TILE_PAINT_MASK } from "../src/tile-finishes.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const { items } = decodeItemCatalog(readFileSync(new URL("../runtime/items-v5.33-osx.dat", import.meta.url)));
 const lookup = buildItemLookup(items);
@@ -105,7 +106,7 @@ test("tile finishes survive sanitization, wire encoding, and disk reload; failed
   } finally { rmSync(directory, { recursive: true, force: true }); }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private client pins glue/paint enums and the glue adjacency branch", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

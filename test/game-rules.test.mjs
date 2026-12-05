@@ -4,6 +4,7 @@ import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { validateGameRules, assignGamePlayers, createGameMatch, scoreGameEvent, gamePlayerDeath, advanceGameMatch, gameBlockPunchRule, gameScoreStandings, scoreGameEvents } from '../src/game-rules.mjs';
 import { sanitizeGameTileExtra, serializeGameTileExtra } from '../src/game-tile-extra.mjs';
+import { REFERENCE_APP } from "./fixtures.mjs";
 const rules=(overrides={})=>({teams:2,lives:3,timeSeconds:60,goalScore:100,minTeamSize:1,maxTeamSize:0,playerHits:3,blockHits:4,points:{kill:5,lastStanding:50,goal:2,flag:10,smash:1,die:-2},respawnOnScore:false,resetOnScore:false,ownerPlays:true,lateJoins:false,smashEnemyBlocks:true,smashOwnBlocks:false,...overrides});
 const candidates=(count=4)=>Array.from({length:count},(_,i)=>({userID:i+1,staged:false}));
 const match=(overrides={})=>createGameMatch(rules(overrides),candidates(),1,1000).match;
@@ -74,7 +75,7 @@ test('native game tile extra16 has one team byte, defaults to grey and never acc
  for(let team=0;team<=4;team++)assert.deepEqual(serializeGameTileExtra({team}),Buffer.from([16,team]));
  for(const team of [-1,5,'1',Infinity])assert.deepEqual(sanitizeGameTileExtra({team}),{kind:'game-tile',team:4});
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned client type52 constructor and extra16 codec establish team default and one-byte payload',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');let arm;
  for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

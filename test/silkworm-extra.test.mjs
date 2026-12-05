@@ -5,6 +5,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { buildItemLookup, decodeItemCatalog } from '../src/item-catalog.mjs';
 import { silkwormHarvestReady, isSilkwormItem, sanitizeSilkwormExtra, projectSilkwormExtra, serializeSilkwormExtra,
   SILKWORM_DAY_SECONDS as DAY } from '../src/silkworm-extra.mjs';
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const state = values => sanitizeSilkwormExtra({ updatedAtMs: 0, ...values }, { nowMs: 0 });
 const advance = (extra, seconds) => projectSilkwormExtra(extra, { nowMs: extra.updatedAtMs + seconds * 1000 });
@@ -88,7 +89,7 @@ test('malformed saved values are bounded, and names cannot inject native dialog 
   assert.doesNotThrow(()=>serializeSilkwormExtra(extra,{nowMs:Number.MAX_SAFE_INTEGER}));
 });
 
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned original client independently establishes Silkworm constructor, wire order and timer constants',{skip:!existsSync(executable)},()=>{
   const binary=readFileSync(executable);
   assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');

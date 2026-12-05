@@ -8,6 +8,7 @@ import { applyBasicTileAction, sanitizeBasicWorld, localRequiredBreakHits } from
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { applyLocalContactDamage, LOCAL_ACID_CONTACT_STATE_FLAG } from '../src/contact-damage.mjs';
 import { planPlannerAcidRestoration } from '../src/planner-acid-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 
 test('recorded Acid restoration is repeatable and preserves edited tiles and unrelated world state',()=>{
   const tile={fg:726,bg:14,parent:0,flags:0};
@@ -24,7 +25,7 @@ test('recorded Acid restoration is repeatable and preserves edited tiles and unr
   assert.throws(()=>planPlannerAcidRestoration(saved,{...imported,name:'OTHER'},substitutions),/mismatch/);
 });
 
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native client assigns Acid the same no-extra constructor branch as lava and pain blocks', {skip:!existsSync(executable)},()=>{
   const binary=readFileSync(executable);
   assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
@@ -69,7 +70,7 @@ test('Acid placement, four/three-hit hardness, normalization and save/wire round
 });
 
 const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));
-test('all pinned planner presets preserve their 700 Acid tiles without substitutions', {skip:!existsSync(catalogue)||!presets.every(p=>existsSync(new URL(`../runtime/planner-presets/${p.file}`,import.meta.url)))},()=>{
+test('all pinned planner presets preserve their 700 Acid tiles without substitutions', PLANNER_PRESETS, {skip:!existsSync(catalogue)||!presets.every(p=>existsSync(new URL(`../runtime/planner-presets/${p.file}`,import.meta.url)))},()=>{
   const lookup=buildItemLookup(decodeItemCatalog(readFileSync(catalogue)).items);
   let acid=0,substitutions=0;
   for(const preset of presets) {

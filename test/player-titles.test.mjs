@@ -7,6 +7,7 @@ import test from "node:test";
 import { LocalSandboxStore } from "../src/local-sandbox.mjs";
 import { applyPlayerTitlesDialog, buildPlayerTitlesDialog, createTitlePreferences, effectiveTitlePreferences, isExactTitlePreferences, PLAYER_TITLES, titledCountryState, titledPlayerName } from "../src/player-titles.mjs";
 import { activateTemporaryEffect } from "../src/temporary-effects.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 test("Doctor Repulsion hides Dr. and Legendary until the exact expiry without erasing choices", () => {
   const chosen = createTitlePreferences({ doctor: true, legendary: true, grow4good: true });
@@ -78,7 +79,7 @@ test("title selection persists privately; invalid or failed writes retain the sa
   }
 });
 
-const EXECUTABLE = "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+const EXECUTABLE = `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test("private v5.55 client pins country callback, title tokens, reset semantics and Legendary icon suffix", { skip: !existsSync(EXECUTABLE) }, () => {
   const binary = readFileSync(EXECUTABLE);
   assert.equal(createHash("sha256").update(binary).digest("hex"), "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4");

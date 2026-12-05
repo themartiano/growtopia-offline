@@ -9,6 +9,7 @@ import { STEAM_CONDUCTOR_IDS,createSteamRuntime,activateSteamSource,advanceSteam
 import { planMechanicalPunch,buildMechanicalDialog } from '../src/mechanical-interactions.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const world=()=>LocalWorld.create('STEAM',120,24,{itemLookup:lookup});
 const place=(w,id,x,y,opts={})=>applyBasicTileAction(w.tileAt(x,y),lookup.byID.get(id),{world:w,...opts});
@@ -72,7 +73,7 @@ test('new pulses cannot travel through old catch-up ticks or a removed current c
  advanceSteam(w,r,1000);assert.equal(r.pulses[0].y,3);
  w.tileAt(3,3).fg=0;advanceSteam(w,r,1100);assert.equal(r.pulses.length,0);
 });
-test('15 planner gears restore original facing and preserve edited tiles',()=>{
+test('15 planner gears restore original facing and preserve edited tiles', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let count=0;
  for(const preset of presets){const {world:w,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup:lookup});assert.equal(report.substitutions.some(r=>r.originalID===3258),false);
   const desired=w.toJSON(),saved=structuredClone(desired),rows=[];desired.tiles.forEach((tile,i)=>{if(tile.fg===3258){count++;saved.tiles[i].fg=324;saved.tiles[i].flags&=~32;rows.push({x:i%w.width,y:Math.floor(i/w.width),layer:'fg',originalID:3258,replacementID:324});}});
@@ -80,7 +81,7 @@ test('15 planner gears restore original facing and preserve edited tiles',()=>{
  }
  assert.equal(count,15);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native no-extra constructor, steam dispatch, contact activation, routes and limits',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
  let arm;for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

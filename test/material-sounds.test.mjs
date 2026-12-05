@@ -10,12 +10,13 @@ import {
   tileDamageSoundForItem,
   tileMaterialSoundFamily,
 } from "../src/material-sounds.mjs";
+import { REFERENCE_APP } from "./fixtures.mjs";
 
 const CATALOGUE = new URL("../runtime/items-v5.33-osx.dat", import.meta.url);
 const EXECUTABLE =
-  "/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia";
+  `${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 const AUDIO_DIRECTORY =
-  "/Users/dudas/Downloads/Growtopia.app/Contents/Resources/audio";
+  `${REFERENCE_APP}/Contents/Resources/audio`;
 const EXPECTED_EXECUTABLE_SHA256 =
   "f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4";
 const CPU_TYPE_ARM64 = 0x0100_000c;

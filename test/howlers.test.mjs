@@ -9,6 +9,7 @@ import { sanitizeHowlerExtra } from '../src/howler-extra.mjs';
 import { createHowlerRuntime,advanceHowlers,howlerBlastPacket,howlerSnapshotPacket,blastPosition,applyHowlerSettings,buildHowlerDialog } from '../src/howlers.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 function fixture({count=1,flip=false}={}) {
  const world=LocalWorld.create('HOWL',40,24,{itemLookup:lookup});
@@ -85,7 +86,7 @@ test('settings edits restart firing schedule and active blasts keep their launch
  assert.equal(runtime.blasts.get(0).speed,100);assert.equal(advanceHowlers(world,runtime,12499).packets.length,0);
  const packets=advanceHowlers(world,runtime,12500).packets;assert.equal(packets.filter(p=>p[7]===2).length,1);assert.equal(runtime.blasts.get(1).speed,255);
 });
-test('all 31 planner Howlers restore without losing facing or overwriting later settings',()=>{
+test('all 31 planner Howlers restore without losing facing or overwriting later settings', PLANNER_PRESETS,()=>{
  const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));let total=0;
  for(const preset of presets) {
   const {world,report}=convertPlannerWorld(readFileSync(new URL(`../runtime/planner-presets/${preset.file}`,import.meta.url),'utf8'),{name:preset.name,itemLookup:lookup});
@@ -97,7 +98,7 @@ test('all 31 planner Howlers restore without losing facing or overwriting later 
  }
  assert.equal(total,31);
 });
-const exe='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const exe=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned native Howler codec, defaults, NPC subtype and blast movement evidence',{skip:!existsSync(exe)},()=>{
  const binary=readFileSync(exe);assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
  let arm;for(let i=0;i<binary.readUInt32BE(4);i++){const row=8+i*20;if(binary.readUInt32BE(row)===0x100000c)arm=binary.subarray(binary.readUInt32BE(row+8),binary.readUInt32BE(row+8)+binary.readUInt32BE(row+12));}

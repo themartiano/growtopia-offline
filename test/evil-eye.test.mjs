@@ -10,6 +10,7 @@ import { planMechanicalPunch, mechanicalDialogName } from '../src/mechanical-int
 import { findDeadlyHazard } from '../src/hazards.mjs';
 import { convertPlannerWorld } from '../src/planner-world-import.mjs';
 import { planPlannerRestoration } from '../src/planner-restoration.mjs';
+import { PLANNER_PRESETS, REFERENCE_APP } from "./fixtures.mjs";
 
 const lookup=buildItemLookup(decodeItemCatalog(readFileSync(new URL('../runtime/items-v5.33-osx.dat',import.meta.url))).items);
 const eye=lookup.byID.get(1226);
@@ -60,7 +61,7 @@ test('Evil Eye shared damage, healing and permissions do not allow visitor destr
   assert.equal(publicUse.accepted,true);assert.equal(publicUse.damage,0);assert.equal(publicUse.breaks,false);
 });
 
-const executable='/Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia';
+const executable=`${REFERENCE_APP}/Contents/MacOS/Growtopia`;
 test('pinned client type 45 has no extra data, punch XORs bit 6, and active collision takes the deadly branch',{skip:!existsSync(executable)},()=>{
   const binary=readFileSync(executable);
   assert.equal(createHash('sha256').update(binary).digest('hex'),'f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4');
@@ -72,7 +73,7 @@ test('pinned client type 45 has no extra data, punch XORs bit 6, and active coll
   assert.equal(arm.subarray(0x9bfaec,0x9bfafc).toString('hex'),'1fb50071a1000054c9a6407989fc3737');
 });
 
-test('all 164 pinned Evil Eyes convert without placeholders; restoration preserves edits and is idempotent',()=>{
+test('all 164 pinned Evil Eyes convert without placeholders; restoration preserves edits and is idempotent', PLANNER_PRESETS,()=>{
   const presets=JSON.parse(readFileSync(new URL('../src/planner-presets.json',import.meta.url)));
   let total=0;
   for(const preset of presets) {

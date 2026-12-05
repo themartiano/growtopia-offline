@@ -883,7 +883,7 @@ export function applyPaintingEaselDialogReturn(
   };
 }
 
-export function applyBulletinDialogReturn(world, fields) {
+export function applyBulletinDialogReturn(world, fields, { playerDisplayName = "OfflineScientist" } = {}) {
   const { tile, x, y } = dialogTile(world, fields);
   if (!isBulletinTile(tile)) {
     return {
@@ -908,7 +908,7 @@ export function applyBulletinDialogReturn(world, fields) {
   const message = normalizeSignText(fields?.bulletin_message ?? "");
   const posts = clear ? [] : [...previous.posts];
   if (message !== "") {
-    posts.push({ author: "OfflineScientist", message });
+    posts.push({ author: playerDisplayName || "OfflineScientist", message });
   }
   tile.extra = sanitizeBulletinExtra({ posts });
   return {
@@ -1387,7 +1387,7 @@ export function applyInteractiveDialogReturn(world, fields, options = {}) {
     return applyPaintingEaselDialogReturn(world, fields, options);
   }
   if (fields?.dialog_name === "bulletin_edit") {
-    return applyBulletinDialogReturn(world, fields);
+    return applyBulletinDialogReturn(world, fields, options);
   }
   if (["mannequin_edit", "mannequin_put"].includes(fields?.dialog_name)) {
     return applyMannequinDialogReturn(world, fields, options);
