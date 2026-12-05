@@ -17,6 +17,13 @@ const SCRYPT = Object.freeze({ N: 16384, r: 8, p: 1, keylen: 64 });
 const FAILURE_LIMIT = 5;
 const FAILURE_WINDOW_MS = 60_000;
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+// Saved logins unused for this long stop working; the player logs in again.
+export const TOKEN_IDLE_MS = 90 * 24 * 60 * 60 * 1000;
+// Password hashing is deliberately slow. Refuse new work beyond this many
+// hashes in flight so a flood of attempts can't starve real logins.
+const MAX_CONCURRENT_DERIVATIONS = 8;
+let derivationsInFlight = 0;
+export class BusyError extends Error {}
 
 // Real GrowIDs are 3–18 letters or digits. Profiles made by earlier builds
 // may use longer handles with `_`/`-`; those can still be claimed.
@@ -40,12 +47,16 @@ export function validateNewPassword(password, name = "") {
 const tokenDigest = token => createHash("sha256").update(token, "utf8").digest("hex");
 
 function derive(password, salt) {
+  if (derivationsInFlight >= MAX_CONCURRENT_DERIVATIONS) return Promise.reject(new BusyError("busy"));
+  derivationsInFlight++;
   return new Promise((resolve, reject) => {
     scrypt(password.normalize("NFKC"), salt, SCRYPT.keylen,
       { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, maxmem: 64 * 1024 * 1024 },
-      (error, key) => error ? reject(error) : resolve(key));
+      (error, key) => { derivationsInFlight--; error ? reject(error) : resolve(key); });
   });
 }
+
+const BUSY_REPLY = Object.freeze({ ok: false, field: "password", message: "The server is busy. Try again in a moment." });
 
 function emptyState() {
   return { schema: 1, accounts: [], tokens: [] };
@@ -83,7 +94,7 @@ export class GrowIDAccounts {
   }
 
   save(state) {
-    atomicWriteJSON(this.path, state);
+    atomicWriteJSON(this.path, state, { uniqueTemporary: true });
   }
 
   find(name) {
@@ -106,18 +117,22 @@ export class GrowIDAccounts {
   }
 
   // Creates the account and its local identity (user ID, saves). An existing
-  // profile without a password (made by an earlier build) is claimed instead.
-  async register(name, password) {
+  // profile without a password (made by an earlier build) can be claimed, but
+  // only from the host's own Mac (`allowClaim`), never by another LAN player.
+  async register(name, password, { allowClaim = true } = {}) {
     const trimmed = typeof name === "string" ? name.trim() : "";
     const normalized = normalizeLocalIdentityName(trimmed);
     const legacy = normalized && this.identities.load().identities.find(entry => entry.key === normalized.key);
+    if (legacy && !allowClaim) return { ok: false, field: "growId", message: "That GrowID is already taken. Pick another one or log in." };
     const nameError = legacy ? null : validateNewGrowID(trimmed);
     if (nameError) return { ok: false, field: "growId", message: nameError };
     const passwordError = validateNewPassword(password, trimmed);
     if (passwordError) return { ok: false, field: "password", message: passwordError };
     if (this.find(trimmed)) return { ok: false, field: "growId", message: "That GrowID is already taken. Pick another one or log in." };
     const salt = randomBytes(16);
-    const hash = await derive(password, salt);
+    let hash;
+    try { hash = await derive(password, salt); }
+    catch (error) { if (error instanceof BusyError) return BUSY_REPLY; throw error; }
     const state = this.load();
     if (state.accounts.some(account => account.key === normalized.key)) {
       return { ok: false, field: "growId", message: "That GrowID is already taken. Pick another one or log in." };
@@ -144,12 +159,16 @@ export class GrowIDAccounts {
       return { ok: false, field: "password", message: "Too many attempts. Wait a minute and try again." };
     }
     const account = this.find(normalized.name);
+    // Count the attempt before hashing, so parallel guesses can't all slip in
+    // under the limit; a correct password clears it.
+    this.recordFailure(normalized.key);
     // Derive even for unknown names so timing doesn't reveal which exist.
     const salt = account ? Buffer.from(account.salt, "base64") : randomBytes(16);
-    const candidate = await derive(password.slice(0, MAX_PASSWORD_LENGTH), salt);
+    let candidate;
+    try { candidate = await derive(password.slice(0, MAX_PASSWORD_LENGTH), salt); }
+    catch (error) { if (error instanceof BusyError) return BUSY_REPLY; throw error; }
     const expected = account ? Buffer.from(account.hash, "base64") : Buffer.alloc(candidate.length);
     if (!account || expected.length !== candidate.length || !timingSafeEqual(expected, candidate)) {
-      this.recordFailure(normalized.key);
       return { ok: false, field: "password", message: account ? "Wrong password. Try again." : "No GrowID with that name exists on this server. Create one first." };
     }
     this.failures.delete(normalized.key);
@@ -178,7 +197,7 @@ export class GrowIDAccounts {
     const digest = tokenDigest(token);
     const state = this.load();
     const entry = state.tokens.find(candidate => candidate.digest === digest);
-    if (!entry) return null;
+    if (!entry || this.now() - entry.usedAt > TOKEN_IDLE_MS) return null;
     const account = state.accounts.find(candidate => candidate.key === entry.key);
     if (!account) return null;
     if (touch) { entry.usedAt = this.now(); this.save(state); }
@@ -207,7 +226,9 @@ export class GrowIDAccounts {
     const passwordError = validateNewPassword(nextPassword, name);
     if (passwordError) return { ok: false, field: "password", message: passwordError };
     const salt = randomBytes(16);
-    const hash = await derive(nextPassword, salt);
+    let hash;
+    try { hash = await derive(nextPassword, salt); }
+    catch (error) { if (error instanceof BusyError) return BUSY_REPLY; throw error; }
     const normalized = normalizeLocalIdentityName(name);
     const state = this.load();
     const account = normalized && state.accounts.find(entry => entry.key === normalized.key);

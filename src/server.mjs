@@ -482,6 +482,20 @@ const LOCAL_CREATIVE_DIALOG_NAMES = new Set([
   "offline_feature_notice",
 ]);
 
+// LAN hosting: the invite is the key to the game. A remote address may use
+// the login pages and connect only after presenting the invite (a valid launch
+// proof) from that address. This Mac's own client always connects over
+// loopback.
+// Remote address -> the host address it reached (where its handoff points).
+const invitedAddresses = new Map();
+function plainAddress(address) {
+  return String(address ?? "").replace(/^::ffff:/u, "");
+}
+function addressAdmitted(address) {
+  const plain = plainAddress(address);
+  return !LAN_MODE || plain === "127.0.0.1" || plain === "::1" || invitedAddresses.has(plain);
+}
+
 const loginServer = createServer((request, response) => {
   const requestURL = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`);
   const path = requestURL.pathname;
@@ -527,11 +541,17 @@ const loginServer = createServer((request, response) => {
         return;
       }
       console.log("[offline-lab] exact-client patch proof accepted");
+      if (LAN_MODE) invitedAddresses.set(plainAddress(request.socket.remoteAddress), plainAddress(request.socket.localAddress));
       response.writeHead(204, {
         "cache-control": "no-store",
         connection: "close",
       });
       response.end();
+      return;
+    }
+    if (!addressAdmitted(request.socket.remoteAddress)) {
+      response.writeHead(403, { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store", connection: "close" });
+      response.end("Ask the host for an invite.\n");
       return;
     }
     // First-run age confirmation: the client asks which territory it is in
@@ -566,6 +586,7 @@ const loginServer = createServer((request, response) => {
         url: requestURL,
         body: Buffer.concat(chunks).toString("utf8"),
         headers: request.headers,
+        local: ["127.0.0.1", "::1"].includes(plainAddress(request.socket.remoteAddress)),
       }, response);
       if (handled) return;
     } catch (error) {
@@ -870,7 +891,7 @@ function packetName(type) {
 
 function redact(text) {
   return redactPrivateMessageLog(text)
-    .replace(/(^|\n)(tankIDPass|ltoken|wk|zf|hash2?|klv)\|[^\n]*/gi, "$1$2|[redacted]")
+    .replace(/(^|\n)(\|?)(tankIDPass|ltoken|token|UUIDToken|refreshToken|user|wk|zf|hash2?|klv)\|[^\n]*/gi, "$1$2$3|[redacted]")
     .replace(/(^|\n)(tankIDName)\|[^\n]*/gi, "$1$2|offline-player");
 }
 
@@ -1030,11 +1051,16 @@ function bindSessionIdentity(session, requestedName) {
 // token for later auto-login (checktoken) and reconnects with a one-time
 // handoff (UUIDToken) that completes the login.
 const HANDOFF_TTL_MS = 30_000;
+const LOGIN_DEADLINE_MS = 30_000;
 const pendingHandoffs = new Map();
 
 function handoffAddress(session) {
-  const remote = session.peer.native?.ip ?? "127.0.0.1";
+  const remote = plainAddress(session.peer.native?.ip ?? "127.0.0.1");
   if (!LAN_MODE || remote === "127.0.0.1") return "127.0.0.1";
+  // The address this machine used to reach us with its invite is the one its
+  // sandbox allows.
+  const reached = invitedAddresses.get(remote);
+  if (reached && /^\d+\.\d+\.\d+\.\d+$/u.test(reached)) return reached;
   const peerOctets = remote.split(".").map(Number);
   for (const entries of Object.values(networkInterfaces())) {
     for (const entry of entries ?? []) {
@@ -1053,11 +1079,15 @@ function handoffAddress(session) {
 // Returns { name, handoff } for an acceptable login packet, or null after
 // telling the player why not.
 function authenticateLogin(session, fields) {
-  if (session.launchProven && session.launchIdentityName) return { name: session.launchIdentityName, handoff: false };
+  // A launch proof alone logs in without a password (tools and tests use it).
+  // Only this Mac may do that: over LAN, the invite would otherwise let any
+  // friend log in as any player.
+  const trustedLaunch = session.launchProven && ["127.0.0.1", "::1"].includes(plainAddress(session.peer.native?.ip));
+  if (trustedLaunch && session.launchIdentityName) return { name: session.launchIdentityName, handoff: false };
   if (fields.UUIDToken !== undefined) {
     const entry = pendingHandoffs.get(fields.UUIDToken);
     pendingHandoffs.delete(fields.UUIDToken);
-    if (entry && entry.expiresAt > Date.now()) return { name: entry.name, handoff: false };
+    if (entry && entry.expiresAt > Date.now() && growIDAccounts.find(entry.name)) return { name: entry.name, handoff: false };
     sendConsole(session, "`4That login took too long.`` Please log in again.");
     return null;
   }
@@ -1068,7 +1098,7 @@ function authenticateLogin(session, fields) {
     session.peer.send(Variant.from("SetHasGrowID", 0, "", ""));
     return null;
   }
-  if (session.launchProven && fields.tankIDName !== undefined) return { name: fields.tankIDName, handoff: false };
+  if (trustedLaunch && fields.tankIDName !== undefined) return { name: fields.tankIDName, handoff: false };
   sendConsole(session, "`4Please log in with your GrowID.``");
   return null;
 }
@@ -6473,6 +6503,11 @@ server.on("connect", (netID) => {
   }
   // GrowID logins authenticate with their refresh token. A fresh launch proof
   // additionally admits the passwordless profile login used by tools and tests.
+  if (!addressAdmitted(peer.native.ip)) {
+    console.warn(`[offline-lab] rejected uninvited peer ${netID} from ${peer.native.ip}:${peer.native.port}`);
+    peer.disconnect("now");
+    return;
+  }
   const admission = patchTicketGate.consumeNextEnetConnection();
   if (admission.accepted && !PROBE_ONLY && !LAN_MODE) {
     // Every additional local client must prove possession of a fresh private
@@ -6481,11 +6516,19 @@ server.on("connect", (netID) => {
     writeFileSync(patchTokenURL, `${patchTicketGate.startupToken}\n`, { mode: 0o600 });
     chmodSync(patchTokenURL, 0o600);
   }
-  sessions.set(netID, {
+  const session = {
     netID, peer, loggedIn: false, inWorld: false,
     launchProven: admission.accepted === true,
     launchIdentityName: admission.localProfileName ?? null,
-  });
+  };
+  sessions.set(netID, session);
+  // A connection that never logs in must not hold one of the player slots.
+  if (!PROBE_ONLY) {
+    session.loginDeadline = setTimeout(() => {
+      if (sessions.get(netID) === session && !session.loggedIn) peer.disconnect("later");
+    }, LOGIN_DEADLINE_MS);
+    session.loginDeadline.unref();
+  }
   console.log(`[offline-lab] peer ${netID} connected from ${peer.native.ip}:${peer.native.port}`);
   peer.send(TextPacket.from(1));
 });
@@ -6493,6 +6536,7 @@ server.on("connect", (netID) => {
 server.on("disconnect", (netID) => {
   console.log(`[offline-lab] peer ${netID} disconnected`);
   const session = sessions.get(netID);
+  if (session?.loginDeadline) clearTimeout(session.loginDeadline);
   if (session?.loggedIn) session.activity.close();
   friendNotifications.disconnect(session);
   if (session?.temporaryEffectTimer) clearTimeout(session.temporaryEffectTimer);

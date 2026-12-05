@@ -113,6 +113,12 @@ cleanup_game() {
   trap - EXIT
   if [[ -n "$game_pid" ]] && /bin/kill -0 "$game_pid" 2>/dev/null; then
     /bin/kill -TERM "$game_pid" 2>/dev/null || true
+    local waited=0
+    while (( waited < 50 )) && /bin/kill -0 "$game_pid" 2>/dev/null; do
+      /bin/sleep 0.1
+      waited=$((waited + 1))
+    done
+    if /bin/kill -0 "$game_pid" 2>/dev/null; then /bin/kill -KILL "$game_pid" 2>/dev/null || true; fi
     wait "$game_pid" 2>/dev/null || true
   fi
   [[ -z "$lan_profile" ]] || /bin/rm -f "$lan_profile"

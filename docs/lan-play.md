@@ -18,6 +18,17 @@ capability. Keep it within the group you want to admit. It admits any number
 of connections while the host session is running, and each connection still
 receives its own short-lived launch ticket.
 
+The server only answers addresses that have presented the invite: the login
+web server returns 403 and the game port disconnects anyone else. Registering
+and logging in from another Mac always needs a GrowID password; the
+passwordless launch proof is accepted only from the host itself. Clients that
+don't log in within 30 seconds are disconnected, and saved logins expire
+after 90 days without use.
+
+The login page and game traffic are plain HTTP and ENet, as in the original
+game. Anyone who can watch the network can read them, so host only on a
+network you trust.
+
 ## Join
 
 1. Open **Growtopia Offline.app** and click **Join a Friend…**.

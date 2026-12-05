@@ -22,7 +22,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}"
 print "Building Growtopia Offline $version with Node.js $node_version"
 
 # 1. Native pieces: the patched ENet transport and the client override.
-(cd "$project_root" && node tools/build-native-transport.mjs)
+(cd "$project_root" && node tools/build-native-transport.mjs --force)
 "$project_root/tools/build-offline-override.sh" >/dev/null
 "$project_root/tools/build-offline-audio.sh" >/dev/null
 

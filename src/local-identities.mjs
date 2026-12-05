@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import {
   closeSync, existsSync, fchmodSync, fsyncSync, mkdirSync,
   openSync, readFileSync, renameSync, writeFileSync,
@@ -20,10 +21,12 @@ function syncDirectory(path) {
   }
 }
 
-export function atomicWriteJSON(path, value) {
+export function atomicWriteJSON(path, value, { uniqueTemporary = false } = {}) {
   const serialized = `${JSON.stringify(value)}\n`;
   mkdirSync(dirname(path), { recursive: true });
-  const temporary = `${path}.tmp`;
+  // `uniqueTemporary` is for files that two processes may save at once (the
+  // server and a host tool); other stores keep the fixed name.
+  const temporary = uniqueTemporary ? `${path}.${process.pid}.${randomBytes(4).toString("hex")}.tmp` : `${path}.tmp`;
   let descriptor = null;
   try {
     descriptor = openSync(temporary, "w", 0o600);

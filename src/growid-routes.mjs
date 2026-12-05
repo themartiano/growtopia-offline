@@ -51,10 +51,12 @@ export function createGrowIDRoutes({ accounts, serverLabel = "Growtopia Offline"
   // public login servers send to desktop clients.
   const clientJSON = (response, value) => send(response, 200, JSON.stringify(value), "text/html; charset=utf-8");
 
+  // A ticket is bound to the password it was earned with: after a reset or a
+  // deletion it no longer redeems.
   function issueTicket(name) {
     for (const [ticket, entry] of tickets) if (entry.expiresAt <= now()) tickets.delete(ticket);
     const ticket = randomBytes(24).toString("base64url");
-    tickets.set(ticket, { name, expiresAt: now() + TICKET_TTL_MS });
+    tickets.set(ticket, { name, hash: accounts.find(name)?.hash ?? null, expiresAt: now() + TICKET_TTL_MS });
     return ticket;
   }
 
@@ -62,10 +64,13 @@ export function createGrowIDRoutes({ accounts, serverLabel = "Growtopia Offline"
     const entry = typeof ticket === "string" ? tickets.get(ticket) : null;
     if (!entry) return null;
     tickets.delete(ticket);
-    return entry.expiresAt > now() ? entry.name : null;
+    if (entry.expiresAt <= now()) return null;
+    const account = accounts.find(entry.name);
+    return account && account.hash === entry.hash ? account.name : null;
   }
 
-  async function handle({ method, path, url, body, headers }, response) {
+  // `local` is true for requests from this Mac (not another LAN machine).
+  async function handle({ method, path, url, body, headers, local = true }, response) {
     if (path === "/player/login/dashboard") {
       const fields = textFieldsFromBody(body);
       if (process.env.GROWTOPIA_OFFLINE_DEBUG) log(`dashboard client data fields: ${Object.keys(fields).join(",")} name=${fields.tankIDName ?? fields.requestedName ?? "-"}`);
@@ -88,7 +93,7 @@ export function createGrowIDRoutes({ accounts, serverLabel = "Growtopia Offline"
       }
       const register = path.endsWith("/register");
       const result = register
-        ? await accounts.register(input.growId, input.password)
+        ? await accounts.register(input.growId, input.password, { allowClaim: local })
         : await accounts.login(input.growId, input.password);
       if (!result.ok) {
         json(response, { ok: false, field: result.field, message: result.message });

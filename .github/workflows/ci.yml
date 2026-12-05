@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    # Apple Silicon, like the players' Macs. No Growtopia client is installed
+    # here: tests that need it skip.
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Install (builds the native ENet transport)
+        run: npm ci
+      - name: Item databases
+        run: node tools/setup.mjs --with-test-fixtures
+      - name: Unit tests
+        run: node --test
+      - name: GrowID login over ENet
+        run: node tools/headless-integration.mjs --growid-only
+      - name: LAN admission
+        run: node tools/headless-lan.mjs
+      - name: Launcher self-test
+        run: |
+          xcrun swiftc -O -swift-version 5 -target arm64-apple-macosx13.0 \
+            native/offline_launcher.swift -o "$RUNNER_TEMP/GrowtopiaOffline"
+          "$RUNNER_TEMP/GrowtopiaOffline" --self-test

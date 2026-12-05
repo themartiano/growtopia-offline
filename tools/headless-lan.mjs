@@ -27,35 +27,58 @@ async function until(check, label) {
   throw new Error(`Timed out during ${label}\n${logs.slice(-4000)}`);
 }
 
-async function connect(profile, ports, invite) {
-  const proof = await fetch(`http://${address}:${ports.http}/offline/patch-ready`, {
-    method: "POST",
-    headers: {
-      "x-growtopia-patch-token": invite,
-      "x-growtopia-local-profile": profile,
-    },
-    signal: AbortSignal.timeout(3_000),
-  });
-  assert.equal(proof.status, 204);
+function enetClient() {
   const client = new Client({ enet: { ip: "127.0.0.1", port: 0, maxPeers: 2,
     channelLimit: 2, useNewPacket: { asClient: true } } });
   const received = [];
-  let peerID = null;
+  const state = { peerID: null, disconnected: false };
   client.host.setEmitter((event, ...args) => {
-    if (event === "connect") peerID = args[0];
+    if (event === "connect") state.peerID = args[0];
+    if (event === "disconnect") state.disconnected = true;
     if (event === "raw") received.push(Buffer.from(args[2]));
   });
   const timer = setInterval(() => client.host.service(), 1);
+  const values = packet => packet.length >= 61 && packet.readUInt32LE(0) === 4 && packet[4] === 1
+    ? decodeVariantList(packet).map(entry => entry.value) : [];
+  return {
+    received, state,
+    connect: (port) => assert.equal(client.connect(address, port), true),
+    send: text => client.send(state.peerID, 0, TextPacket.from(2, text)),
+    variant: (name, label) => until(() => received.map(values).find(v => v[0] === name), label),
+    close: () => { clearInterval(timer); client.host.close(); },
+  };
+}
+
+const http = (ports, path, init = {}) => fetch(`http://${address}:${ports.http}${path}`, { signal: AbortSignal.timeout(5_000), ...init });
+
+// A friend's client: invite proof, GrowID registration on the host's login
+// page, token login, handoff to the host's LAN address, then the game.
+async function joinFriend(profile, ports, invite) {
+  const proof = await http(ports, "/offline/patch-ready", { method: "POST", headers: { "x-growtopia-patch-token": invite } });
+  assert.equal(proof.status, 204);
+  const registered = await (await http(ports, "/player/growid/account/register", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ growId: profile, password: `${profile}-password` }) })).json();
+  assert.equal(registered.ok, true, `${profile} registers`);
+  const reply = JSON.parse(await (await http(ports, `/player/growid/login/validate?ticket=${registered.ticket}`)).text());
+  assert.equal(reply.status, "success");
+  const first = enetClient();
+  let handoff;
   try {
-    assert.equal(client.connect(address, ports.enet), true);
-    await until(() => received.find(packet => packet.readUInt32LE(0) === 1), `${profile} ENet admission`);
-    client.send(peerID, 0, TextPacket.from(2, `protocol|225\ngame_version|5.55\ntankIDName|${profile}`));
-    await until(() => received.find(packet => packet.length >= 61 && packet.readUInt32LE(0) === 4 && packet[4] === 1 &&
-      decodeVariantList(packet)[0]?.value === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), `${profile} login`);
-  } finally {
-    clearInterval(timer);
-    client.host.close();
-  }
+    first.connect(ports.enet);
+    await until(() => first.received.find(packet => packet.readUInt32LE(0) === 1), `${profile} ENet admission`);
+    first.send(`protocol|228\nltoken|${reply.token}\nplatformID|2`);
+    handoff = await first.variant("OnSendToServer", `${profile} handoff`);
+  } finally { first.close(); }
+  const [handoffAddress, , uuid] = handoff[4].split("|");
+  assert.equal(handoffAddress, address, "the handoff points at the host's LAN address");
+  const game = enetClient();
+  try {
+    game.connect(ports.enet);
+    await until(() => game.received.find(packet => packet.readUInt32LE(0) === 1), `${profile} reconnect`);
+    game.send(`tankIDName|offline-player\nprotocol|228\nlmode|1\nuser|${handoff[3]}\ntoken|${handoff[2]}\nUUIDToken|${uuid}\ndoorID|0`);
+    await game.variant("OnSuperMainStartAcceptLogonHrdxs47254722215a", `${profile} login`);
+  } finally { game.close(); }
 }
 
 try {
@@ -70,10 +93,27 @@ try {
     return enet && http ? { enet: Number(enet[1]), http: Number(http[1]) } : null;
   }, "LAN startup");
   const invite = readFileSync(join(root, "offline-patch-token"), "utf8").trim();
-  await connect("LANOne", ports, invite);
-  await connect("LANTwo", ports, invite);
+  if (address !== "127.0.0.1") {
+    // Without the invite, another machine can neither log in nor connect.
+    assert.equal((await http(ports, "/player/growid/account/register", { method: "POST",
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ growId: "Stranger", password: "stranger-pass" }) })).status, 403);
+    const stranger = enetClient();
+    try { stranger.connect(ports.enet); await until(() => stranger.state.disconnected, "uninvited peer rejected"); }
+    finally { stranger.close(); }
+  }
+  await joinFriend("LANOne", ports, invite);
+  await joinFriend("LANTwo", ports, invite);
+  // The invite never logs anyone in by name alone.
+  const impostor = enetClient();
+  try {
+    impostor.connect(ports.enet);
+    await until(() => impostor.received.find(packet => packet.readUInt32LE(0) === 1), "impostor admission");
+    impostor.send("protocol|225\ngame_version|5.62\ntankIDName|LANOne");
+    await impostor.variant("OnConsoleMessage", "impostor told to log in");
+    assert.equal(impostor.received.some(packet => packet.includes("OnSuperMainStartAcceptLogon")), false);
+  } finally { impostor.close(); }
   assert.equal(readFileSync(join(root, "offline-patch-token"), "utf8").trim(), invite);
-  console.log(`PASS: two profiles joined one LAN server through ${address}; reusable private invite stayed stable.`);
+  console.log(`PASS: uninvited access refused; two GrowIDs joined one LAN server through ${address}; a name alone logs nobody in; the invite stayed stable.`);
 } finally {
   if (child?.exitCode == null) {
     child.kill("SIGTERM");

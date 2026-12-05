@@ -3142,11 +3142,11 @@ async function runConsumableXPChecks() {
   const recipientSpawn=variantValues(bunnyRecipient.received.find(p=>variantValues(p)[0]==='OnSpawn'&&variantValues(p)[1].includes('type|local')))[1];
   const recipientAvatar=Number(/netID\|(\d+)/.exec(recipientSpawn)[1]);
   c.send(TankPacket.from({type:0,xPos:320,yPos:64}));
-  bunnyRecipient.send(TankPacket.from({type:0,xPos:640,yPos:64}));
+  bunnyRecipient.send(TankPacket.from({type:0,xPos:384,yPos:64}));
   let fenceMark=bunnyRecipient.received.length;bunnyRecipient.chat('/events');await bunnyRecipient.waitVariant('OnConsoleMessage',fenceMark,v=>v[1].includes('Use /event'));
   mark=c.received.length;c.chat('/item 616 1');await c.waitInventory(mark);
   const feedingClients=[c,bunnyRecipient,bunnyElsewhere],feedingMarks=feedingClients.map(client=>client.received.length);
-  c.send(TankPacket.from({type:3,info:616,netID:999,xPunch:20,yPunch:2}));
+  c.send(TankPacket.from({type:3,info:616,netID:999,xPunch:12,yPunch:2}));
   assert.equal(inventoryEntries(await c.waitInventory(feedingMarks[0])).has(616),false);
   for(const [index,client] of [c,bunnyRecipient].entries()) {
     await client.waitVariant('OnTalkBubble',feedingMarks[index],v=>v[1]===recipientAvatar&&v[2]==="`4'Awwwww!'``");

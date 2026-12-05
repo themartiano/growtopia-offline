@@ -54,7 +54,8 @@ for (const entry of wanted) {
     console.error("[setup] Couldn't download the item database. Check your internet connection and try again; it is only needed once.");
     process.exit(1);
   }
-  writeFileSync(`${path}.tmp`, data, { mode: 0o644 });
-  renameSync(`${path}.tmp`, path);
+  const temporary = `${path}.${process.pid}.${Date.now()}.tmp`;
+  writeFileSync(temporary, data, { mode: 0o644 });
+  renameSync(temporary, path);
   report(`item database ${entry.version} ready`);
 }

@@ -39,7 +39,7 @@ and play. Worlds, inventories and accounts are saved on your Mac.
 2. Growtopia opens. Click **Play Online**.
 3. Choose **Create GrowID**, pick a name (3–18 letters or numbers) and a
    password (at least 8 characters). Next time, use **Log in**, or just click
-   Play Online: the game remembers you.
+   Play Online: the game remembers you for 90 days after you last played.
 4. Enter a world name, or pick one from the list, and play.
 
 Closing the game stops the server too. Your progress saves automatically.
@@ -61,8 +61,12 @@ Each friend creates their own GrowID on the host's server.
 
 The host's Mac keeps all worlds and accounts, so friends' progress is saved
 there. Keep the invite within your group. Up to 32 players can be connected at
-once. Playing over the internet isn't supported. A VPN that puts everyone on
-one network (such as Tailscale) usually works.
+once. Only Macs that used the invite can reach the server.
+
+Game traffic on the network isn't encrypted, as in the original game's local
+protocol, so only host on networks you trust (your home network, or a VPN such
+as Tailscale that puts everyone on one private network). Playing over the open
+internet isn't supported.
 
 ## In the game
 

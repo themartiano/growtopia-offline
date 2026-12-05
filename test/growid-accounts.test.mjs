@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { GrowIDAccounts, validateNewGrowID, validateNewPassword } from "../src/growid-accounts.mjs";
+import { GrowIDAccounts, TOKEN_IDLE_MS, validateNewGrowID, validateNewPassword } from "../src/growid-accounts.mjs";
 import { LocalIdentityRegistry } from "../src/local-identities.mjs";
 import { createGrowIDRoutes } from "../src/growid-routes.mjs";
 import { prepareClientSave } from "../tools/prepare-client-home.mjs";
@@ -89,6 +89,42 @@ test("each account keeps only its most recent saved logins", async () => {
   } finally { f.cleanup(); }
 });
 
+test("only the host's Mac can claim a profile from an earlier build", async () => {
+  const f = fixture();
+  try {
+    f.identities.resolve("OldFriend");
+    const remote = await f.accounts.register("OldFriend", "steal-it-now", { allowClaim: false });
+    assert.equal(remote.ok, false); assert.match(remote.message, /already taken/);
+    assert.equal(f.accounts.find("OldFriend"), null);
+    assert.equal((await f.accounts.register("NewFriend", "fresh-account", { allowClaim: false })).ok, true);
+    assert.equal((await f.accounts.register("OldFriend", "claim-it-now")).ok, true);
+  } finally { f.cleanup(); }
+});
+
+test("saved logins expire after 90 days without use", async () => {
+  const f = fixture();
+  try {
+    await f.accounts.register("Seed42", "grow-a-tree");
+    const used = f.accounts.issueToken("Seed42");
+    const idle = f.accounts.issueToken("Seed42");
+    f.advance(TOKEN_IDLE_MS - 1_000);
+    assert.equal(f.accounts.resolveToken(used, { touch: true }), "Seed42");
+    f.advance(2_000);
+    assert.equal(f.accounts.resolveToken(idle), null);
+    assert.equal(f.accounts.resolveToken(used), "Seed42");
+  } finally { f.cleanup(); }
+});
+
+test("password hashing is limited to a few at a time", async () => {
+  const f = fixture();
+  try {
+    const replies = await Promise.all(Array.from({ length: 9 }, (_, index) => f.accounts.register(`Busy${index}`, "grow-a-tree")));
+    assert.equal(replies.filter(reply => reply.ok).length, 8);
+    assert.match(replies.find(reply => !reply.ok).message, /busy/);
+    assert.equal((await f.accounts.register("Busy8", "grow-a-tree")).ok, true);
+  } finally { f.cleanup(); }
+});
+
 function fakeResponse() {
   return {
     status: 0, headers: {}, body: "",
@@ -127,6 +163,27 @@ test("login routes serve the page, issue single-use tickets and resume tokens", 
     assert.equal(JSON.parse((await call("POST", "/player/growid/validate/checktoken", "refreshToken=bad")).body).status, "failed");
     assert.equal((await call("POST", "/player/growid/account/login", "growId=x", {})).status, 400);
     assert.equal((await call("GET", "/elsewhere")).handled, false);
+  } finally { f.cleanup(); }
+});
+
+test("login tickets stop working after a password reset; LAN players can't claim profiles", async () => {
+  const f = fixture();
+  try {
+    const routes = createGrowIDRoutes({ accounts: f.accounts });
+    const call = async (method, path, body = "", local = true) => {
+      const url = new URL(path, "http://127.0.0.1:17000");
+      const response = fakeResponse();
+      await routes.handle({ method, path: url.pathname, url, body, headers: { "content-type": "application/json" }, local }, response);
+      return response;
+    };
+    const registered = JSON.parse((await call("POST", "/player/growid/account/register", JSON.stringify({ growId: "Seed42", password: "grow-a-tree" }))).body);
+    assert.equal(registered.ok, true);
+    assert.equal((await f.accounts.setPassword("Seed42", "brand-new-pass")).ok, true);
+    assert.equal(JSON.parse((await call("GET", `/player/growid/login/validate?ticket=${registered.ticket}`)).body).status, "failed");
+    f.identities.resolve("OldFriend");
+    const claim = JSON.parse((await call("POST", "/player/growid/account/register", JSON.stringify({ growId: "OldFriend", password: "steal-it-now" }), false)).body);
+    assert.equal(claim.ok, false);
+    assert.equal(f.accounts.find("OldFriend"), null);
   } finally { f.cleanup(); }
 });
 
