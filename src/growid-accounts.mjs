@@ -124,6 +124,11 @@ export class GrowIDAccounts {
     const normalized = normalizeLocalIdentityName(trimmed);
     const legacy = normalized && this.identities.load().identities.find(entry => entry.key === normalized.key);
     if (legacy && !allowClaim) return { ok: false, field: "growId", message: "That GrowID is already taken. Pick another one or log in." };
+    // The first account takes over a save from before accounts existed, so it
+    // must be made on the host's Mac.
+    if (!allowClaim && this.identities.legacySaveUnclaimed()) {
+      return { ok: false, field: "growId", message: "The host needs to log in on their Mac first. Try again after that." };
+    }
     const nameError = legacy ? null : validateNewGrowID(trimmed);
     if (nameError) return { ok: false, field: "growId", message: nameError };
     const passwordError = validateNewPassword(password, trimmed);
@@ -170,6 +175,10 @@ export class GrowIDAccounts {
     const expected = account ? Buffer.from(account.hash, "base64") : Buffer.alloc(candidate.length);
     if (!account || expected.length !== candidate.length || !timingSafeEqual(expected, candidate)) {
       return { ok: false, field: "password", message: account ? "Wrong password. Try again." : "No GrowID with that name exists on this server. Create one first." };
+    }
+    // The password may have been reset while hashing.
+    if (this.find(account.name)?.hash !== account.hash) {
+      return { ok: false, field: "password", message: "This password was just changed. Log in with the new one." };
     }
     this.failures.delete(normalized.key);
     return { ok: true, name: account.name };

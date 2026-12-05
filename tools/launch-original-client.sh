@@ -93,16 +93,6 @@ export GROWTOPIA_OFFLINE_SERVER="$server_host"
 
 typeset sandbox_profile="$profile_path"
 typeset lan_profile=""
-if [[ "$server_host" != "127.0.0.1" ]]; then
-  lan_profile="$(/usr/bin/mktemp -t growtopia-lan-sandbox)"
-  /bin/cat > "$lan_profile" <<EOF
-(version 1)
-(allow default)
-(deny network*)
-(allow network-outbound (remote ip "$server_host:*"))
-EOF
-  sandbox_profile="$lan_profile"
-fi
 
 # sandbox-exec is an Apple platform binary, so dyld removes injection variables
 # before its main function. Set the variable from a shell already running
@@ -128,6 +118,18 @@ trap cleanup_game EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
+
+# Created after the cleanup trap, so a failed write never leaves it behind.
+if [[ "$server_host" != "127.0.0.1" ]]; then
+  lan_profile="$(/usr/bin/mktemp -t growtopia-lan-sandbox)"
+  /bin/cat > "$lan_profile" <<EOF
+(version 1)
+(allow default)
+(deny network*)
+(allow network-outbound (remote ip "$server_host:*"))
+EOF
+  sandbox_profile="$lan_profile"
+fi
 
 # Give the offline client its own preferences and save.dat so playing offline
 # never touches a real Growtopia login, settings or cache.

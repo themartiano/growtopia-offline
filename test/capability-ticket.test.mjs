@@ -267,3 +267,15 @@ test("launch profile is bound to one valid proof and cannot be changed by replay
   gate.renewStartupToken(); gate.issueTicket(gate.startupToken, { profileName: "Next" });
   assert.equal(gate.consumeNextEnetConnection().localProfileName, "Next");
 });
+
+test("checking a LAN invite admits nothing and leaves the host's pending ticket alone", () => {
+  const gate = createPatchedClientTicketGate({ reusableProof: true, randomBytes: deterministicRandom(0x3c) });
+  const invite = gate.startupToken;
+  assert.equal(gate.verifyProof(invite), true);
+  assert.equal(gate.verifyProof("00".repeat(STARTUP_TOKEN_BYTES)), false);
+  assert.equal(gate.verifyProof("not hex"), false);
+  assert.equal(gate.consumeNextEnetConnection().reason, "ticket-missing");
+  assert.equal(gate.issueTicket(invite, { profileName: "Host" }).accepted, true);
+  assert.equal(gate.verifyProof(invite), true);
+  assert.equal(gate.consumeNextEnetConnection().localProfileName, "Host");
+});

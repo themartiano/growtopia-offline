@@ -491,13 +491,22 @@ const invitedAddresses = new Map();
 function plainAddress(address) {
   return String(address ?? "").replace(/^::ffff:/u, "");
 }
-function addressAdmitted(address) {
+function isLoopback(address) {
   const plain = plainAddress(address);
-  return !LAN_MODE || plain === "127.0.0.1" || plain === "::1" || invitedAddresses.has(plain);
+  return plain === "127.0.0.1" || plain === "::1";
+}
+function addressAdmitted(address) {
+  return !LAN_MODE || isLoopback(address) || invitedAddresses.has(plainAddress(address));
 }
 
 const loginServer = createServer((request, response) => {
-  const requestURL = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`);
+  let requestURL;
+  try { requestURL = new URL(request.url ?? "/", `http://${HOST}:${LOGIN_PORT}`); }
+  catch {
+    response.writeHead(400, { "content-type": "text/plain; charset=utf-8", connection: "close" });
+    response.end("bad request\n");
+    return;
+  }
   const path = requestURL.pathname;
   let bodySize = 0;
   let tooLarge = false;
@@ -528,6 +537,17 @@ const loginServer = createServer((request, response) => {
       }
       const header = request.headers["x-growtopia-patch-token"];
       const presentedToken = Array.isArray(header) ? header[0] : header;
+      const remote = plainAddress(request.socket.remoteAddress);
+      if (LAN_MODE && !isLoopback(remote)) {
+        // A friend's invite admits their address. It never issues a launch
+        // ticket, so it can't pick a profile or skip the password.
+        const valid = patchTicketGate.verifyProof(presentedToken);
+        if (valid) invitedAddresses.set(remote, plainAddress(request.socket.localAddress));
+        else console.warn("[offline-lab] rejected invite from", remote);
+        response.writeHead(valid ? 204 : 403, { "cache-control": "no-store", connection: "close" });
+        response.end();
+        return;
+      }
       const result = patchTicketGate.issueTicket(presentedToken, {
         profileName: request.headers["x-growtopia-local-profile"] ?? null,
       });
@@ -541,7 +561,6 @@ const loginServer = createServer((request, response) => {
         return;
       }
       console.log("[offline-lab] exact-client patch proof accepted");
-      if (LAN_MODE) invitedAddresses.set(plainAddress(request.socket.remoteAddress), plainAddress(request.socket.localAddress));
       response.writeHead(204, {
         "cache-control": "no-store",
         connection: "close",
@@ -1082,12 +1101,13 @@ function authenticateLogin(session, fields) {
   // A launch proof alone logs in without a password (tools and tests use it).
   // Only this Mac may do that: over LAN, the invite would otherwise let any
   // friend log in as any player.
-  const trustedLaunch = session.launchProven && ["127.0.0.1", "::1"].includes(plainAddress(session.peer.native?.ip));
+  if (session.connectedAt !== undefined && Date.now() - session.connectedAt > LOGIN_DEADLINE_MS) return null;
+  const trustedLaunch = session.launchProven && isLoopback(session.peer.native?.ip);
   if (trustedLaunch && session.launchIdentityName) return { name: session.launchIdentityName, handoff: false };
   if (fields.UUIDToken !== undefined) {
     const entry = pendingHandoffs.get(fields.UUIDToken);
     pendingHandoffs.delete(fields.UUIDToken);
-    if (entry && entry.expiresAt > Date.now() && growIDAccounts.find(entry.name)) return { name: entry.name, handoff: false };
+    if (entry && entry.expiresAt > Date.now() && growIDAccounts.find(entry.name)?.hash === entry.hash) return { name: entry.name, handoff: false };
     sendConsole(session, "`4That login took too long.`` Please log in again.");
     return null;
   }
@@ -1109,7 +1129,10 @@ function sendLoginHandoff(session, name) {
   if (address === null || !identity.accepted) return false;
   for (const [uuid, entry] of pendingHandoffs) if (entry.expiresAt <= Date.now()) pendingHandoffs.delete(uuid);
   const uuid = randomUUID().replaceAll("-", "").toUpperCase();
-  pendingHandoffs.set(uuid, { name: identity.identity.name, expiresAt: Date.now() + HANDOFF_TTL_MS });
+  // Bound to the current password: a reset before the reconnect cancels it.
+  const hash = growIDAccounts.find(identity.identity.name)?.hash;
+  if (!hash) return false;
+  pendingHandoffs.set(uuid, { name: identity.identity.name, hash, expiresAt: Date.now() + HANDOFF_TTL_MS });
   session.peer.send(Variant.from(
     "OnSendToServer", PORT, randomInt(1, 0x7fffffff), identity.identity.userID,
     `${address}|0|${uuid}`, 1, identity.identity.name,
@@ -1121,7 +1144,7 @@ function sendInitialSession(peer, login, identityName) {
   const protocol = login.protocol || "225";
   const session = sessions.get(peer.data.netID);
   if (!bindSessionIdentity(session, identityName)) {
-    setTimeout(() => peer.disconnect("later"), 250);
+    setTimeout(() => { if (sessions.get(peer.data.netID) === session) peer.disconnect("later"); }, 250);
     return;
   }
   const displayName = session.profile.displayName;
@@ -6508,7 +6531,10 @@ server.on("connect", (netID) => {
     peer.disconnect("now");
     return;
   }
-  const admission = patchTicketGate.consumeNextEnetConnection();
+  // Only this Mac's own client can hold a launch ticket.
+  const admission = isLoopback(peer.native.ip) || PROBE_ONLY
+    ? patchTicketGate.consumeNextEnetConnection()
+    : { accepted: false };
   if (admission.accepted && !PROBE_ONLY && !LAN_MODE) {
     // Every additional local client must prove possession of a fresh private
     // launch capability. Consumed proofs remain unusable after rotation.
@@ -6520,6 +6546,7 @@ server.on("connect", (netID) => {
     netID, peer, loggedIn: false, inWorld: false,
     launchProven: admission.accepted === true,
     launchIdentityName: admission.localProfileName ?? null,
+    connectedAt: PROBE_ONLY ? undefined : Date.now(),
   };
   sessions.set(netID, session);
   // A connection that never logs in must not hold one of the player slots.
@@ -6561,7 +6588,7 @@ server.on("raw", (netID, channelID, data) => {
       if (type === 2 && (fields.ltoken !== undefined || fields.tankIDName !== undefined || fields.UUIDToken !== undefined)) {
         const login = authenticateLogin(session, fields);
         if (login === null) {
-          setTimeout(() => session.peer.disconnect("later"), 250);
+          setTimeout(() => { if (sessions.get(netID) === session) session.peer.disconnect("later"); }, 250);
           return;
         }
         if (login.handoff && sendLoginHandoff(session, login.name)) return;

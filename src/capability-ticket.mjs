@@ -156,6 +156,12 @@ export function createPatchedClientTicketGate({
     };
   }
 
+  // Checks a proof without issuing a ticket. LAN players use it to present the
+  // invite: it admits their address but grants no passwordless login.
+  function verifyProof(presentedStartupToken) {
+    return inspectPresentedToken(startupTokenBytes, presentedStartupToken).matches;
+  }
+
   function renewStartupToken() {
     if (ticketState === "pending" && currentTime() < expiresAt) {
       return { accepted: false, reason: "ticket-pending" };
@@ -173,6 +179,7 @@ export function createPatchedClientTicketGate({
   return Object.freeze({
     get startupToken() { return startupTokenBytes.toString("hex"); },
     issueTicket,
+    verifyProof,
     consumeNextEnetConnection,
     renewStartupToken,
   });

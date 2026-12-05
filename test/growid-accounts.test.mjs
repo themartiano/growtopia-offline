@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { GrowIDAccounts, TOKEN_IDLE_MS, validateNewGrowID, validateNewPassword } from "../src/growid-accounts.mjs";
@@ -98,6 +98,38 @@ test("only the host's Mac can claim a profile from an earlier build", async () =
     assert.equal(f.accounts.find("OldFriend"), null);
     assert.equal((await f.accounts.register("NewFriend", "fresh-account", { allowClaim: false })).ok, true);
     assert.equal((await f.accounts.register("OldFriend", "claim-it-now")).ok, true);
+  } finally { f.cleanup(); }
+});
+
+test("LAN players can't take over a save from before accounts existed", async () => {
+  const f = fixture();
+  try {
+    writeFileSync(join(f.directory, "player.json"), "{}");
+    const remote = await f.accounts.register("Friend1", "grow-a-tree", { allowClaim: false });
+    assert.equal(remote.ok, false); assert.match(remote.message, /host needs to log in/);
+    assert.equal(f.identities.load().identities.length, 0);
+    assert.equal((await f.accounts.register("HostName", "grow-a-tree")).ok, true);
+    assert.equal(f.identities.load().identities[0].userID, 1);
+    assert.equal((await f.accounts.register("Friend1", "grow-a-tree", { allowClaim: false })).ok, true);
+  } finally { f.cleanup(); }
+});
+
+test("a password reset during login wins", async () => {
+  const f = fixture();
+  try {
+    await f.accounts.register("Seed42", "grow-a-tree");
+    // Reset the password between the login's lookup and its check.
+    const lookup = f.accounts.find.bind(f.accounts);
+    let lookups = 0;
+    f.accounts.find = name => {
+      if (++lookups === 2) { const state = f.accounts.load(); state.accounts[0].hash = "reset"; f.accounts.save(state); }
+      return lookup(name);
+    };
+    const reply = await f.accounts.login("Seed42", "grow-a-tree");
+    f.accounts.find = lookup;
+    await f.accounts.setPassword("Seed42", "brand-new-pass");
+    assert.equal(reply.ok, false); assert.match(reply.message, /just changed/);
+    assert.equal((await f.accounts.login("Seed42", "brand-new-pass")).ok, true);
   } finally { f.cleanup(); }
 });
 

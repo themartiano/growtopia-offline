@@ -104,6 +104,10 @@ export class LocalIdentityRegistry {
   load() {
     return existsSync(this.path) ? localIdentityStateFromJSON(JSON.parse(readFileSync(this.path, "utf8"))) : createLocalIdentityState();
   }
+  // True while a save from before identities existed waits for user ID 1.
+  legacySaveUnclaimed() {
+    return this.load().nextUserID === 1 && existsSync(join(this.baseDirectory, "player.json"));
+  }
   resolve(requestedName) {
     const state = this.load();
     const legacy = state.nextUserID === 1 && existsSync(join(this.baseDirectory, "player.json"));
