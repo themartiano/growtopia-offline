@@ -1042,7 +1042,10 @@ function handoffAddress(session) {
       if (address.every((octet, index) => (octet & mask[index]) === (peerOctets[index] & mask[index]))) return entry.address;
     }
   }
-  return null;
+  // Otherwise (a VPN, or a routed network) use the address the launcher put
+  // in the invite, which the joining client is restricted to.
+  const interfaces = networkInterfaces();
+  return [...(interfaces.en0 ?? []), ...(interfaces.en1 ?? [])].find(entry => entry.family === "IPv4" && !entry.internal)?.address ?? null;
 }
 
 // Returns { name, handoff } for an acceptable login packet, or null after
@@ -6425,6 +6428,27 @@ function announceReady() {
   console.log(`[offline-lab] launch client with the ${LAN_MODE ? "LAN-capable" : "loopback-only"} launcher`);
 }
 
+// Pumps ENet without blocking Node: drain every queued event (bounded, so
+// HTTP and timers still run), then poll again shortly while idle.
+function listenENet() {
+  server.host.setEmitter(server.emit.bind(server));
+  const pump = () => {
+    let dispatched = 0;
+    try {
+      while (dispatched < 256 && server.host.service()) dispatched++;
+    } catch (error) {
+      // A failing packet handler must not take every player down with it.
+      console.error("[offline-lab] packet handling failed", error);
+      if (/host is closed/u.test(String(error?.message))) { process.exitCode = 1; return; }
+      dispatched = 1;
+    }
+    if (dispatched > 0) setImmediate(pump);
+    else setTimeout(pump, 1);
+  };
+  pump();
+  server.emit("ready");
+}
+
 server.on("ready", () => {
   enetReady = true;
   announceReady();
@@ -6766,5 +6790,5 @@ loginServer.on("listening", () => {
 });
 
 loginServer.listen(LOGIN_PORT, HOST);
-server.listen();
+listenENet();
 if (!PROBE_ONLY) refreshLocalEvents();

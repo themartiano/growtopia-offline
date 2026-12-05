@@ -6,7 +6,6 @@ use rusty_enet as enet;
 use std::net::{Ipv4Addr, SocketAddrV4};
 use std::str::FromStr;
 use std::sync::{Mutex, MutexGuard};
-use std::time::Duration;
 use std::{net::SocketAddr, net::UdpSocket};
 
 #[napi(js_name = "Host")]
@@ -476,9 +475,12 @@ impl Host {
   /// Checks for events on the host and shuttles packets between the host and its peers.
   /// Should be called regularly for adequate performance.
   /// Dispatches events to the emitter callback set via set_emitter().
+  /// Returns true when an event was dispatched, so callers can drain queued
+  /// events and only wait when the host is idle. It never sleeps: blocking
+  /// here would stall the whole Node.js event loop.
   /// @throws Error if emitter is not set
   #[napi]
-  pub fn service(&mut self, env: Env) -> Result<()> {
+  pub fn service(&mut self, env: Env) -> Result<bool> {
     if self.host.is_none() {
       return Err(Error::new(Status::GenericFailure, "ENet host is closed"));
     }
@@ -549,11 +551,10 @@ impl Host {
           }
           _ => {}
         }
+        return Ok(true);
       }
-
-      std::thread::sleep(Duration::from_millis(10));
     }
 
-    Ok(())
+    Ok(false)
   }
 }

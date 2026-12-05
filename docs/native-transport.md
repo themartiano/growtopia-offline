@@ -53,6 +53,19 @@ The harness clears its service timer and closes the active client on every
 stop, including cleanup after a failed check. Callers must explicitly close
 hosts; this is not a replacement for a general native finalizer.
 
+## Non-blocking service loop
+
+Upstream `Host.service()` slept 10 ms on the Node.js main thread after every
+call, even when it had just handled an event. On macOS that sleep often
+stretched to ~50 ms, so the server handled at most one packet per sleep and
+stalled HTTP and timers in the meantime. A Re-apply on a large area lock
+(about 200 tile updates) took over ten seconds to reach the client.
+
+The vendored `service()` now never sleeps and returns `true` when it dispatched
+an event. The server drains up to 256 events per turn, yields with
+`setImmediate`, and polls every 1 ms only while idle (about 2% CPU on an idle
+M-series Mac). A failing packet handler is logged without stopping the loop.
+
 ## Build and load
 
 `npm ci` runs `npm run build:native` after installing the locked JavaScript SDK.
