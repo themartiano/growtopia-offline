@@ -1110,7 +1110,7 @@ function sendInitialSession(peer, login, identityName) {
       0,
     ),
     Variant.from("SetHasGrowID", 1, session.identityName, ""),
-    Variant.from("OnConsoleMessage", "`2Growtopia Offline Lab connected locally.``"),
+    Variant.from("OnConsoleMessage", "`2Welcome to Growtopia Offline!``"),
     ...animationPreferenceStatePackets(session.animationPreferences),
     gemBalancePacket(session.gems, session.controls),
   );

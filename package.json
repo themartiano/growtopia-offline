@@ -1,13 +1,14 @@
 {
-  "name": "growtopia-offline-lab",
+  "name": "growtopia-offline",
   "version": "0.1.0",
   "private": true,
-  "description": "Local-only Growtopia protocol and gameplay preservation experiment",
+  "description": "Play the official Growtopia macOS client on your own Mac or local network",
   "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "setup": "node tools/setup.mjs",
     "build:app": "./tools/build-offline-app.sh",
+    "release": "./tools/build-release.sh",
     "play": "./tools/run-offline-lab.sh",
     "start": "node src/server.mjs",
     "probe": "node src/server.mjs --probe",

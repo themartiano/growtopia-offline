@@ -1,5 +1,6 @@
 import { resolve, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { homedir } from "node:os";
 
 // Loopback is fixed in server.mjs. Alternate state roots and ephemeral ports
 // allow real protocol tests without touching the player's saves or ticket.
@@ -7,11 +8,15 @@ import { fileURLToPath } from "node:url";
 // GROWTOPIA_OFFLINE_HOME relocates saves (`data/`) and runtime files
 // (`runtime/`: item database, launch capability). The packaged app points it
 // at ~/Library/Application Support/Growtopia Offline; a source checkout uses
-// the repository itself.
+// the repository itself. Code running from inside the app bundle defaults to
+// the app's folder too, so host tools work without extra setup.
+const CODE_ROOT = fileURLToPath(new URL("..", import.meta.url));
+const PACKAGED = CODE_ROOT.includes(".app/Contents/Resources/app");
+
 export function parseServerOptions(args = [], { cwd = process.cwd(), env = process.env } = {}) {
   const home = env.GROWTOPIA_OFFLINE_HOME
     ? resolve(cwd, env.GROWTOPIA_OFFLINE_HOME)
-    : fileURLToPath(new URL("..", import.meta.url));
+    : PACKAGED ? join(homedir(), "Library", "Application Support", "Growtopia Offline") : CODE_ROOT;
   const result = {
     port: 16999,
     loginPort: 17000,

@@ -67,7 +67,7 @@ export function createGrowIDRoutes({ accounts, serverLabel = "Growtopia Offline"
   async function handle({ method, path, url, body, headers }, response) {
     if (path === "/player/login/dashboard") {
       const fields = textFieldsFromBody(body);
-      if (process.env.GROWTOPIA_OFFLINE_DEBUG) log(`dashboard client data fields: ${Object.keys(fields).join(",")} name=${fields.tankIDName ?? fields.requestedName ?? "-"} raw=${JSON.stringify(body.slice(0, 80))}`);
+      if (process.env.GROWTOPIA_OFFLINE_DEBUG) log(`dashboard client data fields: ${Object.keys(fields).join(",")} name=${fields.tankIDName ?? fields.requestedName ?? "-"}`);
       const suggestedName = fields.tankIDName || fields.requestedName || "";
       send(response, 200, renderLoginPage({ suggestedName: /^[A-Za-z0-9_-]{1,32}$/.test(suggestedName) ? suggestedName : "", serverLabel }),
         "text/html; charset=utf-8");

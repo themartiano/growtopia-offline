@@ -212,6 +212,7 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Show Logs", action: #selector(showLogs), keyEquivalent: "l").target = self
         appMenu.addItem(withTitle: "Show Saved Data", action: #selector(showData), keyEquivalent: "").target = self
+        appMenu.addItem(withTitle: "Reset a GrowID Password…", action: #selector(resetPassword), keyEquivalent: "").target = self
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Growtopia Offline", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         let editMenu = NSMenu(title: "Edit")
@@ -451,6 +452,38 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         let files = [configuration.serverLog, configuration.sessionLog].filter { FileManager.default.fileExists(atPath: $0.path) }
         if files.isEmpty { NSWorkspace.shared.open(configuration.logs) }
         else { NSWorkspace.shared.activateFileViewerSelecting(files) }
+    }
+
+    // For the host: a player who forgot their password gets a new random one.
+    @objc private func resetPassword() {
+        guard let configuration else { return }
+        let alert = NSAlert()
+        alert.messageText = "Reset a GrowID password"
+        alert.informativeText = "Enter the player's GrowID. They get a new random password, and their saved logins are signed out."
+        alert.addButton(withTitle: "Reset")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+        field.placeholderString = "GrowID"
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        let name = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        let tool = configuration.root.appendingPathComponent("tools/growid.mjs")
+        let (code, output) = configuration.run(configuration.node, [tool.path, "reset-password", name])
+        let result = NSAlert()
+        if code == 0, let line = output.split(separator: "\n").first(where: { $0.hasPrefix("New password for ") }) {
+            let password = String(line.split(separator: ":").last ?? "").trimmingCharacters(in: .whitespaces)
+            result.messageText = "New password for \(name)"
+            result.informativeText = "\(password)\n\nIt has been copied. Give it to the player; they can log in with it right away."
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString(password, forType: .string)
+        } else {
+            result.alertStyle = .warning
+            result.messageText = "Couldn't reset the password"
+            result.informativeText = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        result.runModal()
     }
 
     @objc private func showData() {

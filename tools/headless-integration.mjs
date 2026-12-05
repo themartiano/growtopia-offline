@@ -1189,7 +1189,7 @@ async function runVendingOwnerChecks() {
     const reply = (fields, x = 2) => c.send(TextPacket.from(2, `action|dialog_return\ndialog_name|vending_edit\ntilex|${x}\ntiley|0\n${fields}`));
     const extra = () => freshStore().loadWorld("HEADLESS").tileAt(2, 0).extra;
     const beforeDistantOpen = freshStore().loadWorld("HEADLESS").toJSON(), beforeDistantPlayer = freshStore().loadPlayerState();
-    await move(5); let mark = c.received.length; c.tile(32, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("That tile is out of reach"));
+    await move(6); let mark = c.received.length; c.tile(32, 2, 0); await c.waitVariant("OnConsoleMessage", mark, v => v[1].includes("That tile is out of reach"));
     assert.equal(c.received.slice(mark).some(p => variantValues(p)[0] === "OnDialogRequest"), false);
     assert.deepEqual(freshStore().loadWorld("HEADLESS").toJSON(), beforeDistantOpen);
     assert.deepEqual(freshStore().loadPlayerState(), beforeDistantPlayer);
@@ -5353,12 +5353,14 @@ async function runLocalIdentityChecks() {
   await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Choose a local profile name"));
   assert.deepEqual(registry.load(), registryBefore);
   duplicate.chat("/item 2 199"); duplicate.tile(242, 7, 2);
-  duplicate.send(TextPacket.from(2, "protocol|225\ntankIDName|OFFLINE-HEADLESS"));
-  await duplicate.waitVariant("OnConsoleMessage", 0, v => v[1].includes("already connected"));
+  duplicate.close(); // a rejected login is disconnected by the server
+  const retry = await connect({ serverPorts: a.ports, autoLogin: false });
+  retry.send(TextPacket.from(2, "protocol|225\ntankIDName|OFFLINE-HEADLESS"));
+  await retry.waitVariant("OnConsoleMessage", 0, v => v[1].includes("Already playing"));
   assert.deepEqual(fresh(1).loadPlayerState(), before);
   assert.equal(fresh(1).loadWorld("HEADLESS").tileAt(7, 2).fg, 0);
-  assert.equal(duplicate.received.some(p => variantValues(p)[0] === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), false);
-  duplicate.disconnect(); duplicate.close();
+  for (const peer of [duplicate, retry]) assert.equal(peer.received.some(p => variantValues(p)[0] === "OnSuperMainStartAcceptLogonHrdxs47254722215a"), false);
+  retry.close();
   const newcomer = await connect({ serverPorts: a.ports, localName: "NewThird" });
   await newcomer.waitInventory(0);
   const newcomerID = registry.load().identities.find(identity => identity.key === "newthird").userID;

@@ -97,7 +97,7 @@ export function buildLocalProfileDialog(source = {}, status = null) {
   return [
     "set_default_color|`o",
     "add_label_with_icon|big|`wLocal Sandbox Profile``|left|32|",
-    "add_smalltext|These values are stored only in this offline lab.|",
+    "add_smalltext|These values are stored only on this server.|",
     statusLine,
     `add_text_input|profile_name|Display name|${profile.displayName}|24|`,
     `add_text_input|profile_level|Level (1-${LOCAL_PROFILE_LEVEL_MAX})|${profile.level}|3|`,
