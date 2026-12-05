@@ -2811,10 +2811,10 @@ async function runExperiencePotionChecks() {
   const target = await connect({ serverPorts: c.ports, localName: 'PotionTarget' });
   await target.waitInventory(0);
   c.send(TankPacket.from({ type: 0, xPos: 320, yPos: 64 }));
-  target.send(TankPacket.from({ type: 0, xPos: 640, yPos: 64 }));
+  target.send(TankPacket.from({ type: 0, xPos: 384, yPos: 64 }));
   await fence(c); await fence(target);
   const unchanged = fresh().loadPlayerState();
-  for (const x of [11, 20]) {
+  for (const x of [11, 12]) {
     mark = c.received.length; c.tile(1488, x, 2);
     await c.waitVariant('OnConsoleMessage', mark, v => v[1].includes('only be used on yourself'));
     assert.deepEqual(fresh().loadPlayerState(), unchanged);
@@ -3040,7 +3040,7 @@ async function runOrdinaryFoodChecks() {
   world.tileAt(6,0).flags=0;fresh().saveWorld(world);
   c=await connect();await c.waitInventory(0);
   const recipient=await connect({serverPorts:c.ports,localName:'FoodRecipient'});await recipient.waitInventory(0);
-  c.send(TankPacket.from({type:0,xPos:320,yPos:64}));recipient.send(TankPacket.from({type:0,xPos:640,yPos:64}));
+  c.send(TankPacket.from({type:0,xPos:320,yPos:64}));recipient.send(TankPacket.from({type:0,xPos:384,yPos:64}));
   const fence=async client=>{const mark=client.received.length;client.chat('/events');await client.waitVariant('OnConsoleMessage',mark,v=>v[1].includes('Use /event'));};
   await fence(c);await fence(recipient);
   const targetID=new LocalIdentityRegistry(dataDirectory).resolve('FoodRecipient').identity.userID;
@@ -3054,7 +3054,7 @@ async function runOrdinaryFoodChecks() {
     mark=c.received.length;c.send(TankPacket.from({type:10,info:id}));
     assert.equal(inventoryEntries(await c.waitInventory(mark)).get(id),1);
     await c.waitVariant('OnTalkBubble',mark,v=>v[2]===':D`#YUM!``');uses++;
-    const targetMark=recipient.received.length;mark=c.received.length;c.tile(id,20,2);
+    const targetMark=recipient.received.length;mark=c.received.length;c.tile(id,12,2);
     assert.equal(inventoryEntries(await c.waitInventory(mark)).has(id),false);uses++;
     await recipient.waitVariant('OnTalkBubble',targetMark,v=>v[1]===avatar&&v[2]===':D`#YUM!``');
     const flying=await recipient.waitPacket(p=>p.readUInt32LE(0)===4&&p[4]===19&&p.readInt32LE(48)===id&&p.readInt32LE(12)===avatar,'ordinary food animation',targetMark);
