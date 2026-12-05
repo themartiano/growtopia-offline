@@ -1,9 +1,10 @@
+import { maxClientItemID } from "./item-limits.mjs";
 export const DISPLAY_SHELF_ITEM_IDS = new Set([3794, 10190, 10552, 14962]);
 export const DISPLAY_SHELF_ITEM_TYPE = 83;
 export const TILE_EXTRA_TYPE_DISPLAY_SHELF = 43;
 
 function itemID(value) {
-  return Number.isInteger(value) && value >= 0 && value <= 15_795 ? value : 0;
+  return Number.isInteger(value) && value >= 0 && value <= maxClientItemID() ? value : 0;
 }
 
 export function isDisplayShelfItem(item) {

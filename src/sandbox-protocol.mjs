@@ -144,6 +144,7 @@ import { planSeedGrowthStart } from "./seed-growth-modifiers.mjs";
 import { GAME_TILE_IDS, sanitizeGameTileExtra } from './game-tile-extra.mjs';
 import { GAME_GENERATOR_ID, createGameGeneratorExtra } from './game-generator-extra.mjs';
 import { CHALLENGE_TIMER_ID, CHALLENGE_FLAG_IDS, sanitizeChallengeFlagExtra, sanitizeChallengeTimerExtra } from './challenge-extra.mjs';
+import { maxClientItemID } from "./item-limits.mjs";
 
 export { BEDROCK_ITEM_ID, isPermanentBedrockBoundaryTile };
 
@@ -601,7 +602,7 @@ function isStructurallyValidInventoryItem(item) {
     !item ||
     !Number.isInteger(item.id) ||
     item.id < 1 ||
-    item.id > 15_795 ||
+    item.id > maxClientItemID() ||
     CLIENT_STILL_REMOVES_ITEM_IDS.has(item.id)
   ) {
     return false;

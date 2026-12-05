@@ -1,3 +1,4 @@
+import { maxClientItemID } from "./item-limits.mjs";
 // Exact Mac v5.55 ARM64 evidence (SHA-256
 // 8485a620b08f456ca846766e25ce06d8daa5465de2ce27f50a56c194dcdf5e21):
 // - item type 76 selects TileExtra discriminator 35 and clears a u32 at
@@ -10,7 +11,8 @@
 export const PAINTING_EASEL_ITEM_ID = 3528;
 export const PAINTING_EASEL_ITEM_TYPE = 76;
 export const TILE_EXTRA_TYPE_PAINTING_EASEL = 35;
-export const MAX_PINNED_PAINTING_ITEM_ID = 15_795;
+// Painting IDs share the client's item range (see item-limits.mjs).
+export const MAX_PINNED_PAINTING_ITEM_ID = 0xffff;
 
 export function isPaintingEaselItem(item) {
   return Boolean(
@@ -24,7 +26,7 @@ function validatedDisplayedItemID(value, itemLookup) {
   if (
     !Number.isInteger(value) ||
     value < 0 ||
-    value > MAX_PINNED_PAINTING_ITEM_ID
+    value > maxClientItemID()
   ) {
     return 0;
   }

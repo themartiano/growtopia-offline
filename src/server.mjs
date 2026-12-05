@@ -92,6 +92,7 @@ import { LocalIdentityRegistry, normalizeLocalIdentityName } from "./local-ident
 import { GrowIDAccounts } from "./growid-accounts.mjs";
 import { createGrowIDRoutes } from "./growid-routes.mjs";
 import { textFields } from "./protocol-text.mjs";
+import { setMaxClientItemID } from "./item-limits.mjs";
 import { parseServerOptions } from "./server-options.mjs";
 import { loadItemDatabase } from "./item-database.mjs";
 import { creditGems, encodeGemBalanceVariant } from "./gems.mjs";
@@ -380,6 +381,7 @@ const itemDataHash = protonFileHash(itemData);
 const compressedItemData = deflateSync(itemData);
 const itemCatalog = decodeItemCatalog(itemData);
 const itemLookup = buildItemLookup(itemCatalog.items);
+setMaxClientItemID(Math.max(...itemCatalog.items.map(item => item.id)));
 const seedSpliceRecipeLookup = buildSeedSpliceRecipeLookup(itemLookup);
 const safeCreativeItems = itemCatalog.items.filter(isClientInventorySafeItem);
 const transmutableClothingItems = itemCatalog.items.filter(
@@ -6437,10 +6439,11 @@ function listenENet() {
     try {
       while (dispatched < 256 && server.host.service()) dispatched++;
     } catch (error) {
-      // A failing packet handler must not take every player down with it.
+      // Fail stop, as before: a handler that throws (for example a failed
+      // save) must not leave players on state that differs from the disk.
+      // Startup recovery replays the journals on the next launch.
       console.error("[offline-lab] packet handling failed", error);
-      if (/host is closed/u.test(String(error?.message))) { process.exitCode = 1; return; }
-      dispatched = 1;
+      process.exit(1);
     }
     if (dispatched > 0) setImmediate(pump);
     else setTimeout(pump, 1);

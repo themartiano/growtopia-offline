@@ -7,7 +7,7 @@ const escapeHTML = value => String(value).replace(/[&<>"']/g, character => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
 })[character]);
 
-export function renderLoginPage({ suggestedName = "", serverLabel = "Growtopia Offline" } = {}) {
+export function renderLoginPage({ suggestedName = "", serverLabel = "Growtopia Offline", notice = "" } = {}) {
   const name = escapeHTML(suggestedName);
   return `<!doctype html>
 <html lang="en">
@@ -65,7 +65,7 @@ export function renderLoginPage({ suggestedName = "", serverLabel = "Growtopia O
       <input id="confirm" name="confirm" type="password" maxlength="128" autocomplete="new-password">
       <div class="hint">At least 8 characters.</div>
     </div>
-    <p class="error" id="error" role="alert"></p>
+    <p class="error" id="error" role="alert">${escapeHTML(notice)}</p>
     <button class="submit" id="submit" type="submit">Log in</button>
   </form>
   <p class="foot">Forgot your password? The server host can reset it.</p>

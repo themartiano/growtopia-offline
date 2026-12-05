@@ -64,7 +64,8 @@ stalled HTTP and timers in the meantime. A Re-apply on a large area lock
 The vendored `service()` now never sleeps and returns `true` when it dispatched
 an event. The server drains up to 256 events per turn, yields with
 `setImmediate`, and polls every 1 ms only while idle (about 2% CPU on an idle
-M-series Mac). A failing packet handler is logged without stopping the loop.
+M-series Mac). A packet handler that throws still stops the server with
+status 1, as before, so a failed save never leaves players on unsaved state.
 
 ## Build and load
 

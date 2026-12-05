@@ -5666,7 +5666,7 @@ async function runGrowIDLoginChecks() {
   const resumed = JSON.parse(await resume.text()); assert.equal(resumed.status, "success"); assert.equal(resumed.token, reply.token);
   const stale = await fetch(`http://127.0.0.1:${ports.login}/player/growid/checktoken`, {
     method: "POST", body: "refreshToken=not-a-real-token&clientData=x", signal: AbortSignal.timeout(3000) });
-  assert.equal(JSON.parse(await stale.text()).status, "failed");
+  assert.match(await stale.text(), /saved login has expired/, "a stale saved login falls back to the login form");
   // ENet: the token login is handed off like a sub-server redirect, which is
   // what makes the real client save its token.
   let mark = c.received.length;

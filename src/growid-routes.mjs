@@ -8,7 +8,8 @@ import { renderLoginPage } from "./login-page.mjs";
 //   GET  /player/growid/login/validate?ticket=…    page navigates here; the
 //        client reads any URL containing "validate" back as JSON
 //   POST /player/growid/checktoken      saved-token login on later launches;
-//        redirected (307) under /validate/ so the client reads the reply
+//        redirected (307) under /validate/ so the client reads the reply, or
+//        answered with the login page when the token no longer works
 //
 // The client then sends the token on ENet as `ltoken|`.
 
@@ -109,6 +110,15 @@ export function createGrowIDRoutes({ accounts, serverLabel = "Growtopia Offline"
     }
 
     if (path === "/player/growid/checktoken") {
+      // A saved login that no longer works (password reset, account deleted)
+      // gets the login form instead: answering with a failed JSON would make
+      // the client retry the same token forever.
+      const token = new URLSearchParams(body).get("refreshToken");
+      if (!accounts.resolveToken(token)) {
+        send(response, 200, renderLoginPage({ suggestedName: "", serverLabel, notice: "Your saved login has expired. Please log in again." }),
+          "text/html; charset=utf-8");
+        return true;
+      }
       send(response, 307, "", "text/plain", { location: `/player/growid/validate/checktoken${url.search}` });
       return true;
     }

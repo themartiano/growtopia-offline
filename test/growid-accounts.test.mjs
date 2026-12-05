@@ -117,8 +117,11 @@ test("login routes serve the page, issue single-use tickets and resume tokens", 
     const reply = JSON.parse((await call("GET", `/player/growid/login/validate?ticket=${registered.ticket}`)).body);
     assert.equal(reply.status, "success"); assert.equal(reply.accountType, "growtopia"); assert.equal(reply.accountAge, 2);
     assert.equal(JSON.parse((await call("GET", `/player/growid/login/validate?ticket=${registered.ticket}`)).body).status, "failed");
-    const redirect = await call("POST", "/player/growid/checktoken?valKey=x");
+    const redirect = await call("POST", "/player/growid/checktoken?valKey=x", `refreshToken=${encodeURIComponent(reply.token)}&clientData=x`);
     assert.equal(redirect.status, 307); assert.equal(redirect.headers.location, "/player/growid/validate/checktoken?valKey=x");
+    // A saved login that stopped working shows the login form, not a dead end.
+    const expired = await call("POST", "/player/growid/checktoken?valKey=x", "refreshToken=stale&clientData=x");
+    assert.equal(expired.status, 200); assert.match(expired.body, /<form id="form"/); assert.match(expired.body, /saved login has expired/);
     const resumed = JSON.parse((await call("POST", "/player/growid/validate/checktoken", `refreshToken=${encodeURIComponent(reply.token)}&clientData=x`)).body);
     assert.equal(resumed.token, reply.token);
     assert.equal(JSON.parse((await call("POST", "/player/growid/validate/checktoken", "refreshToken=bad")).body).status, "failed");
