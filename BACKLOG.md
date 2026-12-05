@@ -39,9 +39,9 @@ verification/checkpoint, then work from this order:
    changed tile updates, with separate inventory/gem transfers and duplicate-login
    rejection. Shared tile damage now combines players and tool strengths while
    preserving progress through denial, public use and travel; see
-   [shared damage](docs/shared-tile-damage.md). The launcher now offers an existing/
-   new local-profile picker and explicit `--profile` selection, bound to its
-   one-use launch proof; [launcher profiles](docs/launcher-profiles.md).
+   [shared damage](docs/shared-tile-damage.md). Players now log in with GrowID
+   accounts through the client's own login page (see
+   [development](docs/development.md#how-it-fits-together)).
    Rendered picker/original-client verification and broader multiplayer effects
    remain shared-system priorities before more individual jammer work.
    Owner-issued invitations now use the native player picker, explicit self-Wrench

@@ -1,53 +1,58 @@
-# Native Mac launcher
+# Mac launcher
 
-Open **Growtopia Offline.app**, choose a player or type a new local handle, and
-click **Play**. A native AppKit window replaces the Terminal and AppleScript
-picker for this path. No game starts merely by opening the launcher.
+`native/offline_launcher.swift` is the AppKit app players double-click. It
+prepares the first run, starts the server and the official client together,
+and stops both when the game closes.
 
-- The last selected player and optional mute setting are remembered.
-- Existing player identities, inventories and world saves stay in this project.
-- Play runs the existing `run-offline-lab.sh --profile NAME` in the background.
-  It owns the exact server/client processes and retains existing loopback-only
-  isolation, executable-hash checks and patch authentication.
-- Closing the game ends its server session. Stop or Quit asks the runner to
-  terminate both children through its existing shutdown traps. Closing only
-  the launcher window does not stop play; clicking its Dock icon reopens it.
-- A port conflict is shown in the window without killing the other session.
-  Other failures are reported in the window; Show Logs reveals the launch and
-  server logs in Finder. Completion does not activate the launcher or steal focus.
-- Player handles are passed as separate process arguments, never shell source.
-  The underlying profile selector still validates and canonicalizes the handle.
+## What Play does
 
-## Build and installation
+1. Checks where the app runs from. A copy still inside the Downloads
+   quarantine (App Translocation) is refused with instructions to move it to
+   Applications. The app removes its own quarantine attribute after the first
+   approved launch.
+2. Finds Growtopia (`tools/find-growtopia-client.sh`: `GROWTOPIA_CLIENT_APP`,
+   `/Applications`, `~/Applications`, `~/Downloads`, then Spotlight). If it's
+   missing, it offers a link to growtopiagame.com.
+3. Runs `tools/setup.mjs`, which downloads and verifies the item database once.
+4. Starts `tools/run-offline-lab.sh` (or `--lan` when hosting, or
+   `tools/join-lan.sh` when joining). The runner owns the server and client
+   processes and tears both down if either exits.
 
-`npm run build:app` compiles `native/offline_launcher.swift` with the installed
-Command Line Tools, creates the app in the project root, generates an original
-icon without using game assets, builds the existing runtime overrides, ad-hoc
-signs the bundle and performs silent checks. The `.app` and compiler outputs
-are ignored by Git. The source and build script are tracked.
+Exit code 48 means another session holds the ports, and 78 means the installed
+client isn't the supported build. Both are shown as plain messages. Closing the
+game normally (exit 0) quits the launcher too. Any other exit leaves the window
+open with a pointer to the logs.
 
-The bundle records this workspace's absolute path and the Node executable in
-Info.plist. Its environment supplies Node's directory and the Command Line
-Tools explicitly, so Finder launches do not depend on Terminal shell setup.
-This does not change the system's selected Xcode installation or accept its
-license. Rebuild after moving the workspace or removing the configured Node
-installation, then replace any installed copy. Routine server changes take
-effect on the next Play without rebuilding the launcher.
+## Window and menu
 
-This is a launcher for this prepared Apple Silicon Mac, not a distributable
-standalone game. It requires macOS 13+, the existing installed game, local
-catalog, Node dependencies and profile setup described in README. Copying it
-to another Mac alone does not supply those dependencies.
+- **Play / Stop**, a status line and a spinner.
+- **Let friends on my network join** (remembered) hosts a LAN session. Once
+  it's running, **Copy Invite** copies `growtopia-lan://<ip>/<capability>`.
+- **Join a Friend…** takes an invite (pre-filled from the clipboard when it
+  holds one).
+- The app menu adds **Show Logs**, **Show Saved Data** and **Reset a GrowID
+  Password…** (runs `tools/growid.mjs reset-password`, shows the new password
+  and copies it).
 
-## Silent validation
+## Packaged and development builds
 
-The built executable supports `--self-test` and `--check-installation` before
-creating NSApplication. Self-tests run a temporary harmless shell fixture and
-verify player validation, paths containing spaces, separate arguments, mute
-environment, duplicate-start rejection, graceful termination, restart and
-nonzero exit codes. Installation checks validate the configured paths and read
-the real local-player list without creating profiles or starting a server.
-The build also checks the Info.plist and code signature.
+| | Packaged (`tools/build-release.sh`) | Development (`npm run build:app`) |
+| --- | --- | --- |
+| Code | `Contents/Resources/app` | this checkout (`OfflineProjectRoot` in Info.plist) |
+| Node.js | bundled `Contents/Resources/node` | the `node` that built it (`OfflineNodePath`) |
+| Data | `~/Library/Application Support/Growtopia Offline` | the checkout (`data/`, `runtime/`) |
+| Logs | `~/Library/Logs/Growtopia Offline` | `runtime/` |
 
-No game or launcher window was opened during development; visual layout and
-real-client focus behavior have not been GUI-tested, per the user's request.
+`GROWTOPIA_OFFLINE_HOME` overrides the data folder for either build, and logs
+then go to its `logs/` folder.
+
+## Checks without a window
+
+- `--self-test` runs a harmless shell fixture through the process code:
+  invite parsing, paths with spaces, the home environment, duplicate-start
+  rejection, graceful shutdown, restart and exit codes.
+- `--check-installation` verifies the bundled files and Node, and reports the
+  client it finds.
+- `--make-icon PATH` renders the original icon (no game artwork).
+
+The release build runs all of these and verifies the code signature.

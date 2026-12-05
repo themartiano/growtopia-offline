@@ -1,129 +1,17 @@
-# Growtopia Offline Lab
+# Implementation notes
 
-This is an offline-first preservation and protocol experiment using the
-user-provided macOS Growtopia 5.55 app. It keeps the original app unchanged on
-disk and connects it only to the chosen private server.
-
-For the playable checkpoint, start with [Play now and coverage](PLAYABLE.md).
-Open **Growtopia Offline.app**, choose a local player, and click **Play**.
-The native Mac launcher runs the server in the background without Terminal;
-see [Mac launcher](docs/mac-launcher.md). `npm run play` remains available.
-
-Native login now supports separate local profiles sharing the same worlds, with
-isolated inventories and settings and distinct avatars. Owners can invite local
-players to locks, recipients accept through self-Wrench, and owners can revoke
-access. Punch damage is shared between players. The launcher offers a native
-local-player picker or `--profile NAME`; see [launcher profiles](docs/launcher-profiles.md) and
-[local identity coverage](docs/local-identities.md).
-
-## Run the lab
-
-The current workspace expects:
-
-- `/Users/dudas/Downloads/Growtopia.app`, matching the inspected 5.55
-  executable hash enforced by the client launcher;
-- Node dependencies installed reproducibly with `npm ci`, which builds the
-  pinned, patched native transport using Rust/Cargo. If lifecycle scripts are
-  disabled, run `npm ci --ignore-scripts` followed by `npm run build:native`;
-- an Apple Silicon Mac with Xcode Command Line Tools (`xcrun clang`) for the
-  arm64 process-local override;
-- `runtime/items-v5.33-osx.dat`, the pinned provisional item catalogue checked
-  at startup by size and SHA-256; and
-- the synthetic offline profile installed while Growtopia is closed. It must
-  not contain credentials from a real account.
-
-The native build needs a Rust toolchain matching Node's architecture. Its first
-build downloads the locked Cargo dependencies; gameplay needs no registry
-access. Once cached, `npm run build:native -- --offline --force` rebuilds without
-network access. Native sources and licenses are tracked under `vendor/`; build
-outputs and dependency caches stay in ignored `runtime/native-build/`. See
-[native transport](docs/native-transport.md) for provenance and the port-65535
-regression checks. This build has been verified on macOS arm64.
-
-The native launcher is built with `npm run build:app`, which creates
-`Growtopia Offline.app` in this workspace. It can also be copied to Applications
-or kept in the Dock. The app references this workspace and the installed game;
-it does not bundle game assets or saves. Its player dropdown also accepts new
-handles, and it remembers the last player. Play starts the existing runner in
-the background, Stop closes its session, and Show Logs reveals diagnostics.
-For multiplayer on one network, select **Host for friends on this network**,
-start the game, and copy the invitation. A friend with this project and the
-same supported client can choose **Join Friend**, select a local player, and
-paste the invitation. See [LAN play](docs/lan-play.md).
-
-Alternatively, start everything with one command:
-
-```sh
-cd /Users/dudas/martiano/growtopia
-./tools/run-offline-lab.sh
-```
-
-The runner starts the same server entry point as `npm start`, waits for the
-local ENet listener, and then invokes `tools/launch-original-client.sh`. Choose
-a local player in its picker, or use `./tools/run-offline-lab.sh --profile NAME`
-to select one directly. Closing
-the client or interrupting the runner stops only the exact server process it
-started. Server output is written to `runtime/offline-lab-server.log`.
-
-For a manually requested silent launch, use `GROWTOPIA_OFFLINE_SILENT=1 npm run play`.
-This selects FMOD's no-sound output inside this client process and leaves system
-volume and saved game volume settings unchanged. Normal launches retain audio.
-See [silent launch verification](docs/silent-launch.md). GUI testing is currently
-paused at the user's request; development checks stay headless.
-
-For separate terminals, the equivalent manual flow is:
-
-```sh
-npm start
-./tools/launch-original-client.sh
-```
-
-For GUI tests with separate server saves and a separate launch ticket, start
-`node src/server.mjs --state-dir /tmp/growtopia-gui-test` and then
-`./tools/launch-original-client.sh --state-dir /tmp/growtopia-gui-test`.
-Both processes still use the normal loopback ports. This isolates server data;
-the original client's own preferences remain in its normal location.
-
-Use either the one-command runner or the two-terminal flow, not both at once;
-both bind the same loopback ports (`16999` and `17000`). An `Address already in
-use` error means an earlier local-server process still owns one of those ports.
-The one-command runner now checks both listeners before starting ENet and
-prints the exact owning process instead of letting the native host abort.
-
-The client launcher fails closed unless the app has the exact inspected SHA-256.
-It runs the original executable under a macOS sandbox that denies non-loopback
-networking, installs process-private localhost/bootstrap and inventory-legality
-overrides, and uses the genuine resources already present in the app bundle.
-The overrides are copy-on-write memory edits: the app bundle is never modified.
-Before admitting the ENet connection, the server also consumes a fresh,
-short-lived proof written only after the injected library verifies its patches;
-an unpatched or stale launch is disconnected before any inventory is sent.
-The same exact-build preflight pins the client's separate `OnPinchMod` and
-mouse-wheel camera callbacks. Those two camera-only listeners return without
-changing zoom, while the general wheel event still reaches scrolling UI and
-the distinct `OnZoomCamera` handler remains available to `/zoom` and the
-persistent camera control.
-
-If Gatekeeper says Apple cannot verify the app, check the executable hash first:
-
-```sh
-shasum -a 256 /Users/dudas/Downloads/Growtopia.app/Contents/MacOS/Growtopia
-```
-
-Only when it exactly matches
-`f45d7012878df46d7f78893b97ac08134834cdabaa04d1b81c64b27bfc0e47d4`,
-clear quarantine from that specific bundle with:
-
-```sh
-xattr -cr /Users/dudas/Downloads/Growtopia.app
-```
+Detailed notes from development: what each gameplay system implements, the
+evidence behind it, and deliberate limits. Much of it was written against the
+earlier 5.55 client; the protocol facts still apply unless a note says
+otherwise. For playing, see the [README](../README.md); for working on the
+code, see [Development](development.md).
 
 ## Local sandbox
 
 All 16 historical presets from Cernodile's planner can be installed with
 `npm run worlds:import -- --download`. New users see these worlds as their
 initial suggestions; after their first visit, normal world navigation resumes.
-See [planner worlds](docs/planner-worlds.md) for the collection, safe re-imports
+See [planner worlds](planner-worlds.md) for the collection, safe re-imports
 and replica limitations.
 
 The world selector lists every saved local world. Choose `LAB`, enter any 1-24
@@ -146,11 +34,11 @@ creative build can be replaced or removed normally.
 Ordinary chat sends speech-bubble and console packets to players in the same
 world, including the speaker. It preserves Unicode and excludes players in
 other worlds or the world selector. Commands remain private to their caller.
-See [world chat verification](docs/world-chat.md).
+See [world chat verification](world-chat.md).
 
 Wrench another local player's avatar to view their name, level and current worn
 clothes. Inspection menus expire when either player leaves the world or the
-target reconnects. See [player inspection](docs/player-inspection.md).
+target reconnects. See [player inspection](player-inspection.md).
 
 In chat, use either form below to put an item into the creative inventory
 (maximum stack 200):
@@ -202,13 +90,13 @@ Inventory double-click activation handles wearable toggles, supported
 consumables, lock/token conversions, and the audited crafting recipes. The
 three Diamond Horn forms now transform their full held stack when explicitly
 unequipped through activation, with capacity checks and atomic player saves.
-See [inventory activation](docs/inventory-activation.md) for evidence and gaps.
+See [inventory activation](inventory-activation.md) for evidence and gaps.
 
 Ordinary placement, generic breaking and mature-tree harvesting now enforce
 world/area lock ownership, saved access lists and public flags. Separate area
 locks take precedence. Removing/editing locks and placing additional locks
 requires ownership. Nonowners see a read-only lock dialog. See
-[permission coverage and remaining interaction gaps](docs/lock-permissions.md).
+[permission coverage and remaining interaction gaps](lock-permissions.md).
 
 Ordinary foreground, background, seed, and lock placement requires a copy in
 the backpack and consumes one only when placement succeeds. Foreground placement
@@ -220,7 +108,7 @@ full stacks or a full backpack preserve the block. Locks and empty storage use
 this same rule, with ownership changes saved alongside the returned item. Explicit creative commands
 such as `/place` remain available for building test worlds. Some specialized
 item handlers still need the same inventory rules;
-see [common gameplay coverage](docs/common-gameplay-audit.md).
+see [common gameplay coverage](common-gameplay-audit.md).
 
 The native pause menu keeps its useful local actions, relabels Store to Items,
 and hides the online-only account-security action. Its stock `Respawn` action
@@ -242,7 +130,7 @@ scatter, checks collision and the white Main Door, and rejects a destination
 already holding 20 stacks. Both opening and confirming the dialog check the
 current destination. Rejections show a talk bubble and honor the feedback-sound
 setting; inventory and world objects stay unchanged. The
-[placement reference and remaining limits](docs/inventory-drop-placement.md)
+[placement reference and remaining limits](inventory-drop-placement.md)
 document the sprite-coordinate conversion and community-derived behavior.
 Native inventory drops, tree harvests and ordinary block-break rewards merge
 ordinary same-item objects within the
@@ -265,14 +153,14 @@ The 10–19% range selects five blocks from the seven pastel colors, the 40–49
 range selects one Easter Bonnet or Bowler Bunny Hat, and twelve
 confirmed size ranges hatch into their fixed rewards, with atomic
 world/drop saves. Unresolved reward ranges retain the egg; bulk absorption
-remains unfinished. See [Magic Egg evidence](docs/magic-egg-evidence.md).
+remains unfinished. See [Magic Egg evidence](magic-egg-evidence.md).
 Native emote commands, including `/love`, `/wave`, `/dance` and `/dance2`, now
 send the original client's `OnAction` instruction with a 200-ms cooldown.
 Animation rendering remains client-owned and has not been visually verified.
-See [emote evidence](docs/emote-evidence.md) for coverage and remaining gaps.
+See [emote evidence](emote-evidence.md) for coverage and remaining gaps.
 Cuddly Bunny can be used on the local avatar: it consumes one owned bunny,
 shows “Awwww!” and sends `/love`. Empty targets and an active Guardian Pineapple
-preserve the item. See [player consumable evidence](docs/player-consumable-evidence.md).
+preserve the item. See [player consumable evidence](player-consumable-evidence.md).
 An active Guardian also blocks other type-8 consumables through inventory
 activation and tile-targeted use, including Blueberry and Love Potion.
 Shared placement rejects a second Guardian Pineapple in the same world.
@@ -347,7 +235,7 @@ centered remainder. Both changes and the inventory credit share one journaled
 save, including recovery after interrupted writes. Replaying the old ID cannot
 collect the remainder. Native collector feedback precedes the authoritative
 inventory/balance update because the client locally credits pickups; see
-[pickup behavior and packet evidence](docs/object-pickup.md).
+[pickup behavior and packet evidence](object-pickup.md).
 Item-112 gem objects credit the gem balance instead of occupying
 backpack slots, and collection is rejected if the complete value would overflow
 the balance. The exact signed `OnSetBux` packet publishes the balance on login
@@ -356,7 +244,7 @@ Eligible block breaks and mature trees now roll rarity-based gem rewards and
 redistribute same-tile gems into 1/5/10/50/100 denominations. Tile removal and
 all gem object changes save together; subsequent collection credits the balance.
 Tea Basket collects fruit/seeds while leaving gems on the ground. See the
-[gem reward rules and evidence](docs/gem-loot.md). Lucky bonuses, ATM generation
+[gem reward rules and evidence](gem-loot.md). Lucky bonuses, ATM generation
 and gem spending remain missing.
 Actions that change both a world and the player - including inventory
 Drop, object pickup, storage transfers, provider rewards, Phone Booth swaps,
@@ -390,7 +278,7 @@ Interactive local items currently include:
   existing native swimming-speed field. Filling or extinguishing fire consumes
   one bucket. Scooping keeps the held bucket and can recover one more, capped
   at 200; its roll follows the pinned reference server. Water/inventory and
-  firefighting rewards save together. See [water bucket coverage](docs/water-bucket.md)
+  firefighting rewards save together. See [water bucket coverage](water-bucket.md)
   for current-online probability, permissions and visual/audio gaps.
 - Pocket Lighter ignites occupied foreground or background tiles, consumes
   one lighter atomically with the saved fire, and rejects empty, wet, already
@@ -441,7 +329,7 @@ Interactive local items currently include:
   empty cells retain glue. Successful paint/varnish use consumes one bucket.
   Applying glue consumes one; removing it requires an owned bottle and keeps
   that bottle. World and inventory save together. See
-  [finish coverage and remaining fidelity gaps](docs/tile-finishes.md).
+  [finish coverage and remaining fidelity gaps](tile-finishes.md).
   The exact flag values and glue adjacency branch are checked against the
   private client binary; visual blending, edge refresh, application particles,
   sounds, and Paintball Power Popper behavior still need verification/work.
@@ -454,10 +342,10 @@ Interactive local items currently include:
   destination needs to be configured or repaired. Closed source doors/portals
   also enforce covering-lock access before travel, including public/listed access
   and area overrides. Denied entry restores position/camera with a locked-door
-  bubble and no opening sound. See [door traversal access](docs/door-traversal-access.md).
+  bubble and no opening sound. See [door traversal access](door-traversal-access.md).
   Password Door and Haunted Door now ask for a case-insensitive password before
   travel, handle wrong/cancelled/distant replies, and preserve longer passwords
-  across restart. See [password doors](docs/password-doors.md) for limits and verification.
+  across restart. See [password doors](password-doors.md) for limits and verification.
   Path Marker, Carnival Landing,
   Gruesome Marker, and Objective Marker are destination-only targets: wrench
   one to set an ID, then point a Door at it. Their ID persists locally while
@@ -465,8 +353,8 @@ Interactive local items currently include:
 - Small, Big, Huge, and Builder's area locks claim 10, 48, 200, and 200 tiles
   respectively, persist their parent links, send their protected shape to the client, and
   expose owner/public/re-apply and Ignore empty air controls. Builder’s Lock also
-  exposes [build-only and limited-admin controls](docs/builder-lock.md). Saved boundaries
-  remain stable on entry; [coverage settings](docs/area-lock-settings.md) describes
+  exposes [build-only and limited-admin controls](builder-lock.md). Saved boundaries
+  remain stable on entry; [coverage settings](area-lock-settings.md) describes
   connected-block reapplication and its remaining fidelity limits. The 21 audited world-lock styles own
   the remainder of the world and are limited to one per world. All local
   players use the same offline owner UID; Guild Lock still fails closed because
@@ -492,13 +380,13 @@ Interactive local items currently include:
   recipes equip their wearable results immediately, with inventory and
   clothing committed in the same save. Capacity failure leaves ingredients and
   equipment unchanged; crafting an already equipped item keeps it equipped.
-  [Recipe quantities and reference evidence](docs/inventory-crafting.md) are
+  [Recipe quantities and reference evidence](inventory-crafting.md) are
   recorded separately; craft-specific visual/audio cues remain unverified.
 - Pumpkin Candy creates a Demented Cowl from 100 candy only while the complete
   twelve-item collection is carried. The collection and outfit remain unchanged;
   only the candy is consumed. Wearing an owned Cowl protects against local
   Looming Shadows contact, including while stationary; unequipping restores
-  danger. [Requirements and remaining gaps](docs/pumpkin-candy.md).
+  danger. [Requirements and remaining gaps](pumpkin-candy.md).
 - Forge and Anvil smithing now supports Sword Blade, Death Metal Block,
   Celestial Blade, Spiked Collar, Icy Axe Blade, Flaming Feathers, 80's Tape Deck,
   Shark-Tooth Necklace, Amber Necklace, Cobra Statuette, Pick Blade, Iron Buckle,
@@ -510,16 +398,16 @@ Interactive local items currently include:
   Nuclear Fuel raises Forge heat by 100 degrees, which cools one degree per
   second. Crafting requires 1,000 degrees in an adjacent Forge, the worn
   smithing ring/apron, and one consumed Crystal Smithing Tools. Heat and
-  ingredients commit together. [Rules and remaining gaps](docs/smithing.md).
+  ingredients commit together. [Rules and remaining gaps](smithing.md).
 - Touching an Icy Heart Pickup grants one Icy Heart Of Winter, provided none
   is already in the backpack and a slot is available. The marker remains;
   storing or consuming a heart permits collection again. Rewards persist
-  across restart. [Evidence and remaining event gaps](docs/icy-heart-pickup.md).
+  across restart. [Evidence and remaining event gaps](icy-heart-pickup.md).
 - Tiny, Small, and Large Radioactive Bits combine into Uranium Glowing Lures
   in batches of 50, 25, and 10. All four Hazmat pieces must be owned and worn
   in their catalogue slots. Missing equipment or insufficient space leaves
   the complete action unchanged; successful crafting retains the outfit.
-  [Recipe requirements and verification](docs/inventory-crafting.md#radioactive-bits-and-required-equipment)
+  [Recipe requirements and verification](inventory-crafting.md#radioactive-bits-and-required-equipment)
   are documented separately from radioactive fishing and client audio/visuals.
 - Xenonite Crystal. Wrench it to force or block Double Jump, High Jump, Heat
   Resist, Strong Punch, Long Punch, Speedy, Long Build, and temporary powerups.
@@ -549,7 +437,7 @@ Interactive local items currently include:
   (`0x83`) after this local UID owns the world with a World Lock. Normal placement
   of World Locks and area locks consumes one owned lock and commits the debit
   together with ownership and protected-area changes. See the
-  [common gameplay audit](docs/common-gameplay-audit.md). Placing,
+  [common gameplay audit](common-gameplay-audit.md). Placing,
   breaking, clearing, or undo-restoring that lock republishes the range
   immediately; Xenonite's Long Punch/Long Build blocks still take precedence.
   Asbestos Boots and Hazmat Boots implement their descriptions' exact 50%
@@ -584,7 +472,7 @@ Interactive local items currently include:
   effect or produce another eat sound instruction.
   Xenonite's `Block Use of Powerups` policy suppresses them. The mappings come
   from the pinned catalogue; Bunny, Janeway's Coffee, and Biscuits durations are
-  corroborated by [community references](docs/temporary-effect-evidence.md).
+  corroborated by [community references](temporary-effect-evidence.md).
   Exact official visual effects and movement magnitudes still need verification.
   Inventory removal and active powers in `data/temporary-effects.json` commit
   through the same recoverable world/player journal before the client is
@@ -600,7 +488,7 @@ Interactive local items currently include:
   Normal seed placement and splicing require a supporting tile beneath the
   tree, including the current state of conditional-collision blocks. Wooden
   Platforms support planting; One-Way Blocks do not. Rejected attempts retain
-  the seed and emit no success sound. See [seed support coverage](docs/seed-support.md).
+  the seed and emit no success sound. See [seed support coverage](seed-support.md).
   Placing a seed onto an immature planted seed now performs local splicing for
   the 951 recipes that are identical across archived schema-23/25/26 catalogues
   and whose result plus both ingredients exactly match the pinned v5.33 IDs and
@@ -640,7 +528,7 @@ Interactive local items currently include:
   Sheep yields one Wool bare-handed, or two when the exact Sheep Shears is
   equipped in its hand slot. Nearby same-item drops merge; if the entire reward
   cannot be staged, the provider stays charged. Pickup alone credits inventory
-  and plays collection feedback. See [provider drops](docs/provider-drops.md).
+  and plays collection feedback. See [provider drops](provider-drops.md).
   Harvesting a tree below rarity 100 with the exact hand-slot Hand Scythe
   doubles only its persisted fruit/block quantity; its already-persisted
   optional seed stays one. Rarity 100+ trees are unchanged, and failure to
@@ -651,19 +539,19 @@ Interactive local items currently include:
   Provider punches now honor covering-lock access and normal damage, including
   Pickaxe Enhanced Digging. Construction undo preserves spent cooldowns and
   paid seed growth, rejects harvested-tree resurrection, and still reverses
-  explicit creative clears; see [growth undo](docs/growth-undo.md). Growing trees
+  explicit creative clears; see [growth undo](growth-undo.md). Growing trees
   now take normal damage and can recover their own seed without early fruit or
-  gems; see [growing-tree removal](docs/immature-trees.md).
+  gems; see [growing-tree removal](immature-trees.md).
   Classic chests now honor lock access, toggle and accumulate normal damage,
   preserve contents on destruction, and reject closed-chest pickup; see
-  [chest interactions](docs/chest-interactions.md).
+  [chest interactions](chest-interactions.md).
   Pickup now requires a passable destination and reachable route, and Display
   Box/Transmatter contents require direct lock access; see
-  [pickup access](docs/pickup-access.md).
+  [pickup access](pickup-access.md).
   Repeated punches can remove providers; auto-pickup
   items such as ATM return to inventory only when there is room. Providers
   without an implemented reward retain their charge on surviving punches and
-  report that limitation. See [provider punches](docs/provider-punches.md). Supported provider rewards and timer resets are staged together
+  report that limitation. See [provider punches](provider-punches.md). Supported provider rewards and timer resets are staged together
   before the durable world/player journal is written, so a failed save cannot
   mutate live drops or charge. Grow
   Spray Fertilizer and My First Grow Spray advance a target by one hour,
@@ -675,12 +563,12 @@ Interactive local items currently include:
   owner and a confirmation dialog, available through tile use or inventory
   activation; Cancel, expired confirmations and repeat replies consume nothing.
   Using a spray on a Display Block retains its separate display behavior.
-  See [grow spray coverage](docs/grow-sprays.md) for evidence and remaining UI gaps.
+  See [grow spray coverage](grow-sprays.md) for evidence and remaining UI gaps.
 - Editable Signs from the conservative v5.33 allowlist. Wrench one to edit its
   persistent local text. Signs, Doors, Portals and Path Markers now enforce
   owner/listed/public lock access for edits, show private visitors read-only
   views, and discard Cancel/Close submissions. See
-  [text editor access](docs/text-tile-access.md) for coverage and remaining travel gaps.
+  [text editor access](text-tile-access.md) for coverage and remaining travel gaps.
 - The eight pinned type-32 objects (including Treasure Chest, Refrigerator,
   Giant Clam, Cooler, and related props). Punching toggles the official
   open/closed tile state; these are not inventory containers.
@@ -688,7 +576,7 @@ Interactive local items currently include:
   owner can deposit or retrieve it; wrench **Pick it up** or break the block to
   recover it. Full backpacks preserve the contents and block. Last-copy clothing
   unequips, and transfers persist atomically with native item feedback. See
-  [Display Block transfers](docs/display-block-transfers.md) for coverage and limits.
+  [Display Block transfers](display-block-transfers.md) for coverage and limits.
 - Painting Easel. Its exact discriminator-35 record includes the selected u32
   item ID and mandatory empty string tail. Wrench it to choose any pinned
   catalogue item by ID (or 0 to clear); the visual choice persists locally.
@@ -719,7 +607,7 @@ Interactive local items currently include:
   slot. Swaps return the previous item, and the last equipped copy is unequipped.
   Wrenching can edit the label or return selected/all clothing; full backpacks
   preserve the complete outfit. Punching a dressed mannequin opens its clothing
-  controls. [Transfer checks and remaining fidelity](docs/mannequin-transfers.md)
+  controls. [Transfer checks and remaining fidelity](mannequin-transfers.md)
   cover access, confirmation, persistence and feedback. Snowtopian and Sandtopian Mannequins enforce
   their catalogue restriction against pants and shoes. Will of the Wild and
   Golem's Gift emit the exact conditional two-word state tail with safe zero
@@ -730,11 +618,11 @@ Interactive local items currently include:
   cannot reactivate it until the catalogue Restore delay expires. An identical
   machine also turns off already-matching weather. Removing an inactive machine
   preserves another active source. `/weather list` exposes the same audited
-  presets directly. [Weather punching](docs/weather-punches.md) records the
+  presets directly. [Weather punching](weather-punches.md) records the
   verification and remaining configurable-controller and GUI/audio gaps.
   New worlds and weather reset use client ID 0; Sunny machines use ID 4.
   Legacy saves and pending transactions migrate with preserved inventory/gems;
-  see [weather IDs](docs/weather-ids.md).
+  see [weather IDs](weather-ids.md).
 - Persistent sandbox controls for command-locked camera zoom, speed,
   acceleration, gravity, punch knockback, build/punch range, instant breaking,
   feedback sounds, account tier, and world weather. Instant break is an explicit
@@ -771,17 +659,17 @@ Interactive local items currently include:
   unlocked for the offline sandbox; earning titles through quests, surgery,
   mentorship or event rankings remains unfinished. Newer title families also
   remain unfinished. Apple/Golden Apple suppression now expires locally. See the
-  [title protocol audit](docs/player-titles.md) for evidence and limits.
+  [title protocol audit](player-titles.md) for evidence and limits.
 - Audited mechanical tiles: Gateways expose public access through a Wrench
   editor; opening the editor no longer changes access. SwitcherROOs toggle
   on punch. Dice and Roshambo roll through native damage packets and use
   normal/Pickaxe durability, Restore, public-use permissions and atomic loot
-  removal. See [random block interactions](docs/random-block-interactions.md).
+  removal. See [random block interactions](random-block-interactions.md).
   All 27 Checkpoints activate
   through contact requests and take ordinary punch damage with covering-lock
   access. Activation and active-checkpoint destruction save respawn atomically;
   removing the active one restores the Main Door/default fallback. See
-  [checkpoint interactions](docs/checkpoint-interactions.md) for tested behavior
+  [checkpoint interactions](checkpoint-interactions.md) for tested behavior
   and remaining client presentation gaps.
   All 131 audited switch and audiovisual blocks now accumulate normal punch
   damage and break through the shared reward transaction. Public-use flags
@@ -789,12 +677,12 @@ Interactive local items currently include:
   editable gateways/switches/audio/random/Guardian blocks use context-bound Wrench dialogs;
   audio editors also persist Silenced. Pickaxe, Fire Hose, instant break,
   capacity rejection and restart state are tested. See
-  [mechanical interactions](docs/mechanical-interactions.md) for evidence,
+  [mechanical interactions](mechanical-interactions.md) for evidence,
   adventure/special-item gaps and remaining GUI/audio verification.
   Guardian Pineapple toggles only on healthy hits, takes normal/Pickaxe damage,
   and returns to the backpack atomically. Its public and Silenced settings
   persist; full-backpack rejection preserves protection. See
-  [Guardian interactions](docs/guardian-interactions.md).
+  [Guardian interactions](guardian-interactions.md).
 - All 128 pinned ordinary type-15 strong tiles use their exact bare eight-byte
   map record. This adds 127 creative blocks beyond the existing Bedrock,
   including the Starship/Federation hull sets, Space, Monochromatic Bedrock,
@@ -857,12 +745,12 @@ Interactive local items currently include:
   earnings limits, with cash-register and item-recovery feedback packets.
   Owners can confirm a 4,000-gem DigiVend upgrade while keeping all contents.
   Hubs and original-client GUI/audio comparison remain; see
-  [vending inventory coverage](docs/vending-inventory.md).
+  [vending inventory coverage](vending-inventory.md).
 - Display Shelf and its three audited variants use their exact four-item v27
   record. Wrench one to select owned items from the backpack, swap displayed
   items or take them back. Capacity limits, partial retrieval, lock access and
   filled-shelf protection apply to all variants; see
-  [shelf transfers](docs/display-shelf-transfers.md).
+  [shelf transfers](display-shelf-transfers.md).
 - The five audited storage-box variants have persistent local contents. Wrench
   one to deposit or withdraw items. Xtreme levels 1/2/3 hold 20/40/90 stacks;
   Untrade-a-Box and Dynasty Vase hold 20. Multiple stacks may contain the same
@@ -877,7 +765,7 @@ Interactive local items currently include:
   every box is gone; creative replacement and undo cannot erase or duplicate
   stored items. Depositing the last copy of worn clothing unequips it and
   updates its powers; partial deposits retain equipment, and withdrawals do
-  not auto-equip it. See [storage transfers](docs/storage-transfers.md)
+  not auto-equip it. See [storage transfers](storage-transfers.md)
   for checks and remaining native behavior gaps.
 - Audio Gear and Audio Rack use their exact discriminator-56 notes/u32 record.
   Wrench one to enter up to five validated three-character notes and the raw
@@ -889,7 +777,7 @@ Interactive local items currently include:
   outfit. Swaps transfer owned copies and equip the incoming clothes; wrench
   retrieval returns the complete outfit without equipping. World ownership,
   backpack limits, filled-break recovery and atomic saves apply; see
-  [Phone Booth transfers](docs/phone-booth-transfers.md). Transmutabooth shares the same mandatory map
+  [Phone Booth transfers](phone-booth-transfers.md). Transmutabooth shares the same mandatory map
   frame and now has permanent local behavior: wrench it, choose two
   exact-client-transmutable clothing items in the same slot, and the functional
   item keeps its local powers while the client renders the selected appearance.
@@ -1108,18 +996,11 @@ app or sandbox.
 
 ## Profile and redistribution safety
 
-`npm run patch-profile` can build a synthetic local profile from a
-credential-free default at `runtime/client-default.save.dat`. It preserves the
-default entries, sets the native 25+ age sentinel, and adds only the lab's fake
-name/token. The runner does not install it automatically: while Growtopia is
-closed, back up any existing
-`~/Library/Application Support/Growtopia/save.dat`, then place the generated
-`runtime/save.dat` at that path. Never use a real Growtopia account or password
-in this experiment.
-
-That synthetic login file is only the loopback bootstrap. The visible local
-name, level, and skin color edited through `/profile` live separately in
-`data/player.json` and never become online credentials.
+The client runs with its own private home folder, so the player's real
+Growtopia `save.dat` is never read or changed. `tools/prepare-client-home.mjs`
+only marks the age prompt and rules screen as seen there; the GrowID token is
+saved by the client itself after login. GrowIDs exist only on the local server
+and are never valid online. Never use a real Growtopia password.
 
 Keep the Ubisoft app, artwork, audio, item data, and other original assets
 private. Do not package or redistribute them with this project. This lab is for

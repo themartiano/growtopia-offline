@@ -1,46 +1,48 @@
 # LAN play
 
 LAN play lets several Macs on the same private network join one saved-world
-server. Each Mac needs this project, its built **Growtopia Offline.app**, and
-the supported Growtopia 5.55 client. The host owns the world and player save
-directory; joining players use their chosen names on that server.
+server. Each Mac needs **Growtopia Offline.app** and the supported Growtopia client.
+The host keeps every world, player save and GrowID; joining players create a
+GrowID on the host's server.
 
 ## Host
 
 1. Open **Growtopia Offline.app**.
-2. Select a player and enable **Host for friends on this network**.
+2. Tick **Let friends on my network join**.
 3. Click **Play**.
-4. When the server is ready, click **Copy LAN Invite** and send that private
-   invitation to a friend on the same network.
+4. When the game is running, click **Copy Invite** and send the invite to
+   friends on the same network.
 
-The invitation contains the host's private IPv4 address and a 64-character
-capability. Keep it within the group you want to admit. It can admit sequential
-connections while the host session is running, while each connection still
-receives a separate short-lived login ticket.
+The invite contains the host's private IPv4 address and a 64-character
+capability. Keep it within the group you want to admit. It admits any number
+of connections while the host session is running, and each connection still
+receives its own short-lived launch ticket.
 
 ## Join
 
-1. Open **Growtopia Offline.app** and select or create the local player name to use.
-2. Click **Join Friend…**.
-3. Paste the complete `growtopia-lan://…` invitation from the host.
-4. Click **Join**.
+1. Open **Growtopia Offline.app** and click **Join a Friend…**.
+2. Paste the complete `growtopia-lan://…` invite and click **Join**.
+3. In Growtopia, click **Play Online** and create a GrowID on the host's server
+   (or log in, if you've played there before).
 
-The launcher restricts the client process to the invited IPv4 address. Normal
-single-player launches remain restricted to loopback.
+The launcher restricts the joining client to the invited IPv4 address. Normal
+single-player launches stay restricted to loopback. After login, the host hands
+the client off to the address on the friend's subnet, or to the invite's
+address when nothing matches (for example over a VPN).
 
 ## Command-line equivalent
 
 The host can run:
 
 ```sh
-./tools/run-offline-lab.sh --lan --profile Host
+./tools/run-offline-lab.sh --lan
 ```
 
-The ready line prints the LAN address and invitation token. A joining Mac can
+The ready line prints the LAN address and invite token. A joining Mac can
 run:
 
 ```sh
-./tools/join-lan.sh --server 192.168.1.20 --invite TOKEN --profile Friend
+./tools/join-lan.sh --server 192.168.1.20 --invite TOKEN
 ```
 
 Allow inbound UDP port 16999 and TCP port 17000 in the host firewall if macOS

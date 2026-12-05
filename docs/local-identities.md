@@ -1,11 +1,10 @@
 # Local identities and shared world storage
 
-The server supports separate local players in one state directory. A proven
-loopback connection selects its profile through the native `tankIDName` login
-field. Player files are loaded and repaired only after that selection. A second
-connection using an already connected profile is rejected before loading another
-copy of its state. The [launcher profile picker](launcher-profiles.md) can select
-an existing handle or create a new one without rewriting the client save.
+The server supports separate local players in one state directory. Each GrowID
+(see [development](development.md#how-it-fits-together)) maps to one local
+identity. Player files are loaded and repaired only after login. A second
+connection using an already connected identity is rejected before loading
+another copy of its state.
 [Lock invitations and owner revocation](lock-invitations.md) now work through
 the native lock editor and self-Wrench dialog.
 
