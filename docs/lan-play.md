@@ -15,13 +15,14 @@ GrowID on the host's server.
 
 The invite contains the host's private IPv4 address and a 64-character
 capability. Keep it within the group you want to admit. It admits any number
-of connections while the host session is running, and each connection still
-receives its own short-lived launch ticket.
+of Macs while the host session is running.
 
 The server only answers addresses that have presented the invite: the login
-web server returns 403 and the game port disconnects anyone else. Registering
-and logging in from another Mac always needs a GrowID password; the
-passwordless launch proof is accepted only from the host itself. Clients that
+web server returns 403 and the game port disconnects anyone else. The invite
+only admits an address. Registering and logging in from another Mac always
+needs a GrowID password, and the passwordless launch ticket is issued only to
+the host's own client. A friend can't take over a save made before GrowIDs
+existed: the host's first login claims it. Clients that
 don't log in within 30 seconds are disconnected, and saved logins expire
 after 90 days without use.
 
