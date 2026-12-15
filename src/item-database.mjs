@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /**
  * Item catalogues (items.dat) the server knows how to serve. The file itself
- * is Ubisoft data and is never committed: `tools/fetch-item-database.mjs`
+ * is Ubisoft data and is never committed: `tools/setup.mjs`
  * downloads it from the public itemsdat-archive at a pinned commit and checks
  * these digests. The newest catalogue matching the installed client is served
  * so every item and texture exists on both sides.

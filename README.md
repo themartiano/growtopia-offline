@@ -27,7 +27,8 @@ and play. Worlds, inventories and accounts are saved on your Mac.
    time:
    - **macOS 15 and later:** open **System Settings → Privacy & Security**,
      scroll down to the message about Growtopia Offline, and click
-     **Open Anyway**.
+     **Open Anyway**. If macOS says the app *"is damaged and can't be opened"*,
+     run `xattr -cr "/Applications/Growtopia Offline.app"` once in Terminal.
    - **macOS 13–14:** right-click (or Control-click) the app, choose **Open**,
      then click **Open** again.
 
@@ -75,7 +76,6 @@ internet isn't supported.
 - Build, break, farm and splice seeds; place locks to protect your worlds;
   trade, chat, add friends and send private messages; wear clothes with their
   powers; and set a home world with `/sethome`.
-- The **Preset Worlds** menu offers ready-made worlds to explore or claim.
 
 See the [gameplay guide](PLAYABLE.md) for a first-session walkthrough and the
 full list of what works and what doesn't yet.
@@ -113,3 +113,8 @@ Building from source, running the tests and making a release are covered in
 [Development](docs/development.md). Notes on each game system, and the
 evidence behind it, are in [implementation notes](docs/implementation-notes.md)
 and the other files in [`docs/`](docs/).
+
+## License
+
+[MIT](LICENSE). Third-party notices are included in the repository and app
+bundle.

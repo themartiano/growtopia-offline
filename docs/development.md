@@ -106,9 +106,10 @@ This builds the native pieces, downloads the official Node.js runtime (checked
 against nodejs.org's SHA-256 list), installs the production dependencies as
 locked, builds the launcher and its icon, ad-hoc signs the bundle, runs the
 launcher's self-test and installation check, and writes
-`dist/Growtopia-Offline-<version>-macOS-arm64.zip`. Upload that zip to a
-GitHub release. The app contains no game files: players need their own
-Growtopia, and the item database is downloaded on first launch.
+`dist/Growtopia-Offline-<version>-macOS-arm64.zip`. Pushing a `v<version>` tag
+also runs `.github/workflows/release.yml` to build and publish the release zip
+and its SHA-256 checksum automatically. The app contains no game files: players
+need their own Growtopia, and the item database is downloaded on first launch.
 
 ## Rules for contributions
 

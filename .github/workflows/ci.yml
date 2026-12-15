@@ -9,7 +9,7 @@ jobs:
   test:
     # Apple Silicon, like the players' Macs. No Growtopia client is installed
     # here: tests that need it skip.
-    runs-on: macos-14
+    runs-on: macos-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4

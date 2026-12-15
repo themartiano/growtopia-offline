@@ -9,8 +9,9 @@ doesn't yet. Installing and starting the game are covered in the
 ## Your first session
 
 1. **Pick a world.** Enter any name (letters and numbers) to create a new
-   world. It's saved automatically. **Preset Worlds** in the menu has
-   ready-made worlds; you can claim a preset world as your own.
+   world. It's saved automatically. If you import optional preset worlds when
+   running from source, they appear under **Preset Worlds** in the menu and can
+   be claimed as your own.
 2. **Get items.** Open **Items** in the pause menu, or type `/items`, and search
    for anything. `/item Dirt 200` gives a specific stack.
 3. **Build and farm.** Select a block to place it; punch with the Fist to break.
@@ -42,7 +43,7 @@ doesn't yet. Installing and starting the game are covered in the
 | Backpack and gems | 500-slot backpack, drops, pickup, gems, trash, recycling (supporter tiers), favorites, equipment, item use recipes, lock conversions, trading | Exact recycling payouts, some special item actions |
 | Worlds and locks | World and area locks, access lists, public building, lock invitations, Builder's Lock modes, preset worlds, home worlds, world bans | Guilds |
 | Players | GrowID accounts, separate inventories, world chat, `/me`, `/status`, `/who`, private messages, friends, trading, pull, kick and world bans, player profiles and wardrobe | Server-wide moderation tools, achievements, quests |
-| Items and effects | Most of the 16,580 items place correctly; doors, signs, storage, displays, vending machines, weather machines, mechanical blocks, many clothing powers and consumables | Many special powers, machines and item-specific behaviors |
+| Items and effects | Most of the 16,500+ items place correctly; doors, signs, storage, displays, vending machines, weather machines, mechanical blocks, many clothing powers and consumables | Many special powers, machines and item-specific behaviors |
 | Progression | Levels and XP from breaking, harvesting and some actions; titles | XP bonuses, milestone rewards, the store |
 | Events | Local Carnival, WinterFest and Lunar New Year timing (`/events`) | Carnival games, Growch, seasonal rewards |
 | Multiplayer | Up to 32 players on one host over a local network | Playing over the internet without a VPN |

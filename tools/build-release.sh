@@ -16,7 +16,9 @@ readonly stage="$dist/stage"
 readonly app="$stage/Growtopia Offline.app"
 readonly resources="$app/Contents/Resources"
 readonly zip_path="$dist/Growtopia-Offline-$version-macOS-arm64.zip"
-export DEVELOPER_DIR="${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}"
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Library/Developer/CommandLineTools ]]; then
+  export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+fi
 
 [[ "$(uname -m)" == "arm64" ]] || { print -u2 "Build the release on an Apple Silicon Mac."; exit 1; }
 print "Building Growtopia Offline $version with Node.js $node_version"
@@ -40,11 +42,14 @@ actual="$(/usr/bin/shasum -a 256 "$cache/$node_archive" | /usr/bin/awk '{ print 
 
 # 3. Stage the bundle.
 /bin/rm -rf "$stage"
-/bin/mkdir -p "$app/Contents/MacOS" "$resources/node/bin" "$resources/app"
+/bin/mkdir -p "$app/Contents/MacOS" "$resources/node/bin" "$resources/app" "$resources/LICENSES"
 /usr/bin/tar -xzf "$cache/$node_archive" -C "$stage" "node-v$node_version-darwin-arm64/bin/node" "node-v$node_version-darwin-arm64/LICENSE"
 /bin/mv "$stage/node-v$node_version-darwin-arm64/bin/node" "$resources/node/bin/node"
 /bin/mv "$stage/node-v$node_version-darwin-arm64/LICENSE" "$resources/node/LICENSE"
 /bin/rm -rf "$stage/node-v$node_version-darwin-arm64"
+/bin/cp "$project_root/LICENSE" "$resources/LICENSES/Growtopia-Offline.txt"
+/bin/cp "$project_root/vendor/growtopia-native/LICENSE" "$resources/LICENSES/growtopia-native.txt"
+/bin/cp "$project_root/vendor/rusty-enet/LICENSE" "$resources/LICENSES/rusty-enet.txt"
 
 readonly app_root="$resources/app"
 /bin/cp "$project_root/package.json" "$project_root/package-lock.json" "$app_root/"
@@ -81,7 +86,7 @@ app, version = sys.argv[1:]
 info = {
     'CFBundleName': 'Growtopia Offline',
     'CFBundleDisplayName': 'Growtopia Offline',
-    'CFBundleIdentifier': 'io.github.growtopia-offline.launcher',
+    'CFBundleIdentifier': 'io.github.themartiano.growtopia-offline',
     'CFBundleExecutable': 'GrowtopiaOffline',
     'CFBundlePackageType': 'APPL',
     'CFBundleVersion': version,

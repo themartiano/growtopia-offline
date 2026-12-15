@@ -5,7 +5,9 @@ readonly project_root="${0:A:h:h}"
 readonly app_path="$project_root/Growtopia Offline.app"
 readonly build_dir="$project_root/runtime/launcher-build"
 readonly node_path="$(command -v node)"
-export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+if [[ -z "${DEVELOPER_DIR:-}" && -d /Library/Developer/CommandLineTools ]]; then
+  export DEVELOPER_DIR=/Library/Developer/CommandLineTools
+fi
 
 [[ -n "$node_path" ]] || { print -u2 "Node.js is required to build this local launcher."; exit 1; }
 /bin/mkdir -p "$build_dir/module-cache" "$app_path/Contents/MacOS" "$app_path/Contents/Resources"
