@@ -4,9 +4,10 @@
 //
 // Patch sites are located by instruction signatures rather than fixed
 // addresses, so ordinary client updates keep working as long as the patched
-// code keeps its shape. Every signature must match exactly once; otherwise the
-// client exits with status 78 before it can connect anywhere, and the launcher
-// reports an unsupported client build.
+// code keeps its shape. Core offline-redirect sites must match uniquely;
+// otherwise the client exits with status 78 before it can connect anywhere.
+// Quality-of-life patches degrade gracefully with a warning when a newer
+// client changes their code.
 //
 // Verified against Growtopia 5.62 (arm64). The signatures were originally
 // derived from 5.55.
@@ -62,7 +63,7 @@ static int locate_image(void) {
 }
 
 static uintptr_t offset_of(const void *pointer) {
-  return (uintptr_t)pointer - g_base;
+  return pointer == NULL ? 0 : (uintptr_t)pointer - g_base;
 }
 
 // ---------------------------------------------------------------------------
@@ -349,33 +350,21 @@ static char *find_server_data(size_t *capacity) {
 static int locate_sites(void) {
   Sites *s = &g_sites;
 
+  // Required core sites: local media gate, GetApp, HTTP/HTTPS protocol
+  // override, embedded server_data, and the App server-override string field.
+  // If any of these fail to match uniquely, exit safely with 78.
   const uint32_t *gate = find_unique(kMediaGate, 5, g_text, g_text_words, "media gate");
   if (gate == NULL) return 0;
   s->media_gate = gate + 2;
   s->get_app = (void *(*)(void))branch_target(gate + 3);
-
-  const uint32_t *inventory = find_bytes(kInventoryLegality, sizeof(kInventoryLegality), 1, "inventory legality");
-  if (inventory == NULL) return 0;
-  s->inventory = inventory + 2;  // tbnz w8, #19, deny
-  if ((*s->inventory & 0xfff8001f) != 0x37980008) return 0;
-  s->inventory_epilogue = test_target(s->inventory) + 4;  // past `mov w0, #1`
-
-  s->pinch = find_bytes(kPinchCamera, sizeof(kPinchCamera), 0, "pinch camera");
-  s->wheel = find_bytes(kWheelCamera, sizeof(kWheelCamera), 0, "wheel camera");
-  s->ftue = find_bytes(kFtueTaskCompleted, sizeof(kFtueTaskCompleted), 0, "tutorial tasks");
-  const uint32_t *pause = find_bytes(kPauseSecureAccount, sizeof(kPauseSecureAccount), 1, "pause account");
-  if (s->pinch == NULL || s->wheel == NULL || s->ftue == NULL || pause == NULL) return 0;
-  s->pause_branch = pause + 7;
-  s->pause_back = test_target(s->pause_branch);
 
   const uint32_t *curl = find_unique(kCurlProtocols, 7, g_text, g_text_words, "curl protocols");
   if (curl == NULL) return 0;
   s->curl_protocols = curl + 2;
 
   s->https_literal = find_literal("https", "https");
-  s->store_label = find_literal("Store", "Store");
   s->server_data = find_server_data(&s->server_data_capacity);
-  if (s->https_literal == NULL || s->store_label == NULL || s->server_data == NULL) return 0;
+  if (s->https_literal == NULL || s->server_data == NULL) return 0;
 
   // The App member that, when non-empty, makes the client use its embedded
   // bootstrap data (with this host) instead of the online server_data.php.
@@ -397,18 +386,49 @@ static int locate_sites(void) {
     return 0;
   }
 
+  // Optional quality-of-life sites: if a newer client changes any of these,
+  // log and skip them so offline play still works.
+  const uint32_t *inventory = find_bytes(kInventoryLegality, sizeof(kInventoryLegality), 1, "inventory legality");
+  if (inventory != NULL && ((inventory[2] & 0xfff8001f) == 0x37980008)) {
+    s->inventory = inventory + 2;  // tbnz w8, #19, deny
+    s->inventory_epilogue = test_target(s->inventory) + 4;  // past `mov w0, #1`
+  } else {
+    LOG("optional patch 'inventory legality' unavailable on this client build\n");
+  }
+
+  s->pinch = find_bytes(kPinchCamera, sizeof(kPinchCamera), 0, "pinch camera");
+  if (s->pinch == NULL) LOG("optional patch 'pinch camera' unavailable on this client build\n");
+  s->wheel = find_bytes(kWheelCamera, sizeof(kWheelCamera), 0, "wheel camera");
+  if (s->wheel == NULL) LOG("optional patch 'wheel camera' unavailable on this client build\n");
+  s->ftue = find_bytes(kFtueTaskCompleted, sizeof(kFtueTaskCompleted), 0, "tutorial tasks");
+  if (s->ftue == NULL) LOG("optional patch 'tutorial tasks' unavailable on this client build\n");
+
+  const uint32_t *pause = find_bytes(kPauseSecureAccount, sizeof(kPauseSecureAccount), 1, "pause account");
+  if (pause != NULL) {
+    s->pause_branch = pause + 7;
+    s->pause_back = test_target(s->pause_branch);
+  } else {
+    LOG("optional patch 'pause account' unavailable on this client build\n");
+  }
+
+  s->store_label = find_literal("Store", "Store");
+  if (s->store_label == NULL) LOG("optional patch 'store label' unavailable on this client build\n");
+
   Class view = objc_getClass("MyOpenGLView");
   Method key_down = view == Nil ? NULL : class_getInstanceMethod(view, sel_registerName("keyDown:"));
-  if (key_down == NULL) {
-    LOG("game text input method unavailable\n");
-    return 0;
+  if (key_down != NULL) {
+    const uint32_t *imp = (const uint32_t *)(uintptr_t)method_getImplementation(key_down);
+    const uint32_t *dispatch = find_unique(kKeyDownDispatch, 6, imp, 128, "key dispatch");
+    if (dispatch != NULL) {
+      s->get_input = (void *(*)(void))branch_target(dispatch + 2);
+      s->input_field = ((dispatch[3] >> 10) & 0xfff) * 8;
+      s->dispatch = (void (*)(void *, unsigned int))branch_target(dispatch + 5);
+    } else {
+      LOG("optional patch 'paste dispatch' unavailable on this client build\n");
+    }
+  } else {
+    LOG("optional patch 'paste dispatch' unavailable on this client build\n");
   }
-  const uint32_t *imp = (const uint32_t *)(uintptr_t)method_getImplementation(key_down);
-  const uint32_t *dispatch = find_unique(kKeyDownDispatch, 6, imp, 128, "key dispatch");
-  if (dispatch == NULL) return 0;
-  s->get_input = (void *(*)(void))branch_target(dispatch + 2);
-  s->input_field = ((dispatch[3] >> 10) & 0xfff) * 8;
-  s->dispatch = (void (*)(void *, unsigned int))branch_target(dispatch + 5);
   return 1;
 }
 
@@ -477,34 +497,38 @@ static int redirect_online_url(const char *url, const char *host,
 static int install_patches(const char *host) {
   const Sites *s = &g_sites;
 
+  // Required core patches.
   // Media gate: b.eq -> b (same displacement).
   const uint32_t gate = encode_b(s->media_gate, cond_target(s->media_gate));
-  // Inventory predicate: `mov w0, #0; b epilogue` for every valid record.
-  const uint32_t legal[] = {0x52800000, encode_b(s->inventory + 1, s->inventory_epilogue)};
-  // Camera gesture callbacks return immediately (void, no stack adjusted).
-  const uint32_t ret = 0xd65f03c0;
-  // Tutorial task query: `mov w0, #1; ret`.
-  const uint32_t done[] = {0x52800020, 0xd65f03c0};
-  // Pause menu: skip "Secure My Account" and rejoin the Back button path.
-  const uint32_t pause = encode_b(s->pause_branch, s->pause_back);
-
   if (!write_code(s->media_gate, &gate, 1)) { LOG("media gate write failed\n"); return 0; }
-  if (!write_code(s->inventory, legal, 2)) { LOG("inventory write failed\n"); return 0; }
-  if (!write_code(s->pinch, &ret, 1) || !write_code(s->wheel, &ret, 1)) {
-    LOG("camera write failed\n");
-    return 0;
-  }
-  if (!write_code(s->ftue, done, 2)) { LOG("tutorial write failed\n"); return 0; }
-  if (!write_code(s->pause_branch, &pause, 1)) { LOG("pause write failed\n"); return 0; }
   const uint32_t protocols = 0x52800068;  // mov w8, #3 (HTTP | HTTPS)
   if (!write_code(s->curl_protocols, &protocols, 1)) { LOG("curl write failed\n"); return 0; }
 
+  // Optional quality-of-life patches: warn and continue on failure.
+  if (s->inventory != NULL) {
+    // Inventory predicate: `mov w0, #0; b epilogue` for every valid record.
+    const uint32_t legal[] = {0x52800000, encode_b(s->inventory + 1, s->inventory_epilogue)};
+    if (!write_code(s->inventory, legal, 2)) LOG("optional inventory write failed\n");
+  }
+  const uint32_t ret = 0xd65f03c0;  // Camera gesture callbacks return immediately.
+  if (s->pinch != NULL && !write_code(s->pinch, &ret, 1)) LOG("optional pinch write failed\n");
+  if (s->wheel != NULL && !write_code(s->wheel, &ret, 1)) LOG("optional wheel write failed\n");
+  if (s->ftue != NULL) {
+    // Tutorial task query: `mov w0, #1; ret`.
+    const uint32_t done[] = {0x52800020, 0xd65f03c0};
+    if (!write_code(s->ftue, done, 2)) LOG("optional tutorial write failed\n");
+  }
+  if (s->pause_branch != NULL) {
+    // Pause menu: skip "Secure My Account" and rejoin the Back button path.
+    const uint32_t pause = encode_b(s->pause_branch, s->pause_back);
+    if (!write_code(s->pause_branch, &pause, 1)) LOG("optional pause write failed\n");
+  }
+
   // Label the pause menu's Store button for the local shop.
-  if (getenv("GROWTOPIA_OFFLINE_STORE_LABEL") != NULL) {
+  if (s->store_label != NULL && getenv("GROWTOPIA_OFFLINE_STORE_LABEL") != NULL) {
     const char *label = getenv("GROWTOPIA_OFFLINE_STORE_LABEL");
     if (strlen(label) == 5 && !write_bytes(s->store_label, label, 5, VM_PROT_READ)) {
-      LOG("store label write failed\n");
-      return 0;
+      LOG("optional store label write failed\n");
     }
   }
 
@@ -545,7 +569,12 @@ static int install_patches(const char *host) {
                            host, "/agegate/privacy-v2")) {
     return 0;
   }
-  return install_offline_paste(s->get_input, s->input_field, s->dispatch);
+  if (s->get_input != NULL && s->dispatch != NULL) {
+    if (!install_offline_paste(s->get_input, s->input_field, s->dispatch)) {
+      LOG("optional paste hook failed\n");
+    }
+  }
+  return 1;
 }
 
 // ---------------------------------------------------------------------------

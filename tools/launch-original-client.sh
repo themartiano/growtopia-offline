@@ -52,10 +52,23 @@ fi
 
 # The override locates every patch site by signature. Check this client build
 # before starting it for real; the check exits inside the library constructor.
-if ! GROWTOPIA_OFFLINE_CHECK=1 DYLD_INSERT_LIBRARIES="$override_path" "$executable_path" >/dev/null 2>&1; then
-  version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app_path/Contents/Info.plist" 2>/dev/null || print unknown)"
+# Distinguish an unsupported client build (exit 78 from our override) from
+# macOS blocking Growtopia.app before launch (for example Gatekeeper SIGKILL).
+typeset -i check_status=0
+typeset check_output=""
+check_output="$(GROWTOPIA_OFFLINE_CHECK=1 DYLD_INSERT_LIBRARIES="$override_path" "$executable_path" 2>&1)" || check_status=$?
+if (( check_status == 78 )) && [[ "$check_output" == *"[offline-override]"* ]]; then
+  version="unknown"
+  if [[ -f "$app_path/Contents/Info.plist" ]]; then
+    version="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$app_path/Contents/Info.plist" 2>/dev/null || print unknown)"
+  fi
+  print -r -- "$check_output" >&2
   print -u2 "This Growtopia version ($version) is not supported by Growtopia Offline yet."
   exit 78
+elif (( check_status != 0 )); then
+  [[ -n "$check_output" ]] && print -r -- "$check_output" >&2
+  print -u2 "macOS blocked Growtopia from opening (status $check_status). Open Growtopia once on its own and allow it in System Settings -> Privacy & Security, then try again."
+  exit 77
 fi
 
 typeset injected_libraries="$override_path"

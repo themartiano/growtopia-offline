@@ -18,10 +18,12 @@ and stops both when the game closes.
    `tools/join-lan.sh` when joining). The runner owns the server and client
    processes and tears both down if either exits.
 
-Exit code 48 means another session holds the ports, and 78 means the installed
-client isn't the supported build. Both are shown as plain messages. Closing the
-game normally (exit 0) quits the launcher too. Any other exit leaves the window
-open with a pointer to the logs.
+Exit code 48 means another session holds the ports, 77 means macOS blocked
+`Growtopia.app` from launching (Gatekeeper/quarantine), and 78 means the
+installed client isn't a supported build. All three are shown as plain messages
+(and 77 offers buttons to reveal `Growtopia.app` or open Privacy & Security).
+Closing the game normally (exit 0) quits the launcher too. Any other exit leaves
+the window open with a pointer to the logs.
 
 ## Window and menu
 

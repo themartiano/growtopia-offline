@@ -344,6 +344,32 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    private func clientBlocked() {
+        showProblem("macOS blocked Growtopia from opening. Open Growtopia once to allow it in Privacy & Security, then press Play.")
+        let alert = NSAlert()
+        alert.messageText = "Allow Growtopia to open"
+        alert.informativeText = "macOS hasn't approved the official Growtopia app yet. Open Growtopia once from Applications (then click Open Anyway in System Settings → Privacy & Security if prompted), close it, and press Play again."
+        alert.addButton(withTitle: "Show Growtopia")
+        alert.addButton(withTitle: "Open Privacy & Security")
+        alert.addButton(withTitle: "Not Now")
+        switch alert.runModal() {
+        case .alertFirstButtonReturn:
+            if let configuration {
+                let (found, path) = configuration.run(configuration.finder, [])
+                let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
+                if found == 0, !trimmed.isEmpty {
+                    NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: trimmed)])
+                }
+            }
+        case .alertSecondButtonReturn:
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy") {
+                NSWorkspace.shared.open(url)
+            }
+        default:
+            break
+        }
+    }
+
     private func startSession(_ mode: SessionMode) {
         guard let configuration else { return }
         stopping = false
@@ -440,6 +466,8 @@ final class LauncherDelegate: NSObject, NSApplicationDelegate {
             NSApp.terminate(nil)   // the player closed Growtopia
         case 48:
             showProblem("Another Growtopia Offline game is already running on this Mac. Close it, then press Play.")
+        case 77:
+            clientBlocked()
         case 78:
             showProblem("This version of Growtopia isn't supported yet. Check for a Growtopia Offline update.")
         default:
@@ -548,6 +576,14 @@ func selfTest() throws {
     guard completed == 48, session.process == nil,
           try String(contentsOf: config.sessionLog, encoding: .utf8) == "fixture busy\n"
         else { throw failure("Restart, log redirection or failure status handling failed") }
+    try "printf 'blocked by macOS\\n'; exit 77\n".write(to: runner, atomically: true, encoding: .utf8)
+    completed = nil
+    try session.start(configuration: config) { completed = $0 }
+    let blockedDeadline = Date().addingTimeInterval(5)
+    while completed == nil && Date() < blockedDeadline { RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+    guard completed == 77, session.process == nil,
+          try String(contentsOf: config.sessionLog, encoding: .utf8) == "blocked by macOS\n"
+        else { throw failure("Gatekeeper-blocked exit status handling failed") }
     print("PASS: LAN invite validation, spaced paths, duplicate launch rejection, home environment, graceful shutdown, restart and failure exit codes. No GUI or audio.")
 }
 

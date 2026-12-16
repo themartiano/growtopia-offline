@@ -32,7 +32,10 @@ and play. Worlds, inventories and accounts are saved on your Mac.
    - **macOS 13–14:** right-click (or Control-click) the app, choose **Open**,
      then click **Open** again.
 
-   You only need to do this once.
+   You only need to do this once. If you just installed the official
+   **Growtopia.app**, macOS may also ask you to approve it the same way the
+   first time (open Growtopia once, click **Open Anyway** in **Privacy &
+   Security**, then close it).
 
 ## Play
 
@@ -97,8 +100,12 @@ launcher's menu, enters the player's GrowID, and gives them the new password.
 
 - **"Growtopia isn't installed"**: install Growtopia from growtopiagame.com
   into Applications, then click Play again.
+- **"macOS blocked Growtopia from opening"**: the official Growtopia app isn't
+  notarized either, so macOS blocks it until you allow it once. Open
+  `Growtopia.app` directly from Applications, allow it in **System Settings →
+  Privacy & Security** (**Open Anyway**), close it, and click Play again.
 - **"This version of Growtopia isn't supported yet"**: Growtopia updated
-  itself to a version this release doesn't know. Check Releases for a newer
+  itself to a version whose core hooks changed. Check Releases for a newer
   version.
 - **"Another Growtopia Offline game is already running"**: close the other
   session first; only one can run per Mac.
