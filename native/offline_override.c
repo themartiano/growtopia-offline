@@ -524,10 +524,12 @@ static int install_patches(const char *host) {
     if (!write_code(s->pause_branch, &pause, 1)) LOG("optional pause write failed\n");
   }
 
-  // Label the pause menu's Store button for the local shop.
-  if (s->store_label != NULL && getenv("GROWTOPIA_OFFLINE_STORE_LABEL") != NULL) {
-    const char *label = getenv("GROWTOPIA_OFFLINE_STORE_LABEL");
-    if (strlen(label) == 5 && !write_bytes(s->store_label, label, 5, VM_PROT_READ)) {
+  // Relabel the pause menu's dead Store button to "Items" so players can open
+  // the creative item browser directly from the UI (overridable via env var).
+  if (s->store_label != NULL) {
+    const char *env_label = getenv("GROWTOPIA_OFFLINE_STORE_LABEL");
+    const char *label = (env_label != NULL && strlen(env_label) == 5) ? env_label : "Items";
+    if (!write_bytes(s->store_label, label, 5, VM_PROT_READ)) {
       LOG("optional store label write failed\n");
     }
   }

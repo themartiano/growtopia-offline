@@ -42,16 +42,18 @@ and play. Worlds, inventories and accounts are saved on your Mac.
 
 1. Click **Play**. The first launch takes a few seconds longer while it sets up.
 2. Growtopia opens. Click **Play Online**.
-3. Choose **Create GrowID**, pick a name (3–18 letters or numbers) and a
-   password (at least 8 characters). Next time, use **Log in**, or just click
-   Play Online: the game remembers you for 90 days after you last played.
+3. Start by creating a local account: choose **Create GrowID**, pick a name
+   (3–18 letters or numbers) and a password (at least 8 characters), then log in
+   with it. After that, the game remembers you for 90 days, or you can log out
+   and create additional local accounts anytime.
 4. Enter a world name, or pick one from the list, and play.
 
-Closing the game stops the server too. Your progress saves automatically.
+Closing the game stops the server too. Everything—accounts, worlds, and
+inventories—is stored locally on your Mac and saves automatically.
 
-GrowIDs belong to the server they were created on. Passwords are stored only
-as salted scrypt hashes, never in plain text. Don't reuse your real Growtopia
-password.
+GrowIDs exist only on the server they were created on and never touch real
+Growtopia accounts. Passwords are stored only as salted scrypt hashes, never in
+plain text. Don't reuse your real Growtopia password.
 
 ## Play with friends on your network
 
@@ -71,15 +73,24 @@ once. Only Macs that used the invite can reach the server.
 Game traffic on the network isn't encrypted, as in the original game's local
 protocol, so only host on networks you trust (your home network, or a VPN such
 as Tailscale that puts everyone on one private network). Playing over the open
-internet isn't supported.
+internet isn't supported. See [LAN play](docs/lan-play.md) for firewall ports
+and command-line options.
 
 ## In the game
 
-- `/help` lists the commands. The **Items** browser (pause menu, or `/items`)
-  gives you any block or item: the economy is creative.
-- Build, break, farm and splice seeds; place locks to protect your worlds;
-  trade, chat, add friends and send private messages; wear clothes with their
-  powers; and set a home world with `/sethome`.
+- **Items & admin tools (no commands needed):**
+  - Open **Pause → Items** (or tap the **Gems** counter on the HUD, or type
+    `/items`) to search and add any block or item to your backpack.
+  - Inside the Items browser, click **Sandbox Controls & Profile** for **Admin
+    mode** (instant breaking, max reach, unrestricted editing), run speed,
+    gravity, camera zoom, weather, and Supporter tier.
+  - **Wrench your own character** to open the **Sandbox Dashboard** (Creative
+    Items, Sandbox Controls, Name/Level/Skin, Titles, My Worlds, Favorited
+    Items, and Help).
+- **Everyday gameplay:** build, break, farm and splice seeds; place locks to
+  protect your worlds; trade, chat, add friends and send private messages; wear
+  clothes with their powers; and set a home world with `/sethome`. Type `/help`
+  for the full command list.
 
 See the [gameplay guide](PLAYABLE.md) for a first-session walkthrough and the
 full list of what works and what doesn't yet.

@@ -1165,7 +1165,10 @@ function sendInitialSession(peer, login, identityName) {
       0,
     ),
     Variant.from("SetHasGrowID", 1, session.identityName, ""),
-    Variant.from("OnConsoleMessage", "`2Welcome to Growtopia Offline!``"),
+    Variant.from(
+      "OnConsoleMessage",
+      "`2Welcome to Growtopia Offline!`` Open `wPause -> Items`` (or tap your `wGems``) for any item and Admin/Sandbox Controls, or `wWrench yourself`` for the full dashboard.",
+    ),
     ...animationPreferenceStatePackets(session.animationPreferences),
     gemBalancePacket(session.gems, session.controls),
   );
