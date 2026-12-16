@@ -20,11 +20,15 @@ and play. Worlds, inventories and accounts are saved on your Mac.
 
 ## Install
 
-1. Download `Growtopia-Offline-<version>-macOS-arm64.zip` from the
+1. Make sure the official **Growtopia.app** (from
+   [growtopiagame.com](https://growtopiagame.com)) is in your **Applications**
+   folder. If you just installed it, open it once and allow it in
+   **System Settings → Privacy & Security** (**Open Anyway**), then close it.
+2. Download `Growtopia-Offline-<version>-macOS-arm64.zip` from the
    [Releases](../../releases) page and unzip it.
-2. Drag **Growtopia Offline.app** into your Applications folder.
-3. Open it. The app isn't notarized by Apple, so macOS will block it the first
-   time:
+3. Drag **Growtopia Offline.app** into your **Applications** folder.
+4. Open **Growtopia Offline.app**. It isn't notarized by Apple, so macOS will
+   block it the first time:
    - **macOS 15 and later:** open **System Settings → Privacy & Security**,
      scroll down to the message about Growtopia Offline, and click
      **Open Anyway**. If macOS says the app *"is damaged and can't be opened"*,
@@ -32,10 +36,7 @@ and play. Worlds, inventories and accounts are saved on your Mac.
    - **macOS 13–14:** right-click (or Control-click) the app, choose **Open**,
      then click **Open** again.
 
-   You only need to do this once. If you just installed the official
-   **Growtopia.app**, macOS may also ask you to approve it the same way the
-   first time (open Growtopia once, click **Open Anyway** in **Privacy &
-   Security**, then close it).
+   You only need to do this once.
 
 ## Play
 
